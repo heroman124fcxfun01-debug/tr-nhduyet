@@ -411,6 +411,96 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     if (mounted) setState(() {});
   }
 
+  /// Hỏi lại trước khi chuyển tập để khỏi bấm nhầm.
+  Future<void> _confirmSwitch(int delta) async {
+    _hideTimer?.cancel();
+    final target = _embedEp + delta + 1;
+    final ok = await showGeneralDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Đóng',
+      barrierColor: Colors.black45,
+      transitionDuration: const Duration(milliseconds: 220),
+      transitionBuilder: (ctx, a, _, child) => FadeTransition(
+        opacity: a,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.9, end: 1)
+              .animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+          child: child,
+        ),
+      ),
+      pageBuilder: (ctx, _, __) => Center(
+        child: Material(
+          type: MaterialType.transparency,
+          child: GlassBox(
+            blur: 0,
+            radius: 26,
+            width: 300,
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            tint: Colors.black,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                    delta > 0
+                        ? 'Chuyển sang tập tiếp theo?'
+                        : 'Quay lại tập trước?',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Text('Tập $target',
+                    style:
+                        const TextStyle(color: Colors.white70, fontSize: 13)),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(ctx, false),
+                        child: const GlassBox(
+                          blur: 0,
+                          height: 40,
+                          child: Text('Ở lại',
+                              style: TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(ctx, true),
+                        child: GlassBox(
+                          blur: 0,
+                          height: 40,
+                          tint: const Color(0xFFFFB400),
+                          child: const Text('Chuyển',
+                              style: TextStyle(
+                                  color: Colors.black87,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (ok == true) {
+      await _switchEpisode(delta);
+    } else {
+      _showControls();
+    }
+  }
+
   Future<void> _switchEpisode(int delta) async {
     final next = _embedEp + delta;
     if (next < 0 || next >= _episodes.length || _busy) return;
@@ -756,12 +846,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         if (_embedEp > 0) ...[
                           const SizedBox(width: 8),
                           _theaterBtn(Icons.skip_previous_rounded,
-                              () => _switchEpisode(-1)),
+                              () => _confirmSwitch(-1)),
                         ],
                         if (_embedEp + 1 < _episodes.length) ...[
                           const SizedBox(width: 8),
                           _theaterBtn(Icons.skip_next_rounded,
-                              () => _switchEpisode(1)),
+                              () => _confirmSwitch(1)),
                         ],
                         const SizedBox(width: 8),
                         GlassBox(
