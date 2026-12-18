@@ -774,6 +774,8 @@ class MacroStore extends ChangeNotifier {
       return 'Đường ${i + 1}';
     }
 
+    late void Function(List) fromList;
+
     void fromMap(Map m) {
       final hs = m['headers'];
       if (hs is Map) {
@@ -801,7 +803,7 @@ class MacroStore extends ChangeNotifier {
       }
     }
 
-    void fromList(List l) {
+    fromList = (List l) {
       for (var i = 0; i < l.length; i++) {
         final e = l[i];
         if (e is Map) {
@@ -820,7 +822,7 @@ class MacroStore extends ChangeNotifier {
           add('Đường ${i + 1}', e);
         }
       }
-    }
+    };
 
     Object? d = data;
     if (d is String) {

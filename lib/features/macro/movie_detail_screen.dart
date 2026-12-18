@@ -196,7 +196,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                             text: hasProgress
                                 ? 'Xem tiếp tập ${item.episodeIndex + 1}'
                                 : 'Xem từ đầu',
-                            leadingIcon: Icons.play_arrow_rounded,
+                            leadingIcon: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 20),
                             onTap: () => _play(hasProgress
                                 ? item.episodeIndex.clamp(0, _episodes.length - 1).toInt()
                                 : 0),

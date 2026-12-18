@@ -38,6 +38,8 @@ jobs:
           if [ ! -d android ]; then
             flutter create . --platforms=android --org com.cubix --project-name cubix
           fi
+          # Bản kiểm thử mẫu của flutter create không khớp ứng dụng này.
+          rm -rf test/widget_test.dart
 
       # [KOTLIN-IOS-1] Mã Kotlin nằm hết ở android_native/.
       - name: Chép mã Kotlin
