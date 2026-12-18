@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/net_speed.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
@@ -486,6 +487,7 @@ class _WebScreenState extends State<WebScreen> {
               onSubmitted: _go,
             ),
           ),
+          const NetSpeedText(compact: true), // [KOTLIN-IOS-2]
           if (!t.isStart)
             tap(t.loading ? Icons.close_rounded : Icons.refresh_rounded, () {
               if (t.loading) {

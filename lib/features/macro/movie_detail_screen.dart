@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../core/app_settings.dart';
+import '../../core/net_speed.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/rise_in.dart';
@@ -832,7 +833,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   opacity: (_controls || !_ready) ? 1 : 0,
                   child: Padding(
                     padding: const EdgeInsets.all(8),
-                    child: Row(
+                    child: Wrap(
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         _theaterBtn(Icons.close_rounded, _exitTheater),
                         const SizedBox(width: 8),
@@ -863,6 +866,19 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                               style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 12.5,
+                                  fontWeight: FontWeight.w800)),
+                        ),
+                        const SizedBox(width: 8),
+                        // [KOTLIN-IOS-2] tốc độ mạng
+                        GlassBox(
+                          blur: 0,
+                          height: 40,
+                          tint: Colors.black,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: const NetSpeedText(
+                              style: TextStyle(
+                                  color: Color(0xFF7CFFB2),
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w800)),
                         ),
                       ],

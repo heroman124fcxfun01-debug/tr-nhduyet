@@ -48,6 +48,7 @@ jobs:
           mkdir -p "$DST"
           cp android_native/MainActivity.kt "$DST/MainActivity.kt"
           cp android_native/ExtRuntime.kt "$DST/ExtRuntime.kt"
+          cp android_native/NetSpeed.kt "$DST/NetSpeed.kt"
 
       # Biểu tượng con mèo (tạo bởi android_native/make_icon.py).
       - name: Chép biểu tượng ứng dụng

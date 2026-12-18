@@ -7,6 +7,7 @@ Toàn bộ mã Kotlin của app nằm trong thư mục này. Tìm mọi chỗ (c
 | Nhãn | Việc | Tệp Kotlin | Kênh và lệnh | Nơi Dart gọi | Trên iOS nếu chưa viết Swift |
 |---|---|---|---|---|---|
 | KOTLIN-IOS-1 | Chạy nguồn phim (macro) kiểu VBook, tải trước trang | MainActivity.kt, ExtRuntime.kt | `cubix/ext`: `run`, `prefetch` | lib/features/macro/macro_store.dart | **Nguồn phim không chạy được**, phải viết Swift |
+| KOTLIN-IOS-2 | Đọc tổng byte đã tải để hiện tốc độ mạng | NetSpeed.kt (đăng ký trong MainActivity.kt) | `cubix/net`: `rx` | lib/core/net_speed.dart | Không hiện tốc độ (chấm tốc độ tự ẩn), có thể viết Swift đọc `getifaddrs` |
 
 Ghi chú: script nguồn gọi `fetch` đồng bộ. Android làm được nhờ cầu
 `JavascriptInterface` của WebView. Trên WKWebView không có cầu đồng bộ tương

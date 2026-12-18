@@ -13,5 +13,6 @@ class MainActivity : FlutterActivity() {
         //region [KOTLIN-IOS-1] Chạy nguồn phim
         ExtRuntime.register(this, flutterEngine.dartExecutor.binaryMessenger)
         //endregion [KOTLIN-IOS-1]
+        NetSpeed.register(flutterEngine.dartExecutor.binaryMessenger) // [KOTLIN-IOS-2]
     }
 }
