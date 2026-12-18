@@ -703,6 +703,34 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 ),
               ),
             ),
+          // Nút nhỏ mờ luôn có mặt khi thanh nút đang ẩn: chạm vào để hiện lại
+          // (kể cả khi tắt tự xoay ngang, vẫn có nút xoay/thoát để dùng).
+          if (_ready && !_controls)
+            Positioned(
+              top: 0,
+              left: 0,
+              child: SafeArea(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _showControls,
+                  child: Container(
+                    width: 56,
+                    height: 56,
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.black.withValues(alpha: 0.35),
+                      ),
+                      child: const Icon(Icons.more_horiz_rounded,
+                          size: 20, color: Colors.white70),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             top: 0,
             left: 0,
