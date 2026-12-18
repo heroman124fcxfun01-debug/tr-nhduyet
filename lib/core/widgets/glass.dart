@@ -82,6 +82,16 @@ class GlassBox extends StatelessWidget {
                 alpha: (bot * (dark ? 1.6 : 0.9)).clamp(0.0, 0.97).toDouble()),
           ];
     final t = tint;
+    // Quá nửa thanh: đẩy dần tới đặc hoàn toàn (trắng ở nền sáng, xám đen ở
+    // nền tối, hoặc đúng màu đã pha) để chọn được kính đục hết mức.
+    final k = ((st.glassOpacity - 0.5) * 2).clamp(0.0, 1.0).toDouble();
+    final solid = mix ?? (dark ? const Color(0xFF202028) : Colors.white);
+    final shown = k <= 0 || t != null
+        ? base
+        : [
+            Color.lerp(base[0], solid, k)!,
+            Color.lerp(base[1], solid, k)!,
+          ];
     return Container(
       height: height,
       width: width,
@@ -93,7 +103,7 @@ class GlassBox extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: t == null
-              ? base
+              ? shown
               : [t.withValues(alpha: 0.55), t.withValues(alpha: 0.25)],
         ),
         border: Border.all(
