@@ -93,6 +93,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
     _jump.dispose();
+    _panelJump.dispose();
     _store.removeListener(_changed);
     super.dispose();
   }
@@ -412,43 +413,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     if (mounted) setState(() {});
   }
 
-  /// Đổi máy chủ/chất lượng ngay khi đang xem: nạp lại trang với lựa chọn mới.
-  Future<void> _changeServer() async {
+  /// Bảng xác nhận kính nhỏ giữa màn hình. Trả về true nếu bấm nút đồng ý.
+  Future<bool> _askConfirm(String title, String sub, String okText) async {
     _hideTimer?.cancel();
-    if (_options.isEmpty) {
-      showToast(context, 'Trang chưa có danh sách máy chủ.');
-      _showControls();
-      return;
-    }
-    await showNeoMenu(
-      context,
-      [
-        for (final o in _options)
-          NeoMenuItem(
-              o,
-              _pick == o ? Icons.check_circle_rounded : Icons.dns_outlined,
-              () async {
-            setState(() {
-              _pick = o;
-              _ready = false;
-              _controls = true;
-            });
-            final c = _wc;
-            if (c != null) {
-              await c.reload();
-              _runPlay();
-            }
-          }),
-      ],
-      origin: Alignment.topLeft,
-    );
-    if (mounted && _ready) _showControls();
-  }
-
-  /// Hỏi lại trước khi chuyển tập để khỏi bấm nhầm.
-  Future<void> _confirmSwitch(int delta) async {
-    _hideTimer?.cancel();
-    final target = _embedEp + delta + 1;
     final ok = await showGeneralDialog<bool>(
       context: context,
       barrierDismissible: true,
@@ -475,17 +442,15 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                    delta > 0
-                        ? 'Chuyển sang tập tiếp theo?'
-                        : 'Quay lại tập trước?',
+                Text(title,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                         color: Colors.white,
                         fontSize: 15,
                         fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
-                Text('Tập $target',
+                Text(sub,
+                    textAlign: TextAlign.center,
                     style:
                         const TextStyle(color: Colors.white70, fontSize: 13)),
                 const SizedBox(height: 16),
@@ -511,8 +476,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                           blur: 0,
                           height: 40,
                           tint: const Color(0xFFFFB400),
-                          child: const Text('Chuyển',
-                              style: TextStyle(
+                          child: Text(okText,
+                              style: const TextStyle(
                                   color: Colors.black87,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w900)),
@@ -527,11 +492,239 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         ),
       ),
     );
+    return ok == true;
+  }
+
+  /// Hỏi lại trước khi chuyển tập để khỏi bấm nhầm.
+  Future<void> _confirmSwitch(int delta) async {
+    final target = _embedEp + delta + 1;
+    final ok = await _askConfirm(
+        delta > 0 ? 'Chuyển sang tập tiếp theo?' : 'Quay lại tập trước?',
+        'Tập $target',
+        'Chuyển');
     if (!mounted) return;
-    if (ok == true) {
+    if (ok) {
       await _switchEpisode(delta);
     } else {
       _showControls();
+    }
+  }
+
+  final TextEditingController _panelJump = TextEditingController();
+
+  Widget _panelChip(String text, bool on, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(99),
+          color: on
+              ? const Color(0xFFFFD66B)
+              : Colors.white.withValues(alpha: 0.16),
+          border: Border.all(
+              color: Colors.white.withValues(alpha: on ? 0.95 : 0.35)),
+        ),
+        child: Text(text,
+            style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: on ? const Color(0xFF17130F) : Colors.white)),
+      ),
+    );
+  }
+
+  /// Một nút gộp: chọn tập (các tập quanh tập đang xem) và đổi máy chủ.
+  /// Chọn khác đi thì hiện thông báo xác nhận rồi mới đổi.
+  Future<void> _openPanel() async {
+    _hideTimer?.cancel();
+    final total = _episodes.length;
+    final last = total > 0 ? total - 1 : 0;
+    final from = (_embedEp - 7).clamp(0, last).toInt();
+    final to = (_embedEp + 7).clamp(0, last).toInt();
+    _panelJump.clear();
+    // Kết quả: ('ep', số tập 0-based) hoặc ('srv', tên máy chủ).
+    final res = await showGeneralDialog<(String, Object)>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Đóng',
+      barrierColor: Colors.black38,
+      transitionDuration: const Duration(milliseconds: 260),
+      transitionBuilder: (ctx, a, _, child) {
+        final c = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: c,
+          child: ScaleTransition(
+              alignment: Alignment.topLeft,
+              scale: Tween<double>(begin: 0.6, end: 1).animate(c),
+              child: child),
+        );
+      },
+      pageBuilder: (ctx, _, __) {
+        void jump() {
+          final n = int.tryParse(_panelJump.text.trim());
+          if (n != null && n >= 1 && n <= total) {
+            Navigator.pop(ctx, ('ep', n - 1));
+          }
+        }
+
+        final mq = MediaQuery.of(ctx);
+        return SafeArea(
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 56, 12, 12),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxWidth: 420, maxHeight: mq.size.height - 90),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: GlassBox(
+                    blur: 0,
+                    radius: 26,
+                    tint: Colors.black,
+                    padding: const EdgeInsets.all(16),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Tập · đang xem ${_embedEp + 1}/$total',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (var i = from; i <= to; i++)
+                                _panelChip('${i + 1}', i == _embedEp,
+                                    () => Navigator.pop(ctx, ('ep', i))),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Container(
+                                  height: 38,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: TextField(
+                                    controller: _panelJump,
+                                    keyboardType: TextInputType.number,
+                                    style: const TextStyle(
+                                        color: Colors.black87, fontSize: 13),
+                                    decoration: const InputDecoration(
+                                      isDense: true,
+                                      filled: false,
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      hintText: 'Nhập số tập khác',
+                                      hintStyle: TextStyle(
+                                          color: Colors.black38, fontSize: 13),
+                                      contentPadding:
+                                          EdgeInsets.symmetric(vertical: 11),
+                                    ),
+                                    onSubmitted: (_) => jump(),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              GestureDetector(
+                                onTap: jump,
+                                child: Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: const BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Color(0xFFFFD66B)),
+                                  child: const Icon(Icons.arrow_forward_rounded,
+                                      size: 20, color: Color(0xFF17130F)),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          const Text('Máy chủ · chất lượng',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 10),
+                          if (_options.isEmpty)
+                            const Text('Trang chưa có danh sách máy chủ.',
+                                style: TextStyle(
+                                    color: Colors.white70, fontSize: 12.5))
+                          else
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final o in _options)
+                                  _panelChip(o, _pick == o,
+                                      () => Navigator.pop(ctx, ('srv', o))),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted) return;
+    if (res == null) {
+      if (_ready) _showControls();
+      return;
+    }
+    if (res.$1 == 'ep') {
+      final idx = res.$2 as int;
+      if (idx == _embedEp) {
+        _showControls();
+        return;
+      }
+      final ok = await _askConfirm(
+          'Đổi tập?', 'Chuyển sang tập ${idx + 1}', 'Đổi tập');
+      if (!mounted) return;
+      if (ok) {
+        await _switchEpisode(idx - _embedEp);
+      } else {
+        _showControls();
+      }
+    } else {
+      final name = res.$2 as String;
+      if (name == _pick) {
+        _showControls();
+        return;
+      }
+      final ok = await _askConfirm('Đổi máy chủ?', name, 'Đổi máy chủ');
+      if (!mounted) return;
+      if (!ok) {
+        _showControls();
+        return;
+      }
+      setState(() {
+        _pick = name;
+        _ready = false;
+        _controls = true;
+      });
+      final c = _wc;
+      if (c != null) {
+        await c.reload();
+        _runPlay();
+      }
     }
   }
 
@@ -890,42 +1083,30 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                               () => _confirmSwitch(1)),
                         ],
                         const SizedBox(width: 8),
-                        GlassBox(
-                          blur: 0,
-                          height: 40,
-                          tint: Colors.black,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          child: Text('Tập ${_embedEp + 1}',
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800)),
-                        ),
-                        const SizedBox(width: 8),
-                        const SizedBox(width: 8),
                         GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: _changeServer,
+                          onTap: _openPanel,
                           child: GlassBox(
                             blur: 0,
                             height: 40,
                             tint: Colors.black,
                             padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.dns_rounded,
-                                    size: 17, color: Colors.white),
-                                SizedBox(width: 6),
-                                Text('Máy chủ',
-                                    style: TextStyle(
+                                Text('Tập ${_embedEp + 1}',
+                                    style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w800)),
+                                const SizedBox(width: 4),
+                                const Icon(Icons.expand_more_rounded,
+                                    size: 18, color: Colors.white),
                               ],
                             ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         // [KOTLIN-IOS-2] tốc độ mạng
                         GlassBox(
                           blur: 0,
