@@ -62,6 +62,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   Timer? _hideTimer;
   bool _controls = true;
   bool _leaving = false;
+  bool _twinOpen = false;
+  String _delKey = '';
+  Timer? _delTimer;
 
   MovieItem get item => widget.item;
 
@@ -78,6 +81,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _stop = true;
     _playTimer?.cancel();
     _hideTimer?.cancel();
+    _delTimer?.cancel();
     if (_theater) {
       SystemChrome.setPreferredOrientations(DeviceOrientation.values);
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -393,6 +397,154 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     }
   }
 
+  // ------------------------------------------------ phim trùng ở nguồn khác
+
+  /// Thông báo khi cùng một phim có ở nguồn khác trong tủ: xem, hoặc xóa ở một
+  /// nguồn (bấm hai lần để xác nhận).
+  Widget _twinBox() {
+    final twins = _store.twinsOf(item);
+    if (twins.isEmpty) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    final rows = [item, ...twins];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GlassBox(
+        blur: 0,
+        radius: 22,
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.layers_rounded, size: 18, color: cs.onSurfaceVariant),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('Phim này cũng có ở ${twins.length} nguồn khác',
+                      style: const TextStyle(
+                          fontSize: 12.5, fontWeight: FontWeight.w800)),
+                ),
+                _smallChip(_twinOpen ? 'Ẩn' : 'Xem',
+                    () => setState(() => _twinOpen = !_twinOpen)),
+              ],
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: _twinOpen
+                  ? Column(
+                      children: [for (final r in rows) _twinRow(r)],
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _smallChip(String label, VoidCallback onTap,
+      {bool danger = false, bool filled = false}) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(99),
+          color: danger
+              ? const Color(0xFFE5484D)
+              : (filled
+                  ? const Color(0xFFFFD66B).withValues(alpha: 0.92)
+                  : Colors.white.withValues(alpha: 0.32)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+        ),
+        child: Text(label,
+            style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: danger
+                    ? Colors.white
+                    : (filled
+                        ? const Color(0xFF17130F)
+                        : Theme.of(context).colorScheme.onSurface))),
+      ),
+    );
+  }
+
+  Widget _twinRow(MovieItem it) {
+    final cs = Theme.of(context).colorScheme;
+    final cur = it.key == item.key;
+    final src = _store.extOf(it)?.name ?? kExpiredSource;
+    final prog = it.watching
+        ? 'Tập ${it.episodeIndex + 1}${it.episodeCount > 0 ? '/${it.episodeCount}' : ''}'
+        : (it.inShelf ? 'Trong tủ' : 'Chưa xem');
+    final arm = _delKey == it.key;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(cur ? '$src (đang mở)' : src,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w800)),
+                Text(prog,
+                    style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+              ],
+            ),
+          ),
+          if (!cur) ...[
+            _smallChip('Xem', () => _openTwin(it), filled: true),
+            const SizedBox(width: 6),
+          ],
+          if (it.inShelf)
+            _smallChip(arm ? 'Bấm lại để xóa' : 'Xóa', () => _deleteTwin(it),
+                danger: arm),
+        ],
+      ),
+    );
+  }
+
+  /// Bấm lần một: chờ xác nhận (tự hủy sau 4 giây). Bấm lần hai: xóa khỏi tủ.
+  void _deleteTwin(MovieItem it) {
+    if (_delKey != it.key) {
+      _delTimer?.cancel();
+      setState(() => _delKey = it.key);
+      _delTimer = Timer(const Duration(seconds: 4), () {
+        if (mounted) setState(() => _delKey = '');
+      });
+      return;
+    }
+    _delTimer?.cancel();
+    final src = _store.extOf(it)?.name ?? kExpiredSource;
+    final cur = it.key == item.key;
+    setState(() => _delKey = '');
+    _store.removeFromShelf(it);
+    showToast(context, 'Đã xóa phim khỏi tủ ở nguồn $src.');
+    if (cur) {
+      _leave();
+    } else {
+      setState(() {});
+    }
+  }
+
+  Future<void> _openTwin(MovieItem it) async {
+    if (_leaving) return;
+    setState(() => _leaving = true);
+    await Future<void>.delayed(const Duration(milliseconds: 90));
+    if (!mounted) return;
+    await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+        builder: (_) => MovieDetailScreen(item: it)));
+  }
+
   /// Hiện các nút điều khiển rồi tự ẩn sau vài giây để không che phim.
   void _showControls() {
     _hideTimer?.cancel();
@@ -622,6 +774,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    _twinBox(),
                     if (_error.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),

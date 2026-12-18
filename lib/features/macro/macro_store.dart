@@ -10,6 +10,7 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/text_utils.dart';
 import 'macro_health.dart';
 import 'macro_models.dart';
 
@@ -475,6 +476,25 @@ class MacroStore extends ChangeNotifier {
       shelf.remove(item.key);
     }
     await saveShelf();
+  }
+
+  /// Khóa so sánh tên phim: bỏ dấu, bỏ phần trong ngoặc và các chữ thừa như
+  /// "thuyết minh", "vietsub", rồi chỉ giữ chữ và số.
+  static String titleKey(String title) {
+    var s = foldVietnamese(title);
+    s = s.replaceAll(RegExp(r'\(.*?\)|\[.*?\]'), ' ');
+    s = s.replaceAll(RegExp(r'thuyet minh|vietsub|long tieng|full hd|4k'), ' ');
+    return s.replaceAll(RegExp(r'[^a-z0-9]+'), '');
+  }
+
+  /// Các phim trong tủ trùng tên với [item] nhưng ở nguồn khác.
+  List<MovieItem> twinsOf(MovieItem item) {
+    final k = titleKey(item.title);
+    if (k.length < 2) return const [];
+    return [
+      for (final i in shelf.values)
+        if (i.inShelf && i.key != item.key && titleKey(i.title) == k) i
+    ];
   }
 
   /// Bỏ phim khỏi tủ, xóa luôn tiến độ.
