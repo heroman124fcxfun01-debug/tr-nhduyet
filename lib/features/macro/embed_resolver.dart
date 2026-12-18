@@ -139,6 +139,102 @@ class EmbedResolver {
 })();
 ''';
 
+  static const _embedJs = r'''(function (pick) {
+  if (window.__cwEmbed) return;
+  window.__cwEmbed = true;
+  var st = document.createElement('style');
+  st.textContent = 'html,body{background:#000!important;overflow:hidden!important}' +
+    'body *{visibility:hidden!important}' +
+    '.cwfull{visibility:visible!important;position:fixed!important;top:0!important;left:0!important;' +
+    'width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;' +
+    'margin:0!important;padding:0!important;border:0!important;z-index:2147483647!important;background:#000!important;transform:none!important}';
+  (document.head || document.documentElement).appendChild(st);
+  var re = /^(vietsub|thuyết minh|thuyet minh|lồng tiếng|long tieng)\s+(4k|2k|1080p?|720p?|480p?|360p?)(\s+v\d)?$|^(4k|2k|1080p?|720p?)$/i;
+  var n = function (s) { return (s || '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+  var tried = [];
+  function score(t) {
+    var l = t.toLowerCase(), v = 0;
+    if (l.indexOf('vietsub') >= 0) v += 4;
+    if (l.indexOf('1080') >= 0) v += 3;
+    if (l.indexOf('v1') >= 0) v += 2;
+    return v;
+  }
+  function options() {
+    var out = [];
+    document.querySelectorAll('a,button,li,span,div,option').forEach(function (e) {
+      if (e.children.length > 1) return;
+      var t = (e.textContent || '').replace(/\s+/g, ' ').trim();
+      if (t.length < 2 || t.length > 30 || !re.test(t)) return;
+      out.push({t: t, e: e});
+    });
+    return out;
+  }
+  function hasPlayer() {
+    var f = document.querySelectorAll('iframe');
+    for (var i = 0; i < f.length; i++) {
+      var s = f[i].getAttribute('src') || '';
+      if (s && s !== 'about:blank') return true;
+    }
+    return !!document.querySelector('video');
+  }
+  var clickedAt = 0;
+  function pickOption() {
+    if (hasPlayer() && clickedAt) return;
+    var now = Date.now();
+    if (clickedAt && now - clickedAt < 11000) return;
+    var cand = options().filter(function (x) { return tried.indexOf(x.t) < 0; });
+    if (!cand.length) return;
+    var chosen = null;
+    if (pick) {
+      cand.forEach(function (x) { if (!chosen && n(x.t) === n(pick)) chosen = x; });
+    }
+    if (!chosen) {
+      cand.sort(function (a, b) { return score(b.t) - score(a.t); });
+      chosen = cand[0];
+    }
+    tried.push(chosen.t);
+    var c = chosen.e.closest('a,button,li') || chosen.e;
+    try { c.click(); clickedAt = now; } catch (e) {}
+  }
+  function fit() {
+    var best = null, area = 0;
+    document.querySelectorAll('iframe').forEach(function (f) {
+      var s = f.getAttribute('src') || '';
+      if (!s || s === 'about:blank') return;
+      var r = f.getBoundingClientRect();
+      var a = r.width * r.height;
+      if (a > area) { area = a; best = f; }
+    });
+    if (!best) {
+      document.querySelectorAll('video').forEach(function (v) {
+        var r = v.getBoundingClientRect();
+        var a = r.width * r.height;
+        if (a > area) { area = a; best = v; }
+      });
+    }
+    if (!best) return;
+    var el = best;
+    while (el && el !== document.body) {
+      el.style.setProperty('visibility', 'visible', 'important');
+      el = el.parentElement;
+    }
+    best.classList.add('cwfull');
+    var p = best.parentElement;
+    while (p && p !== document.body) {
+      p.style.setProperty('transform', 'none', 'important');
+      p.style.setProperty('overflow', 'visible', 'important');
+      p = p.parentElement;
+    }
+  }
+  setInterval(function () { try { pickOption(); fit(); } catch (e) {} }, 700);
+})(__PICK__);
+''';
+
+  /// Chạy trong trang nhúng hiện trong app: tự bấm chọn máy chủ, rồi ghim khung
+  /// video phủ kín màn hình và ẩn mọi thứ còn lại của trang web.
+  static String embedScript(String pick) =>
+      _embedJs.replaceFirst('__PICK__', jsonEncode(pick));
+
   /// Liệt kê các lựa chọn máy chủ/chất lượng có trên trang (nếu có).
   static const _optionsJs = r'''
 (function () {

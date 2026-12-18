@@ -157,10 +157,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
         await _start(round);
         return;
       }
-      // Không bắt được luồng: báo rõ thay vì tự nhảy vào web.
+      // Không bắt được link: nhúng thẳng khung video của trang vào trình phát
+      // của app (ẩn phần còn lại của web), vẫn ở trong giao diện của app.
+      _failLog = EmbedResolver.lastLog;
       setState(() {
-        _failed = true;
-        _failLog = EmbedResolver.lastLog;
+        _embed = true;
         _loading = false;
       });
       return;
@@ -515,6 +516,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       onCreateWindow: (controller, action) async => false,
       onPermissionRequest: (controller, request) async => PermissionResponse(
           resources: request.resources, action: PermissionResponseAction.DENY),
+      onLoadStop: (controller, _) async {
+        await controller.evaluateJavascript(
+            source: EmbedResolver.embedScript(widget.pick));
+      },
     );
   }
 
