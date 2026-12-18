@@ -28,6 +28,15 @@ class CubixApp extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
+      // Cỡ chữ hệ thống quá lớn làm vỡ khung: giữ trong khoảng vừa màn hình.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: MediaQuery.of(context)
+              .textScaler
+              .clamp(minScaleFactor: 0.9, maxScaleFactor: 1.15),
+        ),
+        child: child!,
+      ),
       home: const Shell(),
     );
   }
@@ -83,7 +92,9 @@ class _ShellState extends State<Shell> {
               const MusicScreen(),
             ],
           ),
-          bottomNavigationBar: immersive
+          // Ẩn dock khi toàn màn hình hoặc khi bàn phím đang mở.
+          bottomNavigationBar: (immersive ||
+                  MediaQuery.viewInsetsOf(context).bottom > 0)
               ? null
               : AppDock(
                   selected: _tab,
