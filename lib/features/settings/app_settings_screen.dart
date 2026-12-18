@@ -226,39 +226,108 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       const Text('Màu pha vào kính',
           style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
-      Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        children: [
-          for (final e in AppSettings.tints.entries) _swatch(e.key, e.value),
-        ],
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _pickTint,
+        child: GlassBox(
+          blur: 0,
+          height: 44,
+          radius: 22,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            children: [
+              _dot(st.glassTint, 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                    st.glassTint == 0 ? 'Không pha màu' : 'Đã chọn màu',
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w700)),
+              ),
+              const Icon(Icons.palette_outlined, size: 20),
+            ],
+          ),
+        ),
       ),
     ]);
   }
 
-  Widget _swatch(int color, String name) {
-    final on = st.glassTint == color;
+  static final List<int> _palette = _buildPalette();
+
+  static List<int> _buildPalette() {
+    final out = <int>[];
+    // 12 màu chính x 4 độ sáng + dải xám.
+    for (final l in const [0.78, 0.64, 0.52, 0.38]) {
+      for (var h = 0; h < 360; h += 30) {
+        out.add(HSLColor.fromAHSL(1, h.toDouble(), 0.85, l).toColor().toARGB32());
+      }
+    }
+    for (final g in const [0xFFFFFFFF, 0xFFE0E0E0, 0xFFB0B0B0, 0xFF808080,
+        0xFF505050, 0xFF2A2A2E, 0xFF101418, 0xFFF3E3C8, 0xFFFFD6E0,
+        0xFFD6EEFF, 0xFFD9F5E3, 0xFFE9DDFF]) {
+      out.add(g);
+    }
+    return out;
+  }
+
+  Widget _dot(int color, double size, {bool on = false}) {
     final c = color == 0 ? Colors.white : Color(color);
-    return Tooltip(
-      message: name,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => st.update(() => st.glassTint = color),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: c,
-            border: Border.all(
-              color: on ? const Color(0xFFFFB400) : Colors.black26,
-              width: on ? 3 : 1,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: c,
+        border: Border.all(
+          color: on ? const Color(0xFFFFB400) : Colors.black26,
+          width: on ? 3 : 1,
+        ),
+      ),
+      child: color == 0
+          ? Icon(Icons.block_rounded, size: size * 0.5, color: Colors.black38)
+          : null,
+    );
+  }
+
+  Future<void> _pickTint() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+          child: GlassBox(
+            blur: 0,
+            radius: 28,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Chọn màu pha vào kính',
+                    style:
+                        TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final c in [0, ..._palette])
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          st.update(() => st.glassTint = c);
+                          setSheet(() {});
+                        },
+                        child: _dot(c, 34, on: st.glassTint == c),
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
-          child: color == 0
-              ? const Icon(Icons.block_rounded, size: 16, color: Colors.black38)
-              : null,
         ),
       ),
     );
