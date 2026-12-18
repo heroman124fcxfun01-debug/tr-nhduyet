@@ -281,8 +281,29 @@ class EmbedResolver {
       });
     } catch (e) {}
   }
+  var fsSel = ['.vjs-fullscreen-control', '.jw-icon-fullscreen', '.plyr [data-plyr="fullscreen"]',
+    '.fp-fullscreen', '.mejs__fullscreen-button button', 'button[title*="ull" i]',
+    'button[aria-label*="ull" i]', '[class*="fullscreen" i]'];
+  function full() {
+    try {
+      for (var i = 0; i < fsSel.length; i++) {
+        var e = document.querySelector(fsSel[i]);
+        if (e && e.offsetParent !== null) { e.click(); return; }
+      }
+      var v = document.querySelector('video');
+      if (v && v.requestFullscreen) v.requestFullscreen();
+    } catch (x) {}
+  }
   window.addEventListener('message', function (e) {
     var d = e.data;
+    if (d === 'cwfull') {
+      try {
+        var f = document.querySelectorAll('iframe');
+        for (var i = 0; i < f.length; i++) { try { f[i].contentWindow.postMessage('cwfull', '*'); } catch (x) {} }
+      } catch (x) {}
+      full();
+      return;
+    }
     if (typeof d !== 'string' || d.indexOf('cwplay:') !== 0) return;
     var t = +d.slice(7);
     // Bỏ qua lệnh đã xử lý xong hoặc quá cũ (tối đa 8 giây).
@@ -296,6 +317,7 @@ class EmbedResolver {
     play(); if (go) relay();
   }, 900);
   // Khi trang phát được mở thẳng (không nằm trong trang tập), app dùng hai hàm này.
+  window.__cwFull = function () { try { window.postMessage('cwfull', '*'); } catch (e) {} };
   if (!window.__cwGo) window.__cwGo = function () { try { window.postMessage('cwplay:' + Date.now(), '*'); } catch (e) {} };
   if (!window.__cwStatus) window.__cwStatus = function () { return document.querySelector('video') ? 'pinned' : ''; };
 })();

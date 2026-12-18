@@ -361,6 +361,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               setState(() => _ready = true);
               _showControls();
             }
+            // Thử bấm nút phóng to của trình phát (như người dùng tự bấm).
+            Future<void>.delayed(const Duration(milliseconds: 900), () {
+              try {
+                _wc?.evaluateJavascript(
+                    source: 'window.__cwFull && window.__cwFull();');
+              } catch (_) {}
+            });
             // Đã hiện khung video: ngừng gửi lệnh phát để nút tạm dừng dùng được.
             t.cancel();
             return;
@@ -630,6 +637,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         return NavigationActionPolicy.ALLOW;
       },
       onCreateWindow: (c, a) async => false,
+      // Trình phát vào/ra chế độ phóng to: xoay ngang theo, như bình thường.
+      onEnterFullscreen: (c) {
+        if (_theater) _setLandscape(true);
+      },
+      onExitFullscreen: (c) {},
       onPermissionRequest: (c, r) async => PermissionResponse(
           resources: r.resources, action: PermissionResponseAction.DENY),
     );
