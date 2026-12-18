@@ -1,6 +1,6 @@
-name: Build Cubix APK
+name: Build Catweb APK
 
-# Chỉ chạy khi bấm tay (Actions > Build Cubix APK > Run workflow).
+# Chỉ chạy khi bấm tay (Actions > Build Catweb APK > Run workflow).
 on:
   workflow_dispatch:
     inputs:
@@ -49,13 +49,18 @@ jobs:
           cp android_native/MainActivity.kt "$DST/MainActivity.kt"
           cp android_native/ExtRuntime.kt "$DST/ExtRuntime.kt"
 
+      # Biểu tượng con mèo (tạo bởi android_native/make_icon.py).
+      - name: Chép biểu tượng ứng dụng
+        run: |
+          cp -r android_native/res/. android/app/src/main/res/
+
       - name: Cấu hình AndroidManifest, quyền và minSdk 23
         run: |
           python3 - <<'PY'
           import re, os
           mp = "android/app/src/main/AndroidManifest.xml"
           xml = open(mp, encoding="utf-8").read()
-          xml = re.sub(r'android:label="[^"]*"', 'android:label="Cubix"', xml)
+          xml = re.sub(r'android:label="[^"]*"', 'android:label="Catweb"', xml)
           if "android.permission.INTERNET" not in xml:
               xml = xml.replace("<application",
                   '<uses-permission android:name="android.permission.INTERNET" />\n'
@@ -112,13 +117,13 @@ jobs:
             *) echo "::error::ABI không hợp lệ: $ABI"; exit 1 ;;
           esac
           flutter build apk --release --no-tree-shake-icons --split-per-abi --target-platform "$TARGET"
-          cp "build/app/outputs/flutter-apk/app-$ABI-release.apk" "Cubix-$ABI.apk"
+          cp "build/app/outputs/flutter-apk/app-$ABI-release.apk" "Catweb-$ABI.apk"
 
       # Artifacts có thể hết hạn mức lưu trữ, nên đưa APK lên mục Releases.
       - name: Đưa APK lên Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "build-${{ github.run_number }}" Cubix-*.apk \
-            --title "Cubix build ${{ github.run_number }}" \
+          gh release create "build-${{ github.run_number }}" Catweb-*.apk \
+            --title "Catweb build ${{ github.run_number }}" \
             --notes "APK thử nghiệm (${{ inputs.abi || 'arm64-v8a' }}), commit ${GITHUB_SHA::7}."
