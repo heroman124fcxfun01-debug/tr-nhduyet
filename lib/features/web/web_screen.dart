@@ -329,6 +329,58 @@ class _WebScreenState extends State<WebScreen> {
   // ---------------------------------------------------------- thanh trên
 
   /// Thanh địa chỉ kính lỏng: khiên chặn quảng cáo, ô nhập, tải lại, số tab, menu.
+  /// Thanh tìm trong trang (kính lỏng), hiện phía trên nội dung.
+  Widget _findBar(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+      child: GlassBox(
+        height: 40,
+        padding: const EdgeInsets.only(left: 14, right: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _find,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                style: const TextStyle(fontSize: 13.5),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: EdgeInsets.zero,
+                  hintText: 'Tìm trong trang',
+                ),
+                onChanged: (v) => _tab.controller?.findAllAsync(find: v),
+                onSubmitted: (_) => _tab.controller?.findNext(forward: true),
+              ),
+            ),
+            IconButton(
+              iconSize: 20,
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _tab.controller?.findNext(forward: false),
+              icon: const Icon(Icons.keyboard_arrow_up_rounded),
+            ),
+            IconButton(
+              iconSize: 20,
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _tab.controller?.findNext(forward: true),
+              icon: const Icon(Icons.keyboard_arrow_down_rounded),
+            ),
+            IconButton(
+              iconSize: 18,
+              visualDensity: VisualDensity.compact,
+              onPressed: _closeFind,
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _addressBar(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final t = _tab;
