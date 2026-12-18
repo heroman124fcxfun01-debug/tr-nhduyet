@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import 'floating_nav.dart';
 import 'neo_components.dart';
 import 'neo_liquid_droplet.dart';
 
@@ -493,44 +494,126 @@ class NeoMenuItem {
   final Widget? custom;
 }
 
-/// Menu thẻ nổi, mỗi mục một dòng lớn.
-Future<void> showNeoMenu(BuildContext context, List<NeoMenuItem> items) async {
-  final picked = await showNeoFloatingDialog<NeoMenuItem>(
+/// Menu kính nổi: bung ra mượt từ góc [origin] (mặc định góc dưới phải, chỗ
+/// nút ba chấm của thanh địa chỉ), kèm làm mờ nền nhẹ phía sau.
+Future<void> showNeoMenu(
+  BuildContext context,
+  List<NeoMenuItem> items, {
+  Alignment origin = Alignment.bottomRight,
+}) async {
+  final picked = await showGeneralDialog<NeoMenuItem>(
     context: context,
-    builder: (ctx) => ConstrainedBox(
-      constraints:
-          BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
-      child: ListView.separated(
-        shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        itemCount: items.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
-        itemBuilder: (_, i) {
-          final item = items[i];
-          if (item.custom != null) return item.custom!;
-          return InkWell(
-            onTap: () => Navigator.pop(ctx, item),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Row(
-                children: [
-                  Icon(item.icon, size: 19, color: item.color),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(item.label,
-                        style: TextStyle(
-                            fontSize: 16.5,
-                            color: item.tintText ? item.color : null)),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    ),
+    barrierDismissible: true,
+    barrierLabel: 'Đóng menu',
+    barrierColor: Colors.black.withValues(alpha: 0.18),
+    transitionDuration: const Duration(milliseconds: 280),
+    transitionBuilder: (ctx, anim, _, child) {
+      final curved = CurvedAnimation(
+        parent: anim,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          alignment: origin,
+          scale: Tween<double>(begin: 0.55, end: 1).animate(curved),
+          child: child,
+        ),
+      );
+    },
+    pageBuilder: (ctx, _, __) => _GlassMenuPage(items: items, origin: origin),
   );
   picked?.onTap();
+}
+
+class _GlassMenuPage extends StatelessWidget {
+  const _GlassMenuPage({required this.items, required this.origin});
+
+  final List<NeoMenuItem> items;
+  final Alignment origin;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fromBottom = origin.y > 0.5;
+    final fromTop = origin.y < -0.5;
+    final top = mq.padding.top + (fromTop ? 56 : 12);
+    final bottom = mq.padding.bottom +
+        (fromBottom
+            ? kDockBottom + kDockHeight + kDockGap + kAddressHeight + 8
+            : 12);
+    final base = dark ? const Color(0xFF1B1B22) : Colors.white;
+    final line = (dark ? Colors.white : Colors.black).withValues(alpha: 0.08);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, top, 12, bottom),
+      child: Align(
+        alignment: origin,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 310),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(26),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  base.withValues(alpha: 0.88),
+                  base.withValues(alpha: 0.74),
+                ],
+              ),
+              border: Border.all(
+                  color: Colors.white.withValues(alpha: dark ? 0.26 : 0.8)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: dark ? 0.4 : 0.2),
+                  blurRadius: 26,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              borderRadius: BorderRadius.circular(26),
+              clipBehavior: Clip.antiAlias,
+              child: ListView.separated(
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                itemCount: items.length,
+                separatorBuilder: (_, __) => Divider(
+                    height: 1, thickness: 1, indent: 16, endIndent: 16, color: line),
+                itemBuilder: (_, i) {
+                  final item = items[i];
+                  if (item.custom != null) return item.custom!;
+                  return InkWell(
+                    onTap: () => Navigator.pop(context, item),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 13),
+                      child: Row(
+                        children: [
+                          Icon(item.icon, size: 19, color: item.color),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(item.label,
+                                style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: item.tintText ? item.color : null)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Bọc một dòng chọn (ListTile, công tắc, ô tích) thành khối nổi riêng.

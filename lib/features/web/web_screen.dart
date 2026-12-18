@@ -37,6 +37,7 @@ class _WebScreenState extends State<WebScreen> {
   int _appliedVersion = -1;
   final _address = TextEditingController();
   final _addressFocus = FocusNode();
+  bool _addrFocused = false;
   final _find = TextEditingController();
   bool _finding = false;
 
@@ -84,6 +85,11 @@ class _WebScreenState extends State<WebScreen> {
     _addressFocus.addListener(() {
       _syncAddress();
       if (_addressFocus.hasFocus) widget.nav.setVisible(true);
+      // Gõ ở thanh địa chỉ thì KHÔNG co trang web theo bàn phím (co WebView mỗi
+      // khung hình làm bàn phím hiện lên rất lag); chỉ thanh địa chỉ nhích lên.
+      if (_addrFocused != _addressFocus.hasFocus && mounted) {
+        setState(() => _addrFocused = _addressFocus.hasFocus);
+      }
     });
     web.load().then((_) {
       if (mounted) setState(() {});
@@ -563,7 +569,7 @@ class _WebScreenState extends State<WebScreen> {
       if (web.adblock && web.youtubeAds)
         UserScript(
           source: AdBlock.youtubeScript,
-          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: true,
         ),
     ]);
@@ -700,6 +706,7 @@ class _WebScreenState extends State<WebScreen> {
     return ValueListenableBuilder<bool>(
       valueListenable: widget.nav.immersive,
       builder: (context, immersive, _) => Scaffold(
+        resizeToAvoidBottomInset: !_addrFocused,
         body: Stack(
           children: [
             Positioned.fill(

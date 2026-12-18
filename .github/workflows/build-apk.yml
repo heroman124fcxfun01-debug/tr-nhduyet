@@ -116,7 +116,7 @@ jobs:
             armeabi-v7a) TARGET=android-arm ;;
             *) echo "::error::ABI không hợp lệ: $ABI"; exit 1 ;;
           esac
-          flutter build apk --release --no-tree-shake-icons --split-per-abi --target-platform "$TARGET"
+          flutter build apk --release --no-tree-shake-icons --split-per-abi --target-platform "$TARGET" --dart-define=BUILD_NUMBER=${{ github.run_number }}
           cp "build/app/outputs/flutter-apk/app-$ABI-release.apk" "Catweb-$ABI.apk"
 
       # Artifacts có thể hết hạn mức lưu trữ, nên đưa APK lên mục Releases.

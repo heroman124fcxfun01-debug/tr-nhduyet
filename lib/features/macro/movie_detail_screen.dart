@@ -621,14 +621,20 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     return Positioned.fill(
       child: Stack(
         children: [
-          // Chạm lên phần trên/giữa màn hình thì hiện nút; không chặn thao tác
-          // của trình phát (vùng dưới để dành cho thanh điều khiển của trang).
+          // Mọi cú chạm đều đi thẳng xuống trình phát của trang (để hiện thanh
+          // tiến độ gốc). Chạm bất kỳ chỗ nào thì nút của app ẩn ngay; muốn hiện
+          // lại thì chạm vào góc trên bên trái.
           Positioned.fill(
             child: Listener(
               behavior: HitTestBehavior.translucent,
               onPointerUp: (e) {
-                if (_ready && e.position.dy < size.height * 0.72) {
+                if (!_ready) return;
+                final corner = e.position.dx < 96 && e.position.dy < 72;
+                if (corner) {
                   _showControls();
+                } else if (_controls) {
+                  _hideTimer?.cancel();
+                  setState(() => _controls = false);
                 }
               },
               child: const SizedBox.expand(),

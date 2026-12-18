@@ -128,6 +128,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         if (!didPop) _onBack();
       },
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         body: Stack(
           children: [
             Positioned.fill(

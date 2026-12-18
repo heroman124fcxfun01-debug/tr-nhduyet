@@ -84,6 +84,17 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    Center(
+                      child: Text(
+                        'Catweb · bản build ${const String.fromEnvironment('BUILD_NUMBER', defaultValue: 'thử nghiệm')}',
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant),
+                      ),
+                    ),
                   ],
                 );
               },

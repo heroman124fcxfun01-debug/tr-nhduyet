@@ -288,11 +288,16 @@ class DockAddress extends StatelessWidget {
         if (nav.immersive.value) return const SizedBox.shrink();
         final show = nav.visible;
         // Có bàn phím: thanh sát đáy (ngay trên bàn phím), không chừa chỗ dock.
+        // Khung không co theo bàn phím nên thanh tự nhích lên theo chiều cao
+        // bàn phím, bám từng khung hình (không hiệu ứng) để không bị trễ.
+        final kb = MediaQuery.viewInsetsOf(context).bottom;
         final bottom = nav.keyboard
-            ? 6.0
+            ? kb + 6.0
             : inset + kDockBottom + kDockHeight + kDockGap;
         return AnimatedPositioned(
-          duration: const Duration(milliseconds: 220),
+          duration: nav.keyboard
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           left: 12,
           right: 12,

@@ -264,7 +264,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         _store.showAdult = !_store.showAdult;
         _store.saveShelf();
       }),
-    ]);
+    ], origin: Alignment.topRight);
   }
 
   void _openItem(MovieItem item) {
@@ -280,7 +280,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       NeoMenuItem('Xóa khỏi tủ (mất tiến độ)', Icons.delete_outline_rounded,
           () => _store.removeFromShelf(item),
           color: AppColors.coralRed),
-    ]);
+    ], origin: Alignment.center);
   }
 
   // ------------------------------------------------------------------- giao diện

@@ -89,34 +89,89 @@ class AdBlock {
     '[id*="banner-ads"]',
   ];
 
-  /// Script bỏ qua quảng cáo trên YouTube. Làm theo kiểu "cố gắng": YouTube
-  /// đổi giao diện thường xuyên nên có lúc không còn tác dụng.
+  /// Script chặn quảng cáo trên YouTube, chạy từ lúc trang bắt đầu tải.
+  /// Cách 1 (gốc): cắt các trường quảng cáo khỏi dữ liệu trình phát trước khi
+  /// YouTube đọc, nên quảng cáo không được tạo ra. Cách 2 (dự phòng): nếu vẫn
+  /// lọt quảng cáo thì tua tới cuối, bấm bỏ qua và ẩn luôn nút/khung quảng cáo.
   static const youtubeScript = r'''
 (function () {
-  if (!/(^|\.)youtube\.com$/.test(location.hostname)) return;
+  if (!/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)) return;
+  if (window.__cwYt) return;
+  window.__cwYt = true;
+  var KEYS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams'];
+  function prune(o) {
+    try {
+      if (!o || typeof o !== 'object') return o;
+      for (var i = 0; i < KEYS.length; i++) {
+        if (KEYS[i] in o) { try { delete o[KEYS[i]]; } catch (e) {} }
+      }
+      if (o.playerResponse && typeof o.playerResponse === 'object') prune(o.playerResponse);
+      if (o.response && typeof o.response === 'object') prune(o.response);
+    } catch (e) {}
+    return o;
+  }
+  try {
+    var ipr;
+    Object.defineProperty(window, 'ytInitialPlayerResponse', {
+      configurable: true,
+      get: function () { return ipr; },
+      set: function (v) { ipr = prune(v); }
+    });
+  } catch (e) {}
+  try {
+    var nativeParse = JSON.parse;
+    JSON.parse = function () { return prune(nativeParse.apply(this, arguments)); };
+  } catch (e) {}
+  try {
+    var nativeJson = Response.prototype.json;
+    Response.prototype.json = function () {
+      return nativeJson.apply(this, arguments).then(prune);
+    };
+  } catch (e) {}
+
+  var css = document.createElement('style');
+  css.textContent =
+    '.ytp-ad-skip-button-container,.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern,' +
+    '.ytp-ad-overlay-container,.ytp-ad-overlay-slot,.ytp-ad-text,.ytp-ad-preview-container,' +
+    '.ytp-ad-player-overlay-layout,.ytp-ad-persistent-progress-bar-container,.video-ads,' +
+    'ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-promoted-sparkles-web-renderer,' +
+    '#masthead-ad,ytd-display-ad-renderer,ytd-banner-promo-renderer,ytd-statement-banner-renderer,' +
+    'ytm-promoted-sparkles-web-renderer,ytm-companion-ad-renderer,ytm-promoted-video-renderer,' +
+    'ad-slot-renderer,ytm-ad-slot-renderer,ytd-player-legacy-desktop-watch-ads-renderer,' +
+    'ytd-enforcement-message-view-model' +
+    '{opacity:0!important;pointer-events:none!important;max-height:0!important;overflow:hidden!important}';
+  (document.head || document.documentElement).appendChild(css);
+
   var wasAd = false;
   function tick() {
     var v = document.querySelector('video.html5-main-video') || document.querySelector('video');
-    var ad = document.querySelector('.ad-showing');
+    var ad = document.querySelector('.ad-showing, .ad-interrupting');
     if (ad && v) {
       wasAd = true;
       v.muted = true;
-      v.playbackRate = 16;
-      if (isFinite(v.duration) && v.duration > 0) v.currentTime = v.duration;
+      try { v.playbackRate = 16; } catch (e) {}
+      if (isFinite(v.duration) && v.duration > 0) {
+        try { v.currentTime = Math.max(0, v.duration - 0.05); } catch (e) {}
+      }
+      var p = v.play && v.play();
+      if (p && p.catch) p.catch(function () {});
     } else if (wasAd && v) {
       wasAd = false;
       v.muted = false;
-      v.playbackRate = 1;
+      try { v.playbackRate = 1; } catch (e) {}
     }
-    var skip = document.querySelector(
-      '.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button-container button');
-    if (skip) skip.click();
-    var slots = document.querySelectorAll(
-      'ytd-ad-slot-renderer, ytd-in-feed-ad-layout-renderer, ytd-promoted-sparkles-web-renderer, ' +
-      '#masthead-ad, ytd-display-ad-renderer, ytd-banner-promo-renderer, ytd-statement-banner-renderer');
-    for (var i = 0; i < slots.length; i++) slots[i].style.display = 'none';
+    var skips = document.querySelectorAll(
+      '.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button-container button, button[class*="skip-button"]');
+    for (var i = 0; i < skips.length; i++) {
+      try { skips[i].click(); } catch (e) {}
+    }
+    var wall = document.querySelector('ytd-enforcement-message-view-model');
+    if (wall) {
+      try { wall.remove(); } catch (e) {}
+      if (v && v.paused) { try { v.play(); } catch (e) {} }
+    }
   }
-  setInterval(tick, 400);
+  setInterval(tick, 250);
 })();
 ''';
 
