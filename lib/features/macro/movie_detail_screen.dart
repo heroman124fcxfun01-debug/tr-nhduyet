@@ -412,6 +412,39 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     if (mounted) setState(() {});
   }
 
+  /// Đổi máy chủ/chất lượng ngay khi đang xem: nạp lại trang với lựa chọn mới.
+  Future<void> _changeServer() async {
+    _hideTimer?.cancel();
+    if (_options.isEmpty) {
+      showToast(context, 'Trang chưa có danh sách máy chủ.');
+      _showControls();
+      return;
+    }
+    await showNeoMenu(
+      context,
+      [
+        for (final o in _options)
+          NeoMenuItem(
+              o,
+              _pick == o ? Icons.check_circle_rounded : Icons.dns_outlined,
+              () async {
+            setState(() {
+              _pick = o;
+              _ready = false;
+              _controls = true;
+            });
+            final c = _wc;
+            if (c != null) {
+              await c.reload();
+              _runPlay();
+            }
+          }),
+      ],
+      origin: Alignment.topLeft,
+    );
+    if (mounted && _ready) _showControls();
+  }
+
   /// Hỏi lại trước khi chuyển tập để khỏi bấm nhầm.
   Future<void> _confirmSwitch(int delta) async {
     _hideTimer?.cancel();
@@ -869,6 +902,30 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                                   fontWeight: FontWeight.w800)),
                         ),
                         const SizedBox(width: 8),
+                        const SizedBox(width: 8),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _changeServer,
+                          child: GlassBox(
+                            blur: 0,
+                            height: 40,
+                            tint: Colors.black,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.dns_rounded,
+                                    size: 17, color: Colors.white),
+                                SizedBox(width: 6),
+                                Text('Máy chủ',
+                                    style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800)),
+                              ],
+                            ),
+                          ),
+                        ),
                         // [KOTLIN-IOS-2] tốc độ mạng
                         GlassBox(
                           blur: 0,
