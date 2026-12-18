@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/toast.dart';
+import '../../core/widgets/floating_nav.dart';
+import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
 import 'adblock.dart';
@@ -17,10 +19,10 @@ import 'web_state.dart';
 
 /// Mục Web: trình duyệt nhiều tab có chặn quảng cáo.
 class WebScreen extends StatefulWidget {
-  const WebScreen({super.key, required this.immersive});
+  const WebScreen({super.key, required this.nav});
 
-  /// Bật khi một video trên trang chuyển sang toàn màn hình: ẩn dock.
-  final ValueNotifier<bool> immersive;
+  /// Thanh điều hướng nổi dùng chung (nút web + ba mục).
+  final NavController nav;
 
   @override
   State<WebScreen> createState() => _WebScreenState();
@@ -39,13 +41,40 @@ class _WebScreenState extends State<WebScreen> {
 
   BrowserTab get _tab => _tabs[_current];
 
+  /// Ẩn/hiện thanh điều hướng. Trang chủ, lúc nhập địa chỉ và lúc tìm trong
+  /// trang thì luôn hiện.
+  void _chrome(bool show) {
+    if (!show && (_tab.isStart || _addressFocus.hasFocus || _finding)) return;
+    widget.nav.setVisible(show);
+  }
+
+  /// Chạm vào giữa trang (không phải liên kết/nút) thì bật/tắt thanh.
+  static const _tapScript = '''
+(function () {
+  if (window.__cubixTap) return;
+  window.__cubixTap = true;
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t && t.closest && t.closest('a,button,input,textarea,select,video,audio,label,[onclick],[role=button]')) return;
+    var w = window.innerWidth || 1, h = window.innerHeight || 1;
+    var x = e.clientX / w, y = e.clientY / h;
+    if (x > 0.25 && x < 0.75 && y > 0.25 && y < 0.75) {
+      window.flutter_inappwebview.callHandler('cubixCenterTap');
+    }
+  }, true);
+})();
+''';
+
   @override
   void initState() {
     super.initState();
     _tabs.add(BrowserTab(id: _nextId++));
     web.addListener(_onSettings);
     web.backHandler = _onBack;
-    _addressFocus.addListener(_syncAddress);
+    _addressFocus.addListener(() {
+      _syncAddress();
+      if (_addressFocus.hasFocus) widget.nav.setVisible(true);
+    });
     web.load().then((_) {
       if (mounted) setState(() {});
     });
@@ -104,6 +133,7 @@ class _WebScreenState extends State<WebScreen> {
       _current = _tabs.length - 1;
     });
     _syncAddress();
+    widget.nav.setVisible(true);
     if (url.isEmpty) _addressFocus.requestFocus();
   }
 
@@ -125,6 +155,7 @@ class _WebScreenState extends State<WebScreen> {
   void _select(int index) {
     setState(() => _current = index);
     _syncAddress();
+    widget.nav.setVisible(true);
   }
 
   // ----------------------------------------------------------- địa chỉ
@@ -255,6 +286,9 @@ class _WebScreenState extends State<WebScreen> {
     final t = _tab;
     final marked = web.isBookmarked(t.url);
     showNeoMenu(context, [
+      if (t.canForward)
+        NeoMenuItem('Trang sau', Icons.arrow_forward_rounded,
+            () => t.controller?.goForward()),
       NeoMenuItem('Tab mới', Icons.add_box_outlined, _newTab),
       NeoMenuItem('Tab riêng tư (thử nghiệm)', Icons.visibility_off_outlined,
           () => _newTab(incognito: true)),
@@ -294,96 +328,58 @@ class _WebScreenState extends State<WebScreen> {
 
   // ---------------------------------------------------------- thanh trên
 
-  Widget _topBar(BuildContext context) {
+  /// Thanh địa chỉ kính lỏng: khiên chặn quảng cáo, ô nhập, tải lại, số tab, menu.
+  Widget _addressBar(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final t = _tab;
     final shieldOn = web.adblock && !(t.host.isNotEmpty && web.isExcepted(t.host));
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+    Widget tap(IconData icon, VoidCallback onTap, {Color? color}) =>
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Icon(icon, size: 19, color: color),
+          ),
+        );
+    return GlassBox(
+      height: 42,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Row(
         children: [
-          NeoCircleIconButton(
-            size: 34,
-            enabled: t.canBack,
-            onTap: () => t.controller?.goBack(),
-            child: const Icon(Icons.arrow_back_ios_new_rounded, size: 15),
-          ),
-          const SizedBox(width: 6),
-          NeoCircleIconButton(
-            size: 34,
-            enabled: t.canForward,
-            onTap: () => t.controller?.goForward(),
-            child: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
-          ),
-          const SizedBox(width: 8),
+          tap(shieldOn ? Icons.shield_rounded : Icons.shield_outlined, _shield,
+              color: shieldOn ? AppColors.emeraldGreen : cs.onSurfaceVariant),
           Expanded(
-            child: Container(
-              height: 40,
-              padding: const EdgeInsets.only(left: 4, right: 4),
-              decoration: neoCapsuleDecoration(context),
-              child: Row(
-                children: [
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _shield,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Icon(
-                        shieldOn ? Icons.shield_rounded : Icons.shield_outlined,
-                        size: 19,
-                        color: shieldOn
-                            ? AppColors.emeraldGreen
-                            : cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: _address,
-                      focusNode: _addressFocus,
-                      keyboardType: TextInputType.url,
-                      textInputAction: TextInputAction.go,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      style: const TextStyle(fontSize: 13.5),
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        filled: false,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.zero,
-                        hintText: 'Tìm kiếm hoặc nhập địa chỉ',
-                      ),
-                      onSubmitted: _go,
-                    ),
-                  ),
-                  if (!t.isStart)
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        if (t.loading) {
-                          t.controller?.stopLoading();
-                        } else {
-                          t.controller?.reload();
-                        }
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Icon(
-                            t.loading
-                                ? Icons.close_rounded
-                                : Icons.refresh_rounded,
-                            size: 19),
-                      ),
-                    ),
-                ],
+            child: TextField(
+              controller: _address,
+              focusNode: _addressFocus,
+              keyboardType: TextInputType.url,
+              textInputAction: TextInputAction.go,
+              autocorrect: false,
+              enableSuggestions: false,
+              style: const TextStyle(fontSize: 13.5),
+              decoration: const InputDecoration(
+                isDense: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+                hintText: 'Tìm kiếm hoặc nhập địa chỉ',
               ),
+              onSubmitted: _go,
             ),
           ),
-          const SizedBox(width: 8),
-          NeoCircleIconButton(
-            size: 34,
+          if (!t.isStart)
+            tap(t.loading ? Icons.close_rounded : Icons.refresh_rounded, () {
+              if (t.loading) {
+                t.controller?.stopLoading();
+              } else {
+                t.controller?.reload();
+              }
+            }),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: () => showTabSwitcher(
               context,
               tabs: _tabs,
@@ -393,69 +389,21 @@ class _WebScreenState extends State<WebScreen> {
               onNew: _newTab,
               onNewPrivate: () => _newTab(incognito: true),
             ),
-            child: Text('${_tabs.length}',
-                style:
-                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-          ),
-          const SizedBox(width: 6),
-          NeoCircleIconButton(
-            size: 34,
-            onTap: _menu,
-            child: const Icon(Icons.more_vert_rounded, size: 18),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _findBar(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
-      child: Row(
-        children: [
-          Expanded(
             child: Container(
-              height: 38,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: neoCapsuleDecoration(context),
+              width: 24,
+              height: 24,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
               alignment: Alignment.center,
-              child: TextField(
-                controller: _find,
-                autofocus: true,
-                textInputAction: TextInputAction.search,
-                style: const TextStyle(fontSize: 13.5),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
-                  hintText: 'Tìm trong trang',
-                ),
-                onChanged: (v) => _tab.controller?.findAllAsync(find: v),
-                onSubmitted: (_) => _tab.controller?.findNext(forward: true),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(color: cs.onSurface, width: 1.4),
               ),
+              child: Text('${_tabs.length}',
+                  style: const TextStyle(
+                      fontSize: 11.5, fontWeight: FontWeight.w900)),
             ),
           ),
-          const SizedBox(width: 6),
-          NeoCircleIconButton(
-            size: 32,
-            onTap: () => _tab.controller?.findNext(forward: false),
-            child: const Icon(Icons.keyboard_arrow_up_rounded, size: 20),
-          ),
-          const SizedBox(width: 6),
-          NeoCircleIconButton(
-            size: 32,
-            onTap: () => _tab.controller?.findNext(forward: true),
-            child: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
-          ),
-          const SizedBox(width: 6),
-          NeoCircleIconButton(
-            size: 32,
-            onTap: _closeFind,
-            child: const Icon(Icons.close_rounded, size: 17),
-          ),
+          tap(Icons.more_vert_rounded, _menu),
         ],
       ),
     );
@@ -496,15 +444,19 @@ class _WebScreenState extends State<WebScreen> {
   }
 
   Widget _webView(BrowserTab t) {
-    final scripts = web.adblock && web.youtubeAds
-        ? UnmodifiableListView<UserScript>([
-            UserScript(
-              source: AdBlock.youtubeScript,
-              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
-              forMainFrameOnly: true,
-            ),
-          ])
-        : UnmodifiableListView<UserScript>([]);
+    final scripts = UnmodifiableListView<UserScript>([
+      UserScript(
+        source: _tapScript,
+        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+        forMainFrameOnly: true,
+      ),
+      if (web.adblock && web.youtubeAds)
+        UserScript(
+          source: AdBlock.youtubeScript,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+          forMainFrameOnly: true,
+        ),
+    ]);
     return InAppWebView(
       key: ValueKey('tab${t.id}'),
       windowId: t.windowId,
@@ -512,7 +464,31 @@ class _WebScreenState extends State<WebScreen> {
           t.windowId == null ? URLRequest(url: WebUri(t.url)) : null,
       initialSettings: _settingsFor(t),
       initialUserScripts: scripts,
-      onWebViewCreated: (c) => t.controller = c,
+      onWebViewCreated: (c) {
+        t.controller = c;
+        c.addJavaScriptHandler(
+          handlerName: 'cubixCenterTap',
+          callback: (_) {
+            if (identical(t, _tab)) {
+              final nav = widget.nav;
+              if (nav.expanded) {
+                nav.collapse();
+              } else if (nav.visible) {
+                _chrome(false);
+              } else {
+                nav.setVisible(true);
+              }
+            }
+            return null;
+          },
+        );
+      },
+      onScrollChanged: (c, x, y) {
+        if (!identical(t, _tab)) return;
+        final last = t.lastScrollY;
+        t.lastScrollY = y;
+        if ((y - last).abs() > 6) _chrome(false);
+      },
       onLoadStart: (c, url) {
         if (!mounted) return;
         setState(() {
@@ -547,7 +523,10 @@ class _WebScreenState extends State<WebScreen> {
           if (url != null) t.url = url.toString();
         });
         if (!t.incognito) web.addHistory(t.title, t.url);
-        if (identical(t, _tab)) _syncAddress();
+        if (identical(t, _tab)) {
+          _syncAddress();
+          _chrome(false);
+        }
       },
       shouldOverrideUrlLoading: (c, action) => _onNavigate(t, action),
       onCreateWindow: (c, action) async {
@@ -577,11 +556,11 @@ class _WebScreenState extends State<WebScreen> {
           GeolocationPermissionShowPromptResponse(
               origin: origin, allow: false, retain: false),
       onEnterFullscreen: (c) {
-        widget.immersive.value = true;
+        widget.nav.immersive.value = true;
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
       },
       onExitFullscreen: (c) {
-        widget.immersive.value = false;
+        widget.nav.immersive.value = false;
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
       },
     );
@@ -601,35 +580,41 @@ class _WebScreenState extends State<WebScreen> {
   Widget build(BuildContext context) {
     final t = _tab;
     return ValueListenableBuilder<bool>(
-      valueListenable: widget.immersive,
+      valueListenable: widget.nav.immersive,
       builder: (context, immersive, _) => Scaffold(
-        body: SafeArea(
-          bottom: false,
-          top: !immersive,
-          child: Column(
-            children: [
-              if (!immersive) _topBar(context),
-              if (!immersive && _finding) _findBar(context),
-              if (!immersive)
-                SizedBox(
-                  height: 3,
-                  child: t.loading
-                      ? LinearProgressIndicator(
-                          value: t.progress <= 0 ? null : t.progress,
-                          minHeight: 3,
-                          color: AppColors.cobaltBlue,
-                          backgroundColor: Colors.transparent,
-                        )
-                      : null,
-                ),
-              Expanded(
-                child: IndexedStack(
-                  index: _current,
-                  children: [for (final tab in _tabs) _body(tab)],
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: SafeArea(
+                bottom: false,
+                top: !immersive,
+                child: Column(
+                  children: [
+                    if (!immersive && _finding) _findBar(context),
+                    if (!immersive)
+                      SizedBox(
+                        height: 3,
+                        child: t.loading
+                            ? LinearProgressIndicator(
+                                value: t.progress <= 0 ? null : t.progress,
+                                minHeight: 3,
+                                color: AppColors.cobaltBlue,
+                                backgroundColor: Colors.transparent,
+                              )
+                            : null,
+                      ),
+                    Expanded(
+                      child: IndexedStack(
+                        index: _current,
+                        children: [for (final tab in _tabs) _body(tab)],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+            if (!immersive) FloatingNav(nav: widget.nav, address: _addressBar(context)),
+          ],
         ),
       ),
     );

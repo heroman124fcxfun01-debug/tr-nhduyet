@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'core/theme/app_theme.dart';
-import 'core/widgets/app_dock.dart';
+import 'core/widgets/floating_nav.dart';
 import 'features/macro/macro_hub_screen.dart';
 import 'features/macro/macro_store.dart';
 import 'features/music/music_screen.dart';
@@ -42,7 +42,7 @@ class CubixApp extends StatelessWidget {
   }
 }
 
-/// Khung chính: ba mục Web / Macro / Music và thanh dock dưới cùng.
+/// Khung chính: ba mục Web / Macro / Music, điều hướng bằng nút web nổi.
 class Shell extends StatefulWidget {
   const Shell({super.key});
 
@@ -51,23 +51,36 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  AppTab _tab = AppTab.web;
+  final _nav = NavController();
 
-  /// Web đang xem toàn màn hình (video): ẩn dock.
-  final ValueNotifier<bool> _immersive = ValueNotifier(false);
+  @override
+  void initState() {
+    super.initState();
+    _nav.addListener(_changed);
+  }
 
   @override
   void dispose() {
-    _immersive.dispose();
+    _nav.removeListener(_changed);
+    _nav.dispose();
     super.dispose();
   }
 
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
   void _onBack() {
-    if (_tab == AppTab.web && (WebState.instance.backHandler?.call() ?? false)) {
+    if (_nav.expanded) {
+      _nav.collapse();
       return;
     }
-    if (_tab != AppTab.web) {
-      setState(() => _tab = AppTab.web);
+    if (_nav.tab == AppTab.web &&
+        (WebState.instance.backHandler?.call() ?? false)) {
+      return;
+    }
+    if (_nav.tab != AppTab.web) {
+      _nav.select(AppTab.web);
       return;
     }
     SystemNavigator.pop();
@@ -75,31 +88,28 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
+    final tab = _nav.tab;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _onBack();
       },
-      child: ValueListenableBuilder<bool>(
-        valueListenable: _immersive,
-        builder: (context, immersive, _) => Scaffold(
-          resizeToAvoidBottomInset: true,
-          body: IndexedStack(
-            index: _tab.index,
-            children: [
-              WebScreen(immersive: _immersive),
-              const MacroHubScreen(),
-              const MusicScreen(),
-            ],
-          ),
-          // Ẩn dock khi toàn màn hình hoặc khi bàn phím đang mở.
-          bottomNavigationBar: (immersive ||
-                  MediaQuery.viewInsetsOf(context).bottom > 0)
-              ? null
-              : AppDock(
-                  selected: _tab,
-                  onSelect: (t) => setState(() => _tab = t),
-                ),
+      child: Scaffold(
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: IndexedStack(
+                index: tab.index,
+                children: [
+                  // Web tự vẽ nút điều hướng cùng thanh địa chỉ của nó.
+                  WebScreen(nav: _nav),
+                  const MacroHubScreen(),
+                  const MusicScreen(),
+                ],
+              ),
+            ),
+            if (tab != AppTab.web) FloatingNav(nav: _nav),
+          ],
         ),
       ),
     );

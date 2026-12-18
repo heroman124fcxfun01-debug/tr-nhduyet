@@ -471,7 +471,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
               ? const EmptyHint(
                   'Tủ phim trống.\nVào "Nguồn của tôi", mở một nguồn rồi bấm vào phim để xem.')
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
                   itemCount: items.length,
                   itemBuilder: (_, i) {
                     final it = items[i];
@@ -540,7 +540,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                   : items.isEmpty
                       ? const EmptyHint('Kho này chưa có nguồn phim nào.')
                       : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
                           itemCount: items.length,
                           itemBuilder: (_, i) => _storeRow(items[i]),
                         ),
@@ -606,7 +606,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     final bad = list.where((e) => _store.broken.containsKey(e.id)).toList();
     final good = list.where((e) => !_store.broken.containsKey(e.id)).toList();
     return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
       children: [
         for (final e in good) _mineRow(e),
         if (bad.isNotEmpty) ...[

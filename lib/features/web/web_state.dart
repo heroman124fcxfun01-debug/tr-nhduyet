@@ -49,6 +49,9 @@ class HistoryEntry {
 
 /// Một tab của trình duyệt.
 class BrowserTab {
+  /// Vị trí cuộn gần nhất, để biết người dùng đang cuộn.
+  int lastScrollY = 0;
+
   BrowserTab({
     required this.id,
     this.url = '',
