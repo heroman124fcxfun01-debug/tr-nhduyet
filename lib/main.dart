@@ -97,8 +97,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  AppTab _shownTab = AppTab.web;
+
+  // Chỉ vẽ lại khung khi đổi mục; ẩn/hiện thanh khi lướt web đã có dock và
+  // thanh địa chỉ tự lắng nghe, vẽ lại cả khung ở đây sẽ làm lướt web giật.
   void _changed() {
-    if (mounted) setState(() {});
+    if (!mounted || _nav.tab == _shownTab) return;
+    _shownTab = _nav.tab;
+    setState(() {});
   }
 
   void _onBack() {

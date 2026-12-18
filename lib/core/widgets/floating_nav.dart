@@ -163,7 +163,7 @@ class _CatDockState extends State<CatDock> {
                 opacity: show ? 1 : 0,
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: _dock(context),
+                  child: RepaintBoundary(child: _dock(context)),
                 ),
               ),
             ),
@@ -211,6 +211,8 @@ class _CatDockState extends State<CatDock> {
 
       return GlassBox(
         height: kDockHeight,
+        // Nền là trang web (WebView) thì làm mờ không có tác dụng mà rất tốn.
+        blur: onWeb ? 0 : 22,
         padding: const EdgeInsets.symmetric(horizontal: _pad),
         child: SizedBox(
           width: total,
@@ -305,7 +307,7 @@ class DockAddress extends StatelessWidget {
               child: AnimatedOpacity(
                 duration: const Duration(milliseconds: 200),
                 opacity: show ? 1 : 0,
-                child: child,
+                child: RepaintBoundary(child: child),
               ),
             ),
           ),

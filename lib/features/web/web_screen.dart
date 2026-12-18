@@ -390,6 +390,7 @@ class _WebScreenState extends State<WebScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
       child: GlassBox(
+        blur: 0,
         height: 40,
         padding: const EdgeInsets.only(left: 14, right: 4),
         child: Row(
@@ -451,6 +452,7 @@ class _WebScreenState extends State<WebScreen> {
           ),
         );
     return GlassBox(
+      blur: 0,
       height: 42,
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Row(

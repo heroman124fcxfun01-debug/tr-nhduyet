@@ -1139,37 +1139,49 @@ class _ShelfCarouselState extends State<_ShelfCarousel> {
 
   @override
   Widget build(BuildContext context) {
+    // Chừa trọn chỗ cho thanh Tủ phim phía dưới, bìa thấp hơn để thấy đủ tên
+    // phim và thanh tiến độ.
     return Padding(
-      padding: EdgeInsets.only(bottom: widget.bottomPad - 20, top: 8),
-      child: PageView.builder(
-        controller: _page,
-        itemCount: widget.items.length,
-        itemBuilder: (_, i) {
-          final it = widget.items[i];
-          return AnimatedBuilder(
-            animation: _page,
-            builder: (_, child) {
-              var d = 1.0;
-              if (_page.hasClients && _page.position.haveDimensions) {
-                d = ((_page.page ?? _page.initialPage.toDouble()) - i).abs();
-              } else {
-                d = i.toDouble();
-              }
-              final t = (1 - (d * 0.22)).clamp(0.72, 1.0);
-              return Center(
-                child: Transform.scale(
-                  scale: t,
-                  child: Opacity(opacity: (1 - d * 0.35).clamp(0.45, 1.0), child: child),
+      padding: EdgeInsets.only(bottom: widget.bottomPad - 6, top: 8),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final cardH = (box.maxHeight * 0.9).clamp(220.0, 430.0).toDouble();
+          return PageView.builder(
+            controller: _page,
+            itemCount: widget.items.length,
+            itemBuilder: (_, i) {
+              final it = widget.items[i];
+              return AnimatedBuilder(
+                animation: _page,
+                builder: (_, child) {
+                  var d = 1.0;
+                  if (_page.hasClients && _page.position.haveDimensions) {
+                    d = ((_page.page ?? _page.initialPage.toDouble()) - i).abs();
+                  } else {
+                    d = i.toDouble();
+                  }
+                  final t = (1 - (d * 0.22)).clamp(0.72, 1.0).toDouble();
+                  return Center(
+                    child: Transform.scale(
+                      scale: t,
+                      child: Opacity(
+                          opacity: (1 - d * 0.35).clamp(0.45, 1.0).toDouble(),
+                          child: child),
+                    ),
+                  );
+                },
+                child: SizedBox(
+                  height: cardH,
+                  child: ShelfPoster(
+                    item: it,
+                    referer: widget.store.extOf(it)?.source ?? '',
+                    big: true,
+                    onTap: () => widget.onOpen(it),
+                    onMenu: () => widget.onMenu(it),
+                  ),
                 ),
               );
             },
-            child: ShelfPoster(
-              item: it,
-              referer: widget.store.extOf(it)?.source ?? '',
-              big: true,
-              onTap: () => widget.onOpen(it),
-              onMenu: () => widget.onMenu(it),
-            ),
           );
         },
       ),

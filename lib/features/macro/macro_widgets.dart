@@ -590,6 +590,7 @@ class ShelfPoster extends StatelessWidget {
                           size: dense ? 13 : 17, color: AppColors.amberGold),
                     ),
                   ),
+                if (!big)
                 Positioned(
                   left: dense ? 5 : 8,
                   right: dense ? 5 : 8,
@@ -618,6 +619,26 @@ class ShelfPoster extends StatelessWidget {
               ],
             ),
           ),
+          if (big) ...[
+            // Kiểu vuốt ngang: thanh tiến độ nằm dưới bìa, không đè lên bìa.
+            const SizedBox(height: 8),
+            GlassBox(
+              blur: 0,
+              radius: 99,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Row(
+                children: [
+                  Expanded(child: ProgressStrip(item.epProgress, height: 6)),
+                  if (ep.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Text(ep,
+                        style: const TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.w800)),
+                  ],
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 5),
           Text(item.title,
               maxLines: big ? 2 : (dense ? 2 : 2),
@@ -627,11 +648,11 @@ class ShelfPoster extends StatelessWidget {
                   fontSize: titleSize,
                   fontWeight: FontWeight.w800,
                   height: 1.15)),
-          if (big && ep.isNotEmpty)
+          if (big && item.watching)
             Center(
-              child: Text('Tập $ep',
+              child: Text('Đang xem tập ${item.episodeIndex + 1}',
                   style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: cs.onSurfaceVariant)),
             ),

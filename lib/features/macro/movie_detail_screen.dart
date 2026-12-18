@@ -59,6 +59,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   bool _busy = false;
   bool _polling = false;
   Timer? _playTimer;
+  Timer? _hideTimer;
+  bool _controls = true;
+  bool _leaving = false;
 
   MovieItem get item => widget.item;
 
@@ -74,6 +77,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   void dispose() {
     _stop = true;
     _playTimer?.cancel();
+    _hideTimer?.cancel();
     if (_theater) {
       SystemChrome.setPreferredOrientations(DeviceOrientation.values);
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -282,6 +286,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     setState(() {
       _theater = true;
       _ready = false;
+      _controls = true;
       _embedEp = index;
       _embedUrl = url;
     });
@@ -318,12 +323,21 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           if (st == 'pinned' &&
               !_ready &&
               waited > const Duration(milliseconds: 2400)) {
-            if (mounted) setState(() => _ready = true);
+            if (mounted) {
+              setState(() => _ready = true);
+              _showControls();
+            }
+            // Đã hiện khung video: ngừng gửi lệnh phát để nút tạm dừng dùng được.
+            t.cancel();
+            return;
           }
         } catch (_) {}
       }
       if (waited > const Duration(seconds: 25)) {
-        if (!_ready && mounted) setState(() => _ready = true);
+        if (!_ready && mounted) {
+          setState(() => _ready = true);
+          _showControls();
+        }
         t.cancel();
       }
     });
@@ -377,6 +391,23 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     } finally {
       _busy = false;
     }
+  }
+
+  /// Hiện các nút điều khiển rồi tự ẩn sau vài giây để không che phim.
+  void _showControls() {
+    _hideTimer?.cancel();
+    if (!_controls && mounted) setState(() => _controls = true);
+    _hideTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted && _theater && _ready) setState(() => _controls = false);
+    });
+  }
+
+  /// Rời trang: gỡ web ẩn trước rồi mới quay lại, để chuyển cảnh không bị giật.
+  Future<void> _leave() async {
+    if (_leaving) return;
+    setState(() => _leaving = true);
+    await Future<void>.delayed(const Duration(milliseconds: 90));
+    if (mounted) Navigator.of(context).pop();
   }
 
   Widget _webView() {
@@ -434,9 +465,23 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 
   Widget _theaterOverlay() {
+    final size = MediaQuery.sizeOf(context);
     return Positioned.fill(
       child: Stack(
         children: [
+          // Chạm lên phần trên/giữa màn hình thì hiện nút; không chặn thao tác
+          // của trình phát (vùng dưới để dành cho thanh điều khiển của trang).
+          Positioned.fill(
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerUp: (e) {
+                if (_ready && e.position.dy < size.height * 0.72) {
+                  _showControls();
+                }
+              },
+              child: const SizedBox.expand(),
+            ),
+          ),
           if (!_ready)
             Positioned.fill(
               child: ColoredBox(
@@ -459,40 +504,49 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             top: 0,
             left: 0,
             child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Row(
-                  children: [
-                    _theaterBtn(Icons.close_rounded, _exitTheater),
-                    const SizedBox(width: 8),
-                    _theaterBtn(
-                        _landscape
-                            ? Icons.stay_current_portrait_rounded
-                            : Icons.screen_rotation_rounded,
-                        () => _setLandscape(!_landscape)),
-                    if (_embedEp > 0) ...[
-                      const SizedBox(width: 8),
-                      _theaterBtn(
-                          Icons.skip_previous_rounded, () => _switchEpisode(-1)),
-                    ],
-                    if (_embedEp + 1 < _episodes.length) ...[
-                      const SizedBox(width: 8),
-                      _theaterBtn(
-                          Icons.skip_next_rounded, () => _switchEpisode(1)),
-                    ],
-                    const SizedBox(width: 8),
-                    GlassBox(
-                      blur: 0,
-                      height: 40,
-                      tint: Colors.black,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: Text('Tập ${_embedEp + 1}',
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800)),
+              child: IgnorePointer(
+                ignoring: !_controls && _ready,
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 220),
+                  opacity: (_controls || !_ready) ? 1 : 0,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Row(
+                      children: [
+                        _theaterBtn(Icons.close_rounded, _exitTheater),
+                        const SizedBox(width: 8),
+                        _theaterBtn(
+                            _landscape
+                                ? Icons.stay_current_portrait_rounded
+                                : Icons.screen_rotation_rounded, () {
+                          _setLandscape(!_landscape);
+                          _showControls();
+                        }),
+                        if (_embedEp > 0) ...[
+                          const SizedBox(width: 8),
+                          _theaterBtn(Icons.skip_previous_rounded,
+                              () => _switchEpisode(-1)),
+                        ],
+                        if (_embedEp + 1 < _episodes.length) ...[
+                          const SizedBox(width: 8),
+                          _theaterBtn(Icons.skip_next_rounded,
+                              () => _switchEpisode(1)),
+                        ],
+                        const SizedBox(width: 8),
+                        GlassBox(
+                          blur: 0,
+                          height: 40,
+                          tint: Colors.black,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: Text('Tập ${_embedEp + 1}',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800)),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -508,9 +562,14 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   Widget build(BuildContext context) {
     final bg = Theme.of(context).scaffoldBackgroundColor;
     return PopScope(
-      canPop: !_theater,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _theater) _exitTheater();
+        if (didPop) return;
+        if (_theater) {
+          _exitTheater();
+        } else {
+          _leave();
+        }
       },
       child: Scaffold(
         backgroundColor: Colors.black,
@@ -519,7 +578,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           fit: StackFit.expand,
           children: [
             // Web ẩn nằm dưới giao diện, đã mở sẵn tập đang chọn.
-            if (_embedUrl.isNotEmpty) Positioned.fill(child: _webView()),
+            if (_embedUrl.isNotEmpty && !_leaving)
+              Positioned.fill(child: _webView()),
             Positioned.fill(
               child: IgnorePointer(
                 ignoring: _theater,
@@ -778,9 +838,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         children: [
           Row(
             children: [
-              _circle(Icons.arrow_back_ios_new_rounded,
-                  () => Navigator.of(context).pop(),
-                  size: 40),
+              _circle(Icons.arrow_back_ios_new_rounded, _leave, size: 40),
               const SizedBox(width: 10),
               Expanded(
                 child: GestureDetector(

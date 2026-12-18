@@ -145,9 +145,11 @@ class EmbedResolver {
   var st = document.createElement('style');
   st.textContent = 'html,body{background:#000!important;overflow:hidden!important}' +
     'body *{visibility:hidden!important}' +
-    '.cwfull{visibility:visible!important;position:fixed!important;top:0!important;left:0!important;' +
-    'width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;' +
-    'margin:0!important;padding:0!important;border:0!important;z-index:2147483647!important;background:#000!important;transform:none!important}';
+    '.cwfull{visibility:visible!important;position:fixed!important;top:50%!important;left:50%!important;' +
+    'width:min(100vw,calc(100vh * 16 / 9))!important;height:min(100vh,calc(100vw * 9 / 16))!important;' +
+    'max-width:none!important;max-height:none!important;' +
+    'margin:0!important;padding:0!important;border:0!important;z-index:2147483647!important;background:#000!important;' +
+    'transform:translate(-50%,-50%)!important}';
   (document.head || document.documentElement).appendChild(st);
   var re = /^(vietsub|thuyết minh|thuyet minh|lồng tiếng|long tieng)\s+(4k|2k|1080p?|720p?|480p?|360p?)(\s+v\d)?$|^(4k|2k|1080p?|720p?)$/i;
   var n = function (s) { return (s || '').replace(/\s+/g, ' ').trim().toLowerCase(); };
@@ -226,7 +228,7 @@ class EmbedResolver {
       p = p.parentElement;
     }
   }
-  window.__cwGo = function () { try { window.postMessage('cwplay', '*'); } catch (e) {} };
+  window.__cwGo = function () { try { window.postMessage('cwplay:' + Date.now(), '*'); } catch (e) {} };
   window.__cwStatus = function () { return document.querySelector('.cwfull') ? 'pinned' : ''; };
   setInterval(function () { try { pickOption(); fit(); } catch (e) {} }, 700);
 })(__PICK__);
@@ -238,35 +240,52 @@ class EmbedResolver {
 (function () {
   if (window.__cwFrame) return;
   window.__cwFrame = true;
-  var go = false;
+  var go = false, goT = 0, doneT = 0;
   var sel = ['.vjs-big-play-button', '.jw-icon-display', '.plyr__control--overlaid',
     '.play-button', '.btn-play', '.fp-play', '[aria-label="Play"]', '.mejs__overlay-button',
     'button.play', '.play'];
+  function msg() { return 'cwplay:' + goT; }
   function relay() {
     try {
       var f = document.querySelectorAll('iframe');
       for (var i = 0; i < f.length; i++) {
-        try { f[i].contentWindow.postMessage('cwplay', '*'); } catch (e) {}
+        try { f[i].contentWindow.postMessage(msg(), '*'); } catch (e) {}
       }
     } catch (e) {}
   }
   function play() {
     try {
+      var vids = document.querySelectorAll('video');
+      var playing = false;
+      vids.forEach(function (v) { if (!v.paused && !v.ended) playing = true; });
+      // Đã phát thì dừng hẳn lệnh này, để nút tạm dừng của người xem còn tác dụng.
+      if (playing) { doneT = goT; go = false; return; }
       sel.forEach(function (s) {
         var e = document.querySelector(s);
         if (e && e.offsetParent !== null) { try { e.click(); } catch (_) {} }
       });
-      document.querySelectorAll('video').forEach(function (v) {
+      vids.forEach(function (v) {
         try { var p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (_) {}
       });
     } catch (e) {}
   }
   window.addEventListener('message', function (e) {
-    if (e.data === 'cwplay') { go = true; relay(); play(); }
+    var d = e.data;
+    if (typeof d !== 'string' || d.indexOf('cwplay:') !== 0) return;
+    var t = +d.slice(7);
+    // Bỏ qua lệnh đã xử lý xong hoặc quá cũ (tối đa 8 giây).
+    if (!t || t <= doneT || Date.now() - t > 8000) return;
+    go = true; goT = t;
+    relay(); play();
   });
-  setInterval(function () { if (go) { play(); relay(); } }, 900);
+  setInterval(function () {
+    if (!go) return;
+    if (Date.now() - goT > 8000) { go = false; return; }
+    play(); if (go) relay();
+  }, 900);
 })();
 ''';
+
 
   /// Chạy trong trang nhúng hiện trong app: tự bấm chọn máy chủ, rồi ghim khung
   /// video phủ kín màn hình và ẩn mọi thứ còn lại của trang web.
