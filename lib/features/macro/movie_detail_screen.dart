@@ -60,7 +60,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   // Mở thẳng trang phát (iframe) toàn màn hình thay vì ghim khung trong trang tập:
   // trình phát tự co giãn đúng khung và hiện đủ thanh điều khiển gốc.
   bool _playerMode = false;
-  bool _noDirect = false;
+  bool _noDirect = true;
   DateTime _directAt = DateTime.now();
   bool _busy = false;
   bool _polling = false;
@@ -295,7 +295,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     final changed = _embedEp != index || _embedUrl != url;
     if (changed) {
       _playerMode = false;
-      _noDirect = false;
+      _noDirect = true;
     }
     setState(() {
       _theater = true;
@@ -390,7 +390,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     final c = _wc;
     final url = _embedUrl;
     _playerMode = false;
-    _noDirect = false;
+    _noDirect = true;
     setState(() {
       _theater = false;
       _ready = false;

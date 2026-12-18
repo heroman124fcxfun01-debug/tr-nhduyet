@@ -142,15 +142,6 @@ class EmbedResolver {
   static const _embedJs = r'''(function (pick) {
   if (window.__cwEmbed) return;
   window.__cwEmbed = true;
-  var st = document.createElement('style');
-  st.textContent = 'html,body{background:#000!important;overflow:hidden!important}' +
-    'body *{visibility:hidden!important}' +
-    '.cwfull{visibility:visible!important;position:fixed!important;top:50%!important;left:50%!important;' +
-    'width:min(100vw,calc(100vh * 16 / 9))!important;height:min(100vh,calc(100vw * 9 / 16))!important;' +
-    'max-width:none!important;max-height:none!important;' +
-    'margin:0!important;padding:0!important;border:0!important;z-index:2147483647!important;background:#000!important;' +
-    'transform:translate(-50%,-50%)!important}';
-  (document.head || document.documentElement).appendChild(st);
   var re = /^(vietsub|thuyết minh|thuyet minh|lồng tiếng|long tieng)\s+(4k|2k|1080p?|720p?|480p?|360p?)(\s+v\d)?$|^(4k|2k|1080p?|720p?)$/i;
   var n = function (s) { return (s || '').replace(/\s+/g, ' ').trim().toLowerCase(); };
   var tried = [];
@@ -198,38 +189,8 @@ class EmbedResolver {
     var c = chosen.e.closest('a,button,li') || chosen.e;
     try { c.click(); clickedAt = now; } catch (e) {}
   }
-  function fit() {
-    var best = null, area = 0;
-    document.querySelectorAll('iframe').forEach(function (f) {
-      var s = f.getAttribute('src') || '';
-      if (!s || s === 'about:blank') return;
-      var r = f.getBoundingClientRect();
-      var a = r.width * r.height;
-      if (a > area) { area = a; best = f; }
-    });
-    if (!best) {
-      document.querySelectorAll('video').forEach(function (v) {
-        var r = v.getBoundingClientRect();
-        var a = r.width * r.height;
-        if (a > area) { area = a; best = v; }
-      });
-    }
-    if (!best) return;
-    var el = best;
-    while (el && el !== document.body) {
-      el.style.setProperty('visibility', 'visible', 'important');
-      el = el.parentElement;
-    }
-    best.classList.add('cwfull');
-    var p = best.parentElement;
-    while (p && p !== document.body) {
-      p.style.setProperty('transform', 'none', 'important');
-      p.style.setProperty('overflow', 'visible', 'important');
-      p = p.parentElement;
-    }
-  }
   window.__cwGo = function () { try { window.postMessage('cwplay:' + Date.now(), '*'); } catch (e) {} };
-  window.__cwStatus = function () { return document.querySelector('.cwfull') ? 'pinned' : ''; };
+  window.__cwStatus = function () { return hasPlayer() ? 'pinned' : ''; };
   // Địa chỉ của khung phát (iframe lớn nhất đã có nguồn), để app mở thẳng trang phát.
   window.__cwSrc = function () {
     var best = null, area = 0;
@@ -242,7 +203,7 @@ class EmbedResolver {
     });
     return best ? best.src : '';
   };
-  setInterval(function () { try { pickOption(); fit(); } catch (e) {} }, 700);
+  setInterval(function () { try { pickOption(); } catch (e) {} }, 700);
 })(__PICK__);
 ''';
 
