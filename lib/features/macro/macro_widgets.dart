@@ -41,10 +41,15 @@ class MacroHeader extends StatelessWidget {
       child: Row(
         children: [
           if (showBack) ...[
-            NeoCircleIconButton(
-              size: 36,
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () => Navigator.of(context).pop(),
-              child: const Icon(Icons.arrow_back_ios_new_rounded, size: 15),
+              child: GlassBox(
+                blur: 0,
+                width: 40,
+                height: 40,
+                child: const Icon(Icons.arrow_back_ios_new_rounded, size: 17),
+              ),
             ),
             const SizedBox(width: 10),
           ],
@@ -110,10 +115,10 @@ class MacroSearchPill extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Container(
+          child: GlassBox(
+            blur: 0,
             height: 42,
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: neoRaised(context, radius: 99, enabled: false),
             child: Row(
               children: [
                 Icon(Icons.search_rounded, size: 20, color: cs.onSurfaceVariant),
@@ -172,12 +177,12 @@ class MacroPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: neoRaised(context,
-            radius: 99, color: selected ? const Color(0xFFFFD66B) : null),
+      child: GlassBox(
+        blur: 0,
+        tint: selected ? const Color(0xFFFFD66B) : null,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         child: Text(label,
             style: TextStyle(
               fontSize: 12.5,
@@ -475,6 +480,7 @@ class PosterTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -483,40 +489,54 @@ class PosterTile extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                CoverImage(item.cover, referer: referer, radius: 10),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.16),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4)),
+                    ],
+                  ),
+                  child: CoverImage(item.cover, referer: referer, radius: 16),
+                ),
                 if (item.inShelf)
                   Positioned(
                     top: 6,
                     right: 6,
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: AppColors.amberGold,
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(
-                            color: context.neo.inkBorder, width: 1.2),
-                      ),
+                    child: GlassBox(
+                      blur: 0,
+                      width: 26,
+                      height: 26,
                       child: Icon(
                           item.favorite
                               ? Icons.star_rounded
-                              : Icons.play_arrow_rounded,
-                          size: 14,
-                          color: AppColors.neoInkLight),
+                              : Icons.bookmark_added_rounded,
+                          size: 16,
+                          color: AppColors.amberGold),
                     ),
                   ),
               ],
             ),
           ),
-          const SizedBox(height: 5),
-          Text(item.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-          if (item.info.isNotEmpty)
-            Text(item.info,
+          const SizedBox(height: 4),
+          // Chừa đúng hai dòng cho tên để mọi bìa cao bằng nhau.
+          SizedBox(
+            height: 12.5 * 1.2 * 2 + 2,
+            child: Text(item.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.w800, height: 1.2)),
+          ),
+          SizedBox(
+            height: 15,
+            child: Text(item.info,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+          ),
         ],
       ),
     );

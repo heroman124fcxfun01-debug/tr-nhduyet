@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../core/toast.dart';
+import '../../core/widgets/glass.dart';
+import '../../core/widgets/lumia_dots.dart';
+import '../../core/widgets/rise_in.dart';
 import 'macro_models.dart';
 import 'macro_store.dart';
 import 'macro_widgets.dart';
@@ -144,7 +147,10 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
   Widget build(BuildContext context) {
     final canSearch = widget.ext.scripts['search'] != null;
     return Scaffold(
-      body: SafeArea(
+      body: Stack(
+        children: [
+          const Positioned.fill(child: GlassBackdrop()),
+          SafeArea(
         child: Column(
           children: [
             MacroHeader(title: widget.ext.name),
@@ -162,7 +168,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
               ),
             if (_tabs.length > 1 && _query.isEmpty)
               SizedBox(
-                height: 44,
+                height: 50,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
@@ -182,13 +188,17 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
             Expanded(child: _body()),
           ],
         ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _body() {
     if (_loading && _items.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: LumiaDots(color: Theme.of(context).colorScheme.onSurface),
+      );
     }
     if (_items.isEmpty) {
       return Column(
@@ -196,7 +206,17 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
         children: [
           EmptyHint(_error.isEmpty ? 'Không có phim nào.' : _error,
               icon: Icons.cloud_off_rounded),
-          TextButton(onPressed: _tabs.isEmpty ? _start : _loadFirst, child: const Text('Thử lại')),
+          const SizedBox(height: 4),
+          GestureDetector(
+            onTap: _tabs.isEmpty ? _start : _loadFirst,
+            child: GlassBox(
+              blur: 0,
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: const Text('Thử lại',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+            ),
+          ),
         ],
       );
     }
@@ -205,7 +225,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
-        childAspectRatio: 0.52,
+        childAspectRatio: 0.5,
         crossAxisSpacing: 10,
         mainAxisSpacing: 12,
       ),
@@ -215,7 +235,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
           return const Center(child: CircularProgressIndicator(strokeWidth: 2));
         }
         final it = _items[i];
-        return PosterTile(
+        final tile = PosterTile(
           item: it,
           referer: widget.ext.site,
           onTap: () async {
@@ -224,6 +244,8 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
             if (mounted) setState(() {});
           },
         );
+        // Chỉ vài hàng đầu nhảy dần lên từ dưới; các hàng tải thêm hiện luôn.
+        return i < 12 ? RiseIn(index: i ~/ 3, child: tile) : tile;
       },
     );
   }
