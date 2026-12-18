@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/toast.dart';
+import '../../core/widgets/rise_in.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
@@ -32,6 +34,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   bool _descOpen = false;
   bool _reverse = false;
   bool _stop = false;
+  bool _allEps = false;
+  final _jump = TextEditingController();
 
   /// Tùy chọn phát của trang (4K, 2K, VIETSUB 1080 V1...) và lựa chọn hiện tại.
   List<String> _options = [];
@@ -51,6 +55,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   @override
   void dispose() {
     _stop = true;
+    _jump.dispose();
     _store.removeListener(_changed);
     super.dispose();
   }
@@ -171,7 +176,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final eps = _reverse ? _episodes.reversed.toList() : _episodes;
+    var n = 0;
     return Scaffold(
       body: Stack(
         children: [
@@ -180,56 +185,174 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 28),
               children: [
-                _playBox(),
+                RiseIn(index: n++, child: _playBox()),
                 const SizedBox(height: 12),
-                _infoBox(),
+                RiseIn(index: n++, child: _infoBox()),
                 if (_error.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  GlassBox(
-                    blur: 0,
-                    radius: 22,
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      children: [
-                        Text(_error, textAlign: TextAlign.center),
-                        const SizedBox(height: 10),
-                        if (_ext != null)
-                          NeoPrimaryButton(
-                              text: 'Thử lại',
-                              height: 36,
-                              onTap: () => _load(refresh: true)),
-                      ],
+                  RiseIn(
+                    index: n++,
+                    child: GlassBox(
+                      blur: 0,
+                      radius: 22,
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        children: [
+                          Text(_error, textAlign: TextAlign.center),
+                          const SizedBox(height: 10),
+                          if (_ext != null)
+                            NeoPrimaryButton(
+                                text: 'Thử lại',
+                                height: 36,
+                                onTap: () => _load(refresh: true)),
+                        ],
+                      ),
                     ),
                   ),
                 ],
                 if (_episodes.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text('Danh sách tập · ${_episodes.length}',
-                            style: const TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.w900)),
-                      ),
-                      _circle(
-                          _reverse
-                              ? Icons.arrow_upward_rounded
-                              : Icons.arrow_downward_rounded,
-                          () => setState(() => _reverse = !_reverse),
-                          size: 30),
-                    ],
-                  ),
+                  RiseIn(index: n++, child: _episodeHeader()),
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [for (final e in eps) _episodeChip(e)],
-                  ),
+                  RiseIn(index: n++, child: _episodeWrap()),
                 ],
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Tiêu đề danh sách tập, ô nhập số tập để nhảy nhanh và nút đảo thứ tự.
+  Widget _episodeHeader() {
+    final cs = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Expanded(
+          child: Text('Tập · ${_episodes.length}',
+              style:
+                  const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+        ),
+        GlassBox(
+          blur: 0,
+          width: 128,
+          height: 36,
+          padding: const EdgeInsets.only(left: 12, right: 2),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _jump,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.go,
+                  onSubmitted: (_) => _jumpTo(),
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w800),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    border: InputBorder.none,
+                    hintText: 'Số tập',
+                    hintStyle: TextStyle(
+                        fontSize: 12.5,
+                        color: cs.onSurfaceVariant,
+                        fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _jumpTo,
+                child: const Padding(
+                  padding: EdgeInsets.all(6),
+                  child: Icon(Icons.play_arrow_rounded, size: 20),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        _circle(
+            _reverse
+                ? Icons.arrow_upward_rounded
+                : Icons.arrow_downward_rounded,
+            () => setState(() => _reverse = !_reverse),
+            size: 34),
+      ],
+    );
+  }
+
+  void _jumpTo() {
+    final n = int.tryParse(_jump.text.trim());
+    FocusScope.of(context).unfocus();
+    if (n == null || n < 1 || n > _episodes.length) {
+      showToast(context, 'Nhập số tập từ 1 đến ${_episodes.length}.');
+      return;
+    }
+    _play(n - 1);
+  }
+
+  /// Tập 1 đến 5, dấu "...", tập đang xem và vài tập cuối. Bấm "..." để xổ hết.
+  Widget _episodeWrap() {
+    final total = _episodes.length;
+    final show = <int>{};
+    if (_allEps || total <= 12) {
+      for (var i = 0; i < total; i++) {
+        show.add(i);
+      }
+    } else {
+      for (var i = 0; i < 5; i++) {
+        show.add(i);
+      }
+      for (var i = total - 3; i < total; i++) {
+        show.add(i);
+      }
+      if (item.watching && item.episodeIndex >= 0 && item.episodeIndex < total) {
+        show.add(item.episodeIndex);
+      }
+    }
+    final order = show.toList()..sort();
+    if (_reverse) {
+      order.setAll(0, order.reversed.toList());
+    }
+    final children = <Widget>[];
+    for (var k = 0; k < order.length; k++) {
+      final i = order[k];
+      if (k > 0 && !_allEps) {
+        final gap = (order[k] - order[k - 1]).abs();
+        if (gap > 1) children.add(_dotsChip());
+      }
+      children.add(_episodeChip(i));
+    }
+    if (_allEps && total > 12) {
+      children.add(GestureDetector(
+        onTap: () => setState(() => _allEps = false),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: neoRaised(context, radius: 14),
+          child: const Text('Thu gọn',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+        ),
+      ));
+    }
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: Wrap(spacing: 8, runSpacing: 8, children: children),
+    );
+  }
+
+  Widget _dotsChip() {
+    return GestureDetector(
+      onTap: () => setState(() => _allEps = true),
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 44),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: neoRaised(context, radius: 14),
+        child: const Text('···',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
       ),
     );
   }
@@ -470,8 +593,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     );
   }
 
-  Widget _episodeChip(Episode e) {
-    final index = _episodes.indexOf(e);
+  Widget _episodeChip(int index) {
+    final e = _episodes[index];
     final done = item.done.contains(index);
     final current = item.watching && item.episodeIndex == index;
     return GestureDetector(

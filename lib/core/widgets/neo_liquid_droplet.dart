@@ -44,6 +44,96 @@ class NeoLiquidGlassDropletPill extends StatelessWidget {
   }
 }
 
+/// Giọt nước nhảy qua các mục, có độ đàn hồi: chạy tới vị trí mới bằng lò xo
+/// (vọt qua rồi dội lại), giãn ngang và dẹt xuống khi đang trượt.
+/// Phải đặt trực tiếp trong một [Stack] như [Positioned].
+class ElasticDroplet extends StatefulWidget {
+  const ElasticDroplet({
+    super.key,
+    required this.left,
+    required this.width,
+    this.top = 0,
+    this.bottom = 0,
+    this.radius,
+  });
+
+  final double left;
+  final double width;
+  final double top;
+  final double bottom;
+  final double? radius;
+
+  @override
+  State<ElasticDroplet> createState() => _ElasticDropletState();
+}
+
+class _ElasticDropletState extends State<ElasticDroplet>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 720),
+  );
+  static const _spring = ElasticOutCurve(0.62);
+  late double _fromLeft = widget.left;
+  late double _fromWidth = widget.width;
+  late double _toLeft = widget.left;
+  late double _toWidth = widget.width;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.value = 1;
+  }
+
+  @override
+  void didUpdateWidget(ElasticDroplet old) {
+    super.didUpdateWidget(old);
+    if (old.left != widget.left || old.width != widget.width) {
+      final p = _spring.transform(_c.value);
+      _fromLeft = _fromLeft + (_toLeft - _fromLeft) * p;
+      _fromWidth = _fromWidth + (_toWidth - _fromWidth) * p;
+      _toLeft = widget.left;
+      _toWidth = widget.width;
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) {
+        final t = _c.value;
+        final p = _spring.transform(t);
+        final left = _fromLeft + (_toLeft - _fromLeft) * p;
+        final width = _fromWidth + (_toWidth - _fromWidth) * p;
+        // Càng đi xa càng giãn; giãn mạnh nhất ở đầu hành trình rồi co lại.
+        final dist = ((_toLeft - _fromLeft).abs() / 140).clamp(0.0, 1.0);
+        final wobble = math.sin(math.pi * math.min(t * 1.6, 1.0)) *
+            (0.06 + 0.2 * dist);
+        return Positioned(
+          left: left,
+          width: width,
+          top: widget.top,
+          bottom: widget.bottom,
+          child: NeoLiquidGlassDropletPill(
+            stretchX: 1 + wobble,
+            squishY: 1 - wobble * 0.55,
+            radius: widget.radius,
+            child: const SizedBox.expand(),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _LiquidDropletPainter extends CustomPainter {
   _LiquidDropletPainter({
     required this.isDark,
@@ -57,6 +147,8 @@ class _LiquidDropletPainter extends CustomPainter {
   final double borderWidth;
   final double shadowOffset;
 
+  /// Giọt trong suốt: gần như không có màu nền, chỉ còn viền sáng, vệt phản
+  /// chiếu và đổ bóng rất nhẹ để thấy được chữ và nền phía sau.
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
@@ -64,169 +156,95 @@ class _LiquidDropletPainter extends CustomPainter {
     if (w <= 1 || h <= 1) return;
 
     final cr = math.min(corner ?? double.infinity, math.min(w, h) / 2.0);
-    final radius = Radius.circular(cr);
     final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(rect, radius);
+    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(cr));
 
-    // 1. Multi-layer soft 3D lift & contact shadow
-    final extra = math.max(0.0, shadowOffset);
+    // Bóng đổ mềm, rất nhạt.
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        rect.shift(Offset(0.6 + extra * 0.3, 3.0 + extra * 0.5)),
-        radius,
-      ),
-      Paint()..color = isDark ? const Color(0x5E000000) : const Color(0x28181410),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        rect.shift(Offset(0.3, 1.5 + extra * 0.25)),
-        radius,
-      ),
-      Paint()..color = isDark ? const Color(0x78000000) : const Color(0x3E181410),
+      rrect.shift(const Offset(0, 2.5)),
+      Paint()
+        ..color = isDark ? const Color(0x40000000) : const Color(0x1A1B2A44)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
     );
 
     canvas.save();
     canvas.clipRRect(rrect);
 
-    // 2. Convex refractive lens body
-    final bodyPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        stops: const [0.0, 0.25, 0.57, 0.83, 1.0],
-        colors: isDark
-            ? const [
-                Color(0x64FFFFFF),
-                Color(0x28DCE2EC),
-                Color(0x460D1017),
-                Color(0x58141822),
-                Color(0x52E2E8F0),
-              ]
-            : const [
-                Color(0xF2FFFFFF),
-                Color(0x9EFDFBF7),
-                Color(0x5EE2DCD2),
-                Color(0x96ABA295),
-                Color(0xDCEEE8DE),
-              ],
-      ).createShader(rect);
-    canvas.drawRRect(rrect, bodyPaint);
-
-    // 3. Radial dome highlight
-    final domePaint = Paint()
-      ..shader = RadialGradient(
-        center: const Alignment(-0.24, -0.52),
-        radius: 0.78,
-        stops: const [0.0, 0.47, 1.0],
-        colors: isDark
-            ? [
-                Colors.white.withValues(alpha: 0.32),
-                Colors.white.withValues(alpha: 0.08),
-                Colors.transparent,
-              ]
-            : [
-                Colors.white.withValues(alpha: 0.78),
-                Colors.white.withValues(alpha: 0.20),
-                Colors.transparent,
-              ],
-      ).createShader(rect);
-    canvas.drawRRect(rrect, domePaint);
-
-    // 4. Inner 3D meniscus bevel
-    final bevelStroke = math.min(3.0, h * 0.14);
-    final bevelInset = bevelStroke * 0.55;
-    final bevelRect = rect.deflate(bevelInset);
+    // Thân giọt: gần như trong suốt, sáng nhẹ ở trên, tối nhẹ ở đáy.
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        bevelRect,
-        Radius.circular(math.max(1.0, cr - bevelInset)),
-      ),
+      rrect,
       Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = bevelStroke
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          stops: const [0.0, 0.43, 0.82, 1.0],
           colors: isDark
-              ? [
-                  Colors.white.withValues(alpha: 0.42),
-                  const Color(0x36000000),
-                  const Color(0x64000000),
-                  Colors.white.withValues(alpha: 0.28),
-                ]
-              : [
-                  Colors.white.withValues(alpha: 0.88),
-                  const Color(0x281C1917),
-                  const Color(0x4E1C1917),
-                  Colors.white.withValues(alpha: 0.62),
-                ],
+              ? const [Color(0x2EFFFFFF), Color(0x0AFFFFFF), Color(0x1AFFFFFF)]
+              : const [Color(0x66FFFFFF), Color(0x0FFFFFFF), Color(0x2DFFFFFF)],
         ).createShader(rect),
     );
 
-    // 5. Chấm sáng nhỏ (không vẽ vệt ngang trên/dưới).
-    final glintR = (math.min(w, h) * 0.068).clamp(1.5, 2.8);
-    canvas.drawCircle(
-      Offset(
-        math.max(cr * 0.62, glintR * 2.2),
-        (h * 0.22).clamp(4.0, 10.0),
-      ),
-      glintR,
-      Paint()..color = Colors.white.withValues(alpha: isDark ? 0.85 : 0.98),
-    );
-
-    // 6. Inner Fresnel rim + crisp outer border
-    const innerStroke = 1.15;
-    final innerInset = borderWidth + innerStroke * 0.35;
+    // Vệt sáng hình vòm ở góc trên trái.
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        rect.deflate(innerInset),
-        Radius.circular(math.max(1.0, cr - innerInset)),
-      ),
+      rrect,
       Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = innerStroke
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: const [0.0, 0.45, 0.85, 1.0],
+        ..shader = RadialGradient(
+          center: const Alignment(-0.3, -0.7),
+          radius: 0.9,
           colors: [
-            Colors.white.withValues(alpha: isDark ? 0.80 : 0.98),
-            Colors.white.withValues(alpha: isDark ? 0.18 : 0.28),
-            isDark ? const Color(0x40000000) : const Color(0x361C1917),
-            Colors.white.withValues(alpha: isDark ? 0.56 : 0.84),
+            Colors.white.withValues(alpha: isDark ? 0.26 : 0.55),
+            Colors.white.withValues(alpha: 0.0),
           ],
         ).createShader(rect),
     );
 
-    final halfOuter = borderWidth / 2.0;
+    // Viền trong tối nhẹ ở đáy để có chiều sâu thấu kính.
+    final bevel = math.min(3.0, h * 0.12);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        rect.deflate(halfOuter),
-        Radius.circular(math.max(1.0, cr - halfOuter)),
+        rect.deflate(bevel * 0.55),
+        Radius.circular(math.max(1.0, cr - bevel * 0.55)),
       ),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = borderWidth
+        ..strokeWidth = bevel
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          stops: const [0.0, 0.50, 1.0],
-          colors: isDark
-              ? const [
-                  Color(0xE8F1F5F9),
-                  Color(0xA694A3B8),
-                  Color(0xDCE2E8F0),
-                ]
-              : const [
-                  Color(0xC82E2924),
-                  Color(0xDE1E1B18),
-                  Color(0xF512100E),
-                ],
+          stops: const [0.0, 0.55, 1.0],
+          colors: [
+            Colors.white.withValues(alpha: isDark ? 0.3 : 0.7),
+            const Color(0x00000000),
+            Colors.white.withValues(alpha: isDark ? 0.22 : 0.5),
+          ],
         ).createShader(rect),
     );
 
+    // Chấm sáng nhỏ.
+    final glintR = (math.min(w, h) * 0.062).clamp(1.4, 2.6);
+    canvas.drawCircle(
+      Offset(math.max(cr * 0.62, glintR * 2.2), (h * 0.22).clamp(4.0, 10.0)),
+      glintR,
+      Paint()..color = Colors.white.withValues(alpha: 0.95),
+    );
+
     canvas.restore();
+
+    // Viền ngoài trắng mảnh, sáng hơn ở trên.
+    canvas.drawRRect(
+      rrect.deflate(0.6),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: isDark ? 0.75 : 0.95),
+            Colors.white.withValues(alpha: isDark ? 0.18 : 0.4),
+            Colors.white.withValues(alpha: isDark ? 0.5 : 0.8),
+          ],
+        ).createShader(rect),
+    );
   }
 
   @override
@@ -234,6 +252,6 @@ class _LiquidDropletPainter extends CustomPainter {
     return oldDelegate.isDark != isDark ||
         oldDelegate.borderWidth != borderWidth ||
         oldDelegate.shadowOffset != shadowOffset ||
-      oldDelegate.corner != corner;
+        oldDelegate.corner != corner;
   }
 }

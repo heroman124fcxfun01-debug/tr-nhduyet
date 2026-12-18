@@ -54,6 +54,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String _pageUrl = '';
   final Set<int> _resolved = {};
   bool _embed = false;
+  bool _failed = false;
+  String _failLog = '';
   bool _controls = true;
   bool _full = false;
   bool _finishedHandled = false;
@@ -106,6 +108,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _status = 'Đang mở tập...';
       _error = '';
       _embed = false;
+      _failed = false;
       _finishedHandled = false;
       _resolved.remove(index);
       if (!keepQuality) _quality = 0;
@@ -154,6 +157,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
         await _start(round);
         return;
       }
+      // Không bắt được luồng: báo rõ thay vì tự nhảy vào web.
+      setState(() {
+        _failed = true;
+        _failLog = EmbedResolver.lastLog;
+        _loading = false;
+      });
+      return;
     }
     if (kind == StreamKind.embed) {
       setState(() {
@@ -172,9 +182,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } catch (e) {
       await controller.dispose();
       if (!mounted || round != _round) return;
-      // Link trực tiếp không phát được thì mở trang nhúng gốc.
       setState(() {
-        _embed = true;
+        _failed = true;
+        _failLog = 'Link phát: ${src.url}\nLỗi: $e';
         _loading = false;
       });
       return;
@@ -417,6 +427,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ),
       );
     }
+    if (_failed) return _failView();
     if (_embed) return _embedView();
     final v = _video;
     if (v == null) return const SizedBox.shrink();
@@ -427,6 +438,48 @@ class _PlayerScreenState extends State<PlayerScreen> {
         child: AspectRatio(
           aspectRatio: v.value.aspectRatio == 0 ? 16 / 9 : v.value.aspectRatio,
           child: VideoPlayer(v),
+        ),
+      ),
+    );
+  }
+
+  Widget _failView() {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off_rounded, color: Colors.white70, size: 40),
+            const SizedBox(height: 10),
+            const Text('Chưa lấy được luồng phát trực tiếp',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800)),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FilledButton(
+                    onPressed: () => _open(_index, keepQuality: true),
+                    child: const Text('Thử lại')),
+                const SizedBox(width: 10),
+                OutlinedButton(
+                    onPressed: () => setState(() {
+                          _failed = false;
+                          _embed = true;
+                        }),
+                    child: const Text('Mở trang gốc')),
+              ],
+            ),
+            if (_failLog.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              SelectableText(_failLog,
+                  style: const TextStyle(
+                      color: Colors.white38, fontSize: 10.5, height: 1.35)),
+            ],
+          ],
         ),
       ),
     );

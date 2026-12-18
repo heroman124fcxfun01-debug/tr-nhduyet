@@ -22,6 +22,10 @@ const double kDockGap = 8;
 const double kDockBottom = 10;
 const double kAddressHeight = 42;
 
+/// Chiều cao từ đáy màn hình tới mép trên của thanh địa chỉ (dock + thanh).
+double dockStackTop(double inset) =>
+    inset + kDockBottom + kDockHeight + kDockGap + kAddressHeight;
+
 /// Trạng thái dùng chung của dock và các thanh nổi.
 class NavController extends ChangeNotifier {
   AppTab tab = AppTab.web;
@@ -213,16 +217,11 @@ class _CatDockState extends State<CatDock> {
           height: kDockHeight - 2,
           child: Stack(
             children: [
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 380),
-                curve: Curves.easeOutBack,
+              ElasticDroplet(
                 left: lefts[drop],
                 width: widths[drop],
                 top: 3,
                 bottom: 3,
-                child: const NeoLiquidGlassDropletPill(
-                  child: SizedBox.expand(),
-                ),
               ),
               iconItem(0, Icons.arrow_back_rounded,
                   iconColor(onWeb && nav.canBack.value)),

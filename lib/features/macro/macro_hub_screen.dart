@@ -433,17 +433,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           height: 34,
           child: Stack(
             children: [
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 380),
-                curve: Curves.easeOutBack,
-                left: left,
-                width: _tabW[i],
-                top: 0,
-                bottom: 0,
-                child: const NeoLiquidGlassDropletPill(
-                  child: SizedBox.expand(),
-                ),
-              ),
+              ElasticDroplet(left: left, width: _tabW[i]),
               Row(
                 children: [
                   for (final t in _HubTab.values)
@@ -545,7 +535,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     return Positioned(
       left: 12,
       right: 12,
-      bottom: inset + 68,
+      bottom: dockStackTop(inset) + 8,
       child: IgnorePointer(
         ignoring: !open,
         child: AnimatedSlide(
@@ -559,7 +549,12 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
               radius: 22,
               blur: 18,
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-              child: Column(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -632,6 +627,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                     ]),
                   ],
                 ],
+              ),
+                ),
               ),
             ),
           ),
@@ -727,7 +724,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   }
 
   // Khoảng trống dưới cùng để danh sách không bị nút nổi che.
-  double _bottomPad(double inset) => inset + 84;
+  double _bottomPad(double inset) => dockStackTop(inset) + 14;
 
   // -------------------------------------------------------------------- Tủ phim
 

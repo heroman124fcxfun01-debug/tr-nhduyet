@@ -33,6 +33,8 @@ class _Hit {
 class _Run {
   final List<_Hit> hits = [];
   final List<String> options = [];
+  final List<String> seen = [];
+  final List<String> clicked = [];
   String userAgent = '';
 }
 
@@ -41,6 +43,9 @@ class _Run {
 /// Viết hoàn toàn bằng Flutter.
 class EmbedResolver {
   EmbedResolver._();
+
+  /// Ghi chú lần chạy gần nhất (để biết vì sao không bắt được luồng phát).
+  static String lastLog = '';
 
   static final _mediaRe =
       RegExp(r'\.(m3u8|mp4|mpd)(\?|#|$)', caseSensitive: false);
@@ -67,12 +72,36 @@ class EmbedResolver {
   try {
     var of = window.fetch;
     if (of) window.fetch = function () {
-      try { rep(arguments[0] && arguments[0].url || arguments[0]); } catch (e) {}
-      return of.apply(this, arguments);
+      var u0 = ''; try { u0 = arguments[0] && arguments[0].url || arguments[0]; rep(u0); } catch (e) {}
+      var p = of.apply(this, arguments);
+      try {
+        p.then(function (r) {
+          try {
+            var ct = (r.headers.get('content-type') || '').toLowerCase();
+            if (ct.indexOf('mpegurl') >= 0 || ct.indexOf('video/') >= 0) {
+              window.flutter_inappwebview.callHandler('cwMedia', String(r.url || u0) + '#ct.m3u8', location.href);
+            }
+          } catch (e) {}
+        });
+      } catch (e) {}
+      return p;
     };
     var oo = XMLHttpRequest.prototype.open;
     XMLHttpRequest.prototype.open = function (m, u) {
       try { rep(u); } catch (e) {}
+      try {
+        var self = this, uu = String(u);
+        this.addEventListener('readystatechange', function () {
+          try {
+            if (self.readyState === 2) {
+              var ct = (self.getResponseHeader('content-type') || '').toLowerCase();
+              if (ct.indexOf('mpegurl') >= 0) {
+                window.flutter_inappwebview.callHandler('cwMedia', uu + '#ct.m3u8', location.href);
+              }
+            }
+          } catch (e) {}
+        });
+      } catch (e) {}
       return oo.apply(this, arguments);
     };
     var d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
@@ -249,18 +278,17 @@ class EmbedResolver {
     DateTime? firstAt;
     final pageHost = Uri.tryParse(pageUrl)?.host ?? '';
 
+    // Trang có nút chọn máy chủ thì chỉ nhận link sau khi đã bấm một nút.
     void accept(String u, String ref) {
-      if (!wantMedia || !_mediaRe.hasMatch(u)) return;
+      if (!wantMedia) return;
+      final isMedia = _mediaRe.hasMatch(u) || u.endsWith('#ct.m3u8');
+      if (!isMedia) return;
       final now = DateTime.now();
-      // Đã chọn một tùy chọn thì chỉ nhận link sau khi bấm (trừ khi chờ quá lâu).
-      if (pick.isNotEmpty &&
-          clickedAt == null &&
-          now.difference(started) < const Duration(seconds: 18)) {
-        return;
-      }
+      if (out.options.isNotEmpty && clickedAt == null) return;
       if (clickedAt != null && now.isBefore(clickedAt!)) return;
-      if (out.hits.any((h) => h.url == u)) return;
-      out.hits.add(_Hit(u, ref, now));
+      final clean = u.endsWith('#ct.m3u8') ? u.substring(0, u.length - 8) : u;
+      if (out.hits.any((h) => h.url == clean)) return;
+      out.hits.add(_Hit(clean, ref, now));
       firstAt ??= now;
     }
 
@@ -294,7 +322,11 @@ class EmbedResolver {
           },
         );
       },
-      onLoadResource: (c, r) => accept(r.url?.toString() ?? '', pageUrl),
+      onLoadResource: (c, r) {
+        final u = r.url?.toString() ?? '';
+        if (out.seen.length < 300) out.seen.add(u);
+        accept(u, pageUrl);
+      },
       // Trang nhúng không được tự chuyển sang trang khác hay mở ứng dụng khác.
       shouldOverrideUrlLoading: (c, action) async {
         final u = action.request.url;
@@ -355,10 +387,19 @@ class EmbedResolver {
             final ua = await c.evaluateJavascript(source: 'navigator.userAgent');
             if (ua is String) out.userAgent = ua;
           }
-          // Bấm vào tùy chọn người dùng đã chọn.
-          if (wantMedia && pick.isNotEmpty && clickedAt == null) {
-            final ok = await c.evaluateJavascript(source: _clickJs(pick));
-            if (ok == true) clickedAt = DateTime.now();
+          // Bấm tùy chọn đã chọn; không chọn thì tự thử lần lượt các máy chủ.
+          if (wantMedia && out.options.isNotEmpty) {
+            final stale = clickedAt != null &&
+                out.hits.isEmpty &&
+                now.difference(clickedAt!) > const Duration(seconds: 11);
+            if (clickedAt == null || stale) {
+              final next = _nextOption(out.options, pick, out.clicked);
+              if (next != null) {
+                final ok = await c.evaluateJavascript(source: _clickJs(next));
+                out.clicked.add(next);
+                if (ok == true) clickedAt = DateTime.now();
+              }
+            }
           }
           if (!wantMedia &&
               out.options.isNotEmpty &&
@@ -379,6 +420,44 @@ class EmbedResolver {
         await headless.dispose();
       } catch (_) {}
     }
+    lastLog = _describe(out, pageUrl);
     return out;
+  }
+
+  /// Chọn tùy chọn để bấm: cái người dùng chọn trước, rồi ưu tiên 1080 V1...
+  static String? _nextOption(
+      List<String> options, String pick, List<String> tried) {
+    if (pick.isNotEmpty && !tried.contains(pick)) return pick;
+    int score(String o) {
+      final l = o.toLowerCase();
+      var v = 0;
+      if (l.contains('vietsub')) v += 4;
+      if (l.contains('1080')) v += 3;
+      if (l.contains('v1')) v += 2;
+      return v;
+    }
+
+    final rest = options.where((o) => !tried.contains(o)).toList()
+      ..sort((a, b) => score(b).compareTo(score(a)));
+    return rest.isEmpty ? null : rest.first;
+  }
+
+  static String _describe(_Run r, String pageUrl) {
+    final hosts = <String>{};
+    for (final u in r.seen) {
+      final uri = Uri.tryParse(u);
+      if (uri == null || uri.host.isEmpty) continue;
+      final l = uri.path.toLowerCase();
+      if (RegExp(r'\.(png|jpe?g|gif|webp|svg|css|woff2?|ico)$').hasMatch(l)) {
+        continue;
+      }
+      hosts.add('${uri.host}${uri.path.length > 28 ? uri.path.substring(0, 28) : uri.path}');
+    }
+    final shown = hosts.take(10).join('\n');
+    return 'Trang: $pageUrl\n'
+        'Tùy chọn thấy: ${r.options.length}\n'
+        'Đã bấm: ${r.clicked.isEmpty ? "chưa" : r.clicked.join(", ")}\n'
+        'Link video bắt được: ${r.hits.length}\n'
+        'Yêu cầu mạng: ${r.seen.length}\n$shown';
   }
 }
