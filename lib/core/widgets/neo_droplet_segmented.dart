@@ -28,11 +28,11 @@ class NeoDropletSegmented<T> extends StatelessWidget {
       height: height,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest,
+        color: neo.paperSurface,
         borderRadius: BorderRadius.circular(height),
-        border: Border.all(color: neo.inkBorder, width: 1.5),
+        border: Border.all(color: neo.inkBorder, width: 1),
         boxShadow: [
-          BoxShadow(color: neo.dropInk, offset: const Offset(2, 3)),
+          BoxShadow(color: neo.dropInk, blurRadius: 10, offset: const Offset(0, 3)),
         ],
       ),
       child: LayoutBuilder(

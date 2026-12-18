@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'glass.dart';
+import 'neo_liquid_droplet.dart';
 
 /// Ba mục của ứng dụng.
 enum AppTab {
@@ -13,215 +16,302 @@ enum AppTab {
   final IconData icon;
 }
 
-/// Trạng thái dùng chung của thanh điều hướng nổi.
+/// Kích thước dock dẹt dưới cùng (dùng chung để đặt thanh nằm ngay phía trên).
+const double kDockHeight = 44;
+const double kDockGap = 8;
+const double kDockBottom = 10;
+const double kAddressHeight = 42;
+
+/// Trạng thái dùng chung của dock và các thanh nổi.
 class NavController extends ChangeNotifier {
   AppTab tab = AppTab.web;
 
-  /// Đang xổ ba mục ra.
-  bool expanded = false;
-
-  /// Thanh có đang hiện không (trang web cuộn/đang xem thì ẩn).
+  /// Thanh đang hiện không (lướt lên thì ẩn, lướt xuống thì hiện).
   bool visible = true;
+
+  /// Bàn phím đang mở: dock nhường chỗ, thanh địa chỉ sát bàn phím.
+  bool keyboard = false;
 
   /// Video trên trang đang toàn màn hình: ẩn hẳn.
   final ValueNotifier<bool> immersive = ValueNotifier(false);
 
+  /// Trạng thái của tab web đang mở, để vẽ các nút của dock.
+  final ValueNotifier<bool> canBack = ValueNotifier(false);
+  final ValueNotifier<bool> canForward = ValueNotifier(false);
+  final ValueNotifier<bool> bookmarked = ValueNotifier(false);
+
+  /// Hành động do màn Web đăng ký.
+  VoidCallback? onBack;
+  VoidCallback? onForward;
+  VoidCallback? onHome;
+  VoidCallback? onBookmark;
+
   void select(AppTab t) {
     tab = t;
-    expanded = false;
     visible = true;
     notifyListeners();
   }
 
-  void toggleExpanded() {
-    expanded = !expanded;
-    if (expanded) visible = true;
-    notifyListeners();
-  }
-
-  void collapse() {
-    if (!expanded) return;
-    expanded = false;
-    notifyListeners();
-  }
-
   void setVisible(bool v) {
-    if (visible == v && (v || !expanded)) return;
+    if (visible == v) return;
     visible = v;
-    if (!v) expanded = false;
+    notifyListeners();
+  }
+
+  void setKeyboard(bool v) {
+    if (keyboard == v) return;
+    keyboard = v;
     notifyListeners();
   }
 
   @override
   void dispose() {
     immersive.dispose();
+    canBack.dispose();
+    canForward.dispose();
+    bookmarked.dispose();
     super.dispose();
   }
 }
 
-/// Nút web nhỏ ở đáy màn hình. Chạm vào thì xoay một vòng và xổ ba mục
-/// (Web, Macro, Music) nằm ngang. [address] là thanh địa chỉ: bình thường nằm
-/// cạnh nút, lúc xổ ra thì nhảy lên ngay phía trên.
+/// Dock dài và dẹt dưới cùng: lùi, tiến, đánh dấu trang, trang chủ, rồi ba mục
+/// Web / Macro / Music dồn về bên phải. Giọt nước trượt tới mục vừa chạm, kể cả
+/// các nút chức năng (xong thì trượt về mục đang mở).
 ///
-/// Phải đặt trực tiếp trong một [Stack] (tự trả về Positioned.fill).
-class FloatingNav extends StatelessWidget {
-  const FloatingNav({super.key, required this.nav, this.address});
+/// Phải đặt trực tiếp trong một [Stack].
+class CatDock extends StatefulWidget {
+  const CatDock({super.key, required this.nav});
 
   final NavController nav;
-  final Widget? address;
 
-  static const double _icon = 38;
-  static const double _gap = 8;
-  static const double _side = 12;
-  static const double _item = 34;
-  static const double _itemW = 76;
-  static const double _addrH = 42;
+  @override
+  State<CatDock> createState() => _CatDockState();
+}
+
+class _CatDockState extends State<CatDock> {
+  static const double _pad = 4;
+  static const double _iconW = 36;
+  static const double _maxTabW = 64;
+
+  int? _flash;
+  Timer? _timer;
+
+  NavController get nav => widget.nav;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _pulse(int i) {
+    _timer?.cancel();
+    setState(() => _flash = i);
+    _timer = Timer(const Duration(milliseconds: 620), () {
+      if (mounted) setState(() => _flash = null);
+    });
+  }
+
+  void _tapIcon(int i) {
+    final onWeb = nav.tab == AppTab.web;
+    switch (i) {
+      case 0:
+        if (!onWeb || !nav.canBack.value) return;
+        _pulse(i);
+        nav.onBack?.call();
+      case 1:
+        if (!onWeb || !nav.canForward.value) return;
+        _pulse(i);
+        nav.onForward?.call();
+      case 2:
+        if (!onWeb) return;
+        _pulse(i);
+        nav.onBookmark?.call();
+      case 3:
+        _pulse(i);
+        if (!onWeb) nav.select(AppTab.web);
+        nav.onHome?.call();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return Positioned.fill(
+    final inset = MediaQuery.paddingOf(context).bottom;
+    return Positioned(
+      left: 12,
+      right: 12,
+      bottom: inset + kDockBottom,
       child: AnimatedBuilder(
-        animation: Listenable.merge([nav, nav.immersive]),
+        animation: Listenable.merge(
+            [nav, nav.immersive, nav.canBack, nav.canForward, nav.bookmarked]),
         builder: (context, _) {
           if (nav.immersive.value) return const SizedBox.shrink();
-          final show = nav.visible || nav.expanded;
-          final expanded = nav.expanded;
-          final hasAddr = address != null;
-          final boxH = hasAddr ? _addrH + 8 + _icon : _icon;
-          return Stack(
-            children: [
-              if (expanded)
-                Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTap: nav.collapse,
-                  ),
-                ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  ignoring: !show,
-                  child: AnimatedSlide(
-                    duration: const Duration(milliseconds: 260),
-                    curve: Curves.easeOutCubic,
-                    offset: show ? Offset.zero : const Offset(0, 1.6),
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 200),
-                      opacity: show ? 1 : 0,
-                      child: Padding(
-                        padding: EdgeInsets.only(bottom: bottomInset + 10),
-                        child: SizedBox(
-                          height: boxH,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              if (hasAddr)
-                                AnimatedPositioned(
-                                  duration: const Duration(milliseconds: 340),
-                                  curve: Curves.easeOutBack,
-                                  left: expanded ? _side : _side + _icon + _gap,
-                                  right: _side,
-                                  bottom: expanded
-                                      ? _icon + 8
-                                      : (_icon - _addrH) / 2,
-                                  height: _addrH,
-                                  child: address!,
-                                ),
-                              for (var i = 0; i < AppTab.values.length; i++)
-                                _fanItem(context, i, expanded),
-                              Positioned(
-                                left: _side,
-                                bottom: 0,
-                                child: _iconButton(context, expanded),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+          // Mở bàn phím thì dock ẩn đi, nhường chỗ cho thanh địa chỉ/tìm kiếm.
+          final show = nav.visible && !nav.keyboard;
+          return IgnorePointer(
+            ignoring: !show,
+            child: AnimatedSlide(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              offset: show ? Offset.zero : const Offset(0, 1.8),
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 200),
+                opacity: show ? 1 : 0,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: _dock(context),
                 ),
               ),
-            ],
+            ),
           );
         },
       ),
     );
   }
 
-  Widget _iconButton(BuildContext context, bool expanded) {
-    return GestureDetector(
-      onTap: nav.toggleExpanded,
-      child: GlassBox(
-        width: _icon,
-        height: _icon,
-        child: AnimatedRotation(
-          turns: expanded ? 1 : 0,
-          duration: const Duration(milliseconds: 480),
-          curve: Curves.easeOutBack,
-          child: Icon(Icons.public_rounded,
-              size: 22, color: Theme.of(context).colorScheme.onSurface),
-        ),
-      ),
-    );
-  }
+  Widget _dock(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final avail = box.maxWidth - _pad * 2;
+      final tabW = ((avail - _iconW * 4) / 3).clamp(40.0, _maxTabW);
+      final widths = <double>[
+        for (var i = 0; i < 4; i++) _iconW,
+        for (var i = 0; i < 3; i++) tabW,
+      ];
+      final lefts = <double>[];
+      var x = 0.0;
+      for (final w in widths) {
+        lefts.add(x);
+        x += w;
+      }
+      final total = x;
+      final cur = 4 + nav.tab.index;
+      final drop = _flash ?? cur;
+      final cs = Theme.of(context).colorScheme;
+      final onWeb = nav.tab == AppTab.web;
 
-  Widget _fanItem(BuildContext context, int i, bool expanded) {
-    final t = AppTab.values[i];
-    final selected = nav.tab == t;
-    final cs = Theme.of(context).colorScheme;
-    final target = _side + _icon + _gap + i * (_itemW + 6);
-    return AnimatedPositioned(
-      duration: Duration(milliseconds: 300 + i * 70),
-      curve: Curves.easeOutBack,
-      left: expanded ? target : _side + (_icon - _itemW) / 2,
-      bottom: (_icon - _item) / 2,
-      width: _itemW,
-      height: _item,
-      child: IgnorePointer(
-        ignoring: !expanded,
-        child: AnimatedOpacity(
-          duration: Duration(milliseconds: 180 + i * 60),
-          opacity: expanded ? 1 : 0,
-          child: AnimatedScale(
-            duration: Duration(milliseconds: 300 + i * 70),
-            curve: Curves.easeOutBack,
-            scale: expanded ? 1 : 0.2,
+      Color iconColor(bool enabled, {bool marked = false}) => marked
+          ? const Color(0xFFE0A100)
+          : cs.onSurface.withValues(alpha: enabled ? 1 : 0.35);
+
+      Widget iconItem(int i, IconData icon, Color color) => Positioned(
+            left: lefts[i],
+            top: 0,
+            bottom: 0,
+            width: widths[i],
             child: GestureDetector(
-              onTap: () => nav.select(t),
-              child: GlassBox(
-                height: _item,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(t.icon,
-                        size: 15,
-                        color: selected ? const Color(0xFF1D5CD6) : cs.onSurface),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(t.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight:
-                                  selected ? FontWeight.w900 : FontWeight.w700,
-                              color: selected
-                                  ? const Color(0xFF1D5CD6)
-                                  : cs.onSurface)),
-                    ),
-                  ],
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _tapIcon(i),
+              child: Icon(icon, size: 20, color: color),
+            ),
+          );
+
+      return GlassBox(
+        height: kDockHeight,
+        padding: const EdgeInsets.symmetric(horizontal: _pad),
+        child: SizedBox(
+          width: total,
+          height: kDockHeight - 2,
+          child: Stack(
+            children: [
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 380),
+                curve: Curves.easeOutBack,
+                left: lefts[drop],
+                width: widths[drop],
+                top: 3,
+                bottom: 3,
+                child: const NeoLiquidGlassDropletPill(
+                  child: SizedBox.expand(),
                 ),
+              ),
+              iconItem(0, Icons.arrow_back_rounded,
+                  iconColor(onWeb && nav.canBack.value)),
+              iconItem(1, Icons.arrow_forward_rounded,
+                  iconColor(onWeb && nav.canForward.value)),
+              iconItem(
+                  2,
+                  nav.bookmarked.value && onWeb
+                      ? Icons.star_rounded
+                      : Icons.star_border_rounded,
+                  iconColor(onWeb, marked: nav.bookmarked.value && onWeb)),
+              iconItem(3, Icons.home_rounded, iconColor(true)),
+              for (final t in AppTab.values)
+                Positioned(
+                  left: lefts[4 + t.index],
+                  top: 0,
+                  bottom: 0,
+                  width: widths[4 + t.index],
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      _timer?.cancel();
+                      setState(() => _flash = null);
+                      nav.select(t);
+                    },
+                    child: Center(
+                      child: Text(
+                        t.label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight:
+                              t == nav.tab ? FontWeight.w800 : FontWeight.w600,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+}
+
+/// Chỗ đặt thanh phía trên dock (thanh địa chỉ web, thanh ba mục của Macro...).
+/// Ẩn/hiện cùng dock. Phải đặt trực tiếp trong một [Stack].
+class DockAddress extends StatelessWidget {
+  const DockAddress({super.key, required this.nav, required this.child});
+
+  final NavController nav;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = MediaQuery.paddingOf(context).bottom;
+    return AnimatedBuilder(
+      animation: Listenable.merge([nav, nav.immersive]),
+      builder: (context, _) {
+        if (nav.immersive.value) return const SizedBox.shrink();
+        final show = nav.visible;
+        // Có bàn phím: thanh sát đáy (ngay trên bàn phím), không chừa chỗ dock.
+        final bottom = nav.keyboard
+            ? 6.0
+            : inset + kDockBottom + kDockHeight + kDockGap;
+        return AnimatedPositioned(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          left: 12,
+          right: 12,
+          bottom: bottom,
+          height: kAddressHeight,
+          child: IgnorePointer(
+            ignoring: !show,
+            child: AnimatedSlide(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              offset: show ? Offset.zero : const Offset(0, 2.6),
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 200),
+                opacity: show ? 1 : 0,
+                child: child,
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

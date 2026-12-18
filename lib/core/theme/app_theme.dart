@@ -29,9 +29,10 @@ class NeoBrutalistTokens extends ThemeExtension<NeoBrutalistTokens> {
 
   static const light = NeoBrutalistTokens(
     isDark: false,
-    inkBorder: AppColors.neoInkLight,
-    hardShadow: AppColors.neoShadowLight,
-    paperSurface: AppColors.lightCardSurface,
+    // Kính lỏng: viền trắng mờ, bóng mềm, mặt kính trong suốt.
+    inkBorder: Color(0xCCFFFFFF),
+    hardShadow: Color(0x2418181B),
+    paperSurface: Color(0x99FFFFFF),
     secondaryPaper: AppColors.lightSecondarySurface,
     lowerSheetEdge: AppColors.neoPaperEdgeLight,
     accentBlue: AppColors.cobaltBlue,
@@ -41,9 +42,9 @@ class NeoBrutalistTokens extends ThemeExtension<NeoBrutalistTokens> {
 
   static const dark = NeoBrutalistTokens(
     isDark: true,
-    inkBorder: AppColors.neoInkDark,
-    hardShadow: AppColors.neoShadowDark,
-    paperSurface: AppColors.darkCardSurface,
+    inkBorder: Color(0x47FFFFFF),
+    hardShadow: Color(0x73000000),
+    paperSurface: Color(0x1FFFFFFF),
     secondaryPaper: AppColors.darkSecondarySurface,
     lowerSheetEdge: AppColors.neoPaperEdgeDark,
     accentBlue: AppColors.darkBlue,
@@ -52,12 +53,12 @@ class NeoBrutalistTokens extends ThemeExtension<NeoBrutalistTokens> {
   );
 
   /// Nền đặc cho hộp thoại và bảng trượt.
-  Color get solidPaper => paperSurface.withValues(alpha: 1);
+  Color get solidPaper =>
+      isDark ? const Color(0xF21F1F23) : const Color(0xF5FAF7F0);
   Color get solidSecondary => secondaryPaper.withValues(alpha: 1);
 
-  /// Màu bóng đổ của các khối nổi.
-  Color get dropInk => inkBorder.withValues(
-      alpha: inkBorder.a * paperSurface.a * paperSurface.a * paperSurface.a);
+  /// Màu bóng mềm của các khối kính.
+  Color get dropInk => hardShadow;
 
   @override
   NeoBrutalistTokens copyWith({
@@ -115,9 +116,10 @@ class AppTheme {
   static ThemeData _raised(ThemeData base, NeoBrutalistTokens neo) {
     final cs = base.colorScheme;
     final ink = neo.inkBorder;
-    final side = BorderSide(color: ink, width: 1.5);
+    final glass = neo.paperSurface;
+    final side = BorderSide(color: ink, width: 1);
     NeoRaisedBorder shape(double radius) => NeoRaisedBorder(
-          shadow: ink,
+          shadow: neo.hardShadow,
           radius: BorderRadius.circular(radius),
           side: side,
         );
@@ -129,7 +131,7 @@ class AppTheme {
               fill == null ? null : WidgetStatePropertyAll(fill),
         );
     NeoInputBorder field(Color color, double width) => NeoInputBorder(
-          shadow: ink,
+          shadow: neo.hardShadow,
           borderSide: BorderSide(color: color, width: width),
         );
 
@@ -140,20 +142,20 @@ class AppTheme {
         horizontalTitleGap: 10,
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: cs.surface,
+        backgroundColor: glass,
         selectedColor: neo.isDark ? const Color(0xFF6B4E00) : cs.tertiary,
         elevation: 0,
         pressElevation: 0,
         side: side,
         shape: shape(999),
       ),
-      textButtonTheme: TextButtonThemeData(style: button(fill: cs.surface)),
+      textButtonTheme: TextButtonThemeData(style: button(fill: glass)),
       outlinedButtonTheme:
-          OutlinedButtonThemeData(style: button(fill: cs.surface)),
+          OutlinedButtonThemeData(style: button(fill: glass)),
       filledButtonTheme: FilledButtonThemeData(style: button()),
       elevatedButtonTheme: ElevatedButtonThemeData(style: button()),
       iconButtonTheme: IconButtonThemeData(
-        style: button(fill: cs.surface).copyWith(
+        style: button(fill: glass).copyWith(
           minimumSize: const WidgetStatePropertyAll(Size(34, 34)),
           padding: const WidgetStatePropertyAll(EdgeInsets.zero),
           iconSize: const WidgetStatePropertyAll(18),
@@ -161,7 +163,7 @@ class AppTheme {
         ),
       ),
       cardTheme: base.cardTheme.copyWith(
-          color: cs.surface, elevation: 0, shape: shape(14)),
+          color: glass, elevation: 0, shape: shape(14)),
       dialogTheme: base.dialogTheme.copyWith(
           backgroundColor: neo.solidPaper, elevation: 0, shape: shape(18)),
       popupMenuTheme: PopupMenuThemeData(
@@ -174,16 +176,16 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius:
               const BorderRadius.vertical(top: Radius.circular(22)),
-          side: BorderSide(color: ink, width: 1.8),
+          side: BorderSide(color: ink, width: 1),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: cs.surface,
+        fillColor: glass,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        border: field(ink, 1.5),
-        enabledBorder: field(ink, 1.5),
+        border: field(ink, 1),
+        enabledBorder: field(ink, 1),
         focusedBorder: field(cs.primary, 2),
         errorBorder: field(cs.error, 1.5),
         focusedErrorBorder: field(cs.error, 2),

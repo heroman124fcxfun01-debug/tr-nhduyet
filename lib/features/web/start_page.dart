@@ -25,7 +25,7 @@ class StartPage extends StatelessWidget {
       builder: (context, _) {
         final shown = web.bookmarks.take(12).toList();
         return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 36, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 36, 20, 140),
           children: [
             Center(
               child: Container(
@@ -41,7 +41,7 @@ class StartPage extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             const Center(
-              child: Text('Cubix',
+              child: Text('Catweb',
                   style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
             ),
             const SizedBox(height: 4),

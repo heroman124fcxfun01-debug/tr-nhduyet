@@ -1,5 +1,22 @@
 import 'package:flutter/material.dart';
 
+/// Bóng mềm chỉ vẽ phía ngoài mặt kính (không đè lên nền trong suốt).
+void _softShadow(Canvas canvas, Rect rect, RRect face, Color color) {
+  canvas.save();
+  canvas.clipPath(Path.combine(
+    PathOperation.difference,
+    Path()..addRect(rect.inflate(40)),
+    Path()..addRRect(face),
+  ));
+  canvas.drawRRect(
+    face.shift(const Offset(0, 3)),
+    Paint()
+      ..color = color
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+  );
+  canvas.restore();
+}
+
 /// Viền mực kèm bóng cứng lệch xuống phải, dùng chung cho nút, chip, thẻ, menu.
 class NeoRaisedBorder extends OutlinedBorder {
   const NeoRaisedBorder({
@@ -27,11 +44,7 @@ class NeoRaisedBorder extends OutlinedBorder {
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    final drop = Path()..addRRect(radius.toRRect(rect).shift(offset));
-    canvas.drawPath(
-      Path.combine(PathOperation.difference, drop, _face(rect)),
-      Paint()..color = shadow,
-    );
+    _softShadow(canvas, rect, radius.toRRect(rect), shadow);
     if (side.style != BorderStyle.none) {
       canvas.drawRRect(
           radius.toRRect(rect).deflate(side.width / 2), side.toPaint());
@@ -104,14 +117,7 @@ class NeoInputBorder extends InputBorder {
     double gapPercentage = 0.0,
     TextDirection? textDirection,
   }) {
-    canvas.drawPath(
-      Path.combine(
-        PathOperation.difference,
-        Path()..addRRect(_face(rect).shift(const Offset(2, 3))),
-        Path()..addRRect(_face(rect)),
-      ),
-      Paint()..color = shadow,
-    );
+    _softShadow(canvas, rect, _face(rect), shadow);
     canvas.drawRRect(
         _face(rect).deflate(borderSide.width / 2), borderSide.toPaint());
   }

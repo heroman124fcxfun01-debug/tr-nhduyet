@@ -21,7 +21,7 @@ import 'web_state.dart';
 class WebScreen extends StatefulWidget {
   const WebScreen({super.key, required this.nav});
 
-  /// Thanh điều hướng nổi dùng chung (nút web + ba mục).
+  /// Trạng thái dùng chung của dock dưới cùng.
   final NavController nav;
 
   @override
@@ -71,6 +71,15 @@ class _WebScreenState extends State<WebScreen> {
     _tabs.add(BrowserTab(id: _nextId++));
     web.addListener(_onSettings);
     web.backHandler = _onBack;
+    final nav = widget.nav;
+    nav.onBack = () {
+      if (_tab.canBack) _tab.controller?.goBack();
+    };
+    nav.onForward = () {
+      if (_tab.canForward) _tab.controller?.goForward();
+    };
+    nav.onHome = _goHome;
+    nav.onBookmark = _toggleBookmark;
     _addressFocus.addListener(() {
       _syncAddress();
       if (_addressFocus.hasFocus) widget.nav.setVisible(true);
@@ -84,6 +93,10 @@ class _WebScreenState extends State<WebScreen> {
   void dispose() {
     web.removeListener(_onSettings);
     if (web.backHandler == _onBack) web.backHandler = null;
+    widget.nav.onBack = null;
+    widget.nav.onForward = null;
+    widget.nav.onHome = null;
+    widget.nav.onBookmark = null;
     _address.dispose();
     _addressFocus.dispose();
     _find.dispose();
@@ -122,6 +135,7 @@ class _WebScreenState extends State<WebScreen> {
         c.setSettings(settings: _settingsFor(t));
       }
     }
+    _syncNav();
     if (mounted) setState(() {});
   }
 
@@ -160,7 +174,44 @@ class _WebScreenState extends State<WebScreen> {
 
   // ----------------------------------------------------------- địa chỉ
 
+  /// Đồng bộ các nút lùi/tiến/đánh dấu của dock với tab đang mở.
+  void _syncNav() {
+    if (_tabs.isEmpty) return;
+    final t = _tab;
+    final nav = widget.nav;
+    nav.canBack.value = t.canBack;
+    nav.canForward.value = t.canForward;
+    nav.bookmarked.value = !t.isStart && web.isBookmarked(t.url);
+  }
+
+  void _goHome() {
+    final t = _tab;
+    setState(() {
+      t.url = '';
+      t.title = '';
+      t.loading = false;
+      t.canBack = false;
+      t.canForward = false;
+      t.controller = null;
+    });
+    widget.nav.setVisible(true);
+    _syncAddress();
+  }
+
+  void _toggleBookmark() {
+    final t = _tab;
+    if (t.isStart) {
+      showToast(context, 'Hãy mở một trang rồi mới đánh dấu.');
+      return;
+    }
+    final was = web.isBookmarked(t.url);
+    web.toggleBookmark(t.label, t.url);
+    _syncNav();
+    showToast(context, was ? 'Đã bỏ đánh dấu trang.' : 'Đã đánh dấu trang.');
+  }
+
   void _syncAddress() {
+    _syncNav();
     if (_tabs.isEmpty) return;
     if (_addressFocus.hasFocus) {
       _address.selection =
@@ -523,9 +574,7 @@ class _WebScreenState extends State<WebScreen> {
           callback: (_) {
             if (identical(t, _tab)) {
               final nav = widget.nav;
-              if (nav.expanded) {
-                nav.collapse();
-              } else if (nav.visible) {
+              if (nav.visible) {
                 _chrome(false);
               } else {
                 nav.setVisible(true);
@@ -537,9 +586,14 @@ class _WebScreenState extends State<WebScreen> {
       },
       onScrollChanged: (c, x, y) {
         if (!identical(t, _tab)) return;
-        final last = t.lastScrollY;
+        final d = y - t.lastScrollY;
         t.lastScrollY = y;
-        if ((y - last).abs() > 6) _chrome(false);
+        // Lướt lên (nội dung cuộn xuống) thì ẩn; lướt xuống thì hiện lại.
+        if (d > 8) {
+          _chrome(false);
+        } else if (d < -8) {
+          widget.nav.setVisible(true);
+        }
       },
       onLoadStart: (c, url) {
         if (!mounted) return;
@@ -577,7 +631,6 @@ class _WebScreenState extends State<WebScreen> {
         if (!t.incognito) web.addHistory(t.title, t.url);
         if (identical(t, _tab)) {
           _syncAddress();
-          _chrome(false);
         }
       },
       shouldOverrideUrlLoading: (c, action) => _onNavigate(t, action),
@@ -665,7 +718,7 @@ class _WebScreenState extends State<WebScreen> {
                 ),
               ),
             ),
-            if (!immersive) FloatingNav(nav: widget.nav, address: _addressBar(context)),
+            if (!immersive) DockAddress(nav: widget.nav, child: _addressBar(context)),
           ],
         ),
       ),

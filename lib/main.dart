@@ -50,17 +50,26 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends State<Shell> with WidgetsBindingObserver {
   final _nav = NavController();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _nav.addListener(_changed);
   }
 
   @override
+  void didChangeMetrics() {
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    if (views.isEmpty) return;
+    _nav.setKeyboard(views.first.viewInsets.bottom > 0);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _nav.removeListener(_changed);
     _nav.dispose();
     super.dispose();
@@ -71,10 +80,6 @@ class _ShellState extends State<Shell> {
   }
 
   void _onBack() {
-    if (_nav.expanded) {
-      _nav.collapse();
-      return;
-    }
     if (_nav.tab == AppTab.web &&
         (WebState.instance.backHandler?.call() ?? false)) {
       return;
@@ -108,8 +113,8 @@ class _ShellState extends State<Shell> {
                 ],
               ),
             ),
-            // Web và Macro tự vẽ nút nổi cùng thanh của chúng; Music dùng nút trơn.
-            if (tab == AppTab.music) FloatingNav(nav: _nav),
+            // Dock dẹt dùng chung cho cả ba mục; thanh phía trên dock do từng mục tự vẽ.
+            CatDock(nav: _nav),
           ],
         ),
       ),

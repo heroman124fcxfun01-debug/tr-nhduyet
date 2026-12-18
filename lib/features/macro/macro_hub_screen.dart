@@ -80,7 +80,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   void _navChanged() {
     if (!mounted) return;
     // Xổ ba mục hoặc chuyển sang mục khác thì đóng bảng sắp xếp.
-    if (_sortOpen && (widget.nav.expanded || widget.nav.tab != AppTab.macro)) {
+    if (_sortOpen && widget.nav.tab != AppTab.macro) {
       _sortOpen = false;
     }
     setState(() {});
@@ -399,7 +399,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             ),
           ),
         _sortSheet(inset),
-        FloatingNav(nav: widget.nav, address: _bar()),
+        DockAddress(nav: widget.nav, child: _bar()),
       ],
     );
   }

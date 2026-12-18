@@ -85,21 +85,6 @@ class _NeoBrutalistPressBoxState extends State<NeoBrutalistPressBox> {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                // Stationary solid hard offset shadow
-                Positioned.fill(
-                  child: Transform.translate(
-                    offset: Offset(widget.shadowOffset, widget.shadowOffset),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: shadow,
-                        shape: widget.isCircle ? BoxShape.circle : BoxShape.rectangle,
-                        borderRadius: widget.isCircle
-                            ? null
-                            : BorderRadius.circular(effectiveRadius),
-                      ),
-                    ),
-                  ),
-                ),
                 // Pressable foreground face
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 80),
@@ -115,7 +100,10 @@ class _NeoBrutalistPressBoxState extends State<NeoBrutalistPressBox> {
                     borderRadius: widget.isCircle
                         ? null
                         : BorderRadius.circular(effectiveRadius),
-                    border: Border.all(color: border, width: widget.borderWidth),
+                    border: Border.all(color: border, width: 1),
+                    boxShadow: [
+                      BoxShadow(color: shadow, blurRadius: 9, offset: const Offset(0, 3)),
+                    ],
                   ),
                   child: widget.child,
                 ),
@@ -158,13 +146,12 @@ class NeoCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: backgroundColor ?? neo.paperSurface,
           borderRadius: BorderRadius.circular(cornerRadius),
-          border: Border.all(color: borderColor ?? neo.inkBorder, width: 1.5),
+          border: Border.all(color: borderColor ?? neo.inkBorder, width: 1),
           boxShadow: [
             BoxShadow(
               color: shadowColor ?? neo.hardShadow,
-              offset: Offset(shadowOffset, shadowOffset),
-              blurRadius: 0,
-              spreadRadius: 0,
+              offset: const Offset(0, 3),
+              blurRadius: 10,
             ),
           ],
         ),
@@ -589,12 +576,12 @@ Future<T?> showNeoFloatingDialog<T>({
                   decoration: BoxDecoration(
                     color: neo.solidPaper,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: neo.inkBorder, width: 1.8),
-                    boxShadow: [
+                    border: Border.all(color: neo.inkBorder, width: 1),
+                    boxShadow: const [
                       BoxShadow(
-                        color: neo.inkBorder,
-                        offset: const Offset(5, 5),
-                        blurRadius: 0,
+                        color: Color(0x40000000),
+                        offset: Offset(0, 8),
+                        blurRadius: 28,
                       ),
                     ],
                   ),
