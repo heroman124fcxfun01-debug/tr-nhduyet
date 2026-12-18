@@ -1,0 +1,24 @@
+# Mã Kotlin cần làm lại khi lên iOS
+
+Toàn bộ mã Kotlin của app nằm trong thư mục này. Tìm mọi chỗ (cả bên Dart):
+
+    grep -rn "KOTLIN-IOS" lib android_native .github
+
+| Nhãn | Việc | Tệp Kotlin | Kênh và lệnh | Nơi Dart gọi | Trên iOS nếu chưa viết Swift |
+|---|---|---|---|---|---|
+| KOTLIN-IOS-1 | Chạy nguồn phim (macro) kiểu VBook, tải trước trang | MainActivity.kt, ExtRuntime.kt | `cubix/ext`: `run`, `prefetch` | lib/features/macro/macro_store.dart | **Nguồn phim không chạy được**, phải viết Swift |
+
+Ghi chú: script nguồn gọi `fetch` đồng bộ. Android làm được nhờ cầu
+`JavascriptInterface` của WebView. Trên WKWebView không có cầu đồng bộ tương
+đương; hướng có thể thử (chưa kiểm chứng) là dùng `prompt()` và xử lý trong
+`WKUIDelegate`.
+
+Trình duyệt Web, chặn quảng cáo và trình phát phim đều viết bằng Dart/Flutter,
+không dính Kotlin.
+
+## Quy ước khi thêm mã Kotlin
+
+- Chỉ viết khi Flutter không làm được, và báo cho chủ dự án mỗi lần viết.
+- Đặt trong `android_native/`, bọc bằng `//region [KOTLIN-IOS-n] ...` và
+  `//endregion`, ghi `// [KOTLIN-IOS-n]` ở chỗ Dart gọi.
+- Thêm một dòng vào bảng trên; tệp mới thì thêm lệnh `cp` trong workflow.

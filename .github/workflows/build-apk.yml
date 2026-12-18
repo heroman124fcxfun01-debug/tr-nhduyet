@@ -1,0 +1,118 @@
+name: Build Cubix APK
+
+# Chỉ chạy khi bấm tay (Actions > Build Cubix APK > Run workflow).
+on:
+  workflow_dispatch:
+    inputs:
+      abi:
+        description: "Loại APK (arm64 = điện thoại hiện nay; x86_64 = máy ảo; armeabi-v7a = máy 32-bit cũ)"
+        type: choice
+        default: arm64-v8a
+        options:
+          - arm64-v8a
+          - x86_64
+          - armeabi-v7a
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lấy mã nguồn
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Khởi tạo khung Android (nếu chưa có)
+        run: |
+          if [ ! -d android ]; then
+            flutter create . --platforms=android --org com.cubix --project-name cubix
+          fi
+
+      # [KOTLIN-IOS-1] Mã Kotlin nằm hết ở android_native/.
+      - name: Chép mã Kotlin
+        run: |
+          DST=android/app/src/main/kotlin/com/cubix/cubix
+          mkdir -p "$DST"
+          cp android_native/MainActivity.kt "$DST/MainActivity.kt"
+          cp android_native/ExtRuntime.kt "$DST/ExtRuntime.kt"
+
+      - name: Cấu hình AndroidManifest, quyền và minSdk 23
+        run: |
+          python3 - <<'PY'
+          import re, os
+          mp = "android/app/src/main/AndroidManifest.xml"
+          xml = open(mp, encoding="utf-8").read()
+          xml = re.sub(r'android:label="[^"]*"', 'android:label="Cubix"', xml)
+          if "android.permission.INTERNET" not in xml:
+              xml = xml.replace("<application",
+                  '<uses-permission android:name="android.permission.INTERNET" />\n'
+                  '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n'
+                  '    <application', 1)
+          if "usesCleartextTraffic" not in xml:
+              xml = xml.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
+          if "<queries>" not in xml:
+              xml = xml.replace("</manifest>",
+                  "    <queries>\n"
+                  '        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>\n'
+                  '        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="http" /></intent>\n'
+                  "    </queries>\n</manifest>")
+          open(mp, "w", encoding="utf-8").write(xml)
+
+          for gp in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
+              if os.path.isfile(gp):
+                  g = open(gp, encoding="utf-8").read()
+                  g = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 23', g)
+                  g = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 23', g)
+                  open(gp, "w", encoding="utf-8").write(g)
+
+          # Một số plugin còn khai báo compileSdk cũ -> ép lên 36, tắt lint release.
+          open("android/compile-sdk.gradle", "w", encoding="utf-8").write(
+              "subprojects { p -> p.afterEvaluate {\n"
+              "  def a = p.extensions.findByName('android')\n"
+              "  if (a != null) a.compileSdk = 36\n"
+              "  if (a != null) a.lint.checkReleaseBuilds = false\n"
+              "} }\n")
+          rg = "android/build.gradle.kts"
+          g = open(rg, encoding="utf-8").read()
+          if "compile-sdk.gradle" not in g:
+              open(rg, "w", encoding="utf-8").write('apply(from = "compile-sdk.gradle")\n' + g)
+          PY
+
+      - name: Tải gói phụ thuộc
+        run: |
+          flutter pub get
+          # flutter_inappwebview còn dùng file ProGuard mà Android Gradle mới đã bỏ
+          sed -i "s/proguard-android\.txt/proguard-android-optimize.txt/" \
+            "${PUB_CACHE:-$HOME/.pub-cache}"/hosted/pub.dev/flutter_inappwebview_android-*/android/build.gradle
+
+      - name: Kiểm tra mã Dart
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Build APK Release
+        env:
+          ABI: ${{ inputs.abi || 'arm64-v8a' }}
+        run: |
+          case "$ABI" in
+            arm64-v8a) TARGET=android-arm64 ;;
+            x86_64) TARGET=android-x64 ;;
+            armeabi-v7a) TARGET=android-arm ;;
+            *) echo "::error::ABI không hợp lệ: $ABI"; exit 1 ;;
+          esac
+          flutter build apk --release --no-tree-shake-icons --split-per-abi --target-platform "$TARGET"
+          cp "build/app/outputs/flutter-apk/app-$ABI-release.apk" "Cubix-$ABI.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cubix-APK
+          path: Cubix-*.apk

@@ -1,0 +1,42 @@
+name: cubix
+description: "Cubix - trình duyệt chặn quảng cáo, thư viện phim (Macro) và Music, giao diện nổi khối."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.7.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_inappwebview: ^6.1.5
+  video_player: ^2.9.2
+  wakelock_plus: ^1.2.8
+  url_launcher: ^6.3.1
+  file_picker: ^8.1.2
+  archive: ^4.0.9
+  http: ^1.2.2
+  html: ^0.15.4
+  path_provider: ^2.1.4
+  shared_preferences: ^2.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/ext_runtime.js
+  fonts:
+    - family: BeVietnamPro
+      fonts:
+        - asset: assets/fonts/be_vietnam_pro.ttf
+          weight: 400
+        - asset: assets/fonts/be_vietnam_pro_medium.ttf
+          weight: 500
+        - asset: assets/fonts/be_vietnam_pro_semibold.ttf
+          weight: 600
+        - asset: assets/fonts/be_vietnam_pro_bold.ttf
+          weight: 700

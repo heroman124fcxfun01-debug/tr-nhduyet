@@ -1,0 +1,516 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/neo_controls.dart';
+import 'macro_models.dart';
+import 'macro_store.dart';
+
+/// Thanh tiêu đề có nút quay lại kiểu khối nổi.
+class MacroHeader extends StatelessWidget {
+  const MacroHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.titleAction,
+    this.actions = const [],
+    this.showBack = true,
+  });
+
+  final String title;
+  final String? subtitle;
+
+  /// Nút nhỏ nằm ngay cạnh chữ tiêu đề.
+  final Widget? titleAction;
+  final List<Widget> actions;
+
+  /// Tắt khi màn nằm thẳng trên thanh dock (không có màn trước để quay lại).
+  final bool showBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+      child: Row(
+        children: [
+          if (showBack) ...[
+            NeoCircleIconButton(
+              size: 36,
+              onTap: () => Navigator.of(context).pop(),
+              child: const Icon(Icons.arrow_back_ios_new_rounded, size: 15),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(title,
+                            maxLines: 1,
+                            style: TextStyle(
+                                fontSize: showBack ? 18 : 26,
+                                fontWeight: FontWeight.w900)),
+                      ),
+                    ),
+                    if (titleAction != null) ...[
+                      const SizedBox(width: 8),
+                      titleAction!,
+                    ],
+                  ],
+                ),
+                if (subtitle != null)
+                  Text(subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              ],
+            ),
+          ),
+          for (final a in actions) ...[const SizedBox(width: 8), a],
+        ],
+      ),
+    );
+  }
+}
+
+/// Viên thuốc tìm kiếm dài, kèm nút bên phải (ví dụ bánh răng).
+class MacroSearchPill extends StatelessWidget {
+  const MacroSearchPill({
+    super.key,
+    required this.controller,
+    required this.hint,
+    this.onSubmitted,
+    this.onChanged,
+    this.trailing,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onChanged;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Expanded(
+          child: Container(
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: neoRaised(context, radius: 99, enabled: false),
+            child: Row(
+              children: [
+                Icon(Icons.search_rounded, size: 20, color: cs.onSurfaceVariant),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    textInputAction: TextInputAction.search,
+                    style: const TextStyle(fontSize: 14),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                      hintText: hint,
+                    ),
+                    onChanged: onChanged,
+                    onSubmitted: onSubmitted,
+                  ),
+                ),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: controller,
+                  builder: (context, value, _) => value.text.isEmpty
+                      ? const SizedBox.shrink()
+                      : GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            controller.clear();
+                            onChanged?.call('');
+                          },
+                          child: Icon(Icons.close_rounded,
+                              size: 18, color: cs.onSurfaceVariant),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+      ],
+    );
+  }
+}
+
+/// Viên chọn (tab nhỏ), dùng cho danh mục của một nguồn.
+class MacroPill extends StatelessWidget {
+  const MacroPill(
+      {super.key, required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: neoRaised(context,
+            radius: 99, color: selected ? const Color(0xFFFFD66B) : null),
+        child: Text(label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: selected ? const Color(0xFF17130F) : null,
+            )),
+      ),
+    );
+  }
+}
+
+/// Ảnh bìa tải một lần rồi giữ trên máy, mở lại không phải tải lại.
+class CoverProvider extends ImageProvider<CoverProvider> {
+  const CoverProvider(this.url, this.referer);
+
+  final String url;
+  final String referer;
+
+  @override
+  Future<CoverProvider> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture<CoverProvider>(this);
+
+  @override
+  ImageStreamCompleter loadImage(CoverProvider key, ImageDecoderCallback decode) =>
+      MultiFrameImageStreamCompleter(codec: _load(key, decode), scale: 1);
+
+  Future<ui.Codec> _load(CoverProvider key, ImageDecoderCallback decode) async {
+    try {
+      final bytes = await MacroStore.instance.coverBytes(key.url, key.referer);
+      return await decode(await ui.ImmutableBuffer.fromUint8List(bytes));
+    } catch (_) {
+      unawaited(MacroStore.instance.dropCover(key.url));
+      // Không giữ lỗi trong bộ đệm ảnh để lần sau tải lại.
+      scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(key));
+      rethrow;
+    }
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is CoverProvider && other.url == url && other.referer == referer;
+
+  @override
+  int get hashCode => Object.hash(url, referer);
+}
+
+/// Ảnh bìa hoặc biểu tượng; lỗi thì hiện biểu tượng phim.
+class CoverImage extends StatelessWidget {
+  const CoverImage(this.url,
+      {super.key, this.referer = '', this.width, this.height, this.radius = 8});
+
+  final String url;
+  final String referer;
+  final double? width;
+  final double? height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = ColoredBox(
+      color: context.neo.secondaryPaper,
+      child: const Center(child: Icon(Icons.movie_outlined)),
+    );
+    return Container(
+      width: width,
+      height: height,
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: context.neo.inkBorder, width: 1.3),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: url.startsWith('http')
+            ? Image(
+                image: ResizeImage(
+                  CoverProvider(url, referer),
+                  width: ((width ?? 180) * MediaQuery.devicePixelRatioOf(context))
+                      .round(),
+                ),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => fallback,
+              )
+            : url.startsWith('/')
+                ? Image.file(
+                    File(url),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => fallback,
+                  )
+                : fallback,
+      ),
+    );
+  }
+}
+
+/// Dải tiến độ nhỏ dưới thẻ phim.
+class ProgressStrip extends StatelessWidget {
+  const ProgressStrip(this.value, {super.key});
+
+  final double value;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(99),
+      child: LinearProgressIndicator(
+        value: value.clamp(0.0, 1.0).toDouble(),
+        minHeight: 5,
+        color: AppColors.emeraldGreen,
+        backgroundColor: context.neo.secondaryPaper,
+      ),
+    );
+  }
+}
+
+/// Dòng chữ hướng dẫn ở giữa màn hình khi danh sách trống.
+class EmptyHint extends StatelessWidget {
+  const EmptyHint(this.text, {super.key, this.icon = Icons.movie_filter_outlined});
+
+  final String text;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 42, color: cs.onSurfaceVariant),
+            const SizedBox(height: 12),
+            Text(text,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: cs.onSurfaceVariant, height: 1.4)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tên tập hiển thị gọn: "Tập 12" thành "12" cho vừa ô.
+String shortEpisode(String title) {
+  final t = title.trim();
+  final m = RegExp(r'^(?:tập|tap|ep|episode|e)\s*0*(\d+)\s*$',
+          caseSensitive: false)
+      .firstMatch(t);
+  return m != null ? m.group(1)! : t;
+}
+
+/// Thẻ phim trong tủ: ảnh bìa, tên, tập đang xem, thanh tiến độ.
+class MovieCard extends StatelessWidget {
+  const MovieCard({
+    super.key,
+    required this.item,
+    required this.sourceName,
+    required this.expired,
+    required this.onTap,
+    required this.onMenu,
+  });
+
+  final MovieItem item;
+  final String sourceName;
+  final bool expired;
+  final VoidCallback onTap;
+  final VoidCallback onMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final ep = item.episodeCount > 0
+        ? 'Tập ${item.episodeIndex + 1}/${item.episodeCount}'
+        : (item.watching ? 'Tập ${item.episodeIndex + 1}' : 'Chưa xem');
+    final time = item.positionMs > 0 && item.durationMs > 0
+        ? ' · ${_clock(item.positionMs)} / ${_clock(item.durationMs)}'
+        : '';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 4, 4, 8),
+      child: GestureDetector(
+        onTap: onTap,
+        onLongPress: onMenu,
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: neoRaised(context, radius: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CoverImage(item.cover,
+                  referer: MacroStore.instance.extOf(item)?.source ?? '',
+                  width: 62,
+                  height: 88,
+                  radius: 8),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(item.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 14.5, fontWeight: FontWeight.w800)),
+                        ),
+                        if (item.favorite)
+                          const Padding(
+                            padding: EdgeInsets.only(left: 6),
+                            child: Icon(Icons.star_rounded,
+                                size: 18, color: AppColors.amberGold),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text('$ep$time',
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: item.finished
+                                ? AppColors.emeraldGreen
+                                : cs.onSurface)),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        if (expired)
+                          const Padding(
+                            padding: EdgeInsets.only(right: 4),
+                            child: Icon(Icons.error_outline_rounded,
+                                size: 14, color: AppColors.coralRed),
+                          ),
+                        Expanded(
+                          child: Text(expired ? kExpiredSource : sourceName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: expired
+                                      ? AppColors.coralRed
+                                      : cs.onSurfaceVariant)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ProgressStrip(item.progress),
+                  ],
+                ),
+              ),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onMenu,
+                child: const Padding(
+                  padding: EdgeInsets.fromLTRB(6, 0, 0, 6),
+                  child: Icon(Icons.more_vert_rounded, size: 20),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _clock(int ms) {
+    final total = ms ~/ 1000;
+    final h = total ~/ 3600;
+    final m = (total % 3600) ~/ 60;
+    final s = total % 60;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return h > 0 ? '$h:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
+  }
+}
+
+/// Ô áp phích trong lưới duyệt nguồn.
+class PosterTile extends StatelessWidget {
+  const PosterTile({
+    super.key,
+    required this.item,
+    required this.referer,
+    required this.onTap,
+  });
+
+  final MovieItem item;
+  final String referer;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CoverImage(item.cover, referer: referer, radius: 10),
+                if (item.inShelf)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: AppColors.amberGold,
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                            color: context.neo.inkBorder, width: 1.2),
+                      ),
+                      child: Icon(
+                          item.favorite
+                              ? Icons.star_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 14,
+                          color: AppColors.neoInkLight),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(item.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+          if (item.info.isNotEmpty)
+            Text(item.info,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+        ],
+      ),
+    );
+  }
+}

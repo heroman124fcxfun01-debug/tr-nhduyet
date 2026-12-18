@@ -1,0 +1,687 @@
+import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import 'neo_components.dart';
+import 'neo_liquid_droplet.dart';
+
+/// Bộ điều khiển khối nổi + giọt nước giống giao diện Kotlin cũ.
+
+BoxDecoration neoRaised(BuildContext context,
+    {Color? color, double radius = 16, bool enabled = true}) {
+  final neo = context.neo;
+  final ink =
+      enabled ? neo.inkBorder : neo.inkBorder.withValues(alpha: 0.25);
+  return BoxDecoration(
+    color: color ?? Theme.of(context).colorScheme.surface,
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(color: ink, width: 1.5),
+    boxShadow: enabled
+        ? [BoxShadow(color: neo.dropInk, offset: const Offset(2, 3))]
+        : null,
+  );
+}
+
+/// Bóng cứng cho các ô tự vẽ.
+List<BoxShadow> neoDrop(BuildContext context) =>
+    [BoxShadow(color: context.neo.dropInk, offset: const Offset(2, 3))];
+
+/// Nút tròn giọt nước.
+class NeoDropletButton extends StatelessWidget {
+  const NeoDropletButton({
+    super.key,
+    required this.icon,
+    required this.onTap,
+    this.size = 46,
+    this.iconColor,
+  });
+
+  final IconData icon;
+  final VoidCallback? onTap;
+  final double size;
+  final Color? iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: NeoLiquidGlassDropletPill(
+          child: Center(
+            child: Icon(icon,
+                size: size * 0.46,
+                color: iconColor ?? Theme.of(context).colorScheme.onSurface),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Công tắc có núm giọt nước.
+class NeoDropletSwitch extends StatelessWidget {
+  const NeoDropletSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onChanged(!value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        width: 62,
+        height: 32,
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: value
+              ? AppColors.cobaltBlue
+              : cs.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(
+              color: context.neo.inkBorder.withValues(alpha: 0.35)),
+        ),
+        child: AnimatedAlign(
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutBack,
+          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+          child: const SizedBox(
+            width: 28,
+            height: 28,
+            child: NeoLiquidGlassDropletPill(child: SizedBox.expand()),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Dòng "nhãn + công tắc".
+class NeoSwitchRow extends StatelessWidget {
+  const NeoSwitchRow({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.icon,
+    this.subtitle,
+  });
+
+  final String title;
+  final String? subtitle;
+  final IconData? icon;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 20, color: AppColors.cobaltBlue),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: const TextStyle(
+                        fontSize: 13.5, fontWeight: FontWeight.w600)),
+                if (subtitle != null)
+                  Text(subtitle!,
+                      style: TextStyle(
+                          fontSize: 11,
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          NeoDropletSwitch(value: value, onChanged: onChanged),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dòng "nhãn  (−) [giá trị] (+)".
+class NeoStepper extends StatelessWidget {
+  const NeoStepper({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.step,
+    required this.format,
+    required this.onChanged,
+    this.enabled = true,
+    this.values,
+  });
+
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final double step;
+
+  /// Các mức cho sẵn (tăng dần): có thì +/- nhảy theo mức, không theo [step].
+  final List<double>? values;
+  final String Function(double value) format;
+  final ValueChanged<double> onChanged;
+  final bool enabled;
+
+  double _next(double delta) {
+    final list = values;
+    if (list == null) return (value + delta).clamp(min, max).toDouble();
+    return delta > 0
+        ? list.firstWhere((v) => v > value + 0.001, orElse: () => list.last)
+        : list.lastWhere((v) => v < value - 0.001, orElse: () => list.first);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget round(IconData icon, double delta) => GestureDetector(
+          onTap: enabled
+              ? () => onChanged(_next(delta))
+              : null,
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: neoRaised(context, radius: 99, enabled: enabled),
+            child: Icon(icon, size: 18),
+          ),
+        );
+    return Opacity(
+      opacity: enabled ? 1 : 0.4,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          children: [
+            Expanded(
+                child: Text(label, style: const TextStyle(fontSize: 13.5))),
+            round(Icons.remove_rounded, -step),
+            const SizedBox(width: 8),
+            Container(
+              width: 68,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: neoRaised(context,
+                  radius: 99,
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  enabled: false),
+              child: Text(format(value), style: const TextStyle(fontSize: 12)),
+            ),
+            const SizedBox(width: 8),
+            round(Icons.add_rounded, step),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Ô chọn dạng viên thuốc, bấm mở danh sách khối nổi.
+class NeoDropdown<T> extends StatelessWidget {
+  const NeoDropdown({
+    super.key,
+    required this.values,
+    required this.selected,
+    required this.labelOf,
+    required this.onChanged,
+    this.title = 'Chọn',
+    this.styleOf,
+    this.expand = false,
+    this.compact = false,
+    this.bare = false,
+  });
+
+  final List<T> values;
+  final T selected;
+  final String Function(T value) labelOf;
+  final TextStyle Function(T value)? styleOf;
+  final ValueChanged<T> onChanged;
+  final String title;
+  final bool expand;
+  /// Nút nhỏ gọn một dòng, cùng cỡ với các nút lọc ở Library.
+  final bool compact;
+  /// Không vẽ khung riêng: để đặt trong một viên thuốc dài chứa nhiều nút.
+  final bool bare;
+
+  Future<void> _open(BuildContext context) async {
+    final picked = await showModalBottomSheet<(T,)>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.75),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            NeoSheetHeader(title: title),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(18, 4, 20, 24),
+                children: [
+                  for (final v in values)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(ctx, (v,)),
+                        child: SizedBox(
+                          height: 52,
+                          child: v == selected
+                              ? NeoLiquidGlassDropletPill(
+                                  child: _item(ctx, v, true))
+                              : DecoratedBox(
+                                  decoration: neoRaised(ctx, radius: 99),
+                                  child: _item(ctx, v, false),
+                                ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) onChanged(picked.$1);
+  }
+
+  Widget _item(BuildContext context, T v, bool checked) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(labelOf(v),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: styleOf?.call(v) ?? const TextStyle(fontSize: 14)),
+            ),
+            if (checked)
+              const Icon(Icons.check_circle_rounded,
+                  color: AppColors.cobaltBlue),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(
+      labelOf(selected),
+      textAlign: bare ? TextAlign.center : null,
+      maxLines: compact ? 1 : 2,
+      overflow: TextOverflow.ellipsis,
+      style: (styleOf?.call(selected) ?? const TextStyle()).copyWith(
+          fontSize: compact ? 11 : 13,
+          fontWeight: compact ? FontWeight.w800 : null,
+          color: Theme.of(context).colorScheme.onSurface),
+    );
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _open(context),
+      child: Container(
+        constraints: BoxConstraints(minHeight: bare ? 0 : (compact ? 35 : 40)),
+        padding: EdgeInsets.symmetric(
+            horizontal: compact ? 10 : 14, vertical: compact ? 0 : 3),
+        decoration: bare ? null : neoRaised(context, radius: compact ? 99 : 14),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            if (expand) Expanded(child: text) else text,
+            SizedBox(width: compact ? 3 : 6),
+            Icon(Icons.keyboard_arrow_down_rounded,
+                size: compact ? 16 : 18, color: AppColors.cobaltBlue),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Đầu bảng: thanh kéo, tiêu đề và nút đóng.
+class NeoSheetHeader extends StatelessWidget {
+  const NeoSheetHeader({super.key, required this.title, this.subtitle});
+
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+      child: Column(
+        children: [
+          Container(
+            width: 42,
+            height: 4,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade400,
+              borderRadius: BorderRadius.circular(99),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontSize: 17)),
+                    if (subtitle != null)
+                      Text(subtitle!,
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant)),
+                  ],
+                ),
+              ),
+              GestureDetector(
+                onTap: () => Navigator.of(context).pop(),
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: neoRaised(context, radius: 99),
+                  child: const Icon(Icons.close_rounded, size: 18),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Nút khối nổi lớn (viên thuốc) như bản cũ.
+class NeoBlockButton extends StatelessWidget {
+  const NeoBlockButton({
+    super.key,
+    required this.onTap,
+    this.text,
+    this.icon,
+    this.fill,
+    this.foreground,
+    this.height = 48,
+    this.radius = 99,
+    this.enabled = true,
+  });
+
+  final VoidCallback onTap;
+  final String? text;
+  final IconData? icon;
+  final Color? fill;
+  final Color? foreground;
+  final double height;
+  final double radius;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = foreground ??
+        (fill == AppColors.cobaltBlue
+            ? Colors.white
+            : fill == AppColors.amberGold
+                ? Colors.black87
+                : Theme.of(context).colorScheme.onSurface);
+    return NeoPressEffect(
+      onTap: enabled ? onTap : null,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.45,
+        child: Container(
+          height: height,
+          constraints: BoxConstraints(minWidth: height),
+          padding: EdgeInsets.symmetric(
+              horizontal: text == null ? 0 : (height < 36 ? 10 : 14)),
+          decoration: neoRaised(context,
+              color: fill, radius: radius, enabled: enabled),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) Icon(icon, size: height < 36 ? 16 : 19, color: fg),
+              if (icon != null && text != null) const SizedBox(width: 7),
+              if (text != null)
+                Flexible(
+                  child: Text(text!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: height < 36 ? 12 : 13.5, color: fg)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class NeoMenuItem {
+  const NeoMenuItem(this.label, this.icon, this.onTap,
+      {this.color, this.tintText = false, this.custom});
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final Color? color;
+  final bool tintText;
+
+  /// Dòng tự vẽ (ví dụ bộ chỉnh cỡ chữ), bấm không đóng menu.
+  final Widget? custom;
+}
+
+/// Menu thẻ nổi, mỗi mục một dòng lớn.
+Future<void> showNeoMenu(BuildContext context, List<NeoMenuItem> items) async {
+  final picked = await showNeoFloatingDialog<NeoMenuItem>(
+    context: context,
+    builder: (ctx) => ConstrainedBox(
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
+      child: ListView.separated(
+        shrinkWrap: true,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const Divider(height: 1),
+        itemBuilder: (_, i) {
+          final item = items[i];
+          if (item.custom != null) return item.custom!;
+          return InkWell(
+            onTap: () => Navigator.pop(ctx, item),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Row(
+                children: [
+                  Icon(item.icon, size: 19, color: item.color),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(item.label,
+                        style: TextStyle(
+                            fontSize: 16.5,
+                            color: item.tintText ? item.color : null)),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+  picked?.onTap();
+}
+
+/// Bọc một dòng chọn (ListTile, công tắc, ô tích) thành khối nổi riêng.
+class NeoTile extends StatelessWidget {
+  const NeoTile({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 4, 4, 6),
+      child: DecoratedBox(
+        decoration: neoRaised(context, radius: 14),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Nút lún xuống khi bấm rồi bật lên, giữ đủ lâu để mắt kịp thấy.
+class NeoPressEffect extends StatefulWidget {
+  const NeoPressEffect({super.key, required this.onTap, required this.child});
+
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  State<NeoPressEffect> createState() => _NeoPressEffectState();
+}
+
+class _NeoPressEffectState extends State<NeoPressEffect> {
+  bool _down = false;
+
+  void _release() {
+    Future<void>.delayed(const Duration(milliseconds: 110), () {
+      if (mounted) setState(() => _down = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = widget.onTap != null;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: active ? (_) => setState(() => _down = true) : null,
+      onTapUp: active ? (_) => _release() : null,
+      onTapCancel: active ? _release : null,
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _down ? 0.94 : 1,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutBack,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Viên thuốc dài nhiều mục với giọt nước trượt theo mục đang chọn
+/// (giống thanh Sách · Tác giả · Sách nói ở Library).
+class NeoSegmentedCapsule extends StatelessWidget {
+  const NeoSegmentedCapsule({
+    super.key,
+    required this.labels,
+    required this.selectedIndex,
+    required this.onSelect,
+  });
+
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    return Container(
+      height: 35,
+      padding: const EdgeInsets.all(2.5),
+      decoration: neoCapsuleDecoration(context),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final segWidth = constraints.maxWidth / labels.length;
+          return Stack(
+            children: [
+              if (selectedIndex >= 0)
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutBack,
+                  left: segWidth * selectedIndex,
+                  top: 0,
+                  bottom: 0,
+                  width: segWidth,
+                  child: const NeoLiquidGlassDropletPill(
+                    borderWidth: 1.1,
+                    shadowOffset: 1.0,
+                  ),
+                ),
+              Row(
+                children: [
+                  for (var i = 0; i < labels.length; i++)
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onSelect(i),
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              labels[i],
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 11.2,
+                                fontWeight: i == selectedIndex
+                                    ? FontWeight.w900
+                                    : FontWeight.w600,
+                                color: i == selectedIndex
+                                    ? (neo.isDark
+                                        ? Colors.white
+                                        : AppColors.neoInkLight)
+                                    : Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Khung viên thuốc dài dùng chung (viền mực + bóng cứng).
+BoxDecoration neoCapsuleDecoration(BuildContext context,
+    {double shadow = 2, double border = 1.4}) {
+  final neo = context.neo;
+  return BoxDecoration(
+    color: neo.paperSurface,
+    borderRadius: BorderRadius.circular(999),
+    border: Border.all(color: neo.inkBorder, width: border),
+    boxShadow: [
+      BoxShadow(color: neo.hardShadow, offset: Offset(shadow, shadow), blurRadius: 0),
+    ],
+  );
+}

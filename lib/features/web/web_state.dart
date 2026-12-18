@@ -1,0 +1,286 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'adblock.dart';
+
+/// Công cụ tìm kiếm khi gõ chữ vào thanh địa chỉ.
+class SearchEngine {
+  const SearchEngine(this.key, this.name, this.template);
+  final String key;
+  final String name;
+  final String template;
+
+  static const all = <SearchEngine>[
+    SearchEngine('duckduckgo', 'DuckDuckGo', 'https://duckduckgo.com/?q=%s'),
+    SearchEngine('brave', 'Brave Search', 'https://search.brave.com/search?q=%s'),
+    SearchEngine('google', 'Google', 'https://www.google.com/search?q=%s'),
+    SearchEngine('bing', 'Bing', 'https://www.bing.com/search?q=%s'),
+  ];
+
+  static SearchEngine byKey(String key) =>
+      all.firstWhere((e) => e.key == key, orElse: () => all.first);
+}
+
+class Bookmark {
+  Bookmark(this.title, this.url);
+  final String title;
+  final String url;
+
+  Map<String, dynamic> toJson() => {'title': title, 'url': url};
+  factory Bookmark.fromJson(Map<String, dynamic> j) =>
+      Bookmark('${j['title'] ?? ''}', '${j['url'] ?? ''}');
+}
+
+class HistoryEntry {
+  HistoryEntry(this.title, this.url, this.time);
+  final String title;
+  final String url;
+  final int time;
+
+  Map<String, dynamic> toJson() => {'title': title, 'url': url, 'time': time};
+  factory HistoryEntry.fromJson(Map<String, dynamic> j) => HistoryEntry(
+      '${j['title'] ?? ''}',
+      '${j['url'] ?? ''}',
+      int.tryParse('${j['time']}') ?? 0);
+}
+
+/// Một tab của trình duyệt.
+class BrowserTab {
+  BrowserTab({
+    required this.id,
+    this.url = '',
+    this.incognito = false,
+    this.windowId,
+  });
+
+  final int id;
+  String url;
+  String title = '';
+  double progress = 0;
+  bool loading = false;
+  bool canBack = false;
+  bool canForward = false;
+  final bool incognito;
+
+  /// Tab do một trang mở ra (target=_blank): WebView phải gắn vào cửa sổ này.
+  final int? windowId;
+  InAppWebViewController? controller;
+
+  bool get isStart => url.isEmpty && windowId == null;
+
+  String get host {
+    final h = Uri.tryParse(url)?.host ?? '';
+    return h.startsWith('www.') ? h.substring(4) : h;
+  }
+
+  String get label {
+    if (title.trim().isNotEmpty) return title.trim();
+    if (host.isNotEmpty) return host;
+    return 'Tab mới';
+  }
+}
+
+/// Cài đặt, yêu thích và lịch sử của trình duyệt, lưu trong máy.
+class WebState extends ChangeNotifier {
+  WebState._();
+  static final WebState instance = WebState._();
+
+  static const _key = 'web_state_v1';
+
+  bool adblock = true;
+  bool cosmetic = true;
+  bool blockPopups = true;
+  bool blockRedirects = true;
+  bool blockThirdPartyCookies = true;
+  bool youtubeAds = true;
+  bool desktop = false;
+  String engine = 'duckduckgo';
+  final List<String> exceptHosts = [];
+  final List<Bookmark> bookmarks = [];
+  final List<HistoryEntry> history = [];
+  int extraCount = 0;
+  int extraUpdated = 0;
+
+  /// Tăng mỗi khi luật chặn hoặc chế độ máy tính đổi, để các tab áp dụng lại.
+  int ruleVersion = 0;
+
+  List<String> _extra = const [];
+  List<ContentBlocker>? _rules;
+  bool _loaded = false;
+
+  /// Hàm xử lý nút Back của hệ thống do màn Web đăng ký; trả true nếu đã xử lý.
+  bool Function()? backHandler;
+
+  int get hostCount => AdBlock.builtinHosts.length + _extra.length;
+
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_key);
+    if (raw != null) {
+      try {
+        final j = jsonDecode(raw) as Map<String, dynamic>;
+        adblock = j['adblock'] != false;
+        cosmetic = j['cosmetic'] != false;
+        blockPopups = j['blockPopups'] != false;
+        blockRedirects = j['blockRedirects'] != false;
+        blockThirdPartyCookies = j['blockThirdPartyCookies'] != false;
+        youtubeAds = j['youtubeAds'] != false;
+        desktop = j['desktop'] == true;
+        engine = '${j['engine'] ?? 'duckduckgo'}';
+        extraCount = int.tryParse('${j['extraCount']}') ?? 0;
+        extraUpdated = int.tryParse('${j['extraUpdated']}') ?? 0;
+        exceptHosts.addAll([for (final h in j['except'] as List? ?? []) '$h']);
+        bookmarks.addAll([
+          for (final b in j['bookmarks'] as List? ?? [])
+            Bookmark.fromJson(b as Map<String, dynamic>)
+        ]);
+        history.addAll([
+          for (final h in j['history'] as List? ?? [])
+            HistoryEntry.fromJson(h as Map<String, dynamic>)
+        ]);
+      } catch (_) {}
+    }
+    _extra = await AdBlock.loadExtra();
+    if (bookmarks.isEmpty) {
+      bookmarks.addAll([
+        Bookmark('Wikipedia', 'https://vi.wikipedia.org'),
+        Bookmark('YouTube', 'https://m.youtube.com'),
+        Bookmark('Brave Search', 'https://search.brave.com'),
+      ]);
+    }
+    _rules = null;
+    ruleVersion++;
+    notifyListeners();
+  }
+
+  Future<void> save() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        _key,
+        jsonEncode({
+          'adblock': adblock,
+          'cosmetic': cosmetic,
+          'blockPopups': blockPopups,
+          'blockRedirects': blockRedirects,
+          'blockThirdPartyCookies': blockThirdPartyCookies,
+          'youtubeAds': youtubeAds,
+          'desktop': desktop,
+          'engine': engine,
+          'extraCount': extraCount,
+          'extraUpdated': extraUpdated,
+          'except': exceptHosts,
+          'bookmarks': [for (final b in bookmarks) b.toJson()],
+          'history': [for (final h in history) h.toJson()],
+        }));
+  }
+
+  /// Luật chặn hiện tại (lưu tạm, dựng lại khi cài đặt đổi).
+  List<ContentBlocker> get rules {
+    if (!adblock) return const [];
+    return _rules ??= AdBlock.buildRules(
+      hosts: [...AdBlock.builtinHosts, ..._extra],
+      cosmetic: cosmetic,
+      exceptHosts: exceptHosts,
+    );
+  }
+
+  /// Gọi sau khi đổi một cài đặt ảnh hưởng tới luật chặn.
+  void changed() {
+    _rules = null;
+    ruleVersion++;
+    notifyListeners();
+    save();
+  }
+
+  bool isExcepted(String host) =>
+      exceptHosts.any((h) => host == h || host.endsWith('.$h'));
+
+  void setException(String host, bool off) {
+    if (host.isEmpty) return;
+    if (off) {
+      if (!exceptHosts.contains(host)) exceptHosts.add(host);
+    } else {
+      exceptHosts.removeWhere((h) => host == h || host.endsWith('.$h'));
+    }
+    changed();
+  }
+
+  Future<int> updateExtraList() async {
+    final n = await AdBlock.downloadExtra();
+    _extra = await AdBlock.loadExtra();
+    extraCount = _extra.length;
+    extraUpdated = DateTime.now().millisecondsSinceEpoch;
+    changed();
+    return n;
+  }
+
+  bool isBookmarked(String url) => bookmarks.any((b) => b.url == url);
+
+  void toggleBookmark(String title, String url) {
+    if (url.isEmpty) return;
+    if (!bookmarks.any((b) => b.url == url)) {
+      bookmarks.insert(0, Bookmark(title.isEmpty ? url : title, url));
+    } else {
+      bookmarks.removeWhere((b) => b.url == url);
+    }
+    notifyListeners();
+    save();
+  }
+
+  void removeBookmark(Bookmark b) {
+    bookmarks.remove(b);
+    notifyListeners();
+    save();
+  }
+
+  void addHistory(String title, String url) {
+    if (url.isEmpty || !url.startsWith('http')) return;
+    if (history.isNotEmpty && history.first.url == url) return;
+    history.insert(
+        0, HistoryEntry(title, url, DateTime.now().millisecondsSinceEpoch));
+    if (history.length > 300) history.removeRange(300, history.length);
+    save();
+  }
+
+  void clearHistory() {
+    history.clear();
+    notifyListeners();
+    save();
+  }
+
+  void setEngine(String key) {
+    engine = key;
+    notifyListeners();
+    save();
+  }
+
+  void setDesktop(bool value) {
+    desktop = value;
+    ruleVersion++;
+    notifyListeners();
+    save();
+  }
+
+  /// Biến thứ người dùng gõ thành địa chỉ: có dấu chấm thì là trang, ngược
+  /// lại là từ khóa tìm kiếm.
+  String resolve(String input) {
+    final t = input.trim();
+    if (t.isEmpty) return '';
+    if (RegExp(r'^[a-zA-Z][a-zA-Z0-9+.\-]*://').hasMatch(t)) return t;
+    final looksLikeHost = !t.contains(' ') &&
+        RegExp(r'^(localhost|[\w\-]+(\.[\w\-]+)+)(:\d+)?([/?#].*)?$').hasMatch(t);
+    if (looksLikeHost) {
+      final local = RegExp(r'^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?([/?#].*)?$')
+          .hasMatch(t);
+      return '${local ? 'http' : 'https'}://$t';
+    }
+    return SearchEngine.byKey(engine)
+        .template
+        .replaceFirst('%s', Uri.encodeQueryComponent(t));
+  }
+}

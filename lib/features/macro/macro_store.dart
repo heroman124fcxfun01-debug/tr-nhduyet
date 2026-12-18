@@ -1,0 +1,909 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:archive/archive_io.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:html/parser.dart' as html_parser;
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+
+import 'macro_health.dart';
+import 'macro_models.dart';
+
+/// Đổi HTML (mô tả phim) thành chữ thường, giữ xuống dòng giữa các đoạn.
+String plainText(String html) {
+  if (html.isEmpty) return '';
+  final marked = html
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'</(p|div|h[1-6]|li)>', caseSensitive: false), '\n');
+  final text = html_parser.parseFragment(marked).text ?? '';
+  return [
+    for (final line in text.split('\n'))
+      if (line.trim().isNotEmpty) line.trim(),
+  ].join('\n');
+}
+
+/// Kho nguồn, nguồn đã cài, tủ phim và tiến độ xem. Dữ liệu lưu trong máy.
+///
+/// Nguồn là tiện ích kiểu VBook (plugin.json + script .js), chạy bằng
+/// `ExtRuntime.kt` qua kênh `cubix/ext`.
+class MacroStore extends ChangeNotifier {
+  MacroStore._();
+  static final MacroStore instance = MacroStore._();
+
+  // [KOTLIN-IOS-1] Gọi mã Kotlin trong ExtRuntime.kt.
+  static const _channel = MethodChannel('cubix/ext');
+
+  static const _agent =
+      'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36';
+
+  final List<MacroInfo> installed = [];
+
+  /// Các kho người dùng đã thêm (không có kho nào sẵn).
+  final List<MacroRepo> repos = [];
+  final Map<String, List<MacroInfo>> repoItems = {};
+  final Map<String, MovieItem> shelf = {};
+  bool showAdult = false;
+
+  /// Nguồn được ghim lên đầu.
+  final Set<String> pinned = {};
+
+  /// Nguồn quét thấy lỗi: id -> lý do.
+  final Map<String, String> broken = {};
+  bool checking = false;
+  bool _stopCheck = false;
+  int checkDone = 0;
+  int checkTotal = 0;
+  String checkName = '';
+
+  final Map<String, List<Episode>> _tocCache = {};
+  Future<void>? _loading;
+  Future<void> _runQueue = Future<void>.value();
+  String? _runtime;
+
+  Future<Directory> _root() async {
+    final docs = await getApplicationDocumentsDirectory();
+    final dir = Directory('${docs.path}/macro');
+    await dir.create(recursive: true);
+    return dir;
+  }
+
+  Future<void> load() => _loading ??= _load();
+
+  Future<void> _load() async {
+    final root = await _root();
+    await for (final entry in root.list()) {
+      if (entry is! Directory) continue;
+      final meta = File('${entry.path}/meta.json');
+      if (!await meta.exists()) continue;
+      try {
+        final json = jsonDecode(await meta.readAsString()) as Map<String, dynamic>;
+        // Biểu tượng của nguồn tự nhập nằm ngay trong thư mục của nó.
+        final icon = File('${entry.path}/icon.png');
+        if ('${json['id']}'.startsWith('local_') && await icon.exists()) {
+          json['icon'] = icon.path;
+        }
+        installed.add(MacroInfo.fromJson(json));
+      } catch (_) {}
+    }
+    _sortInstalled();
+    final file = File('${root.path}/shelf.json');
+    if (await file.exists()) {
+      try {
+        final j = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+        showAdult = j['showAdult'] == true;
+        pinned.addAll([for (final id in j['pinned'] as List? ?? []) '$id']);
+        broken.addAll(Map<String, String>.from(j['broken'] as Map? ?? const {}));
+        for (final raw in j['items'] as List? ?? const []) {
+          final item = MovieItem.fromJson(raw as Map<String, dynamic>);
+          shelf[item.key] = item;
+        }
+      } catch (_) {}
+    }
+    await _loadRepos(root);
+    notifyListeners();
+  }
+
+  void _sortInstalled() => installed
+      .sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+  // --------------------------------------------------------------- kho
+
+  Future<void> _loadRepos(Directory root) async {
+    final file = File('${root.path}/repos.json');
+    if (!await file.exists()) return;
+    try {
+      for (final raw in jsonDecode(await file.readAsString()) as List) {
+        final m = raw as Map<String, dynamic>;
+        repos.add((key: '${m['key']}', name: '${m['name']}', url: '${m['url']}'));
+      }
+    } catch (_) {
+      repos.clear();
+    }
+  }
+
+  Future<void> _saveRepos() async {
+    final root = await _root();
+    await File('${root.path}/repos.json').writeAsString(jsonEncode([
+      for (final r in repos) {'key': r.key, 'name': r.name, 'url': r.url}
+    ]));
+  }
+
+  Future<Uint8List> _download(String url,
+      {String referer = '', int limit = 12 * 1024 * 1024}) async {
+    if (!isSafePublicUrl(url)) throw const MacroError('Địa chỉ không hợp lệ.');
+    final http.Response res;
+    try {
+      res = await http.get(Uri.parse(url), headers: {
+        'User-Agent': _agent,
+        if (referer.isNotEmpty) 'Referer': referer,
+      }).timeout(const Duration(seconds: 30));
+    } on TimeoutException {
+      throw const MacroError('Quá 30 giây không phản hồi.');
+    } catch (_) {
+      throw const MacroError('Không kết nối được. Kiểm tra mạng.');
+    }
+    if (res.statusCode != 200) {
+      throw MacroError('Máy chủ trả mã ${res.statusCode}.');
+    }
+    if (res.bodyBytes.length > limit) throw const MacroError('Tệp quá lớn.');
+    return res.bodyBytes;
+  }
+
+  /// Thêm kho từ link người dùng dán. Tải thử để chắc đó là danh sách nguồn.
+  Future<MacroRepo> addRepo(String input, {String name = ''}) async {
+    final url = repoJsonUrl(input);
+    if (url == null) {
+      throw const MacroError(
+          'Link chưa đúng. Dán link GitHub của kho hoặc link tệp plugin.json.');
+    }
+    if (repos.any((r) => r.url.toLowerCase() == url.toLowerCase())) {
+      throw const MacroError('Kho này đã có rồi.');
+    }
+    try {
+      final j = jsonDecode(utf8.decode(await _download(url)))
+          as Map<String, dynamic>;
+      if (j['data'] is! List) throw const FormatException();
+    } on MacroError {
+      rethrow;
+    } catch (_) {
+      throw const MacroError('Link này không phải danh sách nguồn (plugin.json).');
+    }
+    final uri = Uri.parse(url);
+    final seg = uri.pathSegments;
+    var label = name.trim();
+    if (label.isEmpty) {
+      label = uri.host == 'raw.githubusercontent.com' && seg.length >= 2
+          ? '${seg[0]}/${seg[1]}'
+          : uri.host;
+    }
+    final repo = (
+      key: 'u${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}',
+      name: label,
+      url: url,
+    );
+    repos.add(repo);
+    await _saveRepos();
+    notifyListeners();
+    return repo;
+  }
+
+  /// Xóa kho: danh sách của kho biến mất khỏi màn hình. Nguồn đã cài vẫn giữ.
+  Future<void> removeRepo(String key) async {
+    repos.removeWhere((r) => r.key == key);
+    repoItems.remove(key);
+    await _saveRepos();
+    notifyListeners();
+  }
+
+  Future<void> loadRepo(String key, {bool force = false}) async {
+    if (!force && repoItems.containsKey(key)) return;
+    final repo = repos.firstWhere((r) => r.key == key);
+    final j = jsonDecode(utf8.decode(await _download(repo.url)))
+        as Map<String, dynamic>;
+    final list = <MacroInfo>[];
+    for (final raw in j['data'] as List) {
+      final m = raw as Map<String, dynamic>;
+      if (!kMovieTypes.contains('${m['type']}')) continue;
+      final path = '${m['path']}';
+      final segments = Uri.tryParse(path)?.pathSegments ?? const <String>[];
+      if (segments.length < 2) continue;
+      final folder = segments[segments.length - 2]
+          .replaceAll(RegExp(r'[^A-Za-z0-9_\-]'), '_');
+      list.add(MacroInfo.fromJson({
+        ...m,
+        'id': '${key}_$folder',
+        'nsfw': m['tag'] == 'nsfw' ||
+            m['nsfw'] == true ||
+            adultHint.hasMatch(
+                '${m['name']} ${m['source']} ${m['description'] ?? ''}'),
+        'zipUrl': path,
+        'scripts': null,
+        'config': null,
+        'userConfig': null,
+      }));
+    }
+    list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    repoItems[key] = list;
+    notifyListeners();
+  }
+
+  // ----------------------------------------------------------- cài nguồn
+
+  /// Mở gói nguồn (.zip): plugin.json, src/*.js và icon.png. Nhận cả gói nén
+  /// nguyên thư mục.
+  ({Map<String, dynamic> manifest, Map<String, List<int>> scripts, List<int>? icon})
+      _unpack(Uint8List bytes) {
+    final entries = [
+      for (final f in ZipDecoder().decodeBytes(bytes).files)
+        if (f.isFile &&
+            f.size <= 2 * 1024 * 1024 &&
+            !f.name.startsWith('__MACOSX'))
+          f,
+    ];
+    String? prefix;
+    for (final f in entries) {
+      if (f.name != 'plugin.json' && !f.name.endsWith('/plugin.json')) continue;
+      final folder = f.name.substring(0, f.name.length - 'plugin.json'.length);
+      if (prefix == null || folder.length < prefix.length) prefix = folder;
+    }
+    if (prefix == null) throw const MacroError('Gói nguồn thiếu plugin.json.');
+
+    Map<String, dynamic>? manifest;
+    final scripts = <String, List<int>>{};
+    List<int>? icon;
+    for (final f in entries) {
+      if (f.name == '${prefix}plugin.json') {
+        manifest = jsonDecode(utf8.decode(f.content as List<int>))
+            as Map<String, dynamic>;
+      } else if (f.name.startsWith('${prefix}src/') && f.name.endsWith('.js')) {
+        scripts[f.name.split('/').last] = f.content as List<int>;
+      } else if (f.name == '${prefix}icon.png') {
+        icon = f.content as List<int>;
+      }
+    }
+    return (manifest: manifest!, scripts: scripts, icon: icon);
+  }
+
+  Map<String, dynamic> _metadata(Map<String, dynamic> manifest) {
+    final meta = manifest['metadata'] as Map<String, dynamic>? ?? {};
+    // Không giải mã gói được tác giả khóa riêng cho app của họ.
+    if (meta['encrypt'] == true) {
+      throw const MacroError('Nguồn này bị mã hóa, chỉ chạy trên app gốc của nó.');
+    }
+    return meta;
+  }
+
+  Future<void> install(MacroInfo info) async {
+    final package = _unpack(await _download(info.zipUrl));
+    final meta = _metadata(package.manifest);
+    final full = MacroInfo.fromJson({
+      ...info.toJson(),
+      'version': meta['version'] ?? info.version,
+      'nsfw': info.nsfw || meta['nsfw'] == true,
+      'scripts': package.manifest['script'],
+      'config': package.manifest['config'],
+      'userConfig': byId(info.id)?.userConfig ?? <String, String>{},
+    });
+    await _save(full, package.scripts);
+  }
+
+  /// Cài nguồn do người dùng tự làm từ tệp .zip trong máy.
+  Future<MacroInfo> importLocal(Uint8List bytes) async {
+    final package = _unpack(bytes);
+    final meta = _metadata(package.manifest);
+    final name = '${meta['name'] ?? ''}'.trim();
+    final source = '${meta['source'] ?? ''}'.trim();
+    if (name.isEmpty || source.isEmpty) {
+      throw const MacroError('plugin.json thiếu "name" hoặc "source".');
+    }
+    final type = '${meta['type'] ?? 'movie'}';
+    if (!kMovieTypes.contains(type)) {
+      throw MacroError('App này chỉ nhận nguồn phim ("movie" hoặc "video"), '
+          'không nhận loại "$type".');
+    }
+    final script = package.manifest['script'];
+    // Điều kiện này được ghi ở nút chấm than (macro_info_dialog.dart).
+    if (script is! Map ||
+        script['detail'] == null ||
+        script['toc'] == null ||
+        script['chap'] == null) {
+      throw const MacroError('plugin.json thiếu script "detail", "toc" hoặc "chap".');
+    }
+    if (script['home'] == null &&
+        script['genre'] == null &&
+        script['search'] == null) {
+      throw const MacroError('plugin.json cần "home", "genre" hoặc "search".');
+    }
+    for (final file in script.values) {
+      if (!package.scripts.containsKey('$file'.split('/').last)) {
+        throw MacroError('Gói thiếu tệp src/$file');
+      }
+    }
+    // Nhập lại cùng tên và nguồn thì ghi đè bản cũ, giữ cài đặt.
+    final id = 'local_${hashName('$name|$source')}';
+    final info = MacroInfo.fromJson({
+      ...meta,
+      'id': id,
+      'name': name,
+      'source': source,
+      'type': type,
+      'icon': '',
+      'nsfw': meta['nsfw'] == true || adultHint.hasMatch('$name $source'),
+      'zipUrl': '',
+      'scripts': script,
+      'config': package.manifest['config'],
+      'userConfig': byId(id)?.userConfig ?? <String, String>{},
+    });
+    return _save(info, package.scripts, icon: package.icon);
+  }
+
+  Future<MacroInfo> _save(MacroInfo info, Map<String, List<int>> scripts,
+      {List<int>? icon}) async {
+    final dir = Directory('${(await _root()).path}/${info.id}');
+    if (await dir.exists()) await dir.delete(recursive: true);
+    await Directory('${dir.path}/src').create(recursive: true);
+    for (final e in scripts.entries) {
+      await File('${dir.path}/src/${e.key}').writeAsBytes(e.value);
+    }
+    var saved = info;
+    if (icon != null) {
+      final file = File('${dir.path}/icon.png');
+      await file.writeAsBytes(icon);
+      saved = MacroInfo.fromJson({...info.toJson(), 'icon': file.path});
+    }
+    await File('${dir.path}/meta.json').writeAsString(jsonEncode(saved.toJson()));
+    installed
+      ..removeWhere((e) => e.id == saved.id)
+      ..add(saved);
+    _sortInstalled();
+    await _clearBroken(saved.id);
+    return saved;
+  }
+
+  Future<void> saveConfig(MacroInfo ext) async {
+    final dir = '${(await _root()).path}/${ext.id}';
+    await File('$dir/meta.json').writeAsString(jsonEncode(ext.toJson()));
+    await _clearBroken(ext.id);
+  }
+
+  Future<void> uninstall(MacroInfo ext) async {
+    final dir = Directory('${(await _root()).path}/${ext.id}');
+    if (await dir.exists()) await dir.delete(recursive: true);
+    installed.removeWhere((e) => e.id == ext.id);
+    await _clearBroken(ext.id);
+  }
+
+  Future<void> _clearBroken(String id) async {
+    if (broken.remove(id) != null) {
+      await saveShelf();
+    } else {
+      notifyListeners();
+    }
+  }
+
+  MacroInfo? byId(String id) {
+    for (final e in installed) {
+      if (e.id == id) return e;
+    }
+    return null;
+  }
+
+  /// Nguồn đã cài, mục ghim đứng trước.
+  List<MacroInfo> get ordered => [
+        ...installed.where((e) => pinned.contains(e.id)),
+        ...installed.where((e) => !pinned.contains(e.id)),
+      ];
+
+  Future<void> togglePin(String id) async {
+    if (!pinned.remove(id)) pinned.add(id);
+    notifyListeners();
+    await saveShelf();
+  }
+
+  // -------------------------------------------------------- tủ phim, tiến độ
+
+  Future<void> saveShelf() async {
+    final root = await _root();
+    await File('${root.path}/shelf.json').writeAsString(jsonEncode({
+      'showAdult': showAdult,
+      'pinned': pinned.toList(),
+      'broken': broken,
+      'items': [
+        for (final i in shelf.values)
+          if (i.inShelf) i.toJson(),
+      ],
+    }));
+    notifyListeners();
+  }
+
+  int get shelfCount => shelf.values.where((i) => i.inShelf).length;
+
+  /// Nguồn của phim. Nếu mã nguồn cũ không còn (đổi kho, cài lại), tìm nguồn
+  /// cùng tên thư mục ở kho khác; chỉ nhận khi chỉ có đúng một nguồn như vậy.
+  MacroInfo? extOf(MovieItem i) {
+    final direct = byId(i.extId);
+    if (direct != null) return direct;
+    final cut = i.extId.indexOf('_');
+    if (cut <= 0 || i.extId.startsWith('local_')) return null;
+    final tail = i.extId.substring(cut);
+    MacroInfo? found;
+    for (final e in installed) {
+      final c = e.id.indexOf('_');
+      if (c <= 0 || e.id.startsWith('local_') || e.id.substring(c) != tail) {
+        continue;
+      }
+      if (found != null) return null;
+      found = e;
+    }
+    return found;
+  }
+
+  /// Nguồn đã gỡ, đang bị đánh dấu lỗi, hoặc lần mở gần nhất bị mất link.
+  bool isExpired(MovieItem i) {
+    final ext = extOf(i);
+    return ext == null || broken.containsKey(ext.id) || i.linkLost;
+  }
+
+  /// Ghi nhận mở phim được hay mất link. Mất mạng thì không tính là mất link.
+  Future<void> markLink(MovieItem item, {required bool lost}) async {
+    if (!shelf.containsKey(item.key) || item.linkLost == lost) return;
+    if (lost && !await MacroHealth(this).online()) return;
+    item.linkLost = lost;
+    await saveShelf();
+  }
+
+  Future<void> toggleFavorite(MovieItem item) async {
+    item.favorite = !item.favorite;
+    if (item.favorite) {
+      shelf[item.key] = item;
+      if (item.addedAt == 0) item.addedAt = DateTime.now().millisecondsSinceEpoch;
+    } else if (!item.watching) {
+      shelf.remove(item.key);
+    }
+    await saveShelf();
+  }
+
+  /// Bỏ phim khỏi tủ, xóa luôn tiến độ.
+  Future<void> removeFromShelf(MovieItem item) async {
+    item
+      ..favorite = false
+      ..watching = false
+      ..positionMs = 0
+      ..durationMs = 0
+      ..episodeIndex = 0
+      ..done.clear();
+    shelf.remove(item.key);
+    await saveShelf();
+  }
+
+  /// Bắt đầu xem một tập: phim vào tủ, nhớ tập đang xem.
+  void beginEpisode(MovieItem item, int episode, int total) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (item.episodeIndex != episode) {
+      item
+        ..positionMs = 0
+        ..durationMs = 0;
+    }
+    item
+      ..watching = true
+      ..episodeIndex = episode
+      ..episodeCount = total
+      ..openedAt = now;
+    if (item.addedAt == 0) item.addedAt = now;
+    shelf[item.key] = item;
+  }
+
+  /// Ghi vị trí đang xem. [finished] đánh dấu cả tập đã xem xong.
+  Future<void> saveProgress(
+    MovieItem item, {
+    required int episode,
+    required int total,
+    required int positionMs,
+    required int durationMs,
+    bool finished = false,
+  }) async {
+    beginEpisode(item, episode, total);
+    item
+      ..positionMs = positionMs
+      ..durationMs = durationMs;
+    final nearEnd = durationMs > 0 && positionMs >= durationMs * 0.92;
+    if ((finished || nearEnd) && !item.done.contains(episode)) {
+      item.done.add(episode);
+    }
+    await saveShelf();
+  }
+
+  // -------------------------------------------------------------- quét lỗi
+
+  /// Quét lần lượt mọi nguồn đã cài. Trả về false nếu mất mạng giữa chừng.
+  Future<bool> checkSources() async {
+    if (checking) return true;
+    checking = true;
+    _stopCheck = false;
+    checkDone = 0;
+    checkName = '';
+    final list = ordered;
+    checkTotal = list.length;
+    notifyListeners();
+    final health = MacroHealth(this);
+    try {
+      if (!await health.online()) return false;
+      for (final ext in list) {
+        if (_stopCheck) break;
+        if (byId(ext.id) == null) continue;
+        checkName = ext.name;
+        notifyListeners();
+        final problem = await health.check(ext, () => _stopCheck);
+        if (_stopCheck) break;
+        if (problem == null) {
+          broken.remove(ext.id);
+        } else {
+          if (!await health.online()) return false;
+          broken[ext.id] = problem;
+        }
+        checkDone++;
+        await saveShelf();
+      }
+      return true;
+    } finally {
+      checking = false;
+      notifyListeners();
+    }
+  }
+
+  void stopCheck() {
+    _stopCheck = true;
+    notifyListeners();
+  }
+
+  bool get checkStopping => checking && _stopCheck;
+
+  // ------------------------------------------------------------- chạy script
+
+  Future<String> _source(String dir, String name, Set<String> seen) async {
+    final safe = name.split('/').last;
+    if (!seen.add(safe)) return '';
+    final file = File('$dir/src/$safe');
+    if (!await file.exists()) throw MacroError('Nguồn thiếu tệp $safe');
+    var code = await file.readAsString();
+    final load = RegExp(r'''^[ \t]*load\(\s*['"]([^'"]+)['"]\s*\)\s*;?''',
+        multiLine: true);
+    for (var m = load.firstMatch(code); m != null; m = load.firstMatch(code)) {
+      final inner = await _source(dir, m.group(1)!, seen);
+      code = code.replaceRange(m.start, m.end, inner);
+    }
+    return code;
+  }
+
+  /// [stale] trả về true khi người dùng đã chuyển sang chỗ khác: yêu cầu đang
+  /// xếp hàng sẽ được bỏ qua thay vì chạy rồi mới tới lượt yêu cầu mới.
+  Future<Map<String, dynamic>> _run(MacroInfo ext, String script, List<String> args,
+      {bool Function()? stale}) {
+    final next = _runQueue.then((_) async {
+      if (stale?.call() == true) throw const MacroError('Đã bỏ qua.');
+      final dir = '${(await _root()).path}/${ext.id}';
+      final code = await _source(dir, script, {});
+      final config = <String, String>{
+        for (final e in ext.config.entries)
+          if (e.value is Map)
+            e.key:
+                '${ext.userConfig[e.key] ?? (e.value as Map)['default'] ?? ''}',
+      };
+      _runtime ??= await rootBundle.loadString('assets/ext_runtime.js');
+      final String? raw;
+      try {
+        raw = await _channel.invokeMethod<String>('run', {
+          'extId': ext.id,
+          'source': config['DOMAIN']?.isNotEmpty == true
+              ? config['DOMAIN']
+              : ext.source,
+          'runtime': _runtime,
+          'script':
+              '__run(${jsonEncode(code)},${jsonEncode(args)},${jsonEncode(config)})',
+        });
+      } on PlatformException catch (e) {
+        throw MacroError(e.message ?? 'Nguồn chạy lỗi.');
+      }
+      final result = jsonDecode(raw ?? '{}') as Map<String, dynamic>;
+      if (result['code'] != 0) {
+        throw MacroError('${result['data'] ?? 'Nguồn báo lỗi.'}');
+      }
+      return result;
+    });
+    _runQueue = next.then((_) {}, onError: (_) {});
+    return next;
+  }
+
+  /// Gửi trước yêu cầu cho các trang sắp dùng: tối đa [MacroInfo.threads]
+  /// trang cùng lúc, cách nhau [MacroInfo.delayMs]. Khi nguồn chạy tới trang đó
+  /// thì dùng luôn phản hồi đã có.
+  Future<void> prefetch(MacroInfo ext, List<String> urls,
+      {bool Function()? stop}) async {
+    if (ext.threads < 2) return;
+    final running = <Future<void>>{};
+    for (final url in urls) {
+      while (running.length >= ext.threads) {
+        await Future.any(running);
+      }
+      if (stop?.call() == true) break;
+      late final Future<void> task;
+      task = _channel
+          .invokeMethod<void>('prefetch', {'url': url, 'source': ext.site})
+          // Tải trước hỏng thì thôi, lúc chạy nguồn sẽ tải lại.
+          .catchError((Object _) {})
+          .whenComplete(() => running.remove(task));
+      running.add(task);
+      await Future<void>.delayed(Duration(milliseconds: ext.delayMs));
+    }
+    await Future.wait(running.toList());
+  }
+
+  String _script(MacroInfo ext, String key) {
+    final name = ext.scripts[key];
+    if (name == null) throw MacroError('Nguồn không có chức năng "$key".');
+    return '$name';
+  }
+
+  Future<List<MacroTab>> tabs(MacroInfo ext, String key) async {
+    final r = await _run(ext, _script(ext, key), const []);
+    return [
+      if (r['data'] is List)
+        for (final t in (r['data'] as List).whereType<Map>())
+          MacroTab('${t['title']}', '${t['input']}', '${t['script']}'),
+    ];
+  }
+
+  ({List<MovieItem> items, String next}) _page(
+      MacroInfo ext, Map<String, dynamic> r) {
+    final items = <MovieItem>[];
+    for (final m in (r['data'] as List? ?? []).whereType<Map>()) {
+      final host = '${m['host'] ?? ext.source}';
+      final url = joinUrl('${m['link'] ?? ''}', host);
+      if (url.isEmpty) continue;
+      items.add(shelf['${ext.id}|$url'] ??
+          MovieItem(
+            extId: ext.id,
+            url: url,
+            title: '${m['name'] ?? ''}'.trim(),
+            cover: joinUrl('${m['cover'] ?? ''}', host),
+            info: '${m['description'] ?? ''}'.trim(),
+          ));
+    }
+    return (items: items, next: '${r['data2'] ?? ''}');
+  }
+
+  Future<({List<MovieItem> items, String next})> list(
+      MacroInfo ext, MacroTab tab, String page,
+      {bool Function()? stale}) async {
+    final r = await _run(ext, tab.script, [tab.input, page], stale: stale);
+    return _page(ext, r);
+  }
+
+  Future<({List<MovieItem> items, String next})> search(
+          MacroInfo ext, String key, String page,
+          {bool Function()? stale}) async =>
+      _page(ext,
+          await _run(ext, _script(ext, 'search'), [key, page], stale: stale));
+
+  /// Lấy thông tin chi tiết của phim và điền vào [item].
+  Future<void> detail(MacroInfo ext, MovieItem item,
+      {bool Function()? stale}) async {
+    final r = await _run(ext, _script(ext, 'detail'), [item.url], stale: stale);
+    final d = r['data'] as Map<String, dynamic>? ?? {};
+    final host = '${d['host'] ?? ext.source}';
+    String pick(String key, String old) {
+      final v = '${d[key] ?? ''}'.trim();
+      return v.isEmpty ? old : v;
+    }
+
+    item.title = pick('name', item.title);
+    item.cover = joinUrl(pick('cover', item.cover), host);
+    final extra = plainText('${d['detail'] ?? d['author'] ?? ''}');
+    if (extra.isNotEmpty) item.info = extra.replaceAll('\n', ' · ');
+    item.description = plainText('${d['description'] ?? ''}');
+  }
+
+  /// Danh sách tập. Mục lục nhiều trang thì gửi trước từng đợt cho nhanh.
+  Future<List<Episode>> toc(MacroInfo ext, MovieItem item,
+      {void Function(int page, int pages, int found)? onPage,
+      bool Function()? stop,
+      bool refresh = false}) async {
+    final cached = _tocCache[item.key];
+    if (!refresh && cached != null && cached.isNotEmpty) return cached;
+    var pages = [item.url];
+    if (ext.scripts['page'] != null) {
+      final r = await _run(ext, _script(ext, 'page'), [item.url]);
+      pages = [for (final p in r['data'] as List? ?? []) '$p'];
+    }
+    final out = <Episode>[];
+    final seen = <String>{};
+    var cut = false;
+    for (var i = 0; i < pages.length; i++) {
+      if (stop?.call() == true) {
+        cut = true;
+        break;
+      }
+      if (ext.threads > 1 && i > 0 && (i - 1) % ext.threads == 0) {
+        await prefetch(
+            ext, pages.sublist(i, math.min(pages.length, i + ext.threads)),
+            stop: stop);
+      }
+      final r = await _run(ext, _script(ext, 'toc'), [pages[i]]);
+      for (final m in (r['data'] as List? ?? []).whereType<Map>()) {
+        final url = joinUrl('${m['url'] ?? ''}', '${m['host'] ?? ext.source}');
+        if (url.isNotEmpty && seen.add(url)) {
+          out.add(Episode('${m['name'] ?? ''}'.trim(), url));
+        }
+      }
+      onPage?.call(i + 1, pages.length, out.length);
+    }
+    if (!cut && out.isNotEmpty) _tocCache[item.key] = out;
+    return out;
+  }
+
+  /// Lấy link phát của một tập (script "chap").
+  Future<StreamInfo> stream(MacroInfo ext, Episode episode) async {
+    final r = await _run(ext, _script(ext, 'chap'), [episode.url]);
+    return parseStream(ext, r['data']);
+  }
+
+  /// Hiểu kết quả của script "chap": một link, một danh sách link theo chất
+  /// lượng, hoặc một đối tượng {url, headers, type}. HTML có iframe thì lấy
+  /// địa chỉ trong iframe.
+  StreamInfo parseStream(MacroInfo ext, Object? data) {
+    final sources = <StreamSource>[];
+    final headers = <String, String>{};
+    var hint = '';
+
+    void add(String label, Object? raw) {
+      final u = joinUrl('$raw'.trim(), ext.site);
+      if (u.startsWith('http://') || u.startsWith('https://')) {
+        if (!sources.any((s) => s.url == u)) sources.add(StreamSource(label, u));
+      }
+    }
+
+    String labelOf(Map m, int i) {
+      for (final k in const ['name', 'label', 'quality', 'title']) {
+        final v = '${m[k] ?? ''}'.trim();
+        if (v.isNotEmpty) return v;
+      }
+      return 'Đường ${i + 1}';
+    }
+
+    void fromMap(Map m) {
+      final hs = m['headers'];
+      if (hs is Map) {
+        hs.forEach((k, v) => headers['$k'] = '$v');
+      }
+      final ref = '${m['referer'] ?? m['referrer'] ?? ''}'.trim();
+      if (ref.isNotEmpty) headers['Referer'] = ref;
+      final t = '${m['type'] ?? m['format'] ?? ''}'.trim();
+      if (t.isNotEmpty) hint = t;
+      var found = false;
+      for (final k in const ['sources', 'links', 'list']) {
+        final v = m[k];
+        if (v is List) {
+          fromList(v);
+          found = true;
+        }
+      }
+      if (found) return;
+      for (final k in const ['url', 'link', 'src', 'file', 'stream']) {
+        final v = '${m[k] ?? ''}'.trim();
+        if (v.isNotEmpty) {
+          add(labelOf(m, sources.length), v);
+          return;
+        }
+      }
+    }
+
+    void fromList(List l) {
+      for (var i = 0; i < l.length; i++) {
+        final e = l[i];
+        if (e is Map) {
+          // Mỗi phần tử có link riêng và nhãn riêng.
+          final before = sources.length;
+          final label = labelOf(e, i);
+          for (final k in const ['url', 'link', 'src', 'file', 'stream']) {
+            final v = '${e[k] ?? ''}'.trim();
+            if (v.isNotEmpty) {
+              add(label, v);
+              break;
+            }
+          }
+          if (sources.length == before) fromMap(e);
+        } else {
+          add('Đường ${i + 1}', e);
+        }
+      }
+    }
+
+    Object? d = data;
+    if (d is String) {
+      final t = d.trim();
+      if (t.startsWith('{') || t.startsWith('[')) {
+        try {
+          d = jsonDecode(t);
+        } catch (_) {}
+      }
+    }
+    if (d is String) {
+      final t = d.trim();
+      if (t.startsWith('<')) {
+        final m = RegExp(r'''(?:src|data-src|href)\s*=\s*["']([^"']+)["']''')
+            .firstMatch(t);
+        if (m != null) {
+          add('Mặc định', m.group(1));
+          hint = 'embed';
+        }
+      } else {
+        add('Mặc định', t);
+      }
+    } else if (d is Map) {
+      fromMap(d);
+    } else if (d is List) {
+      fromList(d);
+    }
+    if (sources.isEmpty) {
+      throw const MacroError('Tập này chưa lấy được link phát.');
+    }
+    return StreamInfo(sources: sources, headers: headers, hint: hint);
+  }
+
+  // ------------------------------------------------------------- ảnh bìa
+
+  Directory? _coverDir;
+
+  Future<Directory> _coverRoot() async {
+    final cached = _coverDir;
+    if (cached != null) return cached;
+    final tmp = await getTemporaryDirectory();
+    final dir = Directory('${tmp.path}/macro_covers');
+    await dir.create(recursive: true);
+    unawaited(_trimCovers(dir));
+    return _coverDir = dir;
+  }
+
+  /// Giữ thư mục ảnh bìa dưới khoảng 120 MB, xóa ảnh cũ nhất trước.
+  Future<void> _trimCovers(Directory dir) async {
+    try {
+      final files = <File>[];
+      var total = 0;
+      await for (final f in dir.list()) {
+        if (f is File) {
+          files.add(f);
+          total += await f.length();
+        }
+      }
+      if (total < 120 * 1024 * 1024) return;
+      files.sort((a, b) => a.lastModifiedSync().compareTo(b.lastModifiedSync()));
+      for (final f in files) {
+        if (total < 80 * 1024 * 1024) break;
+        total -= await f.length();
+        await f.delete();
+      }
+    } catch (_) {}
+  }
+
+  /// Ảnh bìa tải một lần rồi giữ trên máy, mở lại không phải tải lại.
+  Future<Uint8List> coverBytes(String url, String referer) async {
+    final file = File('${(await _coverRoot()).path}/${hashName(url)}.img');
+    if (await file.exists()) return file.readAsBytes();
+    final bytes = await _download(url, referer: referer, limit: 8 * 1024 * 1024);
+    try {
+      await file.writeAsBytes(bytes);
+    } catch (_) {}
+    return bytes;
+  }
+
+  Future<void> dropCover(String url) async {
+    try {
+      final file = File('${(await _coverRoot()).path}/${hashName(url)}.img');
+      if (await file.exists()) await file.delete();
+    } catch (_) {}
+  }
+}

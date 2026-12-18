@@ -1,0 +1,623 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:video_player/video_player.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import '../../core/text_utils.dart';
+import '../web/web_state.dart';
+import 'macro_models.dart';
+import 'macro_store.dart';
+
+/// Trình phát: mp4/HLS bằng video_player (ExoPlayer), trang nhúng thì mở trong
+/// WebView có chặn quảng cáo. Lưu tiến độ mỗi vài giây và khi thoát.
+class PlayerScreen extends StatefulWidget {
+  const PlayerScreen({
+    super.key,
+    required this.item,
+    required this.ext,
+    required this.episodes,
+    required this.index,
+    required this.resume,
+  });
+
+  final MovieItem item;
+  final MacroInfo ext;
+  final List<Episode> episodes;
+  final int index;
+  final bool resume;
+
+  @override
+  State<PlayerScreen> createState() => _PlayerScreenState();
+}
+
+class _PlayerScreenState extends State<PlayerScreen> {
+  final _store = MacroStore.instance;
+
+  late int _index = widget.index;
+  StreamInfo? _stream;
+  int _quality = 0;
+  VideoPlayerController? _video;
+  String _error = '';
+  bool _loading = true;
+  bool _embed = false;
+  bool _controls = true;
+  bool _full = false;
+  bool _finishedHandled = false;
+  double _speed = 1;
+  Timer? _hide;
+  Timer? _saveTimer;
+
+  /// Tăng mỗi lần đổi tập để bỏ kết quả của lần tải cũ.
+  int _round = 0;
+  bool _resumeFirst = true;
+
+  /// Vị trí cần nhảy tới sau khi đổi chất lượng, -1 là không có.
+  int _pendingSeek = -1;
+
+  MovieItem get item => widget.item;
+
+  @override
+  void initState() {
+    super.initState();
+    WakelockPlus.enable();
+    _saveTimer = Timer.periodic(const Duration(seconds: 5), (_) => _save());
+    _open(_index);
+  }
+
+  @override
+  void dispose() {
+    _saveTimer?.cancel();
+    _hide?.cancel();
+    _save();
+    _video?.removeListener(_tick);
+    _video?.dispose();
+    WakelockPlus.disable();
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
+  }
+
+  // ------------------------------------------------------------------ mở tập
+
+  Future<void> _open(int index, {bool keepQuality = false}) async {
+    final round = ++_round;
+    _save();
+    _video?.removeListener(_tick);
+    final old = _video;
+    _video = null;
+    unawaited(old?.dispose());
+    setState(() {
+      _index = index;
+      _loading = true;
+      _error = '';
+      _embed = false;
+      _finishedHandled = false;
+      if (!keepQuality) _quality = 0;
+    });
+    _store.beginEpisode(item, index, widget.episodes.length);
+    try {
+      final info = await _store.stream(widget.ext, widget.episodes[index]);
+      if (!mounted || round != _round) return;
+      if (info.sources.isEmpty) {
+        throw const MacroError('Tập này chưa có link phát.');
+      }
+      _stream = info;
+      _quality = _quality.clamp(0, info.sources.length - 1).toInt();
+      await _start(round);
+    } catch (e) {
+      if (!mounted || round != _round) return;
+      setState(() {
+        _loading = false;
+        _error = '$e';
+      });
+    }
+  }
+
+  Future<void> _start(int round) async {
+    final info = _stream!;
+    final src = info.sources[_quality];
+    final kind = streamKindOf(src.url, info.hint);
+    if (kind == StreamKind.embed) {
+      setState(() {
+        _embed = true;
+        _loading = false;
+      });
+      return;
+    }
+    final controller = VideoPlayerController.networkUrl(
+      Uri.parse(src.url),
+      httpHeaders: info.headers,
+      formatHint: kind == StreamKind.hls ? VideoFormat.hls : null,
+    );
+    try {
+      await controller.initialize();
+    } catch (e) {
+      await controller.dispose();
+      if (!mounted || round != _round) return;
+      // Link trực tiếp không phát được thì thử mở như trang nhúng.
+      setState(() {
+        _embed = true;
+        _loading = false;
+      });
+      return;
+    }
+    if (!mounted || round != _round) {
+      await controller.dispose();
+      return;
+    }
+    final pos = _pendingSeek >= 0
+        ? _pendingSeek
+        : (_resumeFirst && widget.resume && _index == widget.index
+            ? item.positionMs
+            : 0);
+    final dur = controller.value.duration.inMilliseconds;
+    if (pos > 3000 && (dur == 0 || pos < dur - 5000)) {
+      await controller.seekTo(Duration(milliseconds: pos));
+    }
+    _pendingSeek = -1;
+    _resumeFirst = false;
+    await controller.setPlaybackSpeed(_speed);
+    controller.addListener(_tick);
+    await controller.play();
+    setState(() {
+      _video = controller;
+      _loading = false;
+    });
+    _scheduleHide();
+  }
+
+  void _tick() {
+    final v = _video;
+    if (v == null || !mounted) return;
+    final dur = v.value.duration;
+    if (!_finishedHandled &&
+        dur > Duration.zero &&
+        v.value.position >= dur - const Duration(milliseconds: 500) &&
+        !v.value.isPlaying) {
+      _finishedHandled = true;
+      _onEnded();
+    }
+    setState(() {});
+  }
+
+  Future<void> _onEnded() async {
+    final v = _video;
+    await _store.saveProgress(item,
+        episode: _index,
+        total: widget.episodes.length,
+        positionMs: v?.value.position.inMilliseconds ?? 0,
+        durationMs: v?.value.duration.inMilliseconds ?? 0,
+        finished: true);
+    if (_index + 1 < widget.episodes.length && mounted) {
+      _resumeFirst = false;
+      _open(_index + 1);
+    }
+  }
+
+  void _save() {
+    final v = _video;
+    if (v == null || !v.value.isInitialized) {
+      // Trang nhúng không biết được vị trí, chỉ nhớ đang ở tập nào.
+      if (_embed) {
+        _store.saveProgress(item,
+            episode: _index,
+            total: widget.episodes.length,
+            positionMs: 0,
+            durationMs: 0);
+      }
+      return;
+    }
+    _store.saveProgress(item,
+        episode: _index,
+        total: widget.episodes.length,
+        positionMs: v.value.position.inMilliseconds,
+        durationMs: v.value.duration.inMilliseconds);
+  }
+
+  // ----------------------------------------------------------- điều khiển
+
+  void _scheduleHide() {
+    _hide?.cancel();
+    _hide = Timer(const Duration(seconds: 4), () {
+      if (mounted && (_video?.value.isPlaying ?? false)) {
+        setState(() => _controls = false);
+      }
+    });
+  }
+
+  void _toggleControls() {
+    setState(() => _controls = !_controls);
+    if (_controls) _scheduleHide();
+  }
+
+  Future<void> _toggleFull() async {
+    _full = !_full;
+    if (_full) {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      await SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+    } else {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _togglePlay() {
+    final v = _video;
+    if (v == null) return;
+    v.value.isPlaying ? v.pause() : v.play();
+    _scheduleHide();
+  }
+
+  void _seekBy(int seconds) {
+    final v = _video;
+    if (v == null) return;
+    final target = v.value.position + Duration(seconds: seconds);
+    final max = v.value.duration;
+    v.seekTo(target < Duration.zero
+        ? Duration.zero
+        : (target > max ? max : target));
+    _scheduleHide();
+  }
+
+  Future<void> _pickQuality() async {
+    final info = _stream;
+    if (info == null || info.sources.length < 2) return;
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < info.sources.length; i++)
+              ListTile(
+                title: Text(info.sources[i].label),
+                trailing: i == _quality ? const Icon(Icons.check_rounded) : null,
+                onTap: () => Navigator.of(ctx).pop(i),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || picked == _quality) return;
+    final pos = _video?.value.position.inMilliseconds ?? 0;
+    _quality = picked;
+    _pendingSeek = pos;
+    final round = ++_round;
+    _video?.removeListener(_tick);
+    final old = _video;
+    _video = null;
+    unawaited(old?.dispose());
+    setState(() => _loading = true);
+    await _start(round);
+  }
+
+  Future<void> _pickSpeed() async {
+    const speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
+    final picked = await showModalBottomSheet<double>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final s in speeds)
+              ListTile(
+                title: Text('${s}x'),
+                trailing: s == _speed ? const Icon(Icons.check_rounded) : null,
+                onTap: () => Navigator.of(ctx).pop(s),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    _speed = picked;
+    await _video?.setPlaybackSpeed(picked);
+    if (mounted) setState(() {});
+  }
+
+  // ------------------------------------------------------------------ vẽ
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_full,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _full) _toggleFull();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          top: !_full,
+          bottom: !_full,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _content(),
+              if (!_embed) _overlay(),
+              if (_embed) _embedBar(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _content() {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator(color: Colors.white));
+    }
+    if (_error.isNotEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_error,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white)),
+              const SizedBox(height: 12),
+              FilledButton(
+                  onPressed: () => _open(_index, keepQuality: true),
+                  child: const Text('Thử lại')),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_embed) return _embedView();
+    final v = _video;
+    if (v == null) return const SizedBox.shrink();
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _toggleControls,
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: v.value.aspectRatio == 0 ? 16 / 9 : v.value.aspectRatio,
+          child: VideoPlayer(v),
+        ),
+      ),
+    );
+  }
+
+  Widget _embedView() {
+    final url = _stream!.sources[_quality].url;
+    final web = WebState.instance;
+    return InAppWebView(
+      initialUrlRequest:
+          URLRequest(url: WebUri(url), headers: _stream!.headers),
+      initialSettings: InAppWebViewSettings(
+        javaScriptEnabled: true,
+        javaScriptCanOpenWindowsAutomatically: false,
+        supportMultipleWindows: false,
+        mediaPlaybackRequiresUserGesture: false,
+        allowsInlineMediaPlayback: true,
+        contentBlockers: web.rules,
+      ),
+      // Trang nhúng không được tự mở trang khác hay ứng dụng khác.
+      shouldOverrideUrlLoading: (controller, action) async {
+        final u = action.request.url?.toString() ?? '';
+        if (!u.startsWith('http')) return NavigationActionPolicy.CANCEL;
+        if (action.isForMainFrame && !(action.hasGesture ?? false)) {
+          final from = Uri.tryParse(url)?.host ?? '';
+          final to = action.request.url?.host ?? '';
+          if (from.isNotEmpty && to.isNotEmpty && from != to) {
+            return NavigationActionPolicy.CANCEL;
+          }
+        }
+        return NavigationActionPolicy.ALLOW;
+      },
+      onCreateWindow: (controller, action) async => false,
+      onPermissionRequest: (controller, request) async => PermissionResponse(
+          resources: request.resources, action: PermissionResponseAction.DENY),
+    );
+  }
+
+  Widget _embedBar() {
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: Container(
+        color: Colors.black54,
+        child: Row(
+          children: [
+            IconButton(
+              color: Colors.white,
+              icon: const Icon(Icons.arrow_back_rounded),
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+            Expanded(
+              child: Text(
+                  '${item.title} · ${widget.episodes[_index].title}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 13)),
+            ),
+            if (_index > 0)
+              IconButton(
+                color: Colors.white,
+                icon: const Icon(Icons.skip_previous_rounded),
+                onPressed: () => _open(_index - 1),
+              ),
+            if (_index + 1 < widget.episodes.length)
+              IconButton(
+                color: Colors.white,
+                icon: const Icon(Icons.skip_next_rounded),
+                onPressed: () => _open(_index + 1),
+              ),
+            if ((_stream?.sources.length ?? 0) > 1)
+              IconButton(
+                color: Colors.white,
+                icon: const Icon(Icons.high_quality_rounded),
+                onPressed: () async {
+                  final info = _stream!;
+                  final picked = await showModalBottomSheet<int>(
+                    context: context,
+                    builder: (ctx) => SafeArea(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < info.sources.length; i++)
+                            ListTile(
+                              title: Text(info.sources[i].label),
+                              trailing: i == _quality
+                                  ? const Icon(Icons.check_rounded)
+                                  : null,
+                              onTap: () => Navigator.of(ctx).pop(i),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                  if (picked == null || picked == _quality) return;
+                  setState(() {
+                    _quality = picked;
+                    _embed = false;
+                    _loading = true;
+                  });
+                  await _start(++_round);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _overlay() {
+    final v = _video;
+    if (v == null || !_controls) return const SizedBox.shrink();
+    final pos = v.value.position.inMilliseconds;
+    final dur = v.value.duration.inMilliseconds;
+    const white = TextStyle(color: Colors.white, fontSize: 12);
+    return Stack(
+      children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.black87, Colors.transparent]),
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  color: Colors.white,
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+                Expanded(
+                  child: Text(
+                      '${item.title} · ${widget.episodes[_index].title}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 14)),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                iconSize: 38,
+                color: Colors.white,
+                icon: const Icon(Icons.skip_previous_rounded),
+                onPressed: _index > 0 ? () => _open(_index - 1) : null,
+              ),
+              IconButton(
+                iconSize: 34,
+                color: Colors.white,
+                icon: const Icon(Icons.replay_10_rounded),
+                onPressed: () => _seekBy(-10),
+              ),
+              IconButton(
+                iconSize: 56,
+                color: Colors.white,
+                icon: Icon(v.value.isPlaying
+                    ? Icons.pause_circle_filled_rounded
+                    : Icons.play_circle_filled_rounded),
+                onPressed: _togglePlay,
+              ),
+              IconButton(
+                iconSize: 34,
+                color: Colors.white,
+                icon: const Icon(Icons.forward_10_rounded),
+                onPressed: () => _seekBy(10),
+              ),
+              IconButton(
+                iconSize: 38,
+                color: Colors.white,
+                icon: const Icon(Icons.skip_next_rounded),
+                onPressed: _index + 1 < widget.episodes.length
+                    ? () => _open(_index + 1)
+                    : null,
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          bottom: 0,
+          left: 0,
+          right: 0,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 18, 4, 4),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [Colors.black87, Colors.transparent]),
+            ),
+            child: Row(
+              children: [
+                Text(formatClock(pos), style: white),
+                Expanded(
+                  child: Slider(
+                    value: dur > 0 ? pos.clamp(0, dur).toDouble() : 0,
+                    max: dur > 0 ? dur.toDouble() : 1,
+                    onChanged: dur > 0
+                        ? (x) => v.seekTo(Duration(milliseconds: x.round()))
+                        : null,
+                    onChangeEnd: (_) => _scheduleHide(),
+                  ),
+                ),
+                Text(formatClock(dur), style: white),
+                TextButton(
+                  onPressed: _pickSpeed,
+                  child: Text('${_speed}x', style: white),
+                ),
+                if ((_stream?.sources.length ?? 0) > 1)
+                  IconButton(
+                    color: Colors.white,
+                    icon: const Icon(Icons.high_quality_rounded),
+                    onPressed: _pickQuality,
+                  ),
+                IconButton(
+                  color: Colors.white,
+                  icon: Icon(_full
+                      ? Icons.fullscreen_exit_rounded
+                      : Icons.fullscreen_rounded),
+                  onPressed: _toggleFull,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
