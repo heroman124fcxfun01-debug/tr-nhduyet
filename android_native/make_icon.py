@@ -6,7 +6,7 @@ def P(v): return v*S
 def background():
     im=Image.new('RGB',(N,N))
     px=im.load()
-    c1=(46,110,235); c2=(125,70,230)
+    c1=(255,255,255); c2=(205,222,250)
     for y in range(N):
         for x in range(N):
             t=(x+y)/(2*N)
@@ -19,25 +19,25 @@ def foreground():
     cx,cy=216,222
     # quả cầu web mờ phía sau
     R=128
-    d.ellipse([P(cx-R),P(cy-R),P(cx+R),P(cy+R)],outline=(255,255,255,120),width=P(5))
+    d.ellipse([P(cx-R),P(cy-R),P(cx+R),P(cy+R)],outline=(70,100,170,110),width=P(5))
     for k in (0.55,):
-        d.ellipse([P(cx-R*k),P(cy-R),P(cx+R*k),P(cy+R)],outline=(255,255,255,90),width=P(4))
-    d.line([P(cx),P(cy-R),P(cx),P(cy+R)],fill=(255,255,255,90),width=P(4))
+        d.ellipse([P(cx-R*k),P(cy-R),P(cx+R*k),P(cy+R)],outline=(70,100,170,80),width=P(4))
+    d.line([P(cx),P(cy-R),P(cx),P(cy+R)],fill=(70,100,170,90),width=P(4))
     for dy in (-0.5,0,0.5):
         yy=cy+R*dy; w=R*math.sqrt(1-dy*dy)
-        d.line([P(cx-w),P(yy),P(cx+w),P(yy)],fill=(255,255,255,90),width=P(4))
+        d.line([P(cx-w),P(yy),P(cx+w),P(yy)],fill=(70,100,170,90),width=P(4))
     # bóng đổ dưới mèo
     sh=Image.new('RGBA',(N,N),(0,0,0,0)); sd=ImageDraw.Draw(sh)
-    sd.ellipse([P(cx-88),P(cy-60+10),P(cx+88),P(cy+80+10)],fill=(10,10,60,110))
+    sd.ellipse([P(cx-88),P(cy-60+10),P(cx+88),P(cy+80+10)],fill=(30,40,90,90))
     sh=sh.filter(ImageFilter.GaussianBlur(P(8)))
     im=Image.alpha_composite(im,sh); d=ImageDraw.Draw(im)
-    orange=(255,159,67,255); dark=(205,105,30,255); cream=(255,236,205,255)
+    orange=(24,24,30,255); dark=(60,60,70,255); cream=(40,40,48,255)
     # tai
     for sgn in (-1,1):
         pts=[(cx+sgn*84,cy-22),(cx+sgn*74,cy-96),(cx+sgn*26,cy-58)]
         d.polygon([(P(x),P(y)) for x,y in pts],fill=orange)
         pts2=[(cx+sgn*74,cy-38),(cx+sgn*68,cy-80),(cx+sgn*40,cy-56)]
-        d.polygon([(P(x),P(y)) for x,y in pts2],fill=(255,170,185,255))
+        d.polygon([(P(x),P(y)) for x,y in pts2],fill=(70,70,82,255))
     # mặt
     d.ellipse([P(cx-96),P(cy-66),P(cx+96),P(cy+78)],fill=orange)
     # vằn trán
@@ -49,17 +49,18 @@ def foreground():
     # mắt
     for sgn in (-1,1):
         ex=cx+sgn*40; ey=cy-8
-        d.ellipse([P(ex-15),P(ey-19),P(ex+15),P(ey+19)],fill=(35,30,50,255))
-        d.ellipse([P(ex-7+sgn*0),P(ey-13),P(ex+3),P(ey-3)],fill=(255,255,255,255))
+        d.ellipse([P(ex-17),P(ey-20),P(ex+17),P(ey+20)],fill=(190,235,70,255))
+        d.ellipse([P(ex-5),P(ey-18),P(ex+5),P(ey+18)],fill=(15,15,20,255))
+        d.ellipse([P(ex-12),P(ey-15),P(ex-5),P(ey-8)],fill=(255,255,255,255))
     # mũi + miệng
-    d.polygon([(P(cx-11),P(cy+22)),(P(cx+11),P(cy+22)),(P(cx),P(cy+36))],fill=(240,110,140,255))
-    d.line([P(cx),P(cy+36),P(cx),P(cy+46)],fill=(120,60,40,255),width=P(4))
-    d.arc([P(cx-22),P(cy+34),P(cx),P(cy+56)],20,160,fill=(120,60,40,255),width=P(4))
-    d.arc([P(cx),P(cy+34),P(cx+22),P(cy+56)],20,160,fill=(120,60,40,255),width=P(4))
+    d.polygon([(P(cx-11),P(cy+22)),(P(cx+11),P(cy+22)),(P(cx),P(cy+36))],fill=(235,130,150,255))
+    d.line([P(cx),P(cy+36),P(cx),P(cy+46)],fill=(150,150,165,255),width=P(4))
+    d.arc([P(cx-22),P(cy+34),P(cx),P(cy+56)],20,160,fill=(150,150,165,255),width=P(4))
+    d.arc([P(cx),P(cy+34),P(cx+22),P(cy+56)],20,160,fill=(150,150,165,255),width=P(4))
     # ria
     for sgn in (-1,1):
         for k,dy in enumerate((-4,10)):
-            d.line([P(cx+sgn*56),P(cy+30+dy),P(cx+sgn*112),P(cy+22+dy*2.2)],fill=(255,255,255,235),width=P(4))
+            d.line([P(cx+sgn*50),P(cy+30+dy),P(cx+sgn*104),P(cy+22+dy*2.2)],fill=(170,170,185,255),width=P(4))
     return im
 
 bg=background().convert('RGBA'); fg=foreground()
