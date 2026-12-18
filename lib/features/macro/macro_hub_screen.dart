@@ -15,10 +15,11 @@ import 'macro_browse_screen.dart';
 import 'macro_info_dialog.dart';
 import 'macro_models.dart';
 import 'macro_store.dart';
+import 'macro_store_screen.dart';
 import 'macro_widgets.dart';
 import 'movie_detail_screen.dart';
 
-enum _HubTab { shelf, store, mine }
+enum _HubTab { shelf, mine }
 
 enum _ShelfFilter { all, watching, favorite }
 
@@ -45,10 +46,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   _ShelfFilter _filter = _ShelfFilter.all;
   _ShelfSort _sort = _ShelfSort.recent;
   String _source = '';
-  String _repoKey = '';
-  String _repoError = '';
-  bool _repoLoading = false;
-  final Set<String> _busy = {};
 
   @override
   void initState() {
@@ -56,11 +53,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     widget.nav.addListener(_navChanged);
     _store.addListener(_changed);
     _store.load().then((_) {
-      if (!mounted) return;
-      if (_store.repos.isNotEmpty && _repoKey.isEmpty) {
-        _repoKey = _store.repos.first.key;
-      }
-      setState(() {});
+      if (mounted) setState(() {});
     });
   }
 
@@ -157,11 +150,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                         final repo = await _store.addRepo(link.text, name: name.text);
                         if (!mounted) return;
                         Navigator.of(ctx).pop();
-                        setState(() {
-                          _tab = _HubTab.store;
-                          _repoKey = repo.key;
-                        });
-                        unawaited(_loadRepo(force: true));
+                        _openStore(repoKey: repo.key, refresh: true);
                       } catch (e) {
                         setD(() {
                           busy = false;
@@ -221,11 +210,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                         TwoTapDeletePillButton(
                           onConfirmedDelete: () async {
                             await _store.removeRepo(r.key);
-                            if (_repoKey == r.key) {
-                              _repoKey = _store.repos.isEmpty
-                                  ? ''
-                                  : _store.repos.first.key;
-                            }
                             setD(() {});
                           },
                         ),
@@ -256,33 +240,15 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     showToast(context, online ? 'Kiểm tra xong.' : 'Mất mạng, đã dừng kiểm tra.');
   }
 
-  Future<void> _loadRepo({bool force = false}) async {
-    if (_repoKey.isEmpty) return;
-    setState(() {
-      _repoLoading = true;
-      _repoError = '';
-    });
-    try {
-      await _store.loadRepo(_repoKey, force: force);
-    } catch (e) {
-      _repoError = '$e';
-    }
-    if (mounted) setState(() => _repoLoading = false);
-  }
-
-  Future<void> _install(MacroInfo info) async {
-    setState(() => _busy.add(info.id));
-    try {
-      await _store.install(info);
-      if (mounted) showToast(context, 'Đã cài "${info.name}".');
-    } catch (e) {
-      if (mounted) showToast(context, '$e');
-    }
-    if (mounted) setState(() => _busy.remove(info.id));
+  void _openStore({String? repoKey, bool refresh = false}) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) =>
+            MacroStoreScreen(initialRepoKey: repoKey, refresh: refresh)));
   }
 
   void _gearMenu() {
     showNeoMenu(context, [
+      NeoMenuItem('Kho tiện ích', Icons.inventory_2_outlined, _openStore),
       NeoMenuItem('Kiểm tra nguồn', Icons.health_and_safety_outlined, _checkSources),
       NeoMenuItem('Nhập macro (.zip)', Icons.file_open_outlined, _importZip),
       NeoMenuItem('Thêm nguồn từ link', Icons.add_link_rounded, _addRepoDialog),
@@ -315,14 +281,13 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   // ------------------------------------------------------------------- giao diện
 
   static const double _barH = 42;
-  static const List<double> _tabW = [64, 84, 96];
+  static const List<double> _tabW = [80, 96];
 
   String get _q => foldVietnamese(_search.text.trim());
 
   String _tabLabel(_HubTab t) => switch (t) {
         _HubTab.shelf => 'Tủ phim',
-        _HubTab.store => 'Kho tiện ích',
-        _HubTab.mine => 'Nguồn của tôi',
+        _HubTab.mine => 'Nguồn trang',
       };
 
   void _selectTab(_HubTab t) {
@@ -334,7 +299,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       _search.clear();
     });
     _focus.unfocus();
-    if (t == _HubTab.store) _loadRepo();
   }
 
   void _openSearch() {
@@ -363,13 +327,9 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.paddingOf(context).bottom;
-    if (_store.repos.isNotEmpty &&
-        !_store.repos.any((r) => r.key == _repoKey)) {
-      _repoKey = _store.repos.first.key;
-    }
     return Stack(
       children: [
-        const Positioned.fill(child: _GlassBackdrop()),
+        const Positioned.fill(child: GlassBackdrop()),
         Positioned.fill(
           child: SafeArea(
             bottom: false,
@@ -382,7 +342,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                     key: ValueKey(_tab),
                     child: switch (_tab) {
                       _HubTab.shelf => _shelf(inset),
-                      _HubTab.store => _storeTab(inset),
                       _HubTab.mine => _mine(inset),
                     },
                   ),
@@ -406,45 +365,13 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   /// Hàng trên cùng: chấm than (mô tả) bên trái, cài đặt bên phải, không tiêu đề.
   Widget _topRow() {
-    final showRepo = _tab == _HubTab.store && _store.repos.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
       child: Row(
         children: [
           _glassIcon(Icons.info_outline_rounded,
               () => showMacroInfoDialog(context)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              child: showRepo
-                  ? Row(
-                      key: const ValueKey('repo'),
-                      children: [
-                        Expanded(
-                          child: NeoDropdown<String>(
-                            compact: true,
-                            expand: true,
-                            title: 'Chọn kho',
-                            values: [for (final r in _store.repos) r.key],
-                            selected: _repoKey,
-                            labelOf: (k) =>
-                                _store.repos.firstWhere((r) => r.key == k).name,
-                            onChanged: (k) {
-                              setState(() => _repoKey = k);
-                              _loadRepo();
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        _glassIcon(Icons.refresh_rounded,
-                            () => _loadRepo(force: true)),
-                      ],
-                    )
-                  : const SizedBox.shrink(key: ValueKey('none')),
-            ),
-          ),
-          const SizedBox(width: 8),
+          const Spacer(),
           _glassIcon(Icons.settings_rounded, _gearMenu),
         ],
       ),
@@ -468,7 +395,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   /// Thanh kính nằm đúng chỗ thanh địa chỉ web: ba mục + tìm kiếm + sắp xếp.
   Widget _bar() {
     final shelf = _tab == _HubTab.shelf;
-    final w = 244.0 + 34 + (shelf ? 34 : 0) + 6;
+    final w = 176.0 + 34 + (shelf ? 34 : 0) + 6;
     return _JumpIn(
       active: widget.nav.tab == AppTab.macro,
       child: GlassBox(
@@ -502,7 +429,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       key: const ValueKey('tabs'),
       children: [
         SizedBox(
-          width: 244,
+          width: 176,
           height: 34,
           child: Stack(
             children: [
@@ -589,7 +516,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
               contentPadding: EdgeInsets.zero,
               hintText: switch (_tab) {
                 _HubTab.shelf => 'Tìm trong tủ phim',
-                _HubTab.store => 'Tìm trong kho',
                 _HubTab.mine => 'Tìm nguồn',
               },
             ),
@@ -637,6 +563,36 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  _sheetGroup(0, open, 'Cách xem', [
+                    for (final m in const [0, 1, 2])
+                      _chip(
+                        switch (m) {
+                          0 => 'Danh sách',
+                          1 => 'Bìa vuốt ngang',
+                          _ => 'Lưới bìa',
+                        },
+                        _store.viewMode == m,
+                        () {
+                          _store.viewMode = m;
+                          _store.saveShelf();
+                        },
+                      ),
+                  ]),
+                  if (_store.viewMode == 2) ...[
+                    const SizedBox(height: 10),
+                    _sheetGroup(0, open, 'Số cột', [
+                      for (final c in const [2, 3, 4, 5])
+                        _chip(
+                          '$c cột',
+                          _store.gridCols == c,
+                          () {
+                            _store.gridCols = c;
+                            _store.saveShelf();
+                          },
+                        ),
+                    ]),
+                  ],
+                  const SizedBox(height: 10),
                   _sheetGroup(0, open, 'Hiển thị', [
                     for (final f in _ShelfFilter.values)
                       _chip(
@@ -803,55 +759,66 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     final items = _shelfItems();
     if (items.isEmpty) {
       return const EmptyHint(
-          'Tủ phim trống.\nVào "Nguồn của tôi", mở một nguồn rồi bấm vào phim để xem.');
+          'Tủ phim trống.\nVào "Nguồn trang", mở một nguồn rồi bấm vào phim để xem.');
     }
-    // reverse: mục đầu nằm sát đáy, danh sách mọc dần từ dưới lên.
-    return ListView.builder(
-      reverse: true,
-      padding: EdgeInsets.fromLTRB(12, 6, 12, _bottomPad(inset)),
-      itemCount: items.length,
-      itemBuilder: (_, i) {
-        final it = items[i];
-        return _RiseIn(
-          index: i,
-          child: MovieCard(
-            item: it,
-            sourceName: _store.extOf(it)?.name ?? kExpiredSource,
-            expired: _store.isExpired(it),
-            onTap: () => _openItem(it),
-            onMenu: () => _itemMenu(it),
-          ),
+    switch (_store.viewMode) {
+      case 1:
+        return _ShelfCarousel(
+          key: ValueKey('car${items.length}'),
+          items: items,
+          bottomPad: _bottomPad(inset),
+          store: _store,
+          onOpen: _openItem,
+          onMenu: _itemMenu,
         );
-      },
-    );
-  }
-
-  // ------------------------------------------------------------- Kho tiện ích
-
-  Widget _storeTab(double inset) {
-    if (_store.repos.isEmpty) {
-      return const EmptyHint(
-          'Chưa có kho nào.\nBấm bánh răng > "Thêm nguồn từ link" và dán link GitHub của kho.',
-          icon: Icons.inventory_2_outlined);
+      case 2:
+        final cols = _store.gridCols.clamp(2, 5);
+        return GridView.builder(
+          key: ValueKey('grid$cols'),
+          reverse: true,
+          padding: EdgeInsets.fromLTRB(12, 6, 12, _bottomPad(inset)),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: cols >= 4 ? 0.52 : 0.58,
+          ),
+          itemCount: items.length,
+          itemBuilder: (_, i) {
+            final it = items[i];
+            return _RiseIn(
+              index: i ~/ cols,
+              child: ShelfPoster(
+                item: it,
+                referer: _store.extOf(it)?.source ?? '',
+                dense: cols >= 4,
+                onTap: () => _openItem(it),
+                onMenu: () => _itemMenu(it),
+              ),
+            );
+          },
+        );
+      default:
+        // reverse: mục đầu nằm sát đáy, danh sách mọc dần từ dưới lên.
+        return ListView.builder(
+          reverse: true,
+          padding: EdgeInsets.fromLTRB(12, 6, 12, _bottomPad(inset)),
+          itemCount: items.length,
+          itemBuilder: (_, i) {
+            final it = items[i];
+            return _RiseIn(
+              index: i,
+              child: MovieCard(
+                item: it,
+                sourceName: _store.extOf(it)?.name ?? kExpiredSource,
+                expired: _store.isExpired(it),
+                onTap: () => _openItem(it),
+                onMenu: () => _itemMenu(it),
+              ),
+            );
+          },
+        );
     }
-    final q = _q;
-    final items = (_store.repoItems[_repoKey] ?? const <MacroInfo>[])
-        .where((e) => _store.showAdult || !e.nsfw)
-        .where((e) => q.isEmpty || foldVietnamese(e.name).contains(q))
-        .toList();
-    if (_repoLoading) return const Center(child: CircularProgressIndicator());
-    if (_repoError.isNotEmpty) {
-      return EmptyHint(_repoError, icon: Icons.cloud_off_rounded);
-    }
-    if (items.isEmpty) {
-      return const EmptyHint('Kho này chưa có nguồn phim nào.');
-    }
-    return ListView.builder(
-      reverse: true,
-      padding: EdgeInsets.fromLTRB(12, 6, 12, _bottomPad(inset)),
-      itemCount: items.length,
-      itemBuilder: (_, i) => _RiseIn(index: i, child: _storeRow(items[i])),
-    );
   }
 
   Widget _tile(Widget child, {VoidCallback? onTap}) {
@@ -866,47 +833,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           padding: const EdgeInsets.all(8),
           child: child,
         ),
-      ),
-    );
-  }
-
-  Widget _storeRow(MacroInfo info) {
-    final have = _store.byId(info.id);
-    final update = have != null && info.version > have.version;
-    final busy = _busy.contains(info.id);
-    return _tile(
-      Row(
-        children: [
-          CoverImage(info.icon, width: 36, height: 36, radius: 10),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(info.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w800)),
-                Text(
-                    '${info.author.isEmpty ? 'Không rõ tác giả' : info.author} · v${info.version}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (have != null && !update)
-            const Text('Đã cài', style: TextStyle(fontSize: 11.5))
-          else
-            NeoPrimaryButton(
-              text: busy ? '...' : (update ? 'Cập nhật' : 'Cài'),
-              height: 30,
-              enabled: !busy,
-              onTap: () => _install(info),
-            ),
-        ],
       ),
     );
   }
@@ -1179,33 +1105,71 @@ class _JumpInState extends State<_JumpIn> with SingleTickerProviderStateMixin {
   }
 }
 
-/// Nền có vài đốm màu mờ để lớp kính trong suốt nhìn ra là kính.
-class _GlassBackdrop extends StatelessWidget {
-  const _GlassBackdrop();
+/// Kiểu bìa phim vuốt ngang: bìa lớn ở giữa, vuốt từ phải sang trái để xem tiếp.
+class _ShelfCarousel extends StatefulWidget {
+  const _ShelfCarousel({
+    super.key,
+    required this.items,
+    required this.bottomPad,
+    required this.store,
+    required this.onOpen,
+    required this.onMenu,
+  });
+
+  final List<MovieItem> items;
+  final double bottomPad;
+  final MacroStore store;
+  final void Function(MovieItem) onOpen;
+  final void Function(MovieItem) onMenu;
+
+  @override
+  State<_ShelfCarousel> createState() => _ShelfCarouselState();
+}
+
+class _ShelfCarouselState extends State<_ShelfCarousel> {
+  final _page = PageController(viewportFraction: 0.62);
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    Widget blob(Color c, Alignment a, double size) => Align(
-          alignment: a,
-          child: Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(colors: [
-                c.withValues(alpha: dark ? 0.22 : 0.32),
-                c.withValues(alpha: 0),
-              ]),
+    return Padding(
+      padding: EdgeInsets.only(bottom: widget.bottomPad - 20, top: 8),
+      child: PageView.builder(
+        controller: _page,
+        itemCount: widget.items.length,
+        itemBuilder: (_, i) {
+          final it = widget.items[i];
+          return AnimatedBuilder(
+            animation: _page,
+            builder: (_, child) {
+              var d = 1.0;
+              if (_page.hasClients && _page.position.haveDimensions) {
+                d = ((_page.page ?? _page.initialPage.toDouble()) - i).abs();
+              } else {
+                d = i.toDouble();
+              }
+              final t = (1 - (d * 0.22)).clamp(0.72, 1.0);
+              return Center(
+                child: Transform.scale(
+                  scale: t,
+                  child: Opacity(opacity: (1 - d * 0.35).clamp(0.45, 1.0), child: child),
+                ),
+              );
+            },
+            child: ShelfPoster(
+              item: it,
+              referer: widget.store.extOf(it)?.source ?? '',
+              big: true,
+              onTap: () => widget.onOpen(it),
+              onMenu: () => widget.onMenu(it),
             ),
-          ),
-        );
-    return IgnorePointer(
-      child: Stack(
-        children: [
-          blob(const Color(0xFF7FB5FF), const Alignment(-1.1, -0.7), 380),
-          blob(const Color(0xFFFFB3D9), const Alignment(1.1, 0.5), 360),
-        ],
+          );
+        },
       ),
     );
   }

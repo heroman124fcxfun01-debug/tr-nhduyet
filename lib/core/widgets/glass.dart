@@ -84,3 +84,35 @@ class GlassBox extends StatelessWidget {
     );
   }
 }
+
+/// Nền có vài đốm màu mờ để lớp kính trong suốt nhìn ra là kính.
+class GlassBackdrop extends StatelessWidget {
+  const GlassBackdrop({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    Widget blob(Color c, Alignment a, double size) => Align(
+          alignment: a,
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(colors: [
+                c.withValues(alpha: dark ? 0.22 : 0.32),
+                c.withValues(alpha: 0),
+              ]),
+            ),
+          ),
+        );
+    return IgnorePointer(
+      child: Stack(
+        children: [
+          blob(const Color(0xFF7FB5FF), const Alignment(-1.1, -0.7), 380),
+          blob(const Color(0xFFFFB3D9), const Alignment(1.1, 0.5), 360),
+        ],
+      ),
+    );
+  }
+}

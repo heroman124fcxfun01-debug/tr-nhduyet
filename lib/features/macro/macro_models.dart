@@ -245,6 +245,14 @@ class MovieItem {
   bool get finished =>
       episodeCount > 0 && done.length >= episodeCount && done.isNotEmpty;
 
+  /// Tiến độ theo tập: đang ở tập 4/5 thì 0.8 (thanh gần đầy).
+  double get epProgress {
+    if (episodeCount <= 0) return 0;
+    if (finished) return 1;
+    if (!watching && done.isEmpty) return 0;
+    return ((episodeIndex + 1) / episodeCount).clamp(0.0, 1.0).toDouble();
+  }
+
   /// Tiến độ cả phim, 0 đến 1.
   double get progress {
     if (episodeCount <= 0) return 0;

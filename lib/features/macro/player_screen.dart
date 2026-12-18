@@ -7,7 +7,9 @@ import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/text_utils.dart';
+import '../../core/widgets/lumia_dots.dart';
 import '../web/web_state.dart';
+import 'embed_resolver.dart';
 import 'macro_models.dart';
 import 'macro_store.dart';
 
@@ -21,6 +23,7 @@ class PlayerScreen extends StatefulWidget {
     required this.episodes,
     required this.index,
     required this.resume,
+    this.pick = '',
   });
 
   final MovieItem item;
@@ -28,6 +31,9 @@ class PlayerScreen extends StatefulWidget {
   final List<Episode> episodes;
   final int index;
   final bool resume;
+
+  /// Tùy chọn máy chủ/chất lượng của trang (ví dụ "VIETSUB 4K V1"), có thể rỗng.
+  final String pick;
 
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
@@ -42,6 +48,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   VideoPlayerController? _video;
   String _error = '';
   bool _loading = true;
+  String _status = 'Đang mở tập...';
+
+  /// Trang nhúng gốc của tập đang mở (dùng khi phải mở bằng WebView).
+  String _pageUrl = '';
+  final Set<int> _resolved = {};
   bool _embed = false;
   bool _controls = true;
   bool _full = false;
@@ -92,9 +103,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() {
       _index = index;
       _loading = true;
+      _status = 'Đang mở tập...';
       _error = '';
       _embed = false;
       _finishedHandled = false;
+      _resolved.remove(index);
       if (!keepQuality) _quality = 0;
     });
     _store.beginEpisode(item, index, widget.episodes.length);
@@ -105,6 +118,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         throw const MacroError('Tập này chưa có link phát.');
       }
       _stream = info;
+      _pageUrl = info.sources.first.url;
       _quality = _quality.clamp(0, info.sources.length - 1).toInt();
       await _start(round);
     } catch (e) {
@@ -120,6 +134,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final info = _stream!;
     final src = info.sources[_quality];
     final kind = streamKindOf(src.url, info.hint);
+    if (kind == StreamKind.embed && !_resolved.contains(_index)) {
+      // Chạy ẩn trang tập phim để lấy link video thật, phát bằng trình phát
+      // của app: không phải mở web.
+      _resolved.add(_index);
+      setState(() {
+        _loading = true;
+        _status = 'Đang tìm luồng phát...';
+      });
+      final r = await EmbedResolver.resolve(src.url,
+          pick: widget.pick, cancelled: () => !mounted || round != _round);
+      if (!mounted || round != _round) return;
+      if (r != null && r.sources.isNotEmpty) {
+        _stream = StreamInfo(
+            sources: r.sources,
+            headers: r.headers,
+            hint: r.hls ? 'hls' : 'mp4');
+        _quality = 0;
+        await _start(round);
+        return;
+      }
+    }
     if (kind == StreamKind.embed) {
       setState(() {
         _embed = true;
@@ -137,7 +172,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } catch (e) {
       await controller.dispose();
       if (!mounted || round != _round) return;
-      // Link trực tiếp không phát được thì thử mở như trang nhúng.
+      // Link trực tiếp không phát được thì mở trang nhúng gốc.
       setState(() {
         _embed = true;
         _loading = false;
@@ -351,7 +386,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Widget _content() {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(color: Colors.white));
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const LumiaDots(),
+            const SizedBox(height: 18),
+            Text(_status,
+                style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+          ],
+        ),
+      );
     }
     if (_error.isNotEmpty) {
       return Center(
@@ -388,11 +433,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Widget _embedView() {
-    final url = _stream!.sources[_quality].url;
+    final url =
+        _pageUrl.isNotEmpty ? _pageUrl : _stream!.sources[_quality].url;
     final web = WebState.instance;
     return InAppWebView(
-      initialUrlRequest:
-          URLRequest(url: WebUri(url), headers: _stream!.headers),
+      initialUrlRequest: URLRequest(url: WebUri(url)),
       initialSettings: InAppWebViewSettings(
         javaScriptEnabled: true,
         javaScriptCanOpenWindowsAutomatically: false,
@@ -482,6 +527,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     _quality = picked;
                     _embed = false;
                     _loading = true;
+                    _status = 'Đang mở...';
                   });
                   await _start(++_round);
                 },

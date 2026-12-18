@@ -48,6 +48,12 @@ class MacroStore extends ChangeNotifier {
   final Map<String, MovieItem> shelf = {};
   bool showAdult = false;
 
+  /// Cách xem Tủ phim: 0 danh sách, 1 bìa vuốt ngang, 2 lưới bìa.
+  int viewMode = 0;
+
+  /// Số cột của kiểu lưới (2 đến 5).
+  int gridCols = 3;
+
   /// Nguồn được ghim lên đầu.
   final Set<String> pinned = {};
 
@@ -95,6 +101,8 @@ class MacroStore extends ChangeNotifier {
       try {
         final j = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
         showAdult = j['showAdult'] == true;
+        viewMode = ((j['viewMode'] as num?)?.toInt() ?? 0).clamp(0, 2);
+        gridCols = ((j['gridCols'] as num?)?.toInt() ?? 3).clamp(2, 5);
         pinned.addAll([for (final id in j['pinned'] as List? ?? []) '$id']);
         broken.addAll(Map<String, String>.from(j['broken'] as Map? ?? const {}));
         for (final raw in j['items'] as List? ?? const []) {
@@ -410,6 +418,8 @@ class MacroStore extends ChangeNotifier {
     final root = await _root();
     await File('${root.path}/shelf.json').writeAsString(jsonEncode({
       'showAdult': showAdult,
+      'viewMode': viewMode,
+      'gridCols': gridCols,
       'pinned': pinned.toList(),
       'broken': broken,
       'items': [

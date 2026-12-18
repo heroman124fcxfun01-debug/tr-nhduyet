@@ -1,12 +1,12 @@
 {
   "metadata": {
     "name": "YanHH3D",
-    "author": "Cubix",
-    "version": 1,
+    "author": "Catweb",
+    "version": 2,
     "source": "https://yanhh3d.ee",
     "type": "movie",
     "locale": "vi_VN",
-    "description": "Hoạt hình Trung Quốc thuyết minh/vietsub từ yanhh3d.ee. Phát trang tập phim trong khung chặn quảng cáo."
+    "description": "Hoạt hình Trung Quốc thuyết minh/vietsub từ yanhh3d.ee. Không cần vào web: app chạy ẩn trang tập phim, lấy luồng phát và phát trong giao diện của app."
   },
   "script": {
     "home": "home.js",
@@ -18,6 +18,10 @@
     "chap": "chap.js"
   },
   "config": {
-    "DOMAIN": {"type": "string", "default": "https://yanhh3d.ee", "label": "Tên miền của trang"}
+    "DOMAIN": {
+      "type": "string",
+      "default": "https://yanhh3d.ee",
+      "label": "Tên miền của trang"
+    }
   }
 }

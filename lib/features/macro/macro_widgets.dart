@@ -274,9 +274,10 @@ class CoverImage extends StatelessWidget {
 
 /// Dải tiến độ nhỏ dưới thẻ phim.
 class ProgressStrip extends StatelessWidget {
-  const ProgressStrip(this.value, {super.key});
+  const ProgressStrip(this.value, {super.key, this.height = 4});
 
   final double value;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -284,7 +285,7 @@ class ProgressStrip extends StatelessWidget {
       borderRadius: BorderRadius.circular(99),
       child: LinearProgressIndicator(
         value: value.clamp(0.0, 1.0).toDouble(),
-        minHeight: 4,
+        minHeight: height,
         color: AppColors.emeraldGreen,
         backgroundColor: context.neo.secondaryPaper,
       ),
@@ -516,6 +517,124 @@ class PosterTile extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bìa phim của tủ ở kiểu lưới và kiểu vuốt ngang: ảnh bìa, thanh tiến độ theo
+/// tập (đang ở tập 4/5 thì thanh sáng gần hết), tên phim và tập đang xem.
+class ShelfPoster extends StatelessWidget {
+  const ShelfPoster({
+    super.key,
+    required this.item,
+    required this.referer,
+    required this.onTap,
+    required this.onMenu,
+    this.dense = false,
+    this.big = false,
+  });
+
+  final MovieItem item;
+  final String referer;
+  final VoidCallback onTap;
+  final VoidCallback onMenu;
+
+  /// Lưới 4–5 cột: chữ và thanh nhỏ lại.
+  final bool dense;
+
+  /// Kiểu vuốt ngang: bìa lớn, bo góc nhiều.
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final r = big ? 24.0 : (dense ? 12.0 : 16.0);
+    final ep = item.episodeCount > 0
+        ? '${item.watching || item.done.isNotEmpty ? item.episodeIndex + 1 : 0}/${item.episodeCount}'
+        : (item.watching ? 'Tập ${item.episodeIndex + 1}' : '');
+    final titleSize = big ? 15.0 : (dense ? 10.5 : 12.5);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      onLongPress: onMenu,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(r),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.18),
+                          blurRadius: 12,
+                          offset: const Offset(0, 5)),
+                    ],
+                  ),
+                  child: CoverImage(item.cover, referer: referer, radius: r),
+                ),
+                if (item.favorite)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: GlassBox(
+                      blur: 0,
+                      width: dense ? 20 : 26,
+                      height: dense ? 20 : 26,
+                      child: Icon(Icons.star_rounded,
+                          size: dense ? 13 : 17, color: AppColors.amberGold),
+                    ),
+                  ),
+                Positioned(
+                  left: dense ? 5 : 8,
+                  right: dense ? 5 : 8,
+                  bottom: dense ? 5 : 8,
+                  child: GlassBox(
+                    blur: 0,
+                    radius: 99,
+                    padding: EdgeInsets.symmetric(
+                        horizontal: dense ? 5 : 8, vertical: dense ? 3 : 5),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: ProgressStrip(item.epProgress,
+                              height: dense ? 4 : 6),
+                        ),
+                        if (ep.isNotEmpty && !dense) ...[
+                          const SizedBox(width: 6),
+                          Text(ep,
+                              style: const TextStyle(
+                                  fontSize: 10.5, fontWeight: FontWeight.w800)),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(item.title,
+              maxLines: big ? 2 : (dense ? 2 : 2),
+              overflow: TextOverflow.ellipsis,
+              textAlign: big ? TextAlign.center : TextAlign.start,
+              style: TextStyle(
+                  fontSize: titleSize,
+                  fontWeight: FontWeight.w800,
+                  height: 1.15)),
+          if (big && ep.isNotEmpty)
+            Center(
+              child: Text('Tập $ep',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: cs.onSurfaceVariant)),
+            ),
         ],
       ),
     );
