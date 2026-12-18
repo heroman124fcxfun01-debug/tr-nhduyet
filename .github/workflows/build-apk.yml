@@ -14,7 +14,7 @@ on:
           - armeabi-v7a
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -114,7 +114,11 @@ jobs:
           flutter build apk --release --no-tree-shake-icons --split-per-abi --target-platform "$TARGET"
           cp "build/app/outputs/flutter-apk/app-$ABI-release.apk" "Cubix-$ABI.apk"
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Cubix-APK
-          path: Cubix-*.apk
+      # Artifacts có thể hết hạn mức lưu trữ, nên đưa APK lên mục Releases.
+      - name: Đưa APK lên Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" Cubix-*.apk \
+            --title "Cubix build ${{ github.run_number }}" \
+            --notes "APK thử nghiệm (${{ inputs.abi || 'arm64-v8a' }}), commit ${GITHUB_SHA::7}."
