@@ -103,12 +103,13 @@ class _ShellState extends State<Shell> {
                 children: [
                   // Web tự vẽ nút điều hướng cùng thanh địa chỉ của nó.
                   WebScreen(nav: _nav),
-                  const MacroHubScreen(),
+                  MacroHubScreen(nav: _nav),
                   const MusicScreen(),
                 ],
               ),
             ),
-            if (tab != AppTab.web) FloatingNav(nav: _nav),
+            // Web và Macro tự vẽ nút nổi cùng thanh của chúng; Music dùng nút trơn.
+            if (tab == AppTab.music) FloatingNav(nav: _nav),
           ],
         ),
       ),

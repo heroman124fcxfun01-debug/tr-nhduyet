@@ -14,6 +14,7 @@ class GlassBox extends StatelessWidget {
     this.height,
     this.width,
     this.blur = 22,
+    this.tint,
   });
 
   final Widget child;
@@ -21,7 +22,12 @@ class GlassBox extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final double? height;
   final double? width;
+
+  /// 0 = không làm mờ nền (rẻ hơn, dùng cho các thẻ trong danh sách).
   final double blur;
+
+  /// Màu nhấn nhẹ phủ lên kính (ví dụ ô đang chọn).
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) {
@@ -32,45 +38,49 @@ class GlassBox extends StatelessWidget {
         borderRadius: r,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? 0.35 : 0.16),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: Colors.black.withValues(alpha: dark ? 0.3 : (blur > 0 ? 0.16 : 0.09)),
+            blurRadius: blur > 0 ? 18 : 10,
+            offset: Offset(0, blur > 0 ? 6 : 3),
           ),
         ],
       ),
       child: ClipRRect(
         borderRadius: r,
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: Container(
-            height: height,
-            width: width,
-            padding: padding,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: r,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: dark
-                    ? [
-                        Colors.white.withValues(alpha: 0.20),
-                        Colors.white.withValues(alpha: 0.07),
-                      ]
-                    : [
-                        Colors.white.withValues(alpha: 0.62),
-                        Colors.white.withValues(alpha: 0.30),
-                      ],
-              ),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: dark ? 0.28 : 0.75),
-                width: 1,
-              ),
-            ),
-            child: child,
-          ),
+        child: blur > 0
+            ? BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                child: _body(dark, r),
+              )
+            : _body(dark, r),
+      ),
+    );
+  }
+
+  Widget _body(bool dark, BorderRadius r) {
+    final base = dark
+        ? [Colors.white.withValues(alpha: 0.20), Colors.white.withValues(alpha: 0.07)]
+        : [Colors.white.withValues(alpha: 0.62), Colors.white.withValues(alpha: 0.30)];
+    final t = tint;
+    return Container(
+      height: height,
+      width: width,
+      padding: padding,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        borderRadius: r,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: t == null
+              ? base
+              : [t.withValues(alpha: 0.55), t.withValues(alpha: 0.25)],
+        ),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: dark ? 0.28 : 0.75),
+          width: 1,
         ),
       ),
+      child: child,
     );
   }
 }

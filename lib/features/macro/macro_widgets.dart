@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
 import 'macro_models.dart';
@@ -283,7 +284,7 @@ class ProgressStrip extends StatelessWidget {
       borderRadius: BorderRadius.circular(99),
       child: LinearProgressIndicator(
         value: value.clamp(0.0, 1.0).toDouble(),
-        minHeight: 5,
+        minHeight: 4,
         color: AppColors.emeraldGreen,
         backgroundColor: context.neo.secondaryPaper,
       ),
@@ -355,25 +356,28 @@ class MovieCard extends StatelessWidget {
         ? ' · ${_clock(item.positionMs)} / ${_clock(item.durationMs)}'
         : '';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 4, 4, 8),
+      padding: const EdgeInsets.only(bottom: 7),
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         onLongPress: onMenu,
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: neoRaised(context, radius: 14),
+        child: GlassBox(
+          blur: 0,
+          radius: 18,
+          padding: const EdgeInsets.all(8),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               CoverImage(item.cover,
                   referer: MacroStore.instance.extOf(item)?.source ?? '',
-                  width: 62,
-                  height: 88,
-                  radius: 8),
-              const SizedBox(width: 12),
+                  width: 46,
+                  height: 66,
+                  radius: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
                       children: [
@@ -382,46 +386,48 @@ class MovieCard extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                  fontSize: 14.5, fontWeight: FontWeight.w800)),
+                                  fontSize: 13, fontWeight: FontWeight.w800)),
                         ),
                         if (item.favorite)
                           const Padding(
-                            padding: EdgeInsets.only(left: 6),
+                            padding: EdgeInsets.only(left: 4),
                             child: Icon(Icons.star_rounded,
-                                size: 18, color: AppColors.amberGold),
+                                size: 15, color: AppColors.amberGold),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
                     Text('$ep$time',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                             color: item.finished
                                 ? AppColors.emeraldGreen
                                 : cs.onSurface)),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Row(
                       children: [
                         if (expired)
                           const Padding(
                             padding: EdgeInsets.only(right: 4),
                             child: Icon(Icons.error_outline_rounded,
-                                size: 14, color: AppColors.coralRed),
+                                size: 12, color: AppColors.coralRed),
                           ),
                         Expanded(
                           child: Text(expired ? kExpiredSource : sourceName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: 10.5,
                                   color: expired
                                       ? AppColors.coralRed
                                       : cs.onSurfaceVariant)),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     ProgressStrip(item.progress),
                   ],
                 ),
@@ -430,8 +436,8 @@ class MovieCard extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 onTap: onMenu,
                 child: const Padding(
-                  padding: EdgeInsets.fromLTRB(6, 0, 0, 6),
-                  child: Icon(Icons.more_vert_rounded, size: 20),
+                  padding: EdgeInsets.fromLTRB(6, 6, 2, 6),
+                  child: Icon(Icons.more_vert_rounded, size: 18),
                 ),
               ),
             ],
