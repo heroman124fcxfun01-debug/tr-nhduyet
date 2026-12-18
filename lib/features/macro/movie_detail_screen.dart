@@ -56,6 +56,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   bool _theater = false;
   bool _landscape = false;
   bool _ready = false;
+  // Mở thẳng trang phát (iframe) toàn màn hình thay vì ghim khung trong trang tập:
+  // trình phát tự co giãn đúng khung và hiện đủ thanh điều khiển gốc.
+  bool _playerMode = false;
+  bool _noDirect = false;
+  DateTime _directAt = DateTime.now();
   bool _busy = false;
   bool _polling = false;
   Timer? _playTimer;
@@ -287,6 +292,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   Future<void> _startTheater(int index, String url) async {
     _store.beginEpisode(item, index, _episodes.length);
     final changed = _embedEp != index || _embedUrl != url;
+    if (changed) {
+      _playerMode = false;
+      _noDirect = false;
+    }
     setState(() {
       _theater = true;
       _ready = false;
@@ -320,12 +329,33 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             await c.setSettings(settings: _webSettings(false));
             allowed = true;
           }
+          if (!_playerMode && !_noDirect) {
+            final src = await c.evaluateJavascript(
+                source: 'window.__cwSrc ? window.__cwSrc() : ""');
+            if (src is String && src.startsWith('http')) {
+              _playerMode = true;
+              _directAt = DateTime.now();
+              await c.loadUrl(
+                  urlRequest: URLRequest(
+                      url: WebUri(src), headers: {'Referer': _embedUrl}));
+              return;
+            }
+          }
+          final sinceDirect = DateTime.now().difference(_directAt);
+          if (_playerMode && !_ready && sinceDirect > const Duration(seconds: 14)) {
+            // Trang phát không tự chạy ngoài trang tập: quay về cách ghim khung cũ.
+            _playerMode = false;
+            _noDirect = true;
+            await c.loadUrl(urlRequest: URLRequest(url: WebUri(_embedUrl)));
+            return;
+          }
           await c.evaluateJavascript(
               source: 'window.__cwGo && window.__cwGo();');
           final st = await c.evaluateJavascript(
               source: 'window.__cwStatus ? window.__cwStatus() : ""');
           if (st == 'pinned' &&
               !_ready &&
+              (!_playerMode || sinceDirect > const Duration(milliseconds: 2500)) &&
               waited > const Duration(milliseconds: 2400)) {
             if (mounted) {
               setState(() => _ready = true);
@@ -351,6 +381,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _playTimer?.cancel();
     final c = _wc;
     final url = _embedUrl;
+    _playerMode = false;
+    _noDirect = false;
     setState(() {
       _theater = false;
       _ready = false;
@@ -577,6 +609,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       onWebViewCreated: (c) => _wc = c,
       onLoadStop: (c, url) async {
         if (url == null || url.toString() == 'about:blank') return;
+        if (_playerMode) return; // trang phát mở thẳng: không ghim/ẩn gì thêm
         try {
           await c.evaluateJavascript(source: EmbedResolver.embedScript(_pick));
         } catch (_) {}
@@ -588,7 +621,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           if (u?.toString() == 'about:blank') return NavigationActionPolicy.ALLOW;
           return NavigationActionPolicy.CANCEL;
         }
-        if (action.isForMainFrame && !(action.hasGesture ?? false)) {
+        if (!_playerMode && action.isForMainFrame && !(action.hasGesture ?? false)) {
           final from = Uri.tryParse(_embedUrl)?.host ?? '';
           if (from.isNotEmpty && u.host != from) {
             return NavigationActionPolicy.CANCEL;

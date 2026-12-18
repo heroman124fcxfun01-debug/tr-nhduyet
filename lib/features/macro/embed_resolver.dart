@@ -230,6 +230,18 @@ class EmbedResolver {
   }
   window.__cwGo = function () { try { window.postMessage('cwplay:' + Date.now(), '*'); } catch (e) {} };
   window.__cwStatus = function () { return document.querySelector('.cwfull') ? 'pinned' : ''; };
+  // Địa chỉ của khung phát (iframe lớn nhất đã có nguồn), để app mở thẳng trang phát.
+  window.__cwSrc = function () {
+    var best = null, area = 0;
+    document.querySelectorAll('iframe').forEach(function (f) {
+      var s = f.src || '';
+      if (!s || s === 'about:blank') return;
+      var r = f.getBoundingClientRect();
+      var a = r.width * r.height;
+      if (a >= area) { area = a; best = f; }
+    });
+    return best ? best.src : '';
+  };
   setInterval(function () { try { pickOption(); fit(); } catch (e) {} }, 700);
 })(__PICK__);
 ''';
@@ -283,6 +295,9 @@ class EmbedResolver {
     if (Date.now() - goT > 8000) { go = false; return; }
     play(); if (go) relay();
   }, 900);
+  // Khi trang phát được mở thẳng (không nằm trong trang tập), app dùng hai hàm này.
+  if (!window.__cwGo) window.__cwGo = function () { try { window.postMessage('cwplay:' + Date.now(), '*'); } catch (e) {} };
+  if (!window.__cwStatus) window.__cwStatus = function () { return document.querySelector('video') ? 'pinned' : ''; };
 })();
 ''';
 
