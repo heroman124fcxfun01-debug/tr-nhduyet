@@ -523,8 +523,56 @@ class PosterTile extends StatelessWidget {
   }
 }
 
-/// Bìa phim của tủ ở kiểu lưới và kiểu vuốt ngang: ảnh bìa, thanh tiến độ theo
-/// tập (đang ở tập 4/5 thì thanh sáng gần hết), tên phim và tập đang xem.
+/// Thanh tiến độ là một vệt sáng màu, không có nền bao quanh.
+class GlowProgress extends StatelessWidget {
+  const GlowProgress(this.value, {super.key, this.height = 3});
+
+  final double value;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = value.clamp(0.0, 1.0).toDouble();
+    return SizedBox(
+      height: height + 6,
+      child: Stack(
+        alignment: Alignment.centerLeft,
+        children: [
+          // Vệt mờ nhạt cho biết độ dài tối đa.
+          Container(
+            height: height,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(99),
+              color: Colors.white.withValues(alpha: 0.28),
+            ),
+          ),
+          if (v > 0)
+            FractionallySizedBox(
+              widthFactor: v,
+              child: Container(
+                height: height,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(99),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF3DDC97), Color(0xFF4DD0FF)],
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                        color: Color(0xAA3DDC97),
+                        blurRadius: 7,
+                        spreadRadius: 0.5),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bìa phim trong Tủ phim kiểu lưới / vuốt ngang. Mọi bìa cao bằng nhau: phần
+/// tên luôn chừa đúng hai dòng, dài quá thì cắt bằng "...".
 class ShelfPoster extends StatelessWidget {
   const ShelfPoster({
     super.key,
@@ -590,64 +638,44 @@ class ShelfPoster extends StatelessWidget {
                           size: dense ? 13 : 17, color: AppColors.amberGold),
                     ),
                   ),
+                // Lưới: vệt sáng tiến độ nằm sát đáy bìa.
                 if (!big)
-                Positioned(
-                  left: dense ? 5 : 8,
-                  right: dense ? 5 : 8,
-                  bottom: dense ? 5 : 8,
-                  child: GlassBox(
-                    blur: 0,
-                    radius: 99,
-                    padding: EdgeInsets.symmetric(
-                        horizontal: dense ? 5 : 8, vertical: dense ? 3 : 5),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: ProgressStrip(item.epProgress,
-                              height: dense ? 4 : 6),
-                        ),
-                        if (ep.isNotEmpty && !dense) ...[
-                          const SizedBox(width: 6),
-                          Text(ep,
-                              style: const TextStyle(
-                                  fontSize: 10.5, fontWeight: FontWeight.w800)),
-                        ],
-                      ],
-                    ),
+                  Positioned(
+                    left: dense ? 6 : 10,
+                    right: dense ? 6 : 10,
+                    bottom: dense ? 3 : 5,
+                    child: GlowProgress(item.epProgress, height: dense ? 3 : 4),
                   ),
-                ),
               ],
             ),
           ),
           if (big) ...[
-            // Kiểu vuốt ngang: thanh tiến độ nằm dưới bìa, không đè lên bìa.
-            const SizedBox(height: 8),
-            GlassBox(
-              blur: 0,
-              radius: 99,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              child: Row(
-                children: [
-                  Expanded(child: ProgressStrip(item.epProgress, height: 6)),
-                  if (ep.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    Text(ep,
-                        style: const TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.w800)),
-                  ],
+            // Vuốt ngang: vệt tiến độ nằm dưới bìa, không đè lên bìa.
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(child: GlowProgress(item.epProgress, height: 4)),
+                if (ep.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Text(ep,
+                      style: const TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w800)),
                 ],
-              ),
+              ],
             ),
           ],
-          const SizedBox(height: 5),
-          Text(item.title,
-              maxLines: big ? 2 : (dense ? 2 : 2),
-              overflow: TextOverflow.ellipsis,
-              textAlign: big ? TextAlign.center : TextAlign.start,
-              style: TextStyle(
-                  fontSize: titleSize,
-                  fontWeight: FontWeight.w800,
-                  height: 1.15)),
+          const SizedBox(height: 4),
+          SizedBox(
+            height: titleSize * 1.2 * 2 + 2,
+            child: Text(item.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: big ? TextAlign.center : TextAlign.start,
+                style: TextStyle(
+                    fontSize: titleSize,
+                    fontWeight: FontWeight.w800,
+                    height: 1.2)),
+          ),
           if (big && item.watching)
             Center(
               child: Text('Đang xem tập ${item.episodeIndex + 1}',
