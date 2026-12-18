@@ -12,6 +12,7 @@ import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
+import '../settings/app_settings_screen.dart';
 import 'adblock.dart';
 import 'start_page.dart';
 import 'web_sheets.dart';
@@ -364,6 +365,10 @@ class _WebScreenState extends State<WebScreen> {
         }
       }),
       NeoMenuItem('Chặn quảng cáo', Icons.shield_outlined, _shield),
+      NeoMenuItem('Cài đặt giao diện chung', Icons.tune_rounded, () {
+        Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const AppSettingsScreen()));
+      }),
       if (!t.isStart)
         NeoMenuItem('Sao chép địa chỉ', Icons.copy_rounded, () {
           Clipboard.setData(ClipboardData(text: t.url));
@@ -673,9 +678,15 @@ class _WebScreenState extends State<WebScreen> {
 
   Widget _body(BrowserTab t) {
     if (t.isStart) {
-      return StartPage(
-        onOpen: (url) => _openInCurrent(url),
-        onFocusAddress: () => _addressFocus.requestFocus(),
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          const GlassBackdrop(),
+          StartPage(
+            onOpen: (url) => _openInCurrent(url),
+            onFocusAddress: () => _addressFocus.requestFocus(),
+          ),
+        ],
       );
     }
     return _webView(t);

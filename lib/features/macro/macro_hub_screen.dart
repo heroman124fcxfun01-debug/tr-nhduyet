@@ -11,6 +11,7 @@ import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
 import '../../core/widgets/neo_liquid_droplet.dart';
+import '../settings/app_settings_screen.dart';
 import 'macro_browse_screen.dart';
 import 'macro_info_dialog.dart';
 import 'macro_models.dart';
@@ -249,6 +250,10 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   void _gearMenu() {
     showNeoMenu(context, [
       NeoMenuItem('Kho tiện ích', Icons.inventory_2_outlined, _openStore),
+      NeoMenuItem('Cài đặt giao diện chung', Icons.tune_rounded, () {
+        Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const AppSettingsScreen()));
+      }),
       NeoMenuItem('Kiểm tra nguồn', Icons.health_and_safety_outlined, _checkSources),
       NeoMenuItem('Nhập macro (.zip)', Icons.file_open_outlined, _importZip),
       NeoMenuItem('Thêm nguồn từ link', Icons.add_link_rounded, _addRepoDialog),

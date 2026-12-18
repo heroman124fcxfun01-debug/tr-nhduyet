@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'core/app_settings.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/floating_nav.dart';
 import 'features/macro/macro_hub_screen.dart';
@@ -12,6 +13,7 @@ import 'features/web/web_state.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  await AppSettings.instance.load();
   await WebState.instance.load();
   MacroStore.instance.load();
   runApp(const CubixApp());
@@ -22,22 +24,42 @@ class CubixApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Catweb',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.system,
-      // Cỡ chữ hệ thống quá lớn làm vỡ khung: giữ trong khoảng vừa màn hình.
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: MediaQuery.of(context)
-              .textScaler
-              .clamp(minScaleFactor: 0.9, maxScaleFactor: 1.15),
-        ),
-        child: child!,
+    final st = AppSettings.instance;
+    return ListenableBuilder(
+      listenable: st,
+      builder: (context, _) => MaterialApp(
+        title: 'Catweb',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(font: st.fontFamily),
+        darkTheme: AppTheme.dark(font: st.fontFamily),
+        themeMode: st.mode,
+        // Cỡ chữ hệ thống quá lớn làm vỡ khung: giữ trong khoảng vừa màn hình,
+        // rồi nhân với cỡ chữ và thu phóng người dùng chọn.
+        builder: (context, child) {
+          final mq = MediaQuery.of(context);
+          final sys = mq.textScaler.scale(1.0).clamp(0.9, 1.15).toDouble();
+          var data = mq.copyWith(
+              textScaler: TextScaler.linear(sys * st.fontScale));
+          Widget w = child!;
+          final z = st.zoom;
+          if ((z - 1).abs() > 0.01) {
+            final size = mq.size;
+            data = data.copyWith(
+              size: Size(size.width / z, size.height / z),
+              padding: mq.padding / z,
+              viewPadding: mq.viewPadding / z,
+              viewInsets: mq.viewInsets / z,
+            );
+            w = FittedBox(
+              fit: BoxFit.fill,
+              child: SizedBox(
+                  width: size.width / z, height: size.height / z, child: w),
+            );
+          }
+          return MediaQuery(data: data, child: w);
+        },
+        home: const Shell(),
       ),
-      home: const Shell(),
     );
   }
 }

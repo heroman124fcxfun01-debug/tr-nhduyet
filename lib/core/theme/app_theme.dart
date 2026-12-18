@@ -203,7 +203,7 @@ class AppTheme {
         trackOutlineColor: WidgetStatePropertyAll(ink.withValues(alpha: 0.4)),
       );
 
-  static ThemeData light() {
+  static ThemeData light({String? font}) {
     const colors = ColorScheme.light(
       primary: AppColors.cobaltBlue,
       onPrimary: Colors.white,
@@ -231,7 +231,7 @@ class AppTheme {
     const tokens = NeoBrutalistTokens.light;
     final base = ThemeData(
       useMaterial3: true,
-      fontFamily: _font,
+      fontFamily: font ?? _font,
       brightness: Brightness.light,
       colorScheme: colors,
       scaffoldBackgroundColor: AppColors.lightBackground,
@@ -246,7 +246,7 @@ class AppTheme {
     return _raised(base, tokens);
   }
 
-  static ThemeData dark() {
+  static ThemeData dark({String? font}) {
     const colors = ColorScheme.dark(
       primary: AppColors.darkBlue,
       onPrimary: Colors.white,
@@ -274,7 +274,7 @@ class AppTheme {
     const tokens = NeoBrutalistTokens.dark;
     final base = ThemeData(
       useMaterial3: true,
-      fontFamily: _font,
+      fontFamily: font ?? _font,
       brightness: Brightness.dark,
       colorScheme: colors,
       scaffoldBackgroundColor: AppColors.darkBackground,

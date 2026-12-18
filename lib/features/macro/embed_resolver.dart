@@ -226,8 +226,46 @@ class EmbedResolver {
       p = p.parentElement;
     }
   }
+  window.__cwGo = function () { try { window.postMessage('cwplay', '*'); } catch (e) {} };
+  window.__cwStatus = function () { return document.querySelector('.cwfull') ? 'pinned' : ''; };
   setInterval(function () { try { pickOption(); fit(); } catch (e) {} }, 700);
 })(__PICK__);
+''';
+
+  /// Gắn vào mọi khung (kể cả iframe khác miền): chỉ phát khi nhận lệnh
+  /// "cwplay" từ trang cha, rồi truyền tiếp xuống các khung con.
+  static const frameHook = r'''
+(function () {
+  if (window.__cwFrame) return;
+  window.__cwFrame = true;
+  var go = false;
+  var sel = ['.vjs-big-play-button', '.jw-icon-display', '.plyr__control--overlaid',
+    '.play-button', '.btn-play', '.fp-play', '[aria-label="Play"]', '.mejs__overlay-button',
+    'button.play', '.play'];
+  function relay() {
+    try {
+      var f = document.querySelectorAll('iframe');
+      for (var i = 0; i < f.length; i++) {
+        try { f[i].contentWindow.postMessage('cwplay', '*'); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  function play() {
+    try {
+      sel.forEach(function (s) {
+        var e = document.querySelector(s);
+        if (e && e.offsetParent !== null) { try { e.click(); } catch (_) {} }
+      });
+      document.querySelectorAll('video').forEach(function (v) {
+        try { var p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (_) {}
+      });
+    } catch (e) {}
+  }
+  window.addEventListener('message', function (e) {
+    if (e.data === 'cwplay') { go = true; relay(); play(); }
+  });
+  setInterval(function () { if (go) { play(); relay(); } }, 900);
+})();
 ''';
 
   /// Chạy trong trang nhúng hiện trong app: tự bấm chọn máy chủ, rồi ghim khung
@@ -236,7 +274,7 @@ class EmbedResolver {
       _embedJs.replaceFirst('__PICK__', jsonEncode(pick));
 
   /// Liệt kê các lựa chọn máy chủ/chất lượng có trên trang (nếu có).
-  static const _optionsJs = r'''
+  static const optionsJs = r'''
 (function () {
   var re = /^(vietsub|thuyết minh|thuyet minh|lồng tiếng|long tieng)\s+(4k|2k|1080p?|720p?|480p?|360p?)(\s+v\d)?$|^(4k|2k|1080p?|720p?)$/i;
   var out = [];
@@ -470,7 +508,7 @@ class EmbedResolver {
         busy = true;
         try {
           // Liệt kê tùy chọn máy chủ/chất lượng.
-          final raw = await c.evaluateJavascript(source: _optionsJs);
+          final raw = await c.evaluateJavascript(source: optionsJs);
           if (raw is List) {
             for (final o in raw) {
               final s = '$o';

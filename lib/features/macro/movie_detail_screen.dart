@@ -1,11 +1,19 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+import 'dart:collection';
 
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
+import '../../core/app_settings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/rise_in.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/lumia_dots.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
+import '../web/web_state.dart';
 import 'embed_resolver.dart';
 import 'macro_models.dart';
 import 'macro_store.dart';
@@ -32,7 +40,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   bool _loading = true;
   String _error = '';
   bool _descOpen = false;
-  bool _reverse = false;
   bool _stop = false;
   bool _allEps = false;
   final _jump = TextEditingController();
@@ -41,6 +48,17 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   List<String> _options = [];
   bool _optionsLoading = false;
   String _pick = '';
+
+  /// Web chạy ẩn bên dưới giao diện: đã mở sẵn trang tập phim, chọn sẵn máy chủ.
+  InAppWebViewController? _wc;
+  String _embedUrl = '';
+  int _embedEp = -1;
+  bool _theater = false;
+  bool _landscape = false;
+  bool _ready = false;
+  bool _busy = false;
+  bool _polling = false;
+  Timer? _playTimer;
 
   MovieItem get item => widget.item;
 
@@ -55,6 +73,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   @override
   void dispose() {
     _stop = true;
+    _playTimer?.cancel();
+    if (_theater) {
+      SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
     _jump.dispose();
     _store.removeListener(_changed);
     super.dispose();
@@ -105,29 +128,29 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       ? item.episodeIndex.clamp(0, _episodes.length - 1).toInt()
       : 0;
 
-  /// Tìm các tùy chọn phát (4K, 2K, 1080p, máy chủ...) của tập sắp xem.
+  /// Xác định kiểu phát của tập sắp xem. Trang nhúng thì mở sẵn trang đó trong
+  /// web ẩn (tùy chọn 4K/1080p... đọc ngay từ trang); link trực tiếp thì lấy
+  /// danh sách chất lượng của macro.
   Future<void> _loadOptions() async {
     final ext = _ext;
     if (ext == null || _episodes.isEmpty) return;
     setState(() => _optionsLoading = true);
     try {
-      final info = await _store.stream(ext, _episodes[_targetIndex]);
+      final idx = _targetIndex;
+      final info = await _store.stream(ext, _episodes[idx]);
       if (!mounted) return;
       final first = info.sources.isEmpty ? '' : info.sources.first.url;
-      if (info.sources.length > 1 &&
-          streamKindOf(first, info.hint) != StreamKind.embed) {
+      if (first.isNotEmpty &&
+          streamKindOf(first, info.hint) == StreamKind.embed) {
+        setState(() {
+          _embedUrl = first;
+          _embedEp = idx;
+        });
+        return; // tùy chọn sẽ hiện khi trang ẩn tải xong
+      }
+      if (info.sources.length > 1) {
         setState(() {
           _options = [for (final s in info.sources) s.label];
-          _optionsLoading = false;
-        });
-        return;
-      }
-      if (streamKindOf(first, info.hint) == StreamKind.embed) {
-        final found =
-            await EmbedResolver.options(first, cancelled: () => !mounted);
-        if (!mounted) return;
-        setState(() {
-          _options = found;
           _optionsLoading = false;
         });
         return;
@@ -136,10 +159,78 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     if (mounted) setState(() => _optionsLoading = false);
   }
 
-  /// Mở trình phát ngay tại chỗ vừa bấm (phóng ra từ nút phát), không sang web.
-  void _play(int index, {Offset? from}) async {
+  /// Đọc danh sách máy chủ/chất lượng từ trang ẩn (trang nạp xong chưa chắc đã có).
+  Future<void> _pollOptions(InAppWebViewController c) async {
+    if (_polling) return;
+    _polling = true;
+    try {
+      for (var i = 0; i < 8 && mounted; i++) {
+        final raw = await c.evaluateJavascript(source: EmbedResolver.optionsJs);
+        if (raw is List && raw.isNotEmpty) {
+          final found = <String>[];
+          for (final o in raw) {
+            final t = '$o';
+            if (!found.contains(t)) found.add(t);
+          }
+          if (mounted) {
+            setState(() {
+              _options = found;
+              _optionsLoading = false;
+            });
+          }
+          return;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+      }
+    } catch (_) {
+    } finally {
+      _polling = false;
+    }
+    if (mounted) setState(() => _optionsLoading = false);
+  }
+
+  InAppWebViewSettings _webSettings(bool needGesture) => InAppWebViewSettings(
+        javaScriptEnabled: true,
+        javaScriptCanOpenWindowsAutomatically: false,
+        supportMultipleWindows: false,
+        useShouldOverrideUrlLoading: true,
+        mediaPlaybackRequiresUserGesture: needGesture,
+        allowsInlineMediaPlayback: true,
+        contentBlockers: WebState.instance.rules,
+      );
+
+  /// Bấm phát: trang nhúng thì hiện web ẩn lên và xoay ngang; còn lại mở trình
+  /// phát riêng ngay tại chỗ vừa bấm.
+  Future<void> _play(int index, {Offset? from}) async {
     final ext = _ext;
-    if (ext == null || _episodes.isEmpty) return;
+    if (ext == null || _episodes.isEmpty || _busy) return;
+    _busy = true;
+    try {
+      var url = _embedEp == index ? _embedUrl : '';
+      if (url.isEmpty) {
+        final info = await _store.stream(ext, _episodes[index]);
+        if (!mounted) return;
+        final first = info.sources.isEmpty ? '' : info.sources.first.url;
+        if (first.isNotEmpty &&
+            streamKindOf(first, info.hint) == StreamKind.embed) {
+          url = first;
+        }
+      }
+      if (url.isNotEmpty) {
+        await _startTheater(index, url);
+      } else {
+        await _playDirect(index, from);
+      }
+    } catch (e) {
+      if (mounted) showToast(context, '$e');
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> _playDirect(int index, Offset? from) async {
+    final ext = _ext;
+    if (ext == null) return;
     final resume = index == item.episodeIndex && !item.done.contains(index);
     final size = MediaQuery.sizeOf(context);
     final origin = from == null
@@ -172,51 +263,238 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     if (mounted) setState(() {});
   }
 
-  // ------------------------------------------------------------------ giao diện
+  // ------------------------------------------------------------- xem phim
 
-  @override
-  Widget build(BuildContext context) {
-    var n = 0;
-    return Scaffold(
-      body: Stack(
+  Future<void> _setLandscape(bool on) async {
+    _landscape = on;
+    await SystemChrome.setPreferredOrientations(on
+        ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
+        : [DeviceOrientation.portraitUp]);
+    await SystemChrome.setEnabledSystemUIMode(
+        on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+    if (mounted) setState(() {});
+  }
+
+  /// Hiện web ẩn lên toàn màn hình, xoay ngang (nếu bật) và bấm phát trong trang.
+  Future<void> _startTheater(int index, String url) async {
+    _store.beginEpisode(item, index, _episodes.length);
+    final changed = _embedEp != index || _embedUrl != url;
+    setState(() {
+      _theater = true;
+      _ready = false;
+      _embedEp = index;
+      _embedUrl = url;
+    });
+    if (AppSettings.instance.autoRotate) await _setLandscape(true);
+    final c = _wc;
+    if (changed && c != null) {
+      await c.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+    }
+    _runPlay();
+  }
+
+  /// Gửi lệnh phát vào trang (và mọi khung con) cho tới khi khung video hiện ra.
+  void _runPlay() {
+    _playTimer?.cancel();
+    final started = DateTime.now();
+    var allowed = false;
+    _playTimer = Timer.periodic(const Duration(milliseconds: 700), (t) async {
+      if (!mounted || !_theater) {
+        t.cancel();
+        return;
+      }
+      final waited = DateTime.now().difference(started);
+      final c = _wc;
+      if (c != null) {
+        try {
+          if (!allowed) {
+            await c.setSettings(settings: _webSettings(false));
+            allowed = true;
+          }
+          await c.evaluateJavascript(
+              source: 'window.__cwGo && window.__cwGo();');
+          final st = await c.evaluateJavascript(
+              source: 'window.__cwStatus ? window.__cwStatus() : ""');
+          if (st == 'pinned' &&
+              !_ready &&
+              waited > const Duration(milliseconds: 2400)) {
+            if (mounted) setState(() => _ready = true);
+          }
+        } catch (_) {}
+      }
+      if (waited > const Duration(seconds: 25)) {
+        if (!_ready && mounted) setState(() => _ready = true);
+        t.cancel();
+      }
+    });
+  }
+
+  Future<void> _exitTheater() async {
+    _playTimer?.cancel();
+    final c = _wc;
+    final url = _embedUrl;
+    setState(() {
+      _theater = false;
+      _ready = false;
+    });
+    await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    _landscape = false;
+    // Dừng tiếng ngay: nạp trang trống rồi mở sẵn lại trang tập phim.
+    if (c != null) {
+      try {
+        await c.setSettings(settings: _webSettings(true));
+        await c.loadUrl(urlRequest: URLRequest(url: WebUri('about:blank')));
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+        if (mounted) {
+          await c.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+        }
+      } catch (_) {}
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _switchEpisode(int delta) async {
+    final next = _embedEp + delta;
+    if (next < 0 || next >= _episodes.length || _busy) return;
+    final ext = _ext;
+    if (ext == null) return;
+    _busy = true;
+    try {
+      if (delta > 0) {
+        await _store.saveProgress(item,
+            episode: _embedEp,
+            total: _episodes.length,
+            positionMs: 0,
+            durationMs: 0,
+            finished: true);
+      }
+      final info = await _store.stream(ext, _episodes[next]);
+      if (!mounted || info.sources.isEmpty) return;
+      await _startTheater(next, info.sources.first.url);
+    } catch (e) {
+      if (mounted) showToast(context, '$e');
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Widget _webView() {
+    return InAppWebView(
+      key: const ValueKey('warm-web'),
+      initialUrlRequest: URLRequest(url: WebUri(_embedUrl)),
+      initialSettings: _webSettings(true),
+      initialUserScripts: UnmodifiableListView<UserScript>([
+        UserScript(
+          source: EmbedResolver.frameHook,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: false,
+        ),
+      ]),
+      onWebViewCreated: (c) => _wc = c,
+      onLoadStop: (c, url) async {
+        if (url == null || url.toString() == 'about:blank') return;
+        try {
+          await c.evaluateJavascript(source: EmbedResolver.embedScript(_pick));
+        } catch (_) {}
+        _pollOptions(c);
+      },
+      shouldOverrideUrlLoading: (c, action) async {
+        final u = action.request.url;
+        if (u == null || !u.scheme.startsWith('http')) {
+          if (u?.toString() == 'about:blank') return NavigationActionPolicy.ALLOW;
+          return NavigationActionPolicy.CANCEL;
+        }
+        if (action.isForMainFrame && !(action.hasGesture ?? false)) {
+          final from = Uri.tryParse(_embedUrl)?.host ?? '';
+          if (from.isNotEmpty && u.host != from) {
+            return NavigationActionPolicy.CANCEL;
+          }
+        }
+        return NavigationActionPolicy.ALLOW;
+      },
+      onCreateWindow: (c, a) async => false,
+      onPermissionRequest: (c, r) async => PermissionResponse(
+          resources: r.resources, action: PermissionResponseAction.DENY),
+    );
+  }
+
+  Widget _theaterBtn(IconData icon, VoidCallback onTap) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: GlassBox(
+        blur: 0,
+        width: 40,
+        height: 40,
+        tint: Colors.black,
+        child: Icon(icon, size: 21, color: Colors.white),
+      ),
+    );
+  }
+
+  Widget _theaterOverlay() {
+    return Positioned.fill(
+      child: Stack(
         children: [
-          const Positioned.fill(child: GlassBackdrop()),
-          SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 28),
-              children: [
-                RiseIn(index: n++, child: _playBox()),
-                const SizedBox(height: 12),
-                RiseIn(index: n++, child: _infoBox()),
-                if (_error.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  RiseIn(
-                    index: n++,
-                    child: GlassBox(
-                      blur: 0,
-                      radius: 22,
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        children: [
-                          Text(_error, textAlign: TextAlign.center),
-                          const SizedBox(height: 10),
-                          if (_ext != null)
-                            NeoPrimaryButton(
-                                text: 'Thử lại',
-                                height: 36,
-                                onTap: () => _load(refresh: true)),
-                        ],
-                      ),
-                    ),
+          if (!_ready)
+            Positioned.fill(
+              child: ColoredBox(
+                color: Colors.black,
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const LumiaDots(),
+                      const SizedBox(height: 18),
+                      Text('Đang mở tập ${_embedEp + 1}...',
+                          style: const TextStyle(
+                              color: Colors.white70, fontSize: 12.5)),
+                    ],
                   ),
-                ],
-                if (_episodes.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  RiseIn(index: n++, child: _episodeHeader()),
-                  const SizedBox(height: 10),
-                  RiseIn(index: n++, child: _episodeWrap()),
-                ],
-              ],
+                ),
+              ),
+            ),
+          Positioned(
+            top: 0,
+            left: 0,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(
+                  children: [
+                    _theaterBtn(Icons.close_rounded, _exitTheater),
+                    const SizedBox(width: 8),
+                    _theaterBtn(
+                        _landscape
+                            ? Icons.stay_current_portrait_rounded
+                            : Icons.screen_rotation_rounded,
+                        () => _setLandscape(!_landscape)),
+                    if (_embedEp > 0) ...[
+                      const SizedBox(width: 8),
+                      _theaterBtn(
+                          Icons.skip_previous_rounded, () => _switchEpisode(-1)),
+                    ],
+                    if (_embedEp + 1 < _episodes.length) ...[
+                      const SizedBox(width: 8),
+                      _theaterBtn(
+                          Icons.skip_next_rounded, () => _switchEpisode(1)),
+                    ],
+                    const SizedBox(width: 8),
+                    GlassBox(
+                      blur: 0,
+                      height: 40,
+                      tint: Colors.black,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Text('Tập ${_embedEp + 1}',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800)),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ],
@@ -224,9 +502,112 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     );
   }
 
-  /// Tiêu đề danh sách tập, ô nhập số tập để nhảy nhanh và nút đảo thứ tự.
+  // ------------------------------------------------------------------ giao diện
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    return PopScope(
+      canPop: !_theater,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _theater) _exitTheater();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        resizeToAvoidBottomInset: !_theater,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Web ẩn nằm dưới giao diện, đã mở sẵn tập đang chọn.
+            if (_embedUrl.isNotEmpty) Positioned.fill(child: _webView()),
+            Positioned.fill(
+              child: IgnorePointer(
+                ignoring: _theater,
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 320),
+                  opacity: _theater ? 0 : 1,
+                  child: ColoredBox(
+                    color: bg,
+                    child: Stack(
+                      children: [
+                        const Positioned.fill(child: GlassBackdrop()),
+                        SafeArea(child: _content()),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (_theater) _theaterOverlay(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Bố cục từ dưới lên: ô bìa và tên phim nằm sát đáy màn hình, số tập nhảy
+  /// lên ngay phía trên, cuối cùng là ô bấm phát ở trên cùng.
+  Widget _content() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      child: Column(
+        children: [
+          RiseIn(index: 2, child: _playBox()),
+          Expanded(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: SingleChildScrollView(
+                reverse: true,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_error.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: GlassBox(
+                          blur: 0,
+                          radius: 22,
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            children: [
+                              Text(_error, textAlign: TextAlign.center),
+                              const SizedBox(height: 10),
+                              if (_ext != null)
+                                NeoPrimaryButton(
+                                    text: 'Thử lại',
+                                    height: 36,
+                                    onTap: () => _load(refresh: true)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (_episodes.isNotEmpty)
+                      RiseIn(
+                        index: 1,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _episodeHeader(),
+                            const SizedBox(height: 10),
+                            _episodeWrap(),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          RiseIn(index: 0, child: _infoBox()),
+        ],
+      ),
+    );
+  }
+
+  /// Tiêu đề danh sách tập kèm một ô trắng gõ số tập và nút mũi tên bên cạnh.
   Widget _episodeHeader() {
-    final cs = Theme.of(context).colorScheme;
     return Row(
       children: [
         Expanded(
@@ -234,11 +615,18 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               style:
                   const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
         ),
-        GlassBox(
-          blur: 0,
-          width: 128,
-          height: 36,
-          padding: const EdgeInsets.only(left: 12, right: 2),
+        Container(
+          width: 124,
+          height: 38,
+          padding: const EdgeInsets.only(left: 12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(99),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x22000000), blurRadius: 8, offset: Offset(0, 2)),
+            ],
+          ),
           child: Row(
             children: [
               Expanded(
@@ -248,14 +636,20 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   textInputAction: TextInputAction.go,
                   onSubmitted: (_) => _jumpTo(),
                   style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w800),
-                  decoration: InputDecoration(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF17130F)),
+                  decoration: const InputDecoration(
                     isDense: true,
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                    contentPadding: EdgeInsets.zero,
                     hintText: 'Số tập',
                     hintStyle: TextStyle(
-                        fontSize: 12.5,
-                        color: cs.onSurfaceVariant,
+                        fontSize: 13,
+                        color: Color(0xFF8A8A8A),
                         fontWeight: FontWeight.w500),
                   ),
                 ),
@@ -263,21 +657,16 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: _jumpTo,
-                child: const Padding(
-                  padding: EdgeInsets.all(6),
-                  child: Icon(Icons.play_arrow_rounded, size: 20),
+                child: const SizedBox(
+                  width: 38,
+                  height: 38,
+                  child: Icon(Icons.arrow_forward_rounded,
+                      size: 20, color: Color(0xFF17130F)),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(width: 8),
-        _circle(
-            _reverse
-                ? Icons.arrow_upward_rounded
-                : Icons.arrow_downward_rounded,
-            () => setState(() => _reverse = !_reverse),
-            size: 34),
       ],
     );
   }
@@ -312,9 +701,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       }
     }
     final order = show.toList()..sort();
-    if (_reverse) {
-      order.setAll(0, order.reversed.toList());
-    }
     final children = <Widget>[];
     for (var k = 0; k < order.length; k++) {
       final i = order[k];
@@ -503,7 +889,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     final selected = _pick == value;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => setState(() => _pick = value),
+      onTap: () {
+        setState(() => _pick = value);
+        _wc?.reload();
+      },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
@@ -581,10 +970,21 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 duration: const Duration(milliseconds: 240),
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.topCenter,
-                child: Text(item.description,
-                    maxLines: _descOpen ? null : 4,
-                    overflow: _descOpen ? null : TextOverflow.ellipsis,
-                    style: const TextStyle(height: 1.4, fontSize: 13)),
+                child: _descOpen
+                    ? ConstrainedBox(
+                        constraints: BoxConstraints(
+                            maxHeight:
+                                MediaQuery.sizeOf(context).height * 0.3),
+                        child: SingleChildScrollView(
+                          child: Text(item.description,
+                              style:
+                                  const TextStyle(height: 1.4, fontSize: 13)),
+                        ),
+                      )
+                    : Text(item.description,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(height: 1.4, fontSize: 13)),
               ),
             ),
           ],

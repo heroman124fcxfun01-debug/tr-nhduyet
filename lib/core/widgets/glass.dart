@@ -1,6 +1,9 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+
+import '../app_settings.dart';
 
 /// Khối kính lỏng trong suốt kiểu iPhone: làm mờ nền phía sau, phủ lớp trắng
 /// mỏng có vệt sáng ở mép trên. Lưu ý: nền là trang web (WebView) thì Android
@@ -31,6 +34,13 @@ class GlassBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) => _build(context),
+    );
+  }
+
+  Widget _build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final r = BorderRadius.circular(radius);
     return DecoratedBox(
@@ -57,9 +67,20 @@ class GlassBox extends StatelessWidget {
   }
 
   Widget _body(bool dark, BorderRadius r) {
-    final base = dark
-        ? [Colors.white.withValues(alpha: 0.20), Colors.white.withValues(alpha: 0.07)]
-        : [Colors.white.withValues(alpha: 0.62), Colors.white.withValues(alpha: 0.30)];
+    // Độ đục chỉnh trong cài đặt: 0.5 là mức mặc định; có thể pha màu kính.
+    final st = AppSettings.instance;
+    final f = st.glassOpacity * 2;
+    final top = ((dark ? 0.20 : 0.62) * f).clamp(0.0, 0.97).toDouble();
+    final bot = ((dark ? 0.07 : 0.30) * f).clamp(0.0, 0.97).toDouble();
+    final mix = st.glassTint == 0 ? null : Color(st.glassTint);
+    final base = mix == null
+        ? [Colors.white.withValues(alpha: top), Colors.white.withValues(alpha: bot)]
+        : [
+            mix.withValues(
+                alpha: (top * (dark ? 1.6 : 0.9)).clamp(0.0, 0.97).toDouble()),
+            mix.withValues(
+                alpha: (bot * (dark ? 1.6 : 0.9)).clamp(0.0, 0.97).toDouble()),
+          ];
     final t = tint;
     return Container(
       height: height,
@@ -85,13 +106,41 @@ class GlassBox extends StatelessWidget {
   }
 }
 
-/// Nền có vài đốm màu mờ để lớp kính trong suốt nhìn ra là kính.
+/// Nền phía sau giao diện: hình nền người dùng chọn (nếu có), không thì vài
+/// đốm màu mờ để lớp kính trong suốt nhìn ra là kính.
 class GlassBackdrop extends StatelessWidget {
   const GlassBackdrop({super.key});
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) => _build(context),
+    );
+  }
+
+  Widget _build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final st = AppSettings.instance;
+    if (st.bgPath.isNotEmpty) {
+      return IgnorePointer(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.file(
+              File(st.bgPath),
+              key: ValueKey(st.bgPath),
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+            ColoredBox(
+              color: (dark ? Colors.black : Colors.white)
+                  .withValues(alpha: dark ? st.bgDim + 0.2 : st.bgDim),
+            ),
+          ],
+        ),
+      );
+    }
     Widget blob(Color c, Alignment a, double size) => Align(
           alignment: a,
           child: Container(
