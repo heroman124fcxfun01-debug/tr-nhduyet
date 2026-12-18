@@ -53,6 +53,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Trang nhúng gốc của tập đang mở (dùng khi phải mở bằng WebView).
   String _pageUrl = '';
   final Set<int> _resolved = {};
+
+  /// Luồng phát của các tập kế tiếp đang được lấy sẵn ở nền.
+  final Map<int, Future<ResolveResult?>> _pre = {};
   bool _embed = false;
   bool _failed = false;
   String _failLog = '';
@@ -145,8 +148,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
         _loading = true;
         _status = 'Đang tìm luồng phát...';
       });
-      final r = await EmbedResolver.resolve(src.url,
-          pick: widget.pick, cancelled: () => !mounted || round != _round);
+      final pre = _pre.remove(_index);
+      final r = await (pre ??
+          EmbedResolver.resolve(src.url,
+              pick: widget.pick,
+              cancelled: () => !mounted || round != _round));
       if (!mounted || round != _round) return;
       if (r != null && r.sources.isNotEmpty) {
         _stream = StreamInfo(
@@ -213,6 +219,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _loading = false;
     });
     _scheduleHide();
+    _prefetchNext();
+  }
+
+  /// Lấy sẵn luồng phát của tập kế tiếp trong lúc đang xem, để chuyển tập
+  /// không phải chờ.
+  Future<void> _prefetchNext() async {
+    final next = _index + 1;
+    if (next >= widget.episodes.length || _pre.containsKey(next)) return;
+    final round = _round;
+    try {
+      final info = await _store.stream(widget.ext, widget.episodes[next]);
+      if (!mounted || round != _round || info.sources.isEmpty) return;
+      final first = info.sources.first;
+      if (streamKindOf(first.url, info.hint) != StreamKind.embed) return;
+      _pre[next] = EmbedResolver.resolve(first.url,
+          pick: widget.pick, cancelled: () => !mounted);
+    } catch (_) {}
   }
 
   void _tick() {
