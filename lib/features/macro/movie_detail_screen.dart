@@ -60,6 +60,14 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   // Mở thẳng trang phát (iframe) toàn màn hình thay vì ghim khung trong trang tập:
   // trình phát tự co giãn đúng khung và hiện đủ thanh điều khiển gốc.
   bool _playerMode = false;
+  // Chạm đúp trái/phải để tua lùi/tới 10 giây.
+  DateTime _lastUp = DateTime.fromMillisecondsSinceEpoch(0);
+  Offset _lastPos = Offset.zero;
+  DateTime _lastSeekAt = DateTime.fromMillisecondsSinceEpoch(0);
+  int _lastSeekSide = 0;
+  String _hint = '';
+  int _hintSide = 0;
+  Timer? _hintTimer;
   bool _noDirect = true;
   DateTime _directAt = DateTime.now();
   bool _busy = false;
@@ -87,6 +95,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _stop = true;
     _playTimer?.cancel();
     _hideTimer?.cancel();
+    _hintTimer?.cancel();
     _delTimer?.cancel();
     if (_theater) {
       SystemChrome.setPreferredOrientations(DeviceOrientation.values);
@@ -411,6 +420,35 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       } catch (_) {}
     }
     if (mounted) setState(() {});
+  }
+
+  /// Chạm đúp bên trái/phải (hoặc chạm tiếp ngay sau khi vừa tua) thì tua 10 giây.
+  bool _maybeSeek(Offset pos, Size size) {
+    final now = DateTime.now();
+    final side = pos.dx < size.width * 0.4
+        ? -1
+        : (pos.dx > size.width * 0.6 ? 1 : 0);
+    final dbl = now.difference(_lastUp).inMilliseconds < 320 &&
+        (pos - _lastPos).distance < 90;
+    final chain = side != 0 &&
+        side == _lastSeekSide &&
+        now.difference(_lastSeekAt).inMilliseconds < 700;
+    _lastUp = now;
+    _lastPos = pos;
+    if (side == 0 || !(dbl || chain)) return false;
+    _lastSeekSide = side;
+    _lastSeekAt = now;
+    _lastUp = DateTime.fromMillisecondsSinceEpoch(0);
+    _wc?.evaluateJavascript(source: 'window.__cwSeek && window.__cwSeek(${side * 10});');
+    _hintTimer?.cancel();
+    setState(() {
+      _hint = side > 0 ? '+10 giây' : '-10 giây';
+      _hintSide = side;
+    });
+    _hintTimer = Timer(const Duration(milliseconds: 700), () {
+      if (mounted) setState(() => _hint = '');
+    });
+    return true;
   }
 
   /// Bảng xác nhận kính nhỏ giữa màn hình. Trả về true nếu bấm nút đồng ý.
@@ -991,6 +1029,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               behavior: HitTestBehavior.translucent,
               onPointerUp: (e) {
                 if (!_ready) return;
+                if (_maybeSeek(e.position, size)) return;
                 final corner = e.position.dx < 96 && e.position.dy < 72;
                 if (corner) {
                   _showControls();
@@ -1000,6 +1039,34 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 }
               },
               child: const SizedBox.expand(),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            bottom: 0,
+            left: _hintSide < 0 ? 0 : null,
+            right: _hintSide > 0 ? 0 : null,
+            width: size.width * 0.3,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 160),
+                opacity: _hint.isEmpty ? 0 : 1,
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(99),
+                      color: Colors.black.withValues(alpha: 0.5),
+                    ),
+                    child: Text(_hint.isEmpty ? '+10 giây' : _hint,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ),
             ),
           ),
           if (!_ready)

@@ -257,6 +257,20 @@ class EmbedResolver {
   }
   window.addEventListener('message', function (e) {
     var d = e.data;
+    if (typeof d === 'string' && d.indexOf('cwseek:') === 0) {
+      var dl = +d.slice(7);
+      try {
+        var fr = document.querySelectorAll('iframe');
+        for (var k = 0; k < fr.length; k++) { try { fr[k].contentWindow.postMessage(d, '*'); } catch (x) {} }
+      } catch (x) {}
+      try {
+        document.querySelectorAll('video').forEach(function (v) {
+          var end = isFinite(v.duration) ? v.duration : 1e9;
+          v.currentTime = Math.max(0, Math.min(end, v.currentTime + dl));
+        });
+      } catch (x) {}
+      return;
+    }
     if (d === 'cwfull') {
       try {
         var f = document.querySelectorAll('iframe');
@@ -278,6 +292,7 @@ class EmbedResolver {
     play(); if (go) relay();
   }, 900);
   // Khi trang phát được mở thẳng (không nằm trong trang tập), app dùng hai hàm này.
+  window.__cwSeek = function (d) { try { window.postMessage('cwseek:' + d, '*'); } catch (e) {} };
   window.__cwFull = function () { try { window.postMessage('cwfull', '*'); } catch (e) {} };
   if (!window.__cwGo) window.__cwGo = function () { try { window.postMessage('cwplay:' + Date.now(), '*'); } catch (e) {} };
   if (!window.__cwStatus) window.__cwStatus = function () { return document.querySelector('video') ? 'pinned' : ''; };
