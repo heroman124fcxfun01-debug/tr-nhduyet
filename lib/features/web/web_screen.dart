@@ -618,6 +618,12 @@ class _WebScreenState extends State<WebScreen> {
         web.setVideoCtl(!web.videoCtl);
         showToast(context, 'Mở lại trang để áp dụng.');
       }),
+      NeoMenuItem(
+          VideoCtl.auto ? 'Tắt tự phóng to khi phát video' : 'Bật tự phóng to khi phát video',
+          Icons.fullscreen_rounded, () {
+        VideoCtl.setAuto(!VideoCtl.auto);
+        showToast(context, 'Mở lại trang để áp dụng.');
+      }),
       NeoMenuItem('Dạy nút phóng to cho trình phát', Icons.ads_click_rounded, () {
         VideoCtl.startLearn(_tab.controller);
         showToast(context, 'Bấm vào nút phóng to của trình phát video. App sẽ nhớ.');

@@ -23,9 +23,19 @@ class VideoCtl extends ChangeNotifier {
   static final Map<String, String> profiles = {};
   static const _prefKey = 'vc_profiles_v1';
 
+  /// Tự phóng to khi video bắt đầu phát (tìm nút phóng to của trang, hoặc phóng thẳng video).
+  static bool auto = true;
+
+  static Future<void> setAuto(bool v) async {
+    auto = v;
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('vc_auto', v);
+  }
+
   static Future<void> loadProfiles() async {
     try {
       final p = await SharedPreferences.getInstance();
+      auto = p.getBool('vc_auto') ?? true;
       final raw = p.getString(_prefKey);
       if (raw == null) return;
       final m = jsonDecode(raw) as Map<String, dynamic>;
@@ -47,7 +57,7 @@ class VideoCtl extends ChangeNotifier {
 
   /// Mã chèn vào trang: kèm các nút phóng to đã dạy.
   static String get source =>
-      'window.__cwProf = ${jsonEncode(profiles)};\n$js';
+      'window.__cwProf = ${jsonEncode(profiles)};\nwindow.__cwAuto = $auto;\n$js';
 
   /// Bắt đầu chế độ dạy: lần chạm kế tiếp của người dùng lên trang được ghi lại làm nút phóng to.
   static Future<void> startLearn(InAppWebViewController? c) => send(c, 'learn', 1);
@@ -305,17 +315,45 @@ class VideoCtl extends ChangeNotifier {
   }
   // Khi video bắt đầu phát: nếu đã dạy nút phóng to cho trình phát này thì tự bấm.
   var autoDone = false;
+  // Không có nút đã dạy thì tự dò nút phóng to gần video: theo tên, nhãn, lớp và vị trí (nửa dưới bên phải khung video).
+  function guessFsButton(v) {
+    var box = v.getBoundingClientRect();
+    var root = v;
+    for (var i = 0; i < 5 && root.parentElement && root.parentElement !== document.body; i++) root = root.parentElement;
+    var cands = root.querySelectorAll('button,[role=button],a,div,span,i,svg');
+    var best = null, bestScore = 0;
+    var re = /full|expand|maxim|enlarge|phóng|toàn màn|zoom/i;
+    for (var j = 0; j < cands.length; j++) {
+      var c = cands[j];
+      var txt = (c.getAttribute('class') || '') + ' ' + (c.getAttribute('aria-label') || '') + ' ' + (c.getAttribute('title') || '') + ' ' + (c.id || '');
+      if (!re.test(txt) || /exit|close|thoát|small/i.test(txt)) continue;
+      var r = c.getBoundingClientRect();
+      if (r.width < 8 || r.height < 8 || r.width > 160 || r.height > 120) continue;
+      var score = 1;
+      if (r.top > box.top + box.height * 0.5) score += 2;
+      if (r.left > box.left + box.width * 0.5) score += 2;
+      if (c.tagName === 'BUTTON' || c.getAttribute('role') === 'button') score += 1;
+      if (score > bestScore) { bestScore = score; best = c; }
+    }
+    return best;
+  }
+
   document.addEventListener('playing', function (e) {
     if (autoDone || fsEl) return;
-    var sel = prof[location.hostname];
-    if (!sel) return;
     var v = e.target;
     if (!(v && v.tagName === 'VIDEO')) return;
+    var sel = prof[location.hostname];
+    if (!sel) {
+      if (!window.__cwAuto) return;
+      if (/(^|\.)(youtube\.com|youtu\.be)$/.test(location.hostname)) return;
+      var long = (v.duration === Infinity) || (isFinite(v.duration) && v.duration > 20);
+      if (!long || v.muted) return;
+    }
     autoDone = true;
     setTimeout(function () {
       if (fsEl) return;
       var b = null;
-      try { b = document.querySelector(sel); } catch (err) {}
+      try { b = sel ? document.querySelector(sel) : guessFsButton(v); } catch (err) {}
       if (b) press(b);
       setTimeout(function () {
         if (!fsEl) { var mv = mainVideo(); if (mv) enterFake(mv); }
