@@ -376,7 +376,7 @@ class MovieCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               CoverImage(item.cover,
-                  referer: MacroStore.instance.extOf(item)?.source ?? '',
+                  referer: MacroStore.instance.refererOf(item),
                   width: 46,
                   height: 66,
                   radius: 12),
@@ -904,6 +904,17 @@ class ShelfPoster extends StatelessWidget {
               children: [
                 CoverStyles.frame(style, r,
                     (rad) => CoverImage(item.cover, referer: referer, radius: rad)),
+                if (item.isWeb)
+                  Positioned(
+                    top: 6,
+                    left: 6,
+                    child: GlassBox(
+                      blur: 0,
+                      width: dense ? 20 : 26,
+                      height: dense ? 20 : 26,
+                      child: Icon(Icons.public_rounded, size: dense ? 13 : 16),
+                    ),
+                  ),
                 if (item.favorite)
                   Positioned(
                     top: 6,

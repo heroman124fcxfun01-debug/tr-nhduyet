@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,6 +15,7 @@ import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
+import '../macro/macro_store.dart';
 import '../settings/app_settings_screen.dart';
 import 'adblock.dart';
 import 'start_page.dart';
@@ -75,6 +77,7 @@ class _WebScreenState extends State<WebScreen> {
     _tabs.add(BrowserTab(id: _nextId++));
     web.addListener(_onSettings);
     web.backHandler = _onBack;
+    web.openFromShelf = _openFromShelf;
     final nav = widget.nav;
     nav.onBack = () {
       if (_tab.canBack) _tab.controller?.goBack();
@@ -102,6 +105,7 @@ class _WebScreenState extends State<WebScreen> {
   void dispose() {
     web.removeListener(_onSettings);
     if (web.backHandler == _onBack) web.backHandler = null;
+    if (web.openFromShelf == _openFromShelf) web.openFromShelf = null;
     widget.nav.onBack = null;
     widget.nav.onForward = null;
     widget.nav.onHome = null;
@@ -158,6 +162,66 @@ class _WebScreenState extends State<WebScreen> {
     _syncAddress();
     widget.nav.setVisible(true);
     if (url.isEmpty) _addressFocus.requestFocus();
+  }
+
+  /// Mở link của một bìa trong Tủ phim: tab đó nhớ bìa, đổi tập thì cập nhật link bìa.
+  void _openFromShelf(String url, String key) {
+    final i = _tabs.indexWhere((t) => t.shelfKey == key);
+    if (i >= 0) {
+      setState(() => _current = i);
+      _syncAddress();
+      widget.nav.setVisible(true);
+      return;
+    }
+    _newTab(url: url);
+    _tabs.last.shelfKey = key;
+  }
+
+  static const _metaJs = r'''
+(function () {
+  function m(p) {
+    var e = document.querySelector('meta[property="' + p + '"],meta[name="' + p + '"]');
+    return e ? (e.content || '') : '';
+  }
+  var img = m('og:image') || m('twitter:image');
+  if (!img) { var v = document.querySelector('video[poster]'); if (v) img = v.poster; }
+  if (!img) {
+    var best = null, area = 0;
+    document.querySelectorAll('img').forEach(function (i) {
+      var a = (i.naturalWidth || 0) * (i.naturalHeight || 0);
+      if (a > area) { area = a; best = i; }
+    });
+    if (best) img = best.currentSrc || best.src;
+  }
+  try { if (img) img = new URL(img, location.href).href; } catch (e) {}
+  return JSON.stringify({ title: m('og:title') || document.title || '', cover: img || '' });
+})()
+''';
+
+  /// Lưu trang phim đang xem vào Tủ phim (hoặc cập nhật link nếu đã lưu).
+  Future<void> _saveToShelf(BrowserTab t) async {
+    final c = t.controller;
+    if (c == null) return;
+    var title = t.title, cover = '';
+    try {
+      final raw = await c.evaluateJavascript(source: _metaJs);
+      if (raw is String) {
+        final j = jsonDecode(raw) as Map<String, dynamic>;
+        final jt = '${j['title'] ?? ''}'.trim();
+        if (jt.isNotEmpty) title = jt;
+        cover = '${j['cover'] ?? ''}';
+      }
+    } catch (_) {}
+    final store = MacroStore.instance;
+    final had = t.shelfKey != null && store.shelf.containsKey(t.shelfKey);
+    final item = await store.saveWebLink(
+        url: t.url, title: title, cover: cover, key: t.shelfKey);
+    t.shelfKey = item.key;
+    if (mounted) {
+      showToast(context, had
+          ? 'Đã cập nhật link trong Tủ phim.'
+          : 'Đã lưu vào Tủ phim. Mở lại từ bìa là vào thẳng link này.');
+    }
   }
 
   void _closeTab(int index) {
@@ -358,6 +422,13 @@ class _WebScreenState extends State<WebScreen> {
           web.toggleBookmark(t.label, t.url);
           setState(() {});
         }),
+      if (!t.isStart && t.url.startsWith('http'))
+        NeoMenuItem(
+            t.shelfKey != null && MacroStore.instance.shelf.containsKey(t.shelfKey)
+                ? 'Cập nhật link trong Tủ phim'
+                : 'Lưu vào Tủ phim',
+            Icons.video_library_outlined,
+            () => _saveToShelf(t)),
       NeoMenuItem('Yêu thích và lịch sử', Icons.bookmarks_outlined, () {
         showBookmarksAndHistory(context, onOpen: _openInCurrent);
       }),
@@ -650,6 +721,20 @@ class _WebScreenState extends State<WebScreen> {
           if (url != null) t.url = url.toString();
         });
         if (!t.incognito) web.addHistory(t.title, t.url);
+        // Tab mở từ bìa trong Tủ phim: sang tập khác cùng trang web thì lưu link mới.
+        final sk = t.shelfKey;
+        if (sk != null) {
+          final it = MacroStore.instance.shelf[sk];
+          if (it != null) {
+            String h(String u) {
+              final x = Uri.tryParse(u)?.host ?? '';
+              return x.startsWith('www.') ? x.substring(4) : x;
+            }
+            if (h(it.url) == h(t.url)) {
+              MacroStore.instance.updateWebResume(sk, t.url);
+            }
+          }
+        }
         if (identical(t, _tab)) {
           _syncAddress();
         }

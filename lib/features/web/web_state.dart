@@ -70,6 +70,9 @@ class BrowserTab {
 
   /// Tab do một trang mở ra (target=_blank): WebView phải gắn vào cửa sổ này.
   final int? windowId;
+
+  /// Tab mở từ bìa trong Tủ phim: đổi trang cùng trang web thì lưu link mới cho bìa.
+  String? shelfKey;
   InAppWebViewController? controller;
 
   bool get isStart => url.isEmpty && windowId == null;
@@ -116,6 +119,9 @@ class WebState extends ChangeNotifier {
 
   /// Hàm xử lý nút Back của hệ thống do màn Web đăng ký; trả true nếu đã xử lý.
   bool Function()? backHandler;
+
+  /// Màn Web đăng ký: mở [url] trong một tab, gắn với bìa [shelfKey] của Tủ phim.
+  void Function(String url, String shelfKey)? openFromShelf;
 
   int get hostCount => AdBlock.builtinHosts.length + _extra.length;
 

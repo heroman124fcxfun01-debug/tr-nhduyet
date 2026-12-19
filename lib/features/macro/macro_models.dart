@@ -208,6 +208,7 @@ class MovieItem {
     this.openedAt = 0,
     this.linkLost = false,
     this.customTitle = '',
+    this.resumeUrl = '',
     List<int>? done,
   }) : done = done ?? [];
 
@@ -217,6 +218,10 @@ class MovieItem {
 
   /// Tên do người dùng tự sửa; có giá trị thì không bị ghi đè khi tải lại chi tiết.
   String customTitle;
+
+  /// Bìa lưu từ trình duyệt web: link đang xem dở (tự cập nhật khi sang tập khác).
+  String resumeUrl;
+  bool get isWeb => extId == 'web';
   String cover;
 
   /// Dòng thông tin ngắn: năm, chất lượng, tình trạng tập...
@@ -281,6 +286,7 @@ class MovieItem {
         'openedAt': openedAt,
         'linkLost': linkLost,
         'customTitle': customTitle,
+        'resumeUrl': resumeUrl,
         'done': done,
       };
 
@@ -300,6 +306,7 @@ class MovieItem {
         openedAt: int.tryParse('${j['openedAt']}') ?? 0,
         linkLost: j['linkLost'] == true,
         customTitle: '${j['customTitle'] ?? ''}',
+        resumeUrl: '${j['resumeUrl'] ?? ''}',
         done: [
           for (final v in j['done'] as List? ?? const [])
             if (int.tryParse('$v') != null) int.parse('$v')

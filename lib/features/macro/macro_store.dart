@@ -455,6 +455,7 @@ class MacroStore extends ChangeNotifier {
 
   /// Nguồn đã gỡ, đang bị đánh dấu lỗi, hoặc lần mở gần nhất bị mất link.
   bool isExpired(MovieItem i) {
+    if (i.isWeb) return false;
     final ext = extOf(i);
     return ext == null || broken.containsKey(ext.id) || i.linkLost;
   }
@@ -464,6 +465,47 @@ class MacroStore extends ChangeNotifier {
     if (!shelf.containsKey(item.key) || item.linkLost == lost) return;
     if (lost && !await MacroHealth(this).online()) return;
     item.linkLost = lost;
+    await saveShelf();
+  }
+
+  /// Referer để tải ảnh bìa: nguồn macro, hoặc chính trang web đã lưu.
+  String refererOf(MovieItem i) => i.isWeb ? i.url : (extOf(i)?.source ?? '');
+
+  /// Lưu một trang phim đang xem trên tab Web vào tủ. [key] có sẵn (đã lưu trước)
+  /// thì chỉ cập nhật link/ảnh/tên, không tạo bìa mới.
+  Future<MovieItem> saveWebLink(
+      {required String url,
+      required String title,
+      required String cover,
+      String? key}) async {
+    MovieItem? item = key == null ? null : shelf[key];
+    if (item == null) {
+      item = MovieItem(
+        extId: 'web',
+        url: url,
+        title: title.isEmpty ? (Uri.tryParse(url)?.host ?? url) : title,
+        cover: cover,
+        favorite: true,
+        addedAt: DateTime.now().millisecondsSinceEpoch,
+        openedAt: DateTime.now().millisecondsSinceEpoch,
+      );
+      shelf[item.key] = item;
+    } else if (item.customTitle.isEmpty && title.isNotEmpty) {
+      item.title = title;
+    }
+    if (cover.isNotEmpty) item.cover = cover;
+    item.resumeUrl = url;
+    item.favorite = true;
+    await saveShelf();
+    notifyListeners();
+    return item;
+  }
+
+  /// Tab đang mở từ bìa web sang tập/trang khác: lưu link mới theo.
+  Future<void> updateWebResume(String key, String url) async {
+    final item = shelf[key];
+    if (item == null || !item.isWeb || item.resumeUrl == url) return;
+    item.resumeUrl = url;
     await saveShelf();
   }
 

@@ -13,6 +13,7 @@ import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
 import '../../core/widgets/neo_liquid_droplet.dart';
 import '../settings/app_settings_screen.dart';
+import '../web/web_state.dart';
 import 'macro_browse_screen.dart';
 import 'macro_info_dialog.dart';
 import 'macro_models.dart';
@@ -269,6 +270,15 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   }
 
   void _openItem(MovieItem item) {
+    // Bìa lưu từ tab Web: mở thẳng link tập đã lưu trong trình duyệt.
+    if (item.isWeb) {
+      item.openedAt = DateTime.now().millisecondsSinceEpoch;
+      _store.saveShelf();
+      WebState.instance.openFromShelf
+          ?.call(item.resumeUrl.isNotEmpty ? item.resumeUrl : item.url, item.key);
+      widget.nav.select(AppTab.web);
+      return;
+    }
     Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => MovieDetailScreen(item: item)));
   }
@@ -406,7 +416,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   /// cho mọi bìa. Kiểu "Hiện tại" là kiểu cũ nên luôn quay lại được.
   Future<void> _pickCoverStyle(MovieItem item) async {
     final st = AppSettings.instance;
-    final referer = _store.extOf(item)?.source ?? '';
+    final referer = _store.refererOf(item);
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -991,7 +1001,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
               index: i ~/ cols,
               child: ShelfPoster(
                 item: it,
-                referer: _store.extOf(it)?.source ?? '',
+                referer: _store.refererOf(it),
                 dense: cols >= 4,
                 onTap: () => _openItem(it),
                 onMenu: () => _itemMenu(it),
@@ -1373,7 +1383,7 @@ class _ShelfCarouselState extends State<_ShelfCarousel> {
                   height: cardH,
                   child: ShelfPoster(
                     item: it,
-                    referer: widget.store.extOf(it)?.source ?? '',
+                    referer: widget.store.refererOf(it),
                     big: true,
                     onTap: () => widget.onOpen(it),
                     onMenu: () => widget.onMenu(it),
