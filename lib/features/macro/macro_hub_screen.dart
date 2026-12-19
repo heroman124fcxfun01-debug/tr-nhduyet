@@ -278,11 +278,128 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       NeoMenuItem(item.favorite ? 'Bỏ yêu thích' : 'Yêu thích',
           item.favorite ? Icons.star_outline_rounded : Icons.star_rounded,
           () => _store.toggleFavorite(item)),
+      NeoMenuItem('Sửa tên', Icons.edit_rounded, () => _renameItem(item)),
       NeoMenuItem('Kiểu bìa…', Icons.style_rounded, () => _pickCoverStyle(item)),
       NeoMenuItem('Xóa khỏi tủ (mất tiến độ)', Icons.delete_outline_rounded,
           () => _store.removeFromShelf(item),
           color: AppColors.coralRed),
     ], origin: Alignment.center);
+  }
+
+  /// Sửa tên phim: tên mới được giữ, không bị trang ghi đè khi tải lại.
+  Future<void> _renameItem(MovieItem item) async {
+    final c = TextEditingController(text: item.title);
+    final name = await showGeneralDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Đóng',
+      barrierColor: Colors.black45,
+      transitionDuration: const Duration(milliseconds: 220),
+      transitionBuilder: (ctx, a, _, child) => FadeTransition(
+        opacity: a,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.92, end: 1)
+              .animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+          child: child,
+        ),
+      ),
+      pageBuilder: (ctx, _, __) => SafeArea(
+        child: Align(
+          alignment: Alignment.center,
+          child: Padding(
+            padding: EdgeInsets.only(
+                bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 16, right: 16),
+            child: Material(
+              type: MaterialType.transparency,
+              child: GlassBox(
+                blur: 0,
+                radius: 26,
+                width: 340,
+                tint: Colors.black,
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Sửa tên phim',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: TextField(
+                        controller: c,
+                        autofocus: true,
+                        maxLines: 3,
+                        minLines: 1,
+                        textInputAction: TextInputAction.done,
+                        style: const TextStyle(
+                            color: Colors.black87, fontSize: 14),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          hintText: 'Nhập tên mới',
+                          hintStyle: TextStyle(color: Colors.black38),
+                          contentPadding: EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        onSubmitted: (v) => Navigator.pop(ctx, v),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => Navigator.pop(ctx),
+                            child: const GlassBox(
+                              blur: 0,
+                              height: 40,
+                              child: Text('Hủy',
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => Navigator.pop(ctx, c.text),
+                            child: GlassBox(
+                              blur: 0,
+                              height: 40,
+                              tint: const Color(0xFFFFB400),
+                              child: const Text('Lưu',
+                                  style: TextStyle(
+                                      color: Colors.black87,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w900)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    c.dispose();
+    if (name == null || !mounted) return;
+    await _store.renameItem(item, name);
+    if (mounted) setState(() {});
   }
 
   /// Thư viện kiểu bìa: xem trước từng kiểu bằng chính bìa này, chọn là đổi ngay

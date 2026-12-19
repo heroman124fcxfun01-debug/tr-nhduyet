@@ -467,6 +467,15 @@ class MacroStore extends ChangeNotifier {
     await saveShelf();
   }
 
+  /// Sửa tên phim hiển thị. Để trống thì bỏ tên tự đặt (tên gốc trở lại khi tải lại chi tiết).
+  Future<void> renameItem(MovieItem item, String name) async {
+    final n = name.trim();
+    item.customTitle = n;
+    if (n.isNotEmpty) item.title = n;
+    if (shelf.containsKey(item.key)) await saveShelf();
+    notifyListeners();
+  }
+
   Future<void> toggleFavorite(MovieItem item) async {
     item.favorite = !item.favorite;
     if (item.favorite) {
@@ -730,7 +739,7 @@ class MacroStore extends ChangeNotifier {
       return v.isEmpty ? old : v;
     }
 
-    item.title = pick('name', item.title);
+    if (item.customTitle.isEmpty) item.title = pick('name', item.title);
     item.cover = joinUrl(pick('cover', item.cover), host);
     final extra = plainText('${d['detail'] ?? d['author'] ?? ''}');
     if (extra.isNotEmpty) item.info = extra.replaceAll('\n', ' · ');

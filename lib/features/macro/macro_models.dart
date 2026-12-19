@@ -207,12 +207,16 @@ class MovieItem {
     this.addedAt = 0,
     this.openedAt = 0,
     this.linkLost = false,
+    this.customTitle = '',
     List<int>? done,
   }) : done = done ?? [];
 
   final String extId;
   final String url;
   String title;
+
+  /// Tên do người dùng tự sửa; có giá trị thì không bị ghi đè khi tải lại chi tiết.
+  String customTitle;
   String cover;
 
   /// Dòng thông tin ngắn: năm, chất lượng, tình trạng tập...
@@ -276,6 +280,7 @@ class MovieItem {
         'addedAt': addedAt,
         'openedAt': openedAt,
         'linkLost': linkLost,
+        'customTitle': customTitle,
         'done': done,
       };
 
@@ -294,6 +299,7 @@ class MovieItem {
         addedAt: int.tryParse('${j['addedAt']}') ?? 0,
         openedAt: int.tryParse('${j['openedAt']}') ?? 0,
         linkLost: j['linkLost'] == true,
+        customTitle: '${j['customTitle'] ?? ''}',
         done: [
           for (final v in j['done'] as List? ?? const [])
             if (int.tryParse('$v') != null) int.parse('$v')
