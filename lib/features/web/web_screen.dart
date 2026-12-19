@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/bg_audio.dart';
 import '../../core/net_speed.dart';
 import '../../core/video_assist.dart';
 import '../../core/toast.dart';
@@ -451,6 +452,20 @@ class _WebScreenState extends State<WebScreen> {
           tab.controller?.reload();
         }
       }),
+      NeoMenuItem(
+          web.bgAudio ? 'Tắt nghe nền' : 'Bật nghe nền',
+          web.bgAudio
+              ? Icons.headset_off_outlined
+              : Icons.headphones_outlined, () {
+        web.bgAudio = !web.bgAudio;
+        BgAudio.instance.enabled = web.bgAudio;
+        web.save();
+        showToast(
+            context,
+            web.bgAudio
+                ? 'Nghe nền bật: tắt màn hình hay thoát app vẫn nghe tiếp, có nút trên thông báo.'
+                : 'Đã tắt nghe nền.');
+      }),
       NeoMenuItem('Chặn quảng cáo', Icons.shield_outlined, _shield),
       NeoMenuItem('Cài đặt giao diện chung', Icons.tune_rounded, () {
         Navigator.of(context).push(MaterialPageRoute<void>(
@@ -649,6 +664,11 @@ class _WebScreenState extends State<WebScreen> {
         forMainFrameOnly: true,
       ),
       UserScript(
+        source: BgAudio.js,
+        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+        forMainFrameOnly: false,
+      ),
+      UserScript(
         source: VideoAssist.js,
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
         forMainFrameOnly: false,
@@ -775,7 +795,11 @@ class _WebScreenState extends State<WebScreen> {
           GeolocationPermissionShowPromptResponse(
               origin: origin, allow: false, retain: false),
       onConsoleMessage: (c, m) {
-        if (m.message == VideoAssist.rotateMessage) VideoAssist.toggleRotate();
+        if (m.message == VideoAssist.rotateMessage) {
+          VideoAssist.toggleRotate();
+        } else if (m.message.startsWith(BgAudio.prefix)) {
+          BgAudio.instance.onMessage(c, m.message);
+        }
       },
       onEnterFullscreen: (c) {
         widget.nav.immersive.value = true;

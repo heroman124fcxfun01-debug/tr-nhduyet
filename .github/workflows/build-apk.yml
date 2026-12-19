@@ -49,6 +49,7 @@ jobs:
           cp android_native/MainActivity.kt "$DST/MainActivity.kt"
           cp android_native/ExtRuntime.kt "$DST/ExtRuntime.kt"
           cp android_native/NetSpeed.kt "$DST/NetSpeed.kt"
+          cp android_native/BgAudio.kt "$DST/BgAudio.kt"
 
       # Biểu tượng con mèo (tạo bởi android_native/make_icon.py).
       - name: Chép biểu tượng ứng dụng
@@ -67,6 +68,17 @@ jobs:
                   '<uses-permission android:name="android.permission.INTERNET" />\n'
                   '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n'
                   '    <application', 1)
+          if "FOREGROUND_SERVICE_MEDIA_PLAYBACK" not in xml:
+              xml = xml.replace("<application",
+                  '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n'
+                  '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n'
+                  '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
+                  '    <uses-permission android:name="android.permission.WAKE_LOCK" />\n'
+                  '    <application', 1)
+          if "BgAudioService" not in xml:
+              xml = xml.replace("</application>",
+                  '    <service android:name="com.cubix.cubix.BgAudioService" android:exported="false" '
+                  'android:foregroundServiceType="mediaPlayback" />\n    </application>', 1)
           if "usesCleartextTraffic" not in xml:
               xml = xml.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
           if "<queries>" not in xml:

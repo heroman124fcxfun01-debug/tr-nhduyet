@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/bg_audio.dart';
 import 'adblock.dart';
 
 /// Công cụ tìm kiếm khi gõ chữ vào thanh địa chỉ.
@@ -102,6 +103,7 @@ class WebState extends ChangeNotifier {
   bool blockRedirects = true;
   bool blockThirdPartyCookies = true;
   bool youtubeAds = true;
+  bool bgAudio = true;
   bool desktop = false;
   String engine = 'duckduckgo';
   final List<String> exceptHosts = [];
@@ -139,6 +141,7 @@ class WebState extends ChangeNotifier {
         blockRedirects = j['blockRedirects'] != false;
         blockThirdPartyCookies = j['blockThirdPartyCookies'] != false;
         youtubeAds = j['youtubeAds'] != false;
+        bgAudio = j['bgAudio'] != false;
         desktop = j['desktop'] == true;
         engine = '${j['engine'] ?? 'duckduckgo'}';
         extraCount = int.tryParse('${j['extraCount']}') ?? 0;
@@ -154,6 +157,7 @@ class WebState extends ChangeNotifier {
         ]);
       } catch (_) {}
     }
+    BgAudio.instance.enabled = bgAudio;
     _extra = await AdBlock.loadExtra();
     if (bookmarks.isEmpty) {
       bookmarks.addAll([
@@ -178,6 +182,7 @@ class WebState extends ChangeNotifier {
           'blockRedirects': blockRedirects,
           'blockThirdPartyCookies': blockThirdPartyCookies,
           'youtubeAds': youtubeAds,
+          'bgAudio': bgAudio,
           'desktop': desktop,
           'engine': engine,
           'extraCount': extraCount,

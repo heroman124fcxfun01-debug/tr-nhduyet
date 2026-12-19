@@ -1,0 +1,189 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
+/// Nghe nền cho tiếng của trang web (YouTube...): trang báo "đang phát" qua console,
+/// app bật dịch vụ chạy nền kèm thông báo có nút, và giữ WebView không bị ngưng.
+// [KOTLIN-IOS-3] dịch vụ nền nằm ở android_native/BgAudio.kt
+class BgAudio with WidgetsBindingObserver {
+  BgAudio._();
+  static final BgAudio instance = BgAudio._();
+
+  static const _ch = MethodChannel('cubix/bgaudio');
+  static const prefix = '__cw:media:';
+
+  /// Bật/tắt do người dùng (đặt từ WebState).
+  bool enabled = true;
+
+  InAppWebViewController? _ctrl;
+  String _title = '';
+  bool _playing = false;
+  bool _active = false;
+  bool _asked = false;
+  bool _background = false;
+  Timer? _keep;
+  Timer? _idle;
+
+  void init() {
+    WidgetsBinding.instance.addObserver(this);
+    _ch.setMethodCallHandler((call) async {
+      if (call.method != 'action') return;
+      if (call.arguments == 'toggle') {
+        await _toggle();
+      } else if (call.arguments == 'stop') {
+        await _pause();
+        _shutdown(native: false);
+      }
+    });
+  }
+
+  /// Nhận tin từ trang: `__cw:media:play` hoặc `__cw:media:pause`.
+  Future<void> onMessage(InAppWebViewController c, String msg) async {
+    if (!msg.startsWith(prefix) || !enabled) return;
+    final playing = msg.substring(prefix.length) == 'play';
+    if (!playing && _ctrl != c) return;
+    _ctrl = c;
+    try {
+      final t = await c.getTitle();
+      if (t != null && t.trim().isNotEmpty) _title = t.trim();
+    } catch (_) {}
+    _playing = playing;
+    _idle?.cancel();
+    if (playing) {
+      if (!_asked) {
+        _asked = true;
+        unawaited(_ch.invokeMethod('requestNotif'));
+      }
+      await _show();
+      _active = true;
+    } else if (_active) {
+      await _show();
+      // Dừng quá lâu thì tắt dịch vụ để khỏi tốn pin.
+      _idle = Timer(const Duration(minutes: 10), () => _shutdown());
+    }
+    _syncKeep();
+  }
+
+  Future<void> _show() async {
+    try {
+      await _ch.invokeMethod('show', {'title': _title, 'playing': _playing});
+    } catch (_) {}
+  }
+
+  void _shutdown({bool native = true}) {
+    _active = false;
+    _playing = false;
+    _idle?.cancel();
+    _keep?.cancel();
+    _keep = null;
+    if (native) {
+      unawaited(_ch.invokeMethod('stop').catchError((_) => null));
+    }
+  }
+
+  static const _toggleJs = r'''
+(function () {
+  var m = [].slice.call(document.querySelectorAll('video,audio'));
+  var on = m.filter(function (v) { return !v.paused && !v.ended; });
+  if (on.length) { on.forEach(function (v) { v.pause(); }); return 'paused'; }
+  var t = m.filter(function (v) { return v.readyState > 0; })[0] || m[0];
+  if (t) { t.play(); return 'playing'; }
+  return 'none';
+})()
+''';
+
+  Future<void> _toggle() async {
+    try {
+      await _ctrl?.evaluateJavascript(source: _toggleJs);
+    } catch (_) {}
+  }
+
+  Future<void> _pause() async {
+    try {
+      await _ctrl?.evaluateJavascript(
+          source:
+              "document.querySelectorAll('video,audio').forEach(function(v){v.pause();})");
+    } catch (_) {}
+  }
+
+  /// Ở nền mà đang phát: cứ vài giây đánh thức lại WebView và bộ đếm giờ của nó.
+  void _syncKeep() {
+    final need = _active && _playing && _background;
+    if (!need) {
+      _keep?.cancel();
+      _keep = null;
+      return;
+    }
+    _keep ??= Timer.periodic(const Duration(seconds: 2), (_) async {
+      final c = _ctrl;
+      if (c == null) return;
+      try {
+        await c.resume();
+        await c.resumeTimers();
+      } catch (_) {}
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _background = state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.inactive;
+    if (_background) {
+      final c = _ctrl;
+      if (_active && _playing && c != null) {
+        c.resume().catchError((_) {});
+        c.resumeTimers().catchError((_) {});
+      }
+    }
+    _syncKeep();
+  }
+
+  /// Script chạy trong trang: giả là trang luôn hiện, và báo khi có âm thanh phát/dừng.
+  static const js = r'''
+(function () {
+  if (window.__cwBgInstalled) return;
+  window.__cwBgInstalled = true;
+  try {
+    Object.defineProperty(Document.prototype, 'hidden', { configurable: true, get: function () { return false; } });
+    Object.defineProperty(Document.prototype, 'visibilityState', { configurable: true, get: function () { return 'visible'; } });
+    Object.defineProperty(Document.prototype, 'webkitHidden', { configurable: true, get: function () { return false; } });
+    Object.defineProperty(Document.prototype, 'webkitVisibilityState', { configurable: true, get: function () { return 'visible'; } });
+    document.hasFocus = function () { return true; };
+  } catch (e) {}
+  ['visibilitychange', 'webkitvisibilitychange', 'pagehide', 'blur'].forEach(function (n) {
+    window.addEventListener(n, function (e) { e.stopImmediatePropagation(); }, true);
+    document.addEventListener(n, function (e) { e.stopImmediatePropagation(); }, true);
+  });
+  function real(v) {
+    return !v.muted && v.volume > 0 && (!isFinite(v.duration) || v.duration > 45);
+  }
+  function anyPlaying() {
+    var m = document.querySelectorAll('video,audio');
+    for (var i = 0; i < m.length; i++) {
+      if (!m[i].paused && !m[i].ended && real(m[i])) return true;
+    }
+    return false;
+  }
+  var last = '';
+  function report(s) {
+    if (s === last) return;
+    last = s;
+    console.log('__cw:media:' + s);
+  }
+  ['playing', 'play'].forEach(function (n) {
+    document.addEventListener(n, function (e) {
+      var v = e.target;
+      if (v && v.tagName && /VIDEO|AUDIO/.test(v.tagName) && real(v)) report('play');
+    }, true);
+  });
+  ['pause', 'ended', 'emptied'].forEach(function (n) {
+    document.addEventListener(n, function (e) {
+      setTimeout(function () { if (!anyPlaying()) report('pause'); }, 300);
+    }, true);
+  });
+})();
+''';
+}
