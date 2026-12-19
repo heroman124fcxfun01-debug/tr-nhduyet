@@ -675,11 +675,6 @@ class _WebScreenState extends State<WebScreen> {
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
         forMainFrameOnly: false,
       ),
-      UserScript(
-        source: VideoAssist.js,
-        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-        forMainFrameOnly: false,
-      ),
       if (web.adblock && web.youtubeAds)
         UserScript(
           source: AdBlock.youtubeScript,
@@ -807,13 +802,7 @@ class _WebScreenState extends State<WebScreen> {
           GeolocationPermissionShowPromptResponse(
               origin: origin, allow: false, retain: false),
       onConsoleMessage: (c, m) {
-        if (m.message == VideoAssist.rotateMessage) {
-          VideoAssist.toggleRotate();
-        } else if (m.message.startsWith(VideoAssist.diagPrefix)) {
-          if (VideoAssist.takeDiag() && mounted) {
-            showToast(context, m.message.substring(VideoAssist.diagPrefix.length));
-          }
-        } else if (m.message.startsWith(BgAudio.prefix)) {
+        if (m.message.startsWith(BgAudio.prefix)) {
           BgAudio.instance.onMessage(c, m.message);
         }
       },
