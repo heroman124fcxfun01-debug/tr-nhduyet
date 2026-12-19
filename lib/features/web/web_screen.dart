@@ -89,6 +89,12 @@ class _WebScreenState extends State<WebScreen> {
     nav.onHome = _goHome;
     nav.onBookmark = _toggleBookmark;
     nav.onSearch = () {
+      // Bấm nút lần nữa khi thanh đang hiện thì thu lại.
+      if (nav.addressOpen) {
+        _addressFocus.unfocus();
+        nav.setAddressOpen(false);
+        return;
+      }
       nav.setVisible(true);
       nav.setAddressOpen(true);
       _addressFocus.requestFocus();
@@ -308,6 +314,7 @@ class _WebScreenState extends State<WebScreen> {
     final url = web.resolve(input);
     if (url.isEmpty) return;
     _addressFocus.unfocus();
+    widget.nav.setAddressOpen(false);
     _openInCurrent(url);
   }
 
