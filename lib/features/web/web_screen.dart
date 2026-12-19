@@ -809,6 +809,10 @@ class _WebScreenState extends State<WebScreen> {
       onConsoleMessage: (c, m) {
         if (m.message == VideoAssist.rotateMessage) {
           VideoAssist.toggleRotate();
+        } else if (m.message.startsWith(VideoAssist.diagPrefix)) {
+          if (VideoAssist.takeDiag() && mounted) {
+            showToast(context, m.message.substring(VideoAssist.diagPrefix.length));
+          }
         } else if (m.message.startsWith(BgAudio.prefix)) {
           BgAudio.instance.onMessage(c, m.message);
         }

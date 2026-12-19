@@ -13,6 +13,11 @@ class VideoAssist {
   static const rotateMessage = '__cw:rotate';
   static const fullFailMessage = '__cw:fsfail';
 
+  /// Tin chẩn đoán từ script trong trang (tạm thời, để biết vì sao nút không hiện).
+  static const diagPrefix = '__cw:va:';
+  static int _diagShown = 0;
+  static bool takeDiag() => _diagShown++ < 10;
+
   /// Đổi ngang/dọc theo nút xoay.
   static Future<void> toggleRotate() => setLandscape(!_land);
 
@@ -41,7 +46,7 @@ class VideoAssist {
       var r = v.getBoundingClientRect();
       var w = Math.min(r.right, W) - Math.max(r.left, 0);
       var h = Math.min(r.bottom, H) - Math.max(r.top, 0);
-      if (w > BIG && h > BIG * 0.5 && v.readyState > 0 && w * h > area) { area = w * h; best = v; }
+      if (w > BIG && h > BIG * 0.5 && w * h > area) { area = w * h; best = v; }
     });
     return best;
   }
@@ -117,7 +122,20 @@ class VideoAssist {
     box.style.left = Math.max(4, right - 88) + 'px';
     box.style.top = (top + 8) + 'px';
   }
-  setInterval(function () { if (!document.hidden) place(); }, 600);
+  setInterval(function () { place(); }, 600);
+  // Chẩn đoán: báo khung nào đang chạy script và có mấy video.
+  var lastDiag = '';
+  function diag() {
+    var vs = vids(), v = vs[0], s;
+    if (!vs.length) { if (self !== top) return; s = 'chưa thấy video @' + location.host; }
+    else {
+      var r = v.getBoundingClientRect();
+      s = vs.length + ' video, ' + Math.round(r.width) + 'x' + Math.round(r.height) +
+        ', rs=' + v.readyState + ', nút=' + box.style.display + ' @' + location.host;
+    }
+    if (s !== lastDiag) { lastDiag = s; console.log('__cw:va:' + s); }
+  }
+  setInterval(diag, 2500);
 
   // Gợi ý tua
   var hint = document.createElement('div');

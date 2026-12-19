@@ -978,6 +978,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       onConsoleMessage: (c, m) {
         if (m.message == VideoAssist.rotateMessage && _theater) {
           _setLandscape(!_landscape);
+        } else if (m.message.startsWith(VideoAssist.diagPrefix)) {
+          if (VideoAssist.takeDiag() && mounted) {
+            showToast(context, m.message.substring(VideoAssist.diagPrefix.length));
+          }
         } else if (m.message == VideoAssist.fullFailMessage && _theater) {
           final now = DateTime.now();
           if (now.difference(_fsToastAt).inSeconds >= 4) {
