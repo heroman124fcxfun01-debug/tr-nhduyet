@@ -8,6 +8,8 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../core/app_settings.dart';
 import '../../core/net_speed.dart';
 import '../../core/video_assist.dart';
+import '../../core/video_ctl.dart';
+import '../../core/widgets/video_overlay.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/rise_in.dart';
@@ -407,6 +409,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   Future<void> _exitTheater() async {
     _playTimer?.cancel();
+    VideoCtl.instance.reset();
     final c = _wc;
     final url = _embedUrl;
     _playerMode = false;
@@ -978,12 +981,18 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           forMainFrameOnly: false,
         ),
         UserScript(
-          source: VideoAssist.js,
+          source: VideoCtl.js,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: false,
         ),
       ]),
       onConsoleMessage: (c, m) {
+        if (VideoCtl.instance.handle(m.message, (on) {
+          // Trang vào/ra toàn màn hình giả: xoay ngang theo.
+          if (_theater) _setLandscape(on);
+        })) {
+          return;
+        }
         if (m.message == VideoAssist.rotateMessage && _theater) {
           _setLandscape(!_landscape);
         } else if (m.message.startsWith(VideoAssist.diagPrefix)) {
@@ -1237,7 +1246,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (_theater) {
+        if (_theater && VideoCtl.instance.fullscreen) {
+          VideoCtl.send(_wc, 'exit');
+        } else if (_theater) {
           _exitTheater();
         } else {
           _leave();
@@ -1271,6 +1282,19 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               ),
             ),
             if (_theater) _theaterOverlay(),
+            if (_theater && WebState.instance.videoCtl)
+              ListenableBuilder(
+                listenable: VideoCtl.instance,
+                builder: (context, _) =>
+                    VideoCtl.instance.has && VideoCtl.instance.fullscreen
+                        ? VideoOverlay(
+                            ctl: VideoCtl.instance,
+                            onCommand: (op, [v]) => VideoCtl.send(_wc, op, v),
+                            onExit: () => VideoCtl.send(_wc, 'exit'),
+                            onRotate: () => _setLandscape(!_landscape),
+                          )
+                        : const SizedBox.shrink(),
+              ),
           ],
         ),
       ),
