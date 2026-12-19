@@ -50,6 +50,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   int _quality = 0;
   VideoPlayerController? _video;
   String _error = '';
+  bool _viaEmbed = false; // link lấy từ trang nhúng (có thể gắn phiên, ExoPlayer không phát được)
   bool _loading = true;
   String _status = 'Đang mở tập...';
 
@@ -191,6 +192,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             headers: r.headers,
             hint: r.hls ? 'hls' : 'mp4');
         _quality = 0;
+        _viaEmbed = true;
         await _start(round);
         return;
       }
@@ -218,6 +220,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } catch (e) {
       await controller.dispose();
       if (!mounted || round != _round) return;
+      if (_viaEmbed) {
+        // Link gắn với phiên của trang: trình phát app không mở được → xem ngay trong trang web.
+        Navigator.of(context).pop('web');
+        return;
+      }
       final probe = await _probe(src.url, info.headers);
       if (!mounted || round != _round) return;
       setState(() {
