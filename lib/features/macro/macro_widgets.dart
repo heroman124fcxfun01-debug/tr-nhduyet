@@ -904,22 +904,6 @@ class ShelfPoster extends StatelessWidget {
               children: [
                 CoverStyles.frame(style, r,
                     (rad) => CoverImage(item.cover, referer: referer, radius: rad)),
-                // Nút ba chấm: mở menu của bìa (yêu thích, kiểu bìa, xóa...).
-                Positioned(
-                  top: 6,
-                  left: 6,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onMenu,
-                    child: GlassBox(
-                      blur: 0,
-                      width: dense ? 22 : 28,
-                      height: dense ? 22 : 28,
-                      child: Icon(Icons.more_horiz_rounded,
-                          size: dense ? 14 : 18),
-                    ),
-                  ),
-                ),
                 if (item.favorite)
                   Positioned(
                     top: 6,
