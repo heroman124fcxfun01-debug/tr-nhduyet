@@ -373,13 +373,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               setState(() => _ready = true);
               _showControls();
             }
-            // Thử bấm nút phóng to của trình phát (như người dùng tự bấm).
-            Future<void>.delayed(const Duration(milliseconds: 900), () {
-              try {
-                _wc?.evaluateJavascript(
-                    source: 'window.__cwFull && window.__cwFull();');
-              } catch (_) {}
-            });
+            // Không tự bấm phóng to nữa: phóng to thật sẽ phủ lên giao diện app
+            // làm mất nút. Bạn bấm nút phóng to nổi trên video khi muốn.
             // Đã hiện khung video: ngừng gửi lệnh phát để nút tạm dừng dùng được.
             t.cancel();
             return;
@@ -1116,10 +1111,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       height: 34,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.black.withValues(alpha: 0.35),
+                        color: Colors.black.withValues(alpha: 0.55),
+                        border: Border.all(color: Colors.white54),
                       ),
                       child: const Icon(Icons.more_horiz_rounded,
-                          size: 20, color: Colors.white70),
+                          size: 22, color: Colors.white),
                     ),
                   ),
                 ),
