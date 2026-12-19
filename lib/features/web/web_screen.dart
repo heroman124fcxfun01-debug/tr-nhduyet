@@ -13,6 +13,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/bg_audio.dart';
 import '../../core/net_speed.dart';
 import '../../core/video_assist.dart';
+import '../../core/video_ctl.dart';
+import '../../core/widgets/video_overlay.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
@@ -451,6 +453,10 @@ class _WebScreenState extends State<WebScreen> {
   }
 
   bool _onBack() {
+    if (widget.nav.immersive.value && VideoCtl.instance.fullscreen) {
+      VideoCtl.send(_tab.controller, 'exit');
+      return true;
+    }
     if (_finding) {
       _closeFind();
       return true;
@@ -606,6 +612,12 @@ class _WebScreenState extends State<WebScreen> {
           web.httpsUpgrade ? 'Tắt tự nâng lên HTTPS' : 'Bật tự nâng lên HTTPS',
           Icons.https_outlined,
           () => web.setHttpsUpgrade(!web.httpsUpgrade)),
+      NeoMenuItem(
+          web.videoCtl ? 'Tắt điều khiển video của app' : 'Bật điều khiển video của app',
+          Icons.smart_display_outlined, () {
+        web.setVideoCtl(!web.videoCtl);
+        showToast(context, 'Mở lại trang để áp dụng.');
+      }),
       NeoMenuItem('Script của bạn', Icons.code_rounded,
           () => showUserScripts(context)),
       NeoMenuItem('Sao lưu và khôi phục', Icons.backup_outlined,
@@ -837,6 +849,12 @@ class _WebScreenState extends State<WebScreen> {
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
         forMainFrameOnly: false,
       ),
+      if (web.videoCtl)
+        UserScript(
+          source: VideoCtl.js,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: false,
+        ),
       if (web.adblock && web.cosmetic)
         UserScript(
           source: cookieBannerJs,
@@ -907,6 +925,10 @@ class _WebScreenState extends State<WebScreen> {
           t.sslHost = '';
           if (url != null) t.url = url.toString();
         });
+        if (identical(t, _tab) && VideoCtl.instance.fullscreen) {
+          VideoCtl.instance.reset();
+          _applyFullscreen(false);
+        }
         if (identical(t, _tab)) _syncAddress();
       },
       onUpdateVisitedHistory: (c, url, isReload) {
@@ -1020,6 +1042,10 @@ class _WebScreenState extends State<WebScreen> {
       },
       onLongPressHitTestResult: (c, hit) => _onLongPress(t, c, hit),
       onConsoleMessage: (c, m) {
+        if (identical(t, _tab) &&
+            VideoCtl.instance.handle(m.message, _applyFullscreen)) {
+          return;
+        }
         if (m.message.startsWith(BgAudio.prefix)) {
           BgAudio.instance.onMessage(c, m.message);
         }
@@ -1074,6 +1100,18 @@ class _WebScreenState extends State<WebScreen> {
         ),
       ],
     );
+  }
+
+  /// Trang vào/ra toàn màn hình giả: ẩn thanh hệ thống, xoay ngang, hiện điều khiển của app.
+  void _applyFullscreen(bool on) {
+    widget.nav.immersive.value = on;
+    SystemChrome.setEnabledSystemUIMode(
+        on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+    if (on) {
+      VideoAssist.setLandscape(true);
+    } else {
+      VideoAssist.reset();
+    }
   }
 
   // ------------------------------------------------- tải xuống, giữ lâu
@@ -1188,6 +1226,19 @@ class _WebScreenState extends State<WebScreen> {
                 ),
               ),
             ),
+            if (immersive && web.videoCtl)
+              ListenableBuilder(
+                listenable: VideoCtl.instance,
+                builder: (context, _) => VideoCtl.instance.has
+                    ? VideoOverlay(
+                        ctl: VideoCtl.instance,
+                        onCommand: (op, [v]) =>
+                            VideoCtl.send(_tab.controller, op, v),
+                        onExit: () => VideoCtl.send(_tab.controller, 'exit'),
+                        onRotate: VideoAssist.toggleRotate,
+                      )
+                    : const SizedBox.shrink(),
+              ),
             if (!immersive && _addrFocused && _sugg.isNotEmpty) _suggestions(context),
             if (!immersive) DockAddress(nav: widget.nav, child: _addressBar(context)),
           ],

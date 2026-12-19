@@ -117,6 +117,7 @@ class WebState extends ChangeNotifier {
   bool desktop = false;
   bool pullRefresh = true;
   bool httpsUpgrade = true;
+  bool videoCtl = true;
   int textZoom = 100;
   String engine = 'duckduckgo';
   final List<String> exceptHosts = [];
@@ -165,6 +166,7 @@ class WebState extends ChangeNotifier {
         desktop = j['desktop'] == true;
         pullRefresh = j['pullRefresh'] != false;
         httpsUpgrade = j['httpsUpgrade'] != false;
+        videoCtl = j['videoCtl'] != false;
         textZoom = (int.tryParse('${j['textZoom']}') ?? 100).clamp(50, 200);
         engine = '${j['engine'] ?? 'duckduckgo'}';
         extraCount = int.tryParse('${j['extraCount']}') ?? 0;
@@ -216,6 +218,7 @@ class WebState extends ChangeNotifier {
           'desktop': desktop,
           'pullRefresh': pullRefresh,
           'httpsUpgrade': httpsUpgrade,
+          'videoCtl': videoCtl,
           'textZoom': textZoom,
           'engine': engine,
           'extraCount': extraCount,
@@ -356,6 +359,12 @@ class WebState extends ChangeNotifier {
 
   /// Trang không có HTTPS: không nâng cấp nữa (chỉ trong phiên này).
   final Set<String> httpFallback = {};
+
+  void setVideoCtl(bool v) {
+    videoCtl = v;
+    notifyListeners();
+    save();
+  }
 
   void setHttpsUpgrade(bool v) {
     httpsUpgrade = v;
