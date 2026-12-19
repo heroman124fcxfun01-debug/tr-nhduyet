@@ -6,15 +6,34 @@ import '../../core/widgets/neo_controls.dart';
 import 'web_state.dart';
 
 /// Trang bắt đầu của tab mới: lối tắt tới các trang yêu thích.
-class StartPage extends StatelessWidget {
+class StartPage extends StatefulWidget {
   const StartPage({
     super.key,
     required this.onOpen,
     required this.onFocusAddress,
+    required this.onSubmit,
   });
 
   final ValueChanged<String> onOpen;
   final VoidCallback onFocusAddress;
+
+  /// Gõ ngay ô giữa trang rồi Enter: mở địa chỉ hoặc tìm kiếm.
+  final ValueChanged<String> onSubmit;
+
+  @override
+  State<StartPage> createState() => _StartPageState();
+}
+
+class _StartPageState extends State<StartPage> {
+  final _c = TextEditingController();
+
+  ValueChanged<String> get onOpen => widget.onOpen;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,21 +73,39 @@ class StartPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 22),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onFocusAddress,
-              child: Container(
-                height: 46,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: neoCapsuleDecoration(context),
-                child: Row(
-                  children: [
-                    Icon(Icons.search_rounded, color: cs.onSurfaceVariant),
-                    const SizedBox(width: 10),
-                    Text('Tìm kiếm hoặc nhập địa chỉ',
-                        style: TextStyle(color: cs.onSurfaceVariant)),
-                  ],
-                ),
+            Container(
+              height: 46,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: neoCapsuleDecoration(context),
+              child: Row(
+                children: [
+                  Icon(Icons.search_rounded, color: cs.onSurfaceVariant),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _c,
+                      textInputAction: TextInputAction.go,
+                      keyboardType: TextInputType.url,
+                      autocorrect: false,
+                      style: const TextStyle(fontSize: 15),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        hintText: 'Tìm kiếm hoặc nhập địa chỉ',
+                        hintStyle: TextStyle(color: cs.onSurfaceVariant),
+                      ),
+                      onSubmitted: (v) {
+                        if (v.trim().isEmpty) return;
+                        widget.onSubmit(v.trim());
+                        _c.clear();
+                      },
+                    ),
+                  ),
+                  if (_c.text.isNotEmpty) const SizedBox(width: 4),
+                ],
               ),
             ),
             const SizedBox(height: 26),

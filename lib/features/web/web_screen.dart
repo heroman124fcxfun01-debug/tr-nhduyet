@@ -828,6 +828,7 @@ class _WebScreenState extends State<WebScreen> {
           StartPage(
             onOpen: (url) => _openInCurrent(url),
             onFocusAddress: () => _addressFocus.requestFocus(),
+            onSubmit: _go,
           ),
         ],
       );
