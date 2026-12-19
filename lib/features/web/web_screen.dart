@@ -21,6 +21,7 @@ import '../settings/app_settings_screen.dart';
 import 'adblock.dart';
 import 'start_page.dart';
 import 'web_sheets.dart';
+import 'web_tools.dart';
 import 'web_state.dart';
 
 /// Mục Web: trình duyệt nhiều tab có chặn quảng cáo.
@@ -150,6 +151,7 @@ class _WebScreenState extends State<WebScreen> {
         preferredContentMode: web.desktop
             ? UserPreferredContentMode.DESKTOP
             : UserPreferredContentMode.MOBILE,
+        textZoom: web.textZoom,
         contentBlockers: web.rules,
       );
 
@@ -162,6 +164,9 @@ class _WebScreenState extends State<WebScreen> {
         if (c == null) continue;
         c.setSettings(settings: _settingsFor(t));
       }
+    }
+    for (final t in _tabs) {
+      t.ptr?.setEnabled(web.pullRefresh);
     }
     _syncNav();
     if (mounted) setState(() {});
@@ -473,6 +478,17 @@ class _WebScreenState extends State<WebScreen> {
                 ? 'Nghe nền bật: tắt màn hình hay thoát app vẫn nghe tiếp, có nút trên thông báo.'
                 : 'Đã tắt nghe nền.');
       }),
+      NeoMenuItem('Tải xuống', Icons.download_rounded,
+          () => showDownloads(context)),
+      NeoMenuItem('Cỡ chữ: ${web.textZoom}%', Icons.text_fields_rounded, () {
+        const steps = [80, 100, 120, 150, 180];
+        final i = steps.indexWhere((v) => v > web.textZoom);
+        web.setTextZoom(i < 0 ? steps.first : steps[i]);
+      }),
+      NeoMenuItem(
+          web.pullRefresh ? 'Tắt kéo xuống để tải lại' : 'Bật kéo xuống để tải lại',
+          Icons.swipe_down_alt_rounded,
+          () => web.setPullRefresh(!web.pullRefresh)),
       NeoMenuItem('Chặn quảng cáo', Icons.shield_outlined, _shield),
       NeoMenuItem('Cài đặt giao diện chung', Icons.tune_rounded, () {
         Navigator.of(context).push(MaterialPageRoute<void>(
@@ -689,6 +705,14 @@ class _WebScreenState extends State<WebScreen> {
           t.windowId == null ? URLRequest(url: WebUri(t.url)) : null,
       initialSettings: _settingsFor(t),
       initialUserScripts: scripts,
+      pullToRefreshController: t.ptr ??= PullToRefreshController(
+        settings: PullToRefreshSettings(
+            enabled: web.pullRefresh, color: AppColors.cobaltBlue),
+        onRefresh: () async {
+          final c = t.controller;
+          if (c != null) await c.reload();
+        },
+      ),
       onWebViewCreated: (c) {
         t.controller = c;
         c.addJavaScriptHandler(
@@ -727,6 +751,8 @@ class _WebScreenState extends State<WebScreen> {
         setState(() {
           t.loading = true;
           t.progress = 0;
+          t.error = '';
+          t.sslHost = '';
           if (url != null) t.url = url.toString();
         });
         if (identical(t, _tab)) _syncAddress();
@@ -745,6 +771,7 @@ class _WebScreenState extends State<WebScreen> {
         setState(() => t.title = title ?? '');
       },
       onLoadStop: (c, url) async {
+        t.ptr?.endRefreshing();
         final back = await c.canGoBack();
         final fwd = await c.canGoForward();
         if (!mounted) return;
@@ -791,16 +818,40 @@ class _WebScreenState extends State<WebScreen> {
         if (i >= 0 && mounted) _closeTab(i);
       },
       onDownloadStartRequest: (c, req) async {
-        final uri = Uri.tryParse(req.url.toString());
-        if (uri == null) return;
-        if (mounted) showToast(context, 'Đang chuyển tệp sang trình tải của hệ thống.');
-        launchUrl(uri, mode: LaunchMode.externalApplication);
+        _download(req.url.toString(),
+            name: req.suggestedFilename, ua: req.userAgent ?? '', referer: t.url);
       },
-      onPermissionRequest: (c, req) async => PermissionResponse(
-          resources: req.resources, action: PermissionResponseAction.DENY),
-      onGeolocationPermissionsShowPrompt: (c, origin) async =>
-          GeolocationPermissionShowPromptResponse(
-              origin: origin, allow: false, retain: false),
+      onPermissionRequest: (c, req) => handleWebPermission(context, t.host, req),
+      onGeolocationPermissionsShowPrompt: (c, origin) =>
+          handleWebGeolocation(context, origin),
+      onReceivedError: (c, request, error) {
+        t.ptr?.endRefreshing();
+        if (request.isForMainFrame != true) return;
+        final raw = '${error.description}';
+        if (raw.toUpperCase().contains('ERR_ABORTED')) return;
+        if (!mounted) return;
+        setState(() {
+          t.loading = false;
+          t.error = friendlyWebError(raw);
+        });
+      },
+      onReceivedServerTrustAuthRequest: (c, challenge) async {
+        final host = challenge.protectionSpace.host;
+        if (web.sslAllowed.contains(host)) {
+          return ServerTrustAuthResponse(
+              action: ServerTrustAuthResponseAction.PROCEED);
+        }
+        if (mounted) {
+          setState(() {
+            t.loading = false;
+            t.sslHost = host;
+            t.error = friendlyWebError('SSL');
+          });
+        }
+        return ServerTrustAuthResponse(
+            action: ServerTrustAuthResponseAction.CANCEL);
+      },
+      onLongPressHitTestResult: (c, hit) => _onLongPress(t, c, hit),
       onConsoleMessage: (c, m) {
         if (m.message.startsWith(BgAudio.prefix)) {
           BgAudio.instance.onMessage(c, m.message);
@@ -833,7 +884,101 @@ class _WebScreenState extends State<WebScreen> {
         ],
       );
     }
-    return _webView(t);
+    final view = _webView(t);
+    if (t.error.isEmpty) return view;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        view,
+        WebErrorPage(
+          message: t.error,
+          url: t.url,
+          onRetry: () {
+            setState(() => t.error = '');
+            t.controller?.reload();
+          },
+          onProceed: t.sslHost.isEmpty
+              ? null
+              : () {
+                  web.sslAllowed.add(t.sslHost);
+                  setState(() => t.error = '');
+                  t.controller?.reload();
+                },
+        ),
+      ],
+    );
+  }
+
+  // ------------------------------------------------- tải xuống, giữ lâu
+
+  Future<void> _download(String url,
+      {String? name, String ua = '', String referer = ''}) async {
+    final item = await DownloadCenter.instance
+        .start(url, suggested: name, userAgent: ua, referer: referer);
+    if (!mounted) return;
+    showToast(
+        context,
+        item == null
+            ? 'Không tải được link này.'
+            : 'Đang tải: ${item.name} (xem ở menu, mục Tải xuống)');
+  }
+
+  Future<void> _onLongPress(BrowserTab t, InAppWebViewController c,
+      InAppWebViewHitTestResult hit) async {
+    final type = hit.type;
+    final extra = hit.extra ?? '';
+    var link = '', image = '';
+    if (type == InAppWebViewHitTestResultType.SRC_ANCHOR_TYPE) {
+      link = extra;
+    } else if (type == InAppWebViewHitTestResultType.IMAGE_TYPE) {
+      image = extra;
+    } else if (type == InAppWebViewHitTestResultType.SRC_IMAGE_ANCHOR_TYPE) {
+      image = extra;
+      try {
+        final r = await c.requestFocusNodeHref();
+        link = r?.url?.toString() ?? '';
+      } catch (_) {}
+    } else {
+      return;
+    }
+    final okLink = link.startsWith('http');
+    final okImage = image.startsWith('http') || image.startsWith('data:');
+    if (!okLink && !okImage) return;
+    if (!mounted) return;
+    String ua = '';
+    try {
+      final r = await c.evaluateJavascript(source: 'navigator.userAgent');
+      if (r is String) ua = r;
+    } catch (_) {}
+    if (!mounted) return;
+    showNeoMenu(
+      context,
+      [
+        if (okLink) ...[
+          NeoMenuItem('Mở trong tab mới', Icons.open_in_new_rounded,
+              () => _newTab(url: link)),
+          NeoMenuItem('Mở trong tab riêng tư', Icons.visibility_off_outlined,
+              () => _newTab(url: link, incognito: true)),
+          NeoMenuItem('Sao chép link', Icons.link_rounded, () {
+            Clipboard.setData(ClipboardData(text: link));
+            showToast(context, 'Đã sao chép link.');
+          }),
+        ],
+        if (okImage) ...[
+          NeoMenuItem('Tải ảnh về', Icons.download_rounded,
+              () => _download(image, ua: ua, referer: t.url)),
+          if (image.startsWith('http'))
+            NeoMenuItem('Mở ảnh trong tab mới', Icons.image_outlined,
+                () => _newTab(url: image)),
+          if (image.startsWith('http'))
+            NeoMenuItem('Sao chép link ảnh', Icons.copy_rounded, () {
+              Clipboard.setData(ClipboardData(text: image));
+              showToast(context, 'Đã sao chép link ảnh.');
+            }),
+        ],
+      ],
+      origin: Alignment.center,
+    );
   }
 
   @override

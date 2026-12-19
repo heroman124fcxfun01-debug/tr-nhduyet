@@ -76,6 +76,13 @@ class BrowserTab {
   String? shelfKey;
   InAppWebViewController? controller;
 
+  /// Kéo xuống để tải lại.
+  PullToRefreshController? ptr;
+
+  /// Lỗi tải trang (rỗng nếu không lỗi) và host bị lỗi chứng chỉ (cho phép vẫn tiếp tục).
+  String error = '';
+  String sslHost = '';
+
   bool get isStart => url.isEmpty && windowId == null;
 
   String get host {
@@ -105,6 +112,8 @@ class WebState extends ChangeNotifier {
   bool youtubeAds = true;
   bool bgAudio = true;
   bool desktop = false;
+  bool pullRefresh = true;
+  int textZoom = 100;
   String engine = 'duckduckgo';
   final List<String> exceptHosts = [];
   final List<Bookmark> bookmarks = [];
@@ -143,6 +152,8 @@ class WebState extends ChangeNotifier {
         youtubeAds = j['youtubeAds'] != false;
         bgAudio = j['bgAudio'] != false;
         desktop = j['desktop'] == true;
+        pullRefresh = j['pullRefresh'] != false;
+        textZoom = (int.tryParse('${j['textZoom']}') ?? 100).clamp(50, 200);
         engine = '${j['engine'] ?? 'duckduckgo'}';
         extraCount = int.tryParse('${j['extraCount']}') ?? 0;
         extraUpdated = int.tryParse('${j['extraUpdated']}') ?? 0;
@@ -184,6 +195,8 @@ class WebState extends ChangeNotifier {
           'youtubeAds': youtubeAds,
           'bgAudio': bgAudio,
           'desktop': desktop,
+          'pullRefresh': pullRefresh,
+          'textZoom': textZoom,
           'engine': engine,
           'extraCount': extraCount,
           'extraUpdated': extraUpdated,
@@ -263,6 +276,22 @@ class WebState extends ChangeNotifier {
 
   void clearHistory() {
     history.clear();
+    notifyListeners();
+    save();
+  }
+
+  /// Host đã được người dùng cho phép vẫn tiếp tục dù chứng chỉ lỗi (chỉ trong phiên này).
+  final Set<String> sslAllowed = {};
+
+  void setTextZoom(int v) {
+    textZoom = v.clamp(50, 200);
+    ruleVersion++;
+    notifyListeners();
+    save();
+  }
+
+  void setPullRefresh(bool v) {
+    pullRefresh = v;
     notifyListeners();
     save();
   }
