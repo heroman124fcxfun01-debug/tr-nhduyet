@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -141,6 +143,30 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
+  /// Chẩn đoán: tự tải thử link bằng Dart với đúng header, trả về mã HTTP và đầu nội dung.
+  Future<String> _probe(String url, Map<String, String> headers) async {
+    final c = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final req = await c.getUrl(Uri.parse(url));
+      headers.forEach((k, v) => req.headers.set(k, v));
+      final res = await req.close().timeout(const Duration(seconds: 12));
+      final bytes = <int>[];
+      await for (final b in res) {
+        bytes.addAll(b);
+        if (bytes.length > 160) break;
+      }
+      final body = utf8.decode(bytes, allowMalformed: true).replaceAll('\n', ' ');
+      final ct = res.headers.contentType?.mimeType ?? '';
+      return 'Thử tải: HTTP ${res.statusCode} $ct\n'
+          'Header gửi: ${headers.keys.join(', ')} (cookie ${headers['Cookie']?.length ?? 0} ký tự)\n'
+          'Nội dung: ${body.length > 160 ? body.substring(0, 160) : body}';
+    } catch (e) {
+      return 'Thử tải lỗi: $e';
+    } finally {
+      c.close(force: true);
+    }
+  }
+
   Future<void> _start(int round) async {
     final info = _stream!;
     final src = info.sources[_quality];
@@ -192,9 +218,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } catch (e) {
       await controller.dispose();
       if (!mounted || round != _round) return;
+      final probe = await _probe(src.url, info.headers);
+      if (!mounted || round != _round) return;
       setState(() {
         _failed = true;
-        _failLog = 'Link phát: ${src.url}\nLỗi: $e';
+        final u = src.url.length > 120 ? '${src.url.substring(0, 120)}…' : src.url;
+        _failLog = 'Link: $u\nLỗi: $e\n$probe';
         _loading = false;
       });
       return;
