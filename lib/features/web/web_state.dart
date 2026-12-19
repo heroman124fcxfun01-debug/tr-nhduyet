@@ -83,6 +83,9 @@ class BrowserTab {
   String error = '';
   String sslHost = '';
 
+  /// Host vừa được tự nâng http→https (nếu lỗi thì quay lại http).
+  String upgradedHost = '';
+
   bool get isStart => url.isEmpty && windowId == null;
 
   String get host {
@@ -113,6 +116,7 @@ class WebState extends ChangeNotifier {
   bool bgAudio = true;
   bool desktop = false;
   bool pullRefresh = true;
+  bool httpsUpgrade = true;
   int textZoom = 100;
   String engine = 'duckduckgo';
   final List<String> exceptHosts = [];
@@ -153,6 +157,7 @@ class WebState extends ChangeNotifier {
         bgAudio = j['bgAudio'] != false;
         desktop = j['desktop'] == true;
         pullRefresh = j['pullRefresh'] != false;
+        httpsUpgrade = j['httpsUpgrade'] != false;
         textZoom = (int.tryParse('${j['textZoom']}') ?? 100).clamp(50, 200);
         engine = '${j['engine'] ?? 'duckduckgo'}';
         extraCount = int.tryParse('${j['extraCount']}') ?? 0;
@@ -196,6 +201,7 @@ class WebState extends ChangeNotifier {
           'bgAudio': bgAudio,
           'desktop': desktop,
           'pullRefresh': pullRefresh,
+          'httpsUpgrade': httpsUpgrade,
           'textZoom': textZoom,
           'engine': engine,
           'extraCount': extraCount,
@@ -282,6 +288,21 @@ class WebState extends ChangeNotifier {
 
   /// Host đã được người dùng cho phép vẫn tiếp tục dù chứng chỉ lỗi (chỉ trong phiên này).
   final Set<String> sslAllowed = {};
+
+  /// Trang không có HTTPS: không nâng cấp nữa (chỉ trong phiên này).
+  final Set<String> httpFallback = {};
+
+  void setHttpsUpgrade(bool v) {
+    httpsUpgrade = v;
+    notifyListeners();
+    save();
+  }
+
+  /// Link từ app khác (đặt Catweb làm trình duyệt mặc định): màn Web đăng ký để mở tab mới.
+  void Function(String url)? openExternal;
+
+  /// Link đến lúc màn Web chưa dựng xong (mở app nguội).
+  String? pendingUrl;
 
   void setTextZoom(int v) {
     textZoom = v.clamp(50, 200);

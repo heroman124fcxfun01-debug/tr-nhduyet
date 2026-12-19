@@ -393,6 +393,53 @@ Future<GeolocationPermissionShowPromptResponse> handleWebGeolocation(
       origin: origin, allow: allow, retain: false);
 }
 
+// ===================================================== chế độ đọc
+
+/// Bật/tắt chế độ đọc: lấy phần bài viết chính, hiện chữ lớn, nền dịu.
+const String readerJs = r'''
+(function () {
+  var old = document.getElementById('__cwReader');
+  if (old) { old.remove(); var ox = document.getElementById('__cwReaderX'); if (ox) ox.remove(); document.documentElement.style.overflow = ''; return 'off'; }
+  var cands = Array.prototype.slice.call(document.querySelectorAll(
+    'article,main,[role=main],#content,#main,.post,.entry-content,.article,.post-content,.content'));
+  cands.push(document.body);
+  var best = null, bestScore = 0;
+  cands.forEach(function (el) {
+    var ps = el.querySelectorAll('p');
+    var len = 0;
+    ps.forEach(function (p) { len += (p.innerText || '').length; });
+    if (len > bestScore) { bestScore = len; best = el; }
+  });
+  if (!best || bestScore < 200) return 'none';
+  var c = best.cloneNode(true);
+  c.querySelectorAll('script,style,nav,aside,form,iframe,button,svg,noscript,footer,header,[class*=ad-],[class*=advert],[class*=share],[class*=comment]')
+    .forEach(function (n) { n.remove(); });
+  c.querySelectorAll('*').forEach(function (n) { n.removeAttribute('style'); n.removeAttribute('class'); n.removeAttribute('id'); });
+  var box = document.createElement('div');
+  box.id = '__cwReader';
+  box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;overflow:auto;background:#faf7f0;color:#222;font:18px/1.75 Georgia,serif;padding:60px 18px 80px;-webkit-text-size-adjust:100%';
+  var inner = document.createElement('div');
+  inner.style.cssText = 'max-width:720px;margin:0 auto';
+  var h = document.createElement('h1');
+  h.textContent = document.title;
+  h.style.cssText = 'font:700 24px/1.3 sans-serif;margin:0 0 18px';
+  inner.appendChild(h);
+  inner.appendChild(c);
+  inner.querySelectorAll('img,video').forEach(function (m) { m.style.maxWidth = '100%'; m.style.height = 'auto'; });
+  var x = document.createElement('div');
+  x.textContent = '\u2715 Tho\u00e1t ch\u1ebf \u0111\u1ed9 \u0111\u1ecdc';
+  x.style.cssText = 'position:fixed;top:10px;right:12px;z-index:2147483647;background:#222;color:#fff;font:600 13px sans-serif;padding:8px 12px;border-radius:18px';
+  x.id = '__cwReaderX';
+  x.onclick = function () { box.remove(); x.remove(); document.documentElement.style.overflow = ''; };
+  box.appendChild(inner);
+  document.body.appendChild(box);
+  document.body.appendChild(x);
+  box.id = '__cwReader';
+  document.documentElement.style.overflow = 'hidden';
+  return 'on';
+})()
+''';
+
 // ===================================================== lỗi tải trang
 
 /// Màn báo lỗi khi trang không mở được (mất mạng, sai địa chỉ, chứng chỉ).

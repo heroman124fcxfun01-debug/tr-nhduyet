@@ -83,6 +83,17 @@ jobs:
                   '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n'
                   '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n'
                   '    <application', 1)
+          if "BROWSABLE" not in xml:
+              xml = xml.replace("</activity>",
+                  '    <intent-filter>\n'
+                  '                <action android:name="android.intent.action.VIEW" />\n'
+                  '                <category android:name="android.intent.category.DEFAULT" />\n'
+                  '                <category android:name="android.intent.category.BROWSABLE" />\n'
+                  '                <data android:scheme="http" />\n'
+                  '                <data android:scheme="https" />\n'
+                  '            </intent-filter>\n'
+                  '            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />\n'
+                  '        </activity>', 1)
           if "BgAudioService" not in xml:
               xml = xml.replace("</application>",
                   '    <service android:name="com.cubix.cubix.BgAudioService" android:exported="false" '

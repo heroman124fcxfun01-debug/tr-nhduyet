@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:flutter/services.dart';
 
 import 'core/app_settings.dart';
@@ -82,6 +85,31 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _nav.addListener(_changed);
+    _listenLinks();
+  }
+
+  StreamSubscription<Uri>? _linkSub;
+
+  /// Link http/https mở từ app khác (khi Catweb là trình duyệt mặc định).
+  Future<void> _listenLinks() async {
+    try {
+      final links = AppLinks();
+      final first = await links.getInitialLink();
+      if (first != null) _onLink(first);
+      _linkSub = links.uriLinkStream.listen(_onLink);
+    } catch (_) {}
+  }
+
+  void _onLink(Uri uri) {
+    if (uri.scheme != 'http' && uri.scheme != 'https') return;
+    final web = WebState.instance;
+    _nav.select(AppTab.web);
+    final open = web.openExternal;
+    if (open != null) {
+      open(uri.toString());
+    } else {
+      web.pendingUrl = uri.toString();
+    }
   }
 
   @override
@@ -94,6 +122,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _linkSub?.cancel();
     _nav.removeListener(_changed);
     _nav.dispose();
     super.dispose();

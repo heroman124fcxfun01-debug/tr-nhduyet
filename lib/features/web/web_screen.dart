@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -80,6 +81,7 @@ class _WebScreenState extends State<WebScreen> {
     web.addListener(_onSettings);
     web.backHandler = _onBack;
     web.openFromShelf = _openFromShelf;
+    web.openExternal = (url) => _newTab(url: url);
     final nav = widget.nav;
     nav.onBack = () {
       if (_tab.canBack) _tab.controller?.goBack();
@@ -112,7 +114,13 @@ class _WebScreenState extends State<WebScreen> {
       }
     });
     web.load().then((_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      setState(() {});
+      final p = web.pendingUrl;
+      if (p != null) {
+        web.pendingUrl = null;
+        _newTab(url: p);
+      }
     });
   }
 
@@ -121,6 +129,7 @@ class _WebScreenState extends State<WebScreen> {
     web.removeListener(_onSettings);
     if (web.backHandler == _onBack) web.backHandler = null;
     if (web.openFromShelf == _openFromShelf) web.openFromShelf = null;
+    web.openExternal = null;
     widget.nav.onBack = null;
     widget.nav.onForward = null;
     widget.nav.onHome = null;
@@ -478,6 +487,20 @@ class _WebScreenState extends State<WebScreen> {
                 ? 'Nghe nền bật: tắt màn hình hay thoát app vẫn nghe tiếp, có nút trên thông báo.'
                 : 'Đã tắt nghe nền.');
       }),
+      if (!t.isStart && t.url.startsWith('http'))
+        NeoMenuItem('Chế độ đọc', Icons.chrome_reader_mode_outlined, () async {
+          final r = await t.controller?.evaluateJavascript(source: readerJs);
+          if (r == 'none' && mounted) {
+            showToast(context, 'Trang này không có bài viết để đọc.');
+          }
+        }),
+      if (!t.isStart && t.url.startsWith('http'))
+        NeoMenuItem('Chia sẻ trang', Icons.share_outlined,
+            () => Share.share(t.url, subject: t.label)),
+      NeoMenuItem(
+          web.httpsUpgrade ? 'Tắt tự nâng lên HTTPS' : 'Bật tự nâng lên HTTPS',
+          Icons.https_outlined,
+          () => web.setHttpsUpgrade(!web.httpsUpgrade)),
       NeoMenuItem('Tải xuống', Icons.download_rounded,
           () => showDownloads(context)),
       NeoMenuItem('Cỡ chữ: ${web.textZoom}%', Icons.text_fields_rounded, () {
@@ -661,6 +684,20 @@ class _WebScreenState extends State<WebScreen> {
       // intent://, market://... thường là quảng cáo ép mở app khác.
       return NavigationActionPolicy.CANCEL;
     }
+    // Tự nâng http lên https; nếu trang không có https thì quay lại http (xem onReceivedError).
+    if (scheme == 'http' && action.isForMainFrame && web.httpsUpgrade) {
+      final host = uri.host;
+      final local = host == 'localhost' ||
+          host.endsWith('.local') ||
+          RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host);
+      if (host.isNotEmpty && !local && !web.httpFallback.contains(host)) {
+        t.upgradedHost = host;
+        t.controller?.loadUrl(
+            urlRequest: URLRequest(
+                url: WebUri(uri.toString().replaceFirst('http://', 'https://'))));
+        return NavigationActionPolicy.CANCEL;
+      }
+    }
     if (web.adblock &&
         web.blockRedirects &&
         action.isForMainFrame &&
@@ -829,6 +866,16 @@ class _WebScreenState extends State<WebScreen> {
         if (request.isForMainFrame != true) return;
         final raw = '${error.description}';
         if (raw.toUpperCase().contains('ERR_ABORTED')) return;
+        final failHost = request.url.host;
+        if (t.upgradedHost.isNotEmpty && failHost == t.upgradedHost) {
+          // Trang không có https: quay lại http cho host này.
+          web.httpFallback.add(failHost);
+          t.upgradedHost = '';
+          t.controller?.loadUrl(
+              urlRequest: URLRequest(
+                  url: WebUri(request.url.toString().replaceFirst('https://', 'http://'))));
+          return;
+        }
         if (!mounted) return;
         setState(() {
           t.loading = false;
@@ -963,6 +1010,8 @@ class _WebScreenState extends State<WebScreen> {
             Clipboard.setData(ClipboardData(text: link));
             showToast(context, 'Đã sao chép link.');
           }),
+          NeoMenuItem('Chia sẻ link', Icons.share_outlined,
+              () => Share.share(link)),
         ],
         if (okImage) ...[
           NeoMenuItem('Tải ảnh về', Icons.download_rounded,
