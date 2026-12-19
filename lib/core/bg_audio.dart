@@ -125,6 +125,11 @@ class BgAudio with WidgetsBindingObserver {
     } catch (_) {}
   }
 
+  /// Một WebView khác (cùng trang đang phát) nhận lại quyền điều khiển nghe nền.
+  void adopt(InAppWebViewController c) {
+    if (_active) _ctrl = c;
+  }
+
   /// Màn hình xem phim rời đi: tắt nghe nền nếu là của WebView này.
   void release(InAppWebViewController? c) {
     if (c != null && identical(_ctrl, c)) {

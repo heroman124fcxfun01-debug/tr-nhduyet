@@ -8,6 +8,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../core/app_settings.dart';
 import '../../core/bg_audio.dart';
 import '../../core/widgets/mini_disc.dart';
+import 'macro_mini.dart';
 import '../../core/net_speed.dart';
 import '../../core/video_assist.dart';
 import '../../core/video_ctl.dart';
@@ -62,6 +63,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   bool _theater = false;
   // Đang chờ trình phát tự phóng to: che bằng màn đen để không lộ trang web phía sau.
   bool _vcWait = false;
+  // WebView được giữ sống (keepAlive) để chuyển thành trình phát nổi khi thoát ra.
+  InAppWebViewKeepAlive _keep = InAppWebViewKeepAlive();
+  bool _handed = false;
   Timer? _vcWaitT;
   bool _landscape = false;
   bool _ready = false;
@@ -108,6 +112,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _hintTimer?.cancel();
     _delTimer?.cancel();
     BgAudio.instance.release(_wc);
+    if (!_handed) {
+      InAppWebViewController.disposeKeepAlive(_keep).catchError((_) {});
+    }
     if (_theater) {
       SystemChrome.setPreferredOrientations(DeviceOrientation.values);
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -321,14 +328,22 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   /// Hiện web ẩn lên toàn màn hình, xoay ngang (nếu bật) và bấm phát trong trang.
   Future<void> _startTheater(int index, String url) async {
     _store.beginEpisode(item, index, _episodes.length);
-    final changed = _embedEp != index || _embedUrl != url;
+    // Xem phim mới: tắt trình phát nổi của phim trước.
+    if (MacroMini.instance.active) MacroMini.instance.close();
+    final recreate = _handed;
+    if (recreate) {
+      _handed = false;
+      _wc = null;
+      _keep = InAppWebViewKeepAlive();
+    }
+    final changed = recreate || _embedEp != index || _embedUrl != url;
     if (changed) {
       _playerMode = false;
       _noDirect = true;
     }
     if (changed || !VideoCtl.instance.fullscreen) VideoCtl.instance.reset();
     _vcWaitT?.cancel();
-    _vcWaitT = Timer(const Duration(seconds: 20), () {
+    _vcWaitT = Timer(const Duration(seconds: 45), () {
       if (mounted) setState(() => _vcWait = false);
     });
     setState(() {
@@ -418,6 +433,29 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         t.cancel();
       }
     });
+  }
+
+  /// Thoát chế độ xem nhưng giữ phim chạy: chuyển thành trình phát nổi ở góc dưới.
+  Future<void> _toMini() async {
+    if (!VideoCtl.instance.fullscreen || _wc == null) {
+      await _exitTheater();
+      return;
+    }
+    _playTimer?.cancel();
+    _vcWaitT?.cancel();
+    _vcWait = false;
+    MacroMini.instance
+        .start(keepAlive: _keep, title: item.title, url: _embedUrl);
+    setState(() {
+      _theater = false;
+      _ready = false;
+      _handed = true;
+      _wc = null;
+    });
+    await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    _landscape = false;
+    if (mounted) setState(() {});
   }
 
   Future<void> _exitTheater() async {
@@ -986,7 +1024,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   Widget _webView() {
     return InAppWebView(
-      key: const ValueKey('warm-web'),
+      key: ValueKey(_keep),
+      keepAlive: _keep,
       initialUrlRequest: URLRequest(url: WebUri(_embedUrl)),
       initialSettings: _webSettings(true),
       initialUserScripts: UnmodifiableListView<UserScript>([
@@ -1035,6 +1074,17 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         }
       },
       onWebViewCreated: (c) => _wc = c,
+      onLoadStart: (c, url) {
+        // Trang vừa nạp lại (đổi tập, đổi server): che bằng màn đen tới khi trình phát tự phóng to.
+        if (!_theater || !WebState.instance.videoCtl) return;
+        if (url?.toString() == 'about:blank') return;
+        VideoCtl.instance.reset();
+        _vcWaitT?.cancel();
+        _vcWaitT = Timer(const Duration(seconds: 45), () {
+          if (mounted) setState(() => _vcWait = false);
+        });
+        if (mounted) setState(() => _vcWait = true);
+      },
       onLoadStop: (c, url) async {
         if (url == null || url.toString() == 'about:blank') return;
         if (_playerMode) return; // trang phát mở thẳng: không ghim/ẩn gì thêm
@@ -1280,7 +1330,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_theater) {
-          _exitTheater();
+          _toMini();
         } else {
           _leave();
         }
@@ -1292,7 +1342,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           fit: StackFit.expand,
           children: [
             // Web ẩn nằm dưới giao diện, đã mở sẵn tập đang chọn.
-            if (_embedUrl.isNotEmpty && !_leaving)
+            if (_embedUrl.isNotEmpty && !_leaving && !_handed)
               Positioned.fill(child: _webView()),
             Positioned.fill(
               child: IgnorePointer(
@@ -1327,7 +1377,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     ? VideoOverlay(
                         ctl: VideoCtl.instance,
                         onCommand: (op, [v]) => VideoCtl.send(_wc, op, v),
-                        onExit: _exitTheater,
+                        onExit: _toMini,
                         onRotate: () => _setLandscape(!_landscape),
                         topActions: [
                           if (_embedEp > 0)

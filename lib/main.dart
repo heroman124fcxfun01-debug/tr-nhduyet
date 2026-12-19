@@ -10,6 +10,7 @@ import 'core/video_ctl.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/floating_nav.dart';
 import 'features/macro/macro_hub_screen.dart';
+import 'features/macro/macro_mini.dart';
 import 'features/macro/macro_store.dart';
 import 'features/music/music_screen.dart';
 import 'features/web/web_screen.dart';
@@ -36,6 +37,7 @@ class CubixApp extends StatelessWidget {
       listenable: st,
       builder: (context, _) => MaterialApp(
         title: 'Catweb',
+        navigatorKey: appNavKey,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(font: st.fontFamily),
         darkTheme: AppTheme.dark(font: st.fontFamily),
@@ -63,7 +65,13 @@ class CubixApp extends StatelessWidget {
                   width: size.width / z, height: size.height / z, child: w),
             );
           }
-          return MediaQuery(data: data, child: w);
+          return MediaQuery(
+            data: data,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [w, const MacroMiniHost()],
+            ),
+          );
         },
         home: const Shell(),
       ),
