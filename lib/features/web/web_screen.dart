@@ -87,9 +87,16 @@ class _WebScreenState extends State<WebScreen> {
     };
     nav.onHome = _goHome;
     nav.onBookmark = _toggleBookmark;
+    nav.onSearch = () {
+      nav.setVisible(true);
+      nav.setAddressOpen(true);
+      _addressFocus.requestFocus();
+    };
     _addressFocus.addListener(() {
       _syncAddress();
       if (_addressFocus.hasFocus) widget.nav.setVisible(true);
+      // Thanh địa chỉ chỉ hiện khi đang nhập; xong là thu về nút tìm kiếm.
+      widget.nav.setAddressOpen(_addressFocus.hasFocus);
       // Gõ ở thanh địa chỉ thì KHÔNG co trang web theo bàn phím (co WebView mỗi
       // khung hình làm bàn phím hiện lên rất lag); chỉ thanh địa chỉ nhích lên.
       if (_addrFocused != _addressFocus.hasFocus && mounted) {
@@ -110,6 +117,7 @@ class _WebScreenState extends State<WebScreen> {
     widget.nav.onForward = null;
     widget.nav.onHome = null;
     widget.nav.onBookmark = null;
+    widget.nav.onSearch = null;
     _address.dispose();
     _addressFocus.dispose();
     _find.dispose();

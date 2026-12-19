@@ -55,6 +55,7 @@ class StartPage extends StatelessWidget {
             ),
             const SizedBox(height: 22),
             GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: onFocusAddress,
               child: Container(
                 height: 46,

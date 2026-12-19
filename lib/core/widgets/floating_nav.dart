@@ -49,6 +49,16 @@ class NavController extends ChangeNotifier {
   VoidCallback? onForward;
   VoidCallback? onHome;
   VoidCallback? onBookmark;
+  VoidCallback? onSearch;
+
+  /// Thanh địa chỉ đang sổ ra (chỉ khi người dùng bấm nút tìm kiếm).
+  bool addressOpen = false;
+
+  void setAddressOpen(bool v) {
+    if (addressOpen == v) return;
+    addressOpen = v;
+    notifyListeners();
+  }
 
   void select(AppTab t) {
     tab = t;
@@ -135,6 +145,10 @@ class _CatDockState extends State<CatDock> {
         _pulse(i);
         if (!onWeb) nav.select(AppTab.web);
         nav.onHome?.call();
+      case 4:
+        _pulse(i);
+        if (!onWeb) nav.select(AppTab.web);
+        nav.onSearch?.call();
     }
   }
 
@@ -176,9 +190,9 @@ class _CatDockState extends State<CatDock> {
   Widget _dock(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
       final avail = box.maxWidth - _pad * 2;
-      final tabW = ((avail - _iconW * 4) / 3).clamp(40.0, _maxTabW);
+      final tabW = ((avail - _iconW * 5) / 3).clamp(40.0, _maxTabW);
       final widths = <double>[
-        for (var i = 0; i < 4; i++) _iconW,
+        for (var i = 0; i < 5; i++) _iconW,
         for (var i = 0; i < 3; i++) tabW,
       ];
       final lefts = <double>[];
@@ -188,7 +202,7 @@ class _CatDockState extends State<CatDock> {
         x += w;
       }
       final total = x;
-      final cur = 4 + nav.tab.index;
+      final cur = 5 + nav.tab.index;
       final drop = _flash ?? cur;
       final cs = Theme.of(context).colorScheme;
       final onWeb = nav.tab == AppTab.web;
@@ -236,12 +250,13 @@ class _CatDockState extends State<CatDock> {
                       : Icons.star_border_rounded,
                   iconColor(onWeb, marked: nav.bookmarked.value && onWeb)),
               iconItem(3, Icons.home_rounded, iconColor(true)),
+              iconItem(4, Icons.search_rounded, iconColor(true)),
               for (final t in AppTab.values)
                 Positioned(
-                  left: lefts[4 + t.index],
+                  left: lefts[5 + t.index],
                   top: 0,
                   bottom: 0,
-                  width: widths[4 + t.index],
+                  width: widths[5 + t.index],
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () {
@@ -286,7 +301,7 @@ class DockAddress extends StatelessWidget {
       animation: Listenable.merge([nav, nav.immersive]),
       builder: (context, _) {
         if (nav.immersive.value) return const SizedBox.shrink();
-        final show = nav.visible;
+        final show = nav.visible && nav.addressOpen;
         // Có bàn phím: thanh sát đáy (ngay trên bàn phím), không chừa chỗ dock.
         // Khung không co theo bàn phím nên thanh tự nhích lên theo chiều cao
         // bàn phím, bám từng khung hình (không hiệu ứng) để không bị trễ.
