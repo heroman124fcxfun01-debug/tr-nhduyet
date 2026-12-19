@@ -447,6 +447,24 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           ),
         ],
       ),
+      const SizedBox(height: 6),
+      Row(
+        children: [
+          const Expanded(
+            child: Text('Dùng trình phát riêng của app',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          ),
+          Switch(
+            value: st.nativePlayer,
+            onChanged: (v) => st.update(() => st.nativePlayer = v),
+          ),
+        ],
+      ),
+      Text(
+          'Bật: app tự lấy link video và phát bằng trình phát riêng (chạm đúp để tua, tốc độ, nhớ tiến độ). Không lấy được link thì tự mở trang web. Tắt: luôn mở trang web.',
+          style: TextStyle(
+              fontSize: 11.5,
+              color: Theme.of(context).colorScheme.onSurfaceVariant)),
     ]);
   }
 }

@@ -43,6 +43,8 @@ class AppSettings extends ChangeNotifier {
   double fontScale = 1.0;
   double zoom = 1.0;
   bool autoRotate = true;
+  // Phim kiểu trang nhúng: thử lấy link video thật và phát bằng trình phát riêng của app.
+  bool nativePlayer = true;
   // Kiểu khung bìa phim: 0 = kiểu hiện tại (giữ nguyên), 1.. = thư viện kiểu mới.
   int coverStyle = 0;
 
@@ -69,6 +71,7 @@ class AppSettings extends ChangeNotifier {
     fontScale = (p.getDouble('as_fscale') ?? 1.0).clamp(0.8, 1.5).toDouble();
     zoom = (p.getDouble('as_zoom') ?? 1.0).clamp(0.8, 1.3).toDouble();
     autoRotate = p.getBool('as_rotate') ?? true;
+    nativePlayer = p.getBool('as_native') ?? true;
     coverStyle = (p.getInt('as_cover') ?? 0).clamp(0, 40).toInt();
     if (bgPath.isNotEmpty && !File(bgPath).existsSync()) bgPath = '';
     loaded = true;
@@ -86,6 +89,7 @@ class AppSettings extends ChangeNotifier {
     await p.setDouble('as_fscale', fontScale);
     await p.setDouble('as_zoom', zoom);
     await p.setBool('as_rotate', autoRotate);
+    await p.setBool('as_native', nativePlayer);
     await p.setInt('as_cover', coverStyle);
   }
 
@@ -105,6 +109,7 @@ class AppSettings extends ChangeNotifier {
     fontScale = 1.0;
     zoom = 1.0;
     autoRotate = true;
+    nativePlayer = true;
     coverStyle = 0;
     await clearBackground();
   }

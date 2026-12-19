@@ -243,7 +243,14 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         }
       }
       if (url.isNotEmpty) {
-        await _startTheater(index, url);
+        if (AppSettings.instance.nativePlayer) {
+          // Thử lấy link video thật và phát bằng trình phát riêng; không được thì
+          // trình phát trả về 'web' và mới mở trang web như trước.
+          final r = await _playDirect(index, from);
+          if (r == 'web' && mounted) await _startTheater(index, url);
+        } else {
+          await _startTheater(index, url);
+        }
       } else {
         await _playDirect(index, from);
       }
@@ -254,16 +261,16 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     }
   }
 
-  Future<void> _playDirect(int index, Offset? from) async {
+  Future<String?> _playDirect(int index, Offset? from) async {
     final ext = _ext;
-    if (ext == null) return;
+    if (ext == null) return null;
     final resume = index == item.episodeIndex && !item.done.contains(index);
     final size = MediaQuery.sizeOf(context);
     final origin = from == null
         ? Alignment.center
         : Alignment((from.dx / size.width) * 2 - 1,
             (from.dy / size.height) * 2 - 1);
-    await Navigator.of(context).push(PageRouteBuilder<void>(
+    final result = await Navigator.of(context).push(PageRouteBuilder<String>(
       transitionDuration: const Duration(milliseconds: 380),
       reverseTransitionDuration: const Duration(milliseconds: 260),
       pageBuilder: (_, __, ___) => PlayerScreen(
@@ -287,6 +294,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       },
     ));
     if (mounted) setState(() {});
+    return result;
   }
 
   // ------------------------------------------------------------- xem phim

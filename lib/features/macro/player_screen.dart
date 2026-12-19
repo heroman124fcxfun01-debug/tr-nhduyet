@@ -6,6 +6,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../core/app_settings.dart';
 import '../../core/text_utils.dart';
 import '../../core/widgets/lumia_dots.dart';
 import '../web/web_state.dart';
@@ -61,6 +62,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String _failLog = '';
   bool _controls = true;
   bool _full = false;
+  bool _autoRotated = false;
+  String _hint = '';
+  Timer? _hintT;
   bool _finishedHandled = false;
   double _speed = 1;
   Timer? _hide;
@@ -87,6 +91,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void dispose() {
     _saveTimer?.cancel();
     _hide?.cancel();
+    _hintT?.cancel();
     _save();
     _video?.removeListener(_tick);
     _video?.dispose();
@@ -166,10 +171,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       // Không bắt được link: nhúng thẳng khung video của trang vào trình phát
       // của app (ẩn phần còn lại của web), vẫn ở trong giao diện của app.
       _failLog = EmbedResolver.lastLog;
-      setState(() {
-        _embed = true;
-        _loading = false;
-      });
+      // Báo màn trước mở trang web (chế độ xem trong trang) thay cho trình phát riêng.
+      Navigator.of(context).pop('web');
       return;
     }
     if (kind == StreamKind.embed) {
@@ -220,6 +223,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     _scheduleHide();
     _prefetchNext();
+    if (AppSettings.instance.autoRotate && !_full && !_autoRotated) {
+      _autoRotated = true;
+      unawaited(_toggleFull());
+    }
   }
 
   /// Lấy sẵn luồng phát của tập kế tiếp trong lúc đang xem, để chuyển tập
@@ -287,6 +294,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   // ----------------------------------------------------------- điều khiển
+
+  double _dtX = 0;
+
+  void _showHint(String t) {
+    setState(() => _hint = t);
+    _hintT?.cancel();
+    _hintT = Timer(const Duration(milliseconds: 700), () {
+      if (mounted) setState(() => _hint = '');
+    });
+  }
 
   void _scheduleHide() {
     _hide?.cancel();
@@ -410,6 +427,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
             children: [
               _content(),
               if (!_embed) _overlay(),
+              if (_hint.isNotEmpty)
+                Center(
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                    decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(40)),
+                    child: Text(_hint,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800)),
+                  ),
+                ),
               if (_embed) _embedBar(),
             ],
           ),
@@ -458,6 +490,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _toggleControls,
+      onDoubleTapDown: (d) => _dtX = d.localPosition.dx,
+      onDoubleTap: () {
+        final w = MediaQuery.sizeOf(context).width;
+        final rel = _dtX / w;
+        if (rel < 0.4) {
+          _seekBy(-10);
+          _showHint('-10 giây');
+        } else if (rel > 0.6) {
+          _seekBy(10);
+          _showHint('+10 giây');
+        } else {
+          _togglePlay();
+        }
+      },
       child: Center(
         child: AspectRatio(
           aspectRatio: v.value.aspectRatio == 0 ? 16 / 9 : v.value.aspectRatio,
@@ -490,10 +536,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     child: const Text('Thử lại')),
                 const SizedBox(width: 10),
                 OutlinedButton(
-                    onPressed: () => setState(() {
-                          _failed = false;
-                          _embed = true;
-                        }),
+                    onPressed: () => Navigator.of(context).pop('web'),
                     child: const Text('Mở trang gốc')),
               ],
             ),
