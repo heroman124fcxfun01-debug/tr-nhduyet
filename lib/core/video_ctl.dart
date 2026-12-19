@@ -69,6 +69,9 @@ class VideoCtl extends ChangeNotifier {
   double rate = 1;
   bool fullscreen = false;
 
+  /// Tăng mỗi khi người dùng chạm vào trang lúc toàn màn hình (để thanh app hiện lại).
+  int tapTick = 0;
+
   /// Xử lý một dòng console của trang. Trả true nếu là thông điệp của script này.
   /// [onFullscreen] được gọi khi trang vào hoặc thoát toàn màn hình giả.
   bool handle(String msg, void Function(bool on) onFullscreen,
@@ -87,6 +90,11 @@ class VideoCtl extends ChangeNotifier {
           onLearned?.call(host, sel);
         }
       } catch (_) {}
+      return true;
+    }
+    if (msg == '__cw:tap') {
+      tapTick++;
+      notifyListeners();
       return true;
     }
     if (msg.startsWith(fsPrefix)) {
@@ -182,6 +190,29 @@ class VideoCtl extends ChangeNotifier {
     });
   }
 
+  var mo = null, moBusy = false, styleEl = null;
+  // Ẩn mọi phần tử khác của trang (đầu trang, chân trang, danh sách tập, thanh điều khiển của trình phát...),
+  // chỉ giữ chuỗi từ video lên gốc. Chạy lại mỗi khi trang thêm phần tử mới.
+  function hideOthers() {
+    if (!fsEl) return;
+    var anchor = fsEl;
+    if (fsEl.tagName !== 'VIDEO' && fsEl.querySelector) {
+      var inner = fsEl.querySelector('video');
+      if (inner) anchor = inner;
+    }
+    for (var n = anchor; n && n !== document.documentElement; n = n.parentElement) {
+      var par = n.parentElement;
+      if (!par || par === document.documentElement) break;
+      for (var k = 0; k < par.children.length; k++) {
+        var sib = par.children[k];
+        if (sib === n || sib.hasAttribute('data-cwh')) continue;
+        if (/^(SCRIPT|STYLE|LINK|META|NOSCRIPT|SOURCE|TRACK)$/.test(sib.tagName)) continue;
+        sib.setAttribute('data-cwh', '1');
+        put(sib, 'display:none');
+      }
+    }
+  }
+
   function enterFake(el) {
     if (fsEl === el) return;
     if (fsEl) exitFake(true);
@@ -189,15 +220,20 @@ class VideoCtl extends ChangeNotifier {
     htmlOv = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
     put(el, 'position:fixed;top:0;left:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;z-index:2147483646;background:#000;transform:none');
-    // Ẩn mọi phần tử khác của trang (đầu trang, chân trang, danh sách tập...), chỉ giữ chuỗi dẫn tới video.
-    for (var n = el; n && n !== document.documentElement; n = n.parentElement) {
-      var par = n.parentElement;
-      if (!par || par === document.documentElement) break;
-      for (var k = 0; k < par.children.length; k++) {
-        var sib = par.children[k];
-        if (sib !== n && !/^(SCRIPT|STYLE|LINK|META|NOSCRIPT)$/.test(sib.tagName)) put(sib, 'display:none');
-      }
-    }
+    hideOthers();
+    try {
+      mo = new MutationObserver(function () {
+        if (moBusy) return;
+        moBusy = true;
+        setTimeout(function () { moBusy = false; hideOthers(); }, 120);
+      });
+      mo.observe(document.documentElement, { childList: true, subtree: true });
+    } catch (e) {}
+    try {
+      styleEl = document.createElement('style');
+      styleEl.textContent = 'video::-webkit-media-controls,video::-webkit-media-controls-enclosure,video::-webkit-media-controls-panel{display:none!important;opacity:0!important}';
+      (document.head || document.documentElement).appendChild(styleEl);
+    } catch (e) {}
     for (var p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) {
       put(p, 'transform:none;filter:none;contain:none;overflow:visible;perspective:none;backdrop-filter:none;clip-path:none;will-change:auto');
     }
@@ -213,6 +249,14 @@ class VideoCtl extends ChangeNotifier {
       if (old === null) n.removeAttribute('style'); else n.setAttribute('style', old);
     }
     saved = []; fsEl = null;
+    try { if (mo) mo.disconnect(); } catch (e) {}
+    mo = null;
+    try { if (styleEl && styleEl.parentNode) styleEl.parentNode.removeChild(styleEl); } catch (e) {}
+    styleEl = null;
+    try {
+      var hs = document.querySelectorAll('[data-cwh]');
+      for (var q = 0; q < hs.length; q++) hs[q].removeAttribute('data-cwh');
+    } catch (e) {}
     document.documentElement.style.overflow = htmlOv;
     if (isTop) log('__cw:fs:0');
     else { try { window.parent.postMessage({ __cwfs: 'exit' }, '*'); } catch (e) {} }
@@ -277,6 +321,17 @@ class VideoCtl extends ChangeNotifier {
     HTMLVideoElement.prototype.webkitEnterFullscreen = function () { enterFake(this); };
     HTMLVideoElement.prototype.webkitExitFullscreen = function () { exitFake(); };
   } catch (e) {}
+
+  // Lúc toàn màn hình giả: nuốt mọi cú chạm vào trang (điều khiển của trang không phản ứng), chỉ báo cho app biết.
+  ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu']
+    .forEach(function (n) {
+      window.addEventListener(n, function (e) {
+        if (!fsEl || learning) return;
+        e.stopImmediatePropagation();
+        if (e.cancelable) e.preventDefault();
+        if (n === 'click') log('__cw:tap');
+      }, { capture: true, passive: false });
+    });
 
   // ---- Dạy nút phóng to: chạm vào nút của trình phát, app nhớ bộ chọn của nó.
   function selOf(el) {

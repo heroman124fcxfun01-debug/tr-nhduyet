@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../core/app_settings.dart';
+import '../../core/bg_audio.dart';
+import '../../core/widgets/mini_disc.dart';
 import '../../core/net_speed.dart';
 import '../../core/video_assist.dart';
 import '../../core/video_ctl.dart';
@@ -58,6 +60,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   String _embedUrl = '';
   int _embedEp = -1;
   bool _theater = false;
+  // Đang chờ trình phát tự phóng to: che bằng màn đen để không lộ trang web phía sau.
+  bool _vcWait = false;
+  Timer? _vcWaitT;
   bool _landscape = false;
   bool _ready = false;
   // Mở thẳng trang phát (iframe) toàn màn hình thay vì ghim khung trong trang tập:
@@ -98,9 +103,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   void dispose() {
     _stop = true;
     _playTimer?.cancel();
+    _vcWaitT?.cancel();
     _hideTimer?.cancel();
     _hintTimer?.cancel();
     _delTimer?.cancel();
+    BgAudio.instance.release(_wc);
     if (_theater) {
       SystemChrome.setPreferredOrientations(DeviceOrientation.values);
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -319,8 +326,14 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       _playerMode = false;
       _noDirect = true;
     }
+    if (changed || !VideoCtl.instance.fullscreen) VideoCtl.instance.reset();
+    _vcWaitT?.cancel();
+    _vcWaitT = Timer(const Duration(seconds: 20), () {
+      if (mounted) setState(() => _vcWait = false);
+    });
     setState(() {
       _theater = true;
+      _vcWait = true;
       _ready = false;
       _controls = true;
       _embedEp = index;
@@ -409,6 +422,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   Future<void> _exitTheater() async {
     _playTimer?.cancel();
+    _vcWaitT?.cancel();
+    _vcWait = false;
     VideoCtl.instance.reset();
     final c = _wc;
     final url = _embedUrl;
@@ -985,14 +1000,24 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: false,
         ),
+        UserScript(
+          source: BgAudio.js,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: false,
+        ),
       ]),
       onConsoleMessage: (c, m) {
         if (VideoCtl.instance.handle(m.message, (on) {
           // Trang vào/ra toàn màn hình giả: xoay ngang theo.
+          if (on) _vcWait = false;
           if (_theater) _setLandscape(on);
         }, controller: c, onLearned: (host, sel) {
           if (mounted) showToast(context, 'Đã nhớ nút phóng to của $host. Lần sau tự bấm.');
         })) {
+          return;
+        }
+        if (m.message.startsWith(BgAudio.prefix)) {
+          BgAudio.instance.onMessage(c, m.message);
           return;
         }
         if (m.message == VideoAssist.rotateMessage && _theater) {
@@ -1254,9 +1279,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (_theater && VideoCtl.instance.fullscreen) {
-          VideoCtl.send(_wc, 'exit');
-        } else if (_theater) {
+        if (_theater) {
           _exitTheater();
         } else {
           _leave();
@@ -1292,8 +1315,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             if (_theater)
               ListenableBuilder(
                 listenable: VideoCtl.instance,
-                builder: (context, _) => (VideoCtl.instance.has &&
-                        VideoCtl.instance.fullscreen &&
+                builder: (context, _) => ((VideoCtl.instance.fullscreen || _vcWait) &&
                         WebState.instance.videoCtl)
                     ? const SizedBox.shrink()
                     : _theaterOverlay(),
@@ -1301,15 +1323,88 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             if (_theater && WebState.instance.videoCtl)
               ListenableBuilder(
                 listenable: VideoCtl.instance,
-                builder: (context, _) =>
-                    VideoCtl.instance.has && VideoCtl.instance.fullscreen
-                        ? VideoOverlay(
-                            ctl: VideoCtl.instance,
-                            onCommand: (op, [v]) => VideoCtl.send(_wc, op, v),
-                            onExit: () => VideoCtl.send(_wc, 'exit'),
-                            onRotate: () => _setLandscape(!_landscape),
-                          )
-                        : const SizedBox.shrink(),
+                builder: (context, _) => VideoCtl.instance.fullscreen
+                    ? VideoOverlay(
+                        ctl: VideoCtl.instance,
+                        onCommand: (op, [v]) => VideoCtl.send(_wc, op, v),
+                        onExit: _exitTheater,
+                        onRotate: () => _setLandscape(!_landscape),
+                        topActions: [
+                          if (_embedEp > 0)
+                            VideoRoundButton(
+                                icon: Icons.skip_previous_rounded,
+                                onTap: () => _confirmSwitch(-1)),
+                          if (_embedEp + 1 < _episodes.length)
+                            VideoRoundButton(
+                                icon: Icons.skip_next_rounded,
+                                onTap: () => _confirmSwitch(1)),
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _openPanel,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 7),
+                              decoration: BoxDecoration(
+                                  color: Colors.black45,
+                                  borderRadius: BorderRadius.circular(18)),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text('Tập ${_embedEp + 1}',
+                                      style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13)),
+                                  const SizedBox(width: 2),
+                                  const Icon(Icons.expand_more_rounded,
+                                      size: 18, color: Colors.white),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            // Màn đen chờ trình phát tự phóng to: không lộ trang phim phía sau.
+            if (_theater && WebState.instance.videoCtl && _vcWait)
+              ListenableBuilder(
+                listenable: VideoCtl.instance,
+                builder: (context, _) => VideoCtl.instance.fullscreen
+                    ? const SizedBox.shrink()
+                    : Positioned.fill(
+                        child: ColoredBox(
+                          color: Colors.black,
+                          child: Stack(
+                            children: [
+                              Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const LumiaDots(),
+                                    const SizedBox(height: 18),
+                                    Text('Đang mở tập ${_embedEp + 1}...',
+                                        style: const TextStyle(
+                                            color: Colors.white70, fontSize: 12.5)),
+                                  ],
+                                ),
+                              ),
+                              Positioned(
+                                top: 0,
+                                left: 0,
+                                child: SafeArea(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: VideoRoundButton(
+                                        icon: Icons.close_rounded,
+                                        onTap: _exitTheater),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
               ),
           ],
         ),

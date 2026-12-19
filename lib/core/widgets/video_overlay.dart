@@ -13,6 +13,8 @@ class VideoOverlay extends StatefulWidget {
     required this.onCommand,
     required this.onExit,
     required this.onRotate,
+    this.onMini,
+    this.topActions = const [],
   });
 
   final VideoCtl ctl;
@@ -20,13 +22,19 @@ class VideoOverlay extends StatefulWidget {
   final VoidCallback onExit;
   final VoidCallback onRotate;
 
+  /// Thu nhỏ thành cửa sổ nổi (chỉ tab Web có).
+  final VoidCallback? onMini;
+
+  /// Nút thêm ở thanh trên, sau nút thoát (đổi tập, server...).
+  final List<Widget> topActions;
+
   @override
   State<VideoOverlay> createState() => _VideoOverlayState();
 }
 
 class _VideoOverlayState extends State<VideoOverlay> {
   bool _show = true;
-  bool _pass = false; // nhường chạm cho điều khiển của trang
+  int _tick = 0;
   double? _drag;
   double _dtX = 0;
   String _hint = '';
@@ -36,11 +44,25 @@ class _VideoOverlayState extends State<VideoOverlay> {
   @override
   void initState() {
     super.initState();
+    _tick = widget.ctl.tapTick;
+    widget.ctl.addListener(_onCtl);
     _arm();
+  }
+
+  // Trang báo có cú chạm (trường hợp cú chạm lọt xuống trang): hiện lại thanh của app.
+  void _onCtl() {
+    if (widget.ctl.tapTick != _tick) {
+      _tick = widget.ctl.tapTick;
+      if (mounted) {
+        setState(() => _show = true);
+        _arm();
+      }
+    }
   }
 
   @override
   void dispose() {
+    widget.ctl.removeListener(_onCtl);
     _hideT?.cancel();
     _hintT?.cancel();
     super.dispose();
@@ -88,14 +110,6 @@ class _VideoOverlayState extends State<VideoOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    if (_pass) {
-      return Positioned(
-        top: 10,
-        right: 10,
-        child: _roundBtn(Icons.tune_rounded, () => setState(() => _pass = false),
-            tip: 'Dùng điều khiển của app'),
-      );
-    }
     final c = widget.ctl;
     final live = c.dur <= 0;
     final value = (_drag ?? c.pos).clamp(0.0, live ? 1.0 : c.dur).toDouble();
@@ -148,6 +162,10 @@ class _VideoOverlayState extends State<VideoOverlay> {
                           child: Row(
                             children: [
                               _roundBtn(Icons.close_rounded, widget.onExit, tip: 'Thoát'),
+                              for (final w in widget.topActions) ...[
+                                const SizedBox(width: 8),
+                                w,
+                              ],
                               const Spacer(),
                               PopupMenuButton<double>(
                                 tooltip: 'Tốc độ',
@@ -184,10 +202,12 @@ class _VideoOverlayState extends State<VideoOverlay> {
                               const SizedBox(width: 8),
                               _roundBtn(Icons.screen_rotation_rounded, widget.onRotate,
                                   tip: 'Xoay'),
-                              const SizedBox(width: 8),
-                              _roundBtn(Icons.touch_app_outlined,
-                                  () => setState(() => _pass = true),
-                                  tip: 'Dùng điều khiển của trang'),
+                              if (widget.onMini != null) ...[
+                                const SizedBox(width: 8),
+                                _roundBtn(Icons.picture_in_picture_alt_rounded,
+                                    widget.onMini!,
+                                    tip: 'Thu nhỏ'),
+                              ],
                             ],
                           ),
                         ),

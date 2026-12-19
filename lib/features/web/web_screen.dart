@@ -15,6 +15,7 @@ import '../../core/net_speed.dart';
 import '../../core/video_assist.dart';
 import '../../core/video_ctl.dart';
 import '../../core/widgets/video_overlay.dart';
+import '../../core/widgets/mini_disc.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
@@ -60,6 +61,96 @@ class _WebScreenState extends State<WebScreen> {
   int _suggSeq = 0;
 
   BrowserTab get _tab => _tabs[_current];
+
+  // ---- Trình phát nổi (thu nhỏ video để vừa xem vừa duyệt tab khác)
+  static const double _mw = 224, _mh = 126;
+  BrowserTab? _miniTab;
+  bool _miniDisc = false;
+  bool _miniRight = true;
+  bool _miniCtl = true;
+  Offset _miniPos = const Offset(12, 90);
+  double _discY = 200;
+  Size _areaSize = const Size(400, 700);
+  Timer? _miniT;
+
+  void _miniArm() {
+    _miniT?.cancel();
+    _miniT = Timer(const Duration(seconds: 3), () {
+      if (mounted && _miniTab != null) setState(() => _miniCtl = false);
+    });
+  }
+
+  /// Thu nhỏ: video thành cửa sổ nổi, tab hiện tại chuyển sang một tab mới để duyệt tiếp.
+  void _miniStart() {
+    final t = _tab;
+    if (t.controller == null) return;
+    final sz = MediaQuery.sizeOf(context);
+    setState(() {
+      _miniTab = t;
+      _miniDisc = false;
+      _miniCtl = true;
+      _miniPos = Offset(sz.width - _mw - 12, 90);
+      _tabs.add(BrowserTab(id: _nextId++));
+      _current = _tabs.length - 1;
+    });
+    _applyFullscreen(false);
+    _syncAddress();
+    widget.nav.setVisible(true);
+    _miniArm();
+  }
+
+  void _miniExpand() {
+    final t = _miniTab;
+    if (t == null) return;
+    final i = _tabs.indexOf(t);
+    _miniT?.cancel();
+    setState(() {
+      _miniTab = null;
+      _miniDisc = false;
+      if (i >= 0) _current = i;
+    });
+    _syncAddress();
+    _applyFullscreen(true);
+  }
+
+  void _miniClose() {
+    final t = _miniTab;
+    _miniT?.cancel();
+    if (t != null) {
+      VideoCtl.send(t.controller, 'pause');
+      VideoCtl.send(t.controller, 'exit');
+    }
+    VideoCtl.instance.reset();
+    setState(() => _miniTab = null);
+  }
+
+  void _miniToDisc(bool right) {
+    setState(() {
+      _miniDisc = true;
+      _miniRight = right;
+      _discY = (_miniPos.dy + _mh / 2 - 24).clamp(0.0, _areaSize.height - 48).toDouble();
+    });
+  }
+
+  void _miniOpenWindow() {
+    setState(() {
+      _miniDisc = false;
+      _miniCtl = true;
+      _miniPos = Offset(
+          _miniRight ? _areaSize.width - _mw - 8 : 8,
+          (_discY - 40).clamp(0.0, _areaSize.height - _mh).toDouble());
+    });
+    _miniArm();
+  }
+
+  /// Trang vào/ra toàn màn hình giả. Với tab đang thu nhỏ chỉ cần dọn cửa sổ nổi khi trang thoát.
+  void _onFs(BrowserTab t, bool on) {
+    if (identical(t, _miniTab)) {
+      if (!on && mounted) setState(() => _miniTab = null);
+      return;
+    }
+    _applyFullscreen(on);
+  }
 
   /// Ẩn/hiện thanh điều hướng. Trang chủ, lúc nhập địa chỉ và lúc tìm trong
   /// trang thì luôn hiện.
@@ -139,6 +230,7 @@ class _WebScreenState extends State<WebScreen> {
 
   @override
   void dispose() {
+    _miniT?.cancel();
     web.removeListener(_onSettings);
     if (web.backHandler == _onBack) web.backHandler = null;
     if (web.openFromShelf == _openFromShelf) web.openFromShelf = null;
@@ -269,6 +361,11 @@ class _WebScreenState extends State<WebScreen> {
   }
 
   void _closeTab(int index) {
+    if (identical(_tabs[index], _miniTab)) {
+      VideoCtl.instance.reset();
+      _miniT?.cancel();
+      _miniTab = null;
+    }
     setState(() {
       _tabs.removeAt(index);
       if (_tabs.isEmpty) {
@@ -939,7 +1036,10 @@ class _WebScreenState extends State<WebScreen> {
           t.sslHost = '';
           if (url != null) t.url = url.toString();
         });
-        if (identical(t, _tab) && VideoCtl.instance.fullscreen) {
+        if (identical(t, _miniTab)) {
+          VideoCtl.instance.reset();
+          setState(() => _miniTab = null);
+        } else if (identical(t, _tab) && VideoCtl.instance.fullscreen) {
           VideoCtl.instance.reset();
           _applyFullscreen(false);
         }
@@ -1056,8 +1156,13 @@ class _WebScreenState extends State<WebScreen> {
       },
       onLongPressHitTestResult: (c, hit) => _onLongPress(t, c, hit),
       onConsoleMessage: (c, m) {
-        if (identical(t, _tab) &&
-            VideoCtl.instance.handle(m.message, _applyFullscreen,
+        final mini = _miniTab;
+        if (mini != null && !identical(t, mini)) {
+          // Đang có video thu nhỏ: tab khác không được tự phóng to đè lên.
+          if (m.message == '${VideoCtl.fsPrefix}1') VideoCtl.send(c, 'exit');
+          if (m.message.startsWith('__cw:') && !m.message.startsWith(BgAudio.prefix)) return;
+        } else if (identical(t, mini ?? _tab) &&
+            VideoCtl.instance.handle(m.message, (on) => _onFs(t, on),
                 controller: c,
                 onLearned: (host, sel) {
                   if (mounted) showToast(context, 'Đã nhớ nút phóng to của $host. Lần sau tự bấm.');
@@ -1206,6 +1311,158 @@ class _WebScreenState extends State<WebScreen> {
     );
   }
 
+  /// Một tab trong khung nội dung. Tab đang thu nhỏ nằm trên cùng, thu thành cửa sổ nổi hoặc đĩa nhạc.
+  Widget _slot(BrowserTab tab, Size box, BrowserTab? mini) {
+    final isMini = identical(tab, mini);
+    final visible = isMini || identical(tab, _tab);
+    final body = Offstage(offstage: !visible, child: _body(tab));
+    if (!isMini) return Positioned.fill(key: ObjectKey(tab), child: body);
+    if (_miniDisc) {
+      return Positioned(
+        key: ObjectKey(tab),
+        left: _miniRight ? box.width - 24 : 0,
+        top: _discY + 17,
+        width: 24,
+        height: 14,
+        child: body,
+      );
+    }
+    return Positioned(
+      key: ObjectKey(tab),
+      left: _miniPos.dx,
+      top: _miniPos.dy,
+      width: _mw,
+      height: _mh,
+      child: body,
+    );
+  }
+
+  /// Lớp điều khiển của trình phát nổi: kéo để di chuyển, kéo sát mép để thu thành đĩa nhạc.
+  Widget _miniLayer(Size box) {
+    final mt = _miniTab!;
+    return ListenableBuilder(
+      listenable: VideoCtl.instance,
+      builder: (context, _) {
+        final ctl = VideoCtl.instance;
+        if (_miniDisc) {
+          final right = _miniRight;
+          return Positioned(
+            top: _discY.clamp(0.0, box.height - 48).toDouble(),
+            left: right ? null : -24,
+            right: right ? -24 : null,
+            width: 48,
+            height: 48,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _miniOpenWindow,
+              onVerticalDragUpdate: (d) => setState(() =>
+                  _discY = (_discY + d.delta.dy).clamp(0.0, box.height - 48).toDouble()),
+              child: MiniDisc(playing: ctl.playing),
+            ),
+          );
+        }
+        final prog = ctl.dur > 0 ? (ctl.pos / ctl.dur).clamp(0.0, 1.0).toDouble() : 0.0;
+        return Positioned(
+          left: _miniPos.dx,
+          top: _miniPos.dy,
+          width: _mw,
+          height: _mh,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              setState(() => _miniCtl = !_miniCtl);
+              if (_miniCtl) _miniArm();
+            },
+            onDoubleTap: _miniExpand,
+            onPanUpdate: (d) => setState(() {
+              _miniPos = Offset(
+                (_miniPos.dx + d.delta.dx).clamp(-_mw * 0.6, box.width - _mw * 0.4).toDouble(),
+                (_miniPos.dy + d.delta.dy).clamp(0.0, box.height - _mh).toDouble(),
+              );
+            }),
+            onPanEnd: (_) {
+              if (_miniPos.dx < -_mw * 0.35) {
+                _miniToDisc(false);
+              } else if (_miniPos.dx > box.width - _mw * 0.65) {
+                _miniToDisc(true);
+              }
+            },
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.white30),
+                boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10)],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: LinearProgressIndicator(
+                        value: prog,
+                        minHeight: 2.5,
+                        color: AppColors.cobaltBlue,
+                        backgroundColor: Colors.white24,
+                      ),
+                    ),
+                    if (_miniCtl) ...[
+                      Positioned.fill(
+                        child: ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
+                      ),
+                      Center(
+                        child: VideoRoundButton(
+                          icon: ctl.playing
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 28,
+                          pad: 8,
+                          onTap: () {
+                            VideoCtl.send(mt.controller, 'toggle');
+                            _miniArm();
+                          },
+                        ),
+                      ),
+                      Positioned(
+                        top: 4,
+                        left: 4,
+                        child: VideoRoundButton(
+                            icon: Icons.open_in_full_rounded,
+                            size: 15,
+                            pad: 5,
+                            onTap: _miniExpand),
+                      ),
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: VideoRoundButton(
+                            icon: Icons.close_rounded,
+                            size: 15,
+                            pad: 5,
+                            onTap: _miniClose),
+                      ),
+                      Positioned(
+                        bottom: 8,
+                        right: 4,
+                        child: VideoRoundButton(
+                            icon: Icons.keyboard_double_arrow_right_rounded,
+                            size: 15,
+                            pad: 5,
+                            onTap: () => _miniToDisc(true)),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = _tab;
@@ -1235,10 +1492,22 @@ class _WebScreenState extends State<WebScreen> {
                             : null,
                       ),
                     Expanded(
-                      child: IndexedStack(
-                        index: _current,
-                        children: [for (final tab in _tabs) _body(tab)],
-                      ),
+                      child: LayoutBuilder(builder: (context, box) {
+                        _areaSize = box.biggest;
+                        final mini = _miniTab != null && _tabs.contains(_miniTab)
+                            ? _miniTab
+                            : null;
+                        final order = [
+                          ..._tabs.where((x) => !identical(x, mini)),
+                          if (mini != null) mini,
+                        ];
+                        return Stack(
+                          children: [
+                            for (final tab in order) _slot(tab, box.biggest, mini),
+                            if (mini != null) _miniLayer(box.biggest),
+                          ],
+                        );
+                      }),
                     ),
                   ],
                 ),
@@ -1247,13 +1516,14 @@ class _WebScreenState extends State<WebScreen> {
             if (immersive && web.videoCtl)
               ListenableBuilder(
                 listenable: VideoCtl.instance,
-                builder: (context, _) => VideoCtl.instance.has
+                builder: (context, _) => VideoCtl.instance.fullscreen
                     ? VideoOverlay(
                         ctl: VideoCtl.instance,
                         onCommand: (op, [v]) =>
                             VideoCtl.send(_tab.controller, op, v),
                         onExit: () => VideoCtl.send(_tab.controller, 'exit'),
                         onRotate: VideoAssist.toggleRotate,
+                        onMini: _miniStart,
                       )
                     : const SizedBox.shrink(),
               ),

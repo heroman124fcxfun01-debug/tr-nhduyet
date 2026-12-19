@@ -25,6 +25,9 @@ class BgAudio with WidgetsBindingObserver {
   bool _background = false;
   Timer? _keep;
   Timer? _idle;
+  // Người dùng đang muốn phát: nếu hệ thống tự dừng lúc ở nền thì phát lại.
+  bool _want = false;
+  int _retry = 0;
 
   void init() {
     WidgetsBinding.instance.addObserver(this);
@@ -45,6 +48,17 @@ class BgAudio with WidgetsBindingObserver {
     final playing = msg.substring(prefix.length) == 'play';
     if (!playing && _ctrl != c) return;
     _ctrl = c;
+    if (playing) {
+      _want = true;
+      _retry = 0;
+    } else if (_background && _want && _active && _retry < 6) {
+      // Hệ thống tự dừng khi app xuống nền: phát lại, không coi là người dùng dừng.
+      _retry++;
+      Timer(const Duration(milliseconds: 500), () => _replay());
+      return;
+    } else {
+      _want = false;
+    }
     try {
       final t = await c.getTitle();
       if (t != null && t.trim().isNotEmpty) _title = t.trim();
@@ -94,13 +108,41 @@ class BgAudio with WidgetsBindingObserver {
 })()
 ''';
 
+  static const _playJs = r'''
+(function () {
+  var m = [].slice.call(document.querySelectorAll('video,audio'));
+  var t = m.filter(function (v) { return v.readyState > 0 && (!isFinite(v.duration) || v.duration > 45); })[0];
+  if (t && t.paused) { var p = t.play(); if (p && p.catch) p.catch(function () {}); }
+})()
+''';
+
+  Future<void> _replay() async {
+    if (!_want || !_active) return;
+    try {
+      await _ctrl?.resume();
+      await _ctrl?.resumeTimers();
+      await _ctrl?.evaluateJavascript(source: _playJs);
+    } catch (_) {}
+  }
+
+  /// Màn hình xem phim rời đi: tắt nghe nền nếu là của WebView này.
+  void release(InAppWebViewController? c) {
+    if (c != null && identical(_ctrl, c)) {
+      _want = false;
+      _shutdown();
+      _ctrl = null;
+    }
+  }
+
   Future<void> _toggle() async {
     try {
-      await _ctrl?.evaluateJavascript(source: _toggleJs);
+      final r = await _ctrl?.evaluateJavascript(source: _toggleJs);
+      _want = '$r'.contains('playing');
     } catch (_) {}
   }
 
   Future<void> _pause() async {
+    _want = false;
     try {
       await _ctrl?.evaluateJavascript(
           source:
@@ -136,6 +178,10 @@ class BgAudio with WidgetsBindingObserver {
       if (_active && _playing && c != null) {
         c.resume().catchError((_) {});
         c.resumeTimers().catchError((_) {});
+      }
+      if (_active && _want) {
+        _retry = 0;
+        Timer(const Duration(milliseconds: 900), () => _replay());
       }
     }
     _syncKeep();
