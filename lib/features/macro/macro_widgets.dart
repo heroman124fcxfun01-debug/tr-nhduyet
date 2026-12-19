@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/app_settings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/glass.dart';
@@ -593,6 +594,264 @@ class GlowProgress extends StatelessWidget {
 
 /// Bìa phim trong Tủ phim kiểu lưới / vuốt ngang. Mọi bìa cao bằng nhau: phần
 /// tên luôn chừa đúng hai dòng, dài quá thì cắt bằng "...".
+/// Thư viện kiểu khung bìa. Kiểu 0 là kiểu cũ (giữ nguyên), các kiểu sau là mới.
+class CoverStyles {
+  CoverStyles._();
+
+  static const names = [
+    'Hiện tại',
+    'Kính viền sáng',
+    'Polaroid',
+    'Neon',
+    'Rạp phim',
+    'Tối giản',
+    '3D nghiêng',
+    'Sách 3D',
+    'Vé xem phim',
+    'Khung tranh vàng',
+    'Truyện tranh',
+  ];
+
+  /// Bọc ảnh bìa theo kiểu [style]; [cover] nhận bán kính bo của ảnh bên trong.
+  static Widget frame(int style, double r, Widget Function(double radius) cover) {
+    switch (style) {
+      case 1:
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(r),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 2.5),
+            boxShadow: [
+              BoxShadow(color: Colors.white.withValues(alpha: 0.35), blurRadius: 16),
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.2),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5)),
+            ],
+          ),
+          child: Padding(padding: const EdgeInsets.all(2.5), child: cover(r - 2)),
+        );
+      case 2:
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(6),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  blurRadius: 10,
+                  offset: const Offset(0, 5)),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 6, 6, 20),
+            child: cover(2),
+          ),
+        );
+      case 3:
+        const neon = Color(0xFF00E5FF);
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(r),
+            border: Border.all(color: neon, width: 2),
+            boxShadow: [
+              BoxShadow(color: neon.withValues(alpha: 0.65), blurRadius: 14, spreadRadius: 1),
+            ],
+          ),
+          child: Padding(padding: const EdgeInsets.all(2), child: cover(r - 2)),
+        );
+      case 4:
+        // Rạp phim: dải phim đen có hàng lỗ kéo phim hai bên.
+        Widget sprockets() => SizedBox(
+              width: 13,
+              child: LayoutBuilder(builder: (_, c) {
+                final n = (c.maxHeight / 15).floor().clamp(1, 60).toInt();
+                return Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    for (var i = 0; i < n; i++)
+                      Container(
+                        width: 6,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.88),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                  ],
+                );
+              }),
+            );
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xFF111114),
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.4),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5)),
+            ],
+          ),
+          child: Row(
+            children: [
+              sprockets(),
+              Expanded(child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: cover(2))),
+              sprockets(),
+            ],
+          ),
+        );
+      case 5:
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(r * 0.4),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+          ),
+          child: cover(r * 0.4),
+        );
+      case 6:
+        // 3D nghiêng: bìa nghiêng có chiều sâu, đổ bóng xuống nền.
+        return Transform(
+          alignment: FractionalOffset.center,
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, 0.0014)
+            ..rotateY(-0.34)
+            ..rotateX(0.04),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(r),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.4),
+                      blurRadius: 16,
+                      offset: const Offset(10, 10)),
+                ],
+              ),
+              child: cover(r),
+            ),
+          ),
+        );
+      case 7:
+        // Sách 3D: gáy sách tối bên trái, mép giấy trắng bên phải, hơi xoay.
+        final rr = r * 0.4;
+        return Transform(
+          alignment: FractionalOffset.center,
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, 0.001)
+            ..rotateY(-0.16),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(rr),
+              boxShadow: [
+                BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    blurRadius: 12,
+                    offset: const Offset(6, 6)),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(rr),
+              child: Row(
+                children: [
+                  Container(
+                    width: 10,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Color(0xFF15151B), Color(0xFF3A3A46)],
+                      ),
+                    ),
+                  ),
+                  Expanded(child: cover(0)),
+                  Container(
+                    width: 5,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Color(0xFFEDEDED), Color(0xFFFFFFFF)],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      case 8:
+        // Vé xem phim: nền kem, khuyết hai bên như vé xé.
+        return ClipPath(
+          clipper: _TicketClipper(),
+          child: Container(
+            color: const Color(0xFFF6E7C1),
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 26),
+            child: cover(4),
+          ),
+        );
+      case 9:
+        // Khung tranh vàng: khung dày vân vàng, viền trong nâu.
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(5),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFFFFE9A0),
+                Color(0xFFC9971C),
+                Color(0xFFFFE9A0),
+                Color(0xFFB07F12),
+              ],
+            ),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: 12,
+                  offset: const Offset(0, 6)),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(7),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: const Color(0xFF6E4E0C), width: 2),
+              ),
+              child: Padding(padding: const EdgeInsets.all(2), child: cover(1)),
+            ),
+          ),
+        );
+      case 10:
+        // Truyện tranh: viền đen dày, bóng đổ cứng lệch góc.
+        return Padding(
+          padding: const EdgeInsets.only(right: 5, bottom: 5),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(r * 0.6),
+              border: Border.all(color: Colors.black, width: 3),
+              boxShadow: const [
+                BoxShadow(color: Colors.black, offset: Offset(5, 5)),
+              ],
+            ),
+            child: cover(r * 0.6 - 3),
+          ),
+        );
+      default:
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(r),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.18),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5)),
+            ],
+          ),
+          child: cover(r),
+        );
+    }
+  }
+}
+
 class ShelfPoster extends StatelessWidget {
   const ShelfPoster({
     super.key,
@@ -623,6 +882,15 @@ class ShelfPoster extends StatelessWidget {
         ? '${item.watching || item.done.isNotEmpty ? item.episodeIndex + 1 : 0}/${item.episodeCount}'
         : (item.watching ? 'Tập ${item.episodeIndex + 1}' : '');
     final titleSize = big ? 15.0 : (dense ? 10.5 : 12.5);
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) => _body(context, cs, r, ep, titleSize),
+    );
+  }
+
+  Widget _body(BuildContext context, ColorScheme cs, double r, String ep,
+      double titleSize) {
+    final style = AppSettings.instance.coverStyle;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -634,17 +902,23 @@ class ShelfPoster extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(r),
-                    boxShadow: [
-                      BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.18),
-                          blurRadius: 12,
-                          offset: const Offset(0, 5)),
-                    ],
+                CoverStyles.frame(style, r,
+                    (rad) => CoverImage(item.cover, referer: referer, radius: rad)),
+                // Nút ba chấm: mở menu của bìa (yêu thích, kiểu bìa, xóa...).
+                Positioned(
+                  top: 6,
+                  left: 6,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onMenu,
+                    child: GlassBox(
+                      blur: 0,
+                      width: dense ? 22 : 28,
+                      height: dense ? 22 : 28,
+                      child: Icon(Icons.more_horiz_rounded,
+                          size: dense ? 14 : 18),
+                    ),
                   ),
-                  child: CoverImage(item.cover, referer: referer, radius: r),
                 ),
                 if (item.favorite)
                   Positioned(
@@ -708,4 +982,34 @@ class ShelfPoster extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Hình vé xem phim: chữ nhật bo góc, khuyết hình bán nguyệt ở giữa hai cạnh bên.
+class _TicketClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size s) {
+    const r = 8.0, n = 7.0;
+    final y = s.height * 0.62;
+    return Path()
+      ..moveTo(r, 0)
+      ..lineTo(s.width - r, 0)
+      ..quadraticBezierTo(s.width, 0, s.width, r)
+      ..lineTo(s.width, y - n)
+      ..arcToPoint(Offset(s.width, y + n),
+          radius: const Radius.circular(n), clockwise: false)
+      ..lineTo(s.width, s.height - r)
+      ..quadraticBezierTo(s.width, s.height, s.width - r, s.height)
+      ..lineTo(r, s.height)
+      ..quadraticBezierTo(0, s.height, 0, s.height - r)
+      ..lineTo(0, y + n)
+      ..arcToPoint(Offset(0, y - n),
+          radius: const Radius.circular(n), clockwise: false)
+      ..lineTo(0, r)
+      ..quadraticBezierTo(0, 0, r, 0)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

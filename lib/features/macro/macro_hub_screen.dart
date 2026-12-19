@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/app_settings.dart';
 import '../../core/text_utils.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
@@ -277,10 +278,91 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       NeoMenuItem(item.favorite ? 'Bỏ yêu thích' : 'Yêu thích',
           item.favorite ? Icons.star_outline_rounded : Icons.star_rounded,
           () => _store.toggleFavorite(item)),
+      NeoMenuItem('Kiểu bìa…', Icons.style_rounded, () => _pickCoverStyle(item)),
       NeoMenuItem('Xóa khỏi tủ (mất tiến độ)', Icons.delete_outline_rounded,
           () => _store.removeFromShelf(item),
           color: AppColors.coralRed),
     ], origin: Alignment.center);
+  }
+
+  /// Thư viện kiểu bìa: xem trước từng kiểu bằng chính bìa này, chọn là đổi ngay
+  /// cho mọi bìa. Kiểu "Hiện tại" là kiểu cũ nên luôn quay lại được.
+  Future<void> _pickCoverStyle(MovieItem item) async {
+    final st = AppSettings.instance;
+    final referer = _store.extOf(item)?.source ?? '';
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => ListenableBuilder(
+        listenable: st,
+        builder: (ctx, _) => Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+          child: GlassBox(
+            blur: 0,
+            radius: 28,
+            padding: const EdgeInsets.fromLTRB(16, 16, 0, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Kiểu bìa',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 190,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.only(right: 16),
+                    itemCount: CoverStyles.names.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 12),
+                    itemBuilder: (_, i) {
+                      final on = st.coverStyle == i;
+                      return GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => st.update(() => st.coverStyle = i),
+                        child: SizedBox(
+                          width: 104,
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: CoverStyles.frame(
+                                    i,
+                                    16,
+                                    (rad) => CoverImage(item.cover,
+                                        referer: referer, radius: rad)),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(CoverStyles.names[i],
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: on
+                                          ? FontWeight.w900
+                                          : FontWeight.w600,
+                                      color: on
+                                          ? const Color(0xFFE08A00)
+                                          : null)),
+                              const SizedBox(height: 2),
+                              Icon(
+                                  on
+                                      ? Icons.check_circle_rounded
+                                      : Icons.circle_outlined,
+                                  size: 16,
+                                  color: on ? const Color(0xFFE08A00) : null),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   // ------------------------------------------------------------------- giao diện
