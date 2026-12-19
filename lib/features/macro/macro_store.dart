@@ -451,7 +451,7 @@ class MacroStore extends ChangeNotifier {
     return n;
   }
 
-  int get shelfCount = shelf.values.where((i) => i.inShelf).length;
+  int get shelfCount => shelf.values.where((i) => i.inShelf).length;
 
   /// Nguồn của phim. Nếu mã nguồn cũ không còn (đổi kho, cài lại), tìm nguồn
   /// cùng tên thư mục ở kho khác; chỉ nhận khi chỉ có đúng một nguồn như vậy.

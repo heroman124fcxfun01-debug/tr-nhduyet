@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/toast.dart';
 import '../../core/widgets/neo_components.dart';
+import '../../core/widgets/neo_controls.dart';
 
 /// Một userscript (kiểu Tampermonkey đơn giản): chạy khi trang khớp @match.
 class UserScriptItem {
