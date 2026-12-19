@@ -364,12 +364,30 @@ class EmbedResolver {
     if (origin != null && origin.hasScheme && origin.host.isNotEmpty) {
       headers['Origin'] = '${origin.scheme}://${origin.host}';
     }
+    // Cookie của chính WebView đã tải trang: nhiều nguồn khóa link theo phiên.
+    final cookie = await _cookieFor([best.url, headers['Referer']!, pageUrl]);
+    if (cookie.isNotEmpty) headers['Cookie'] = cookie;
     final hls = best.url.toLowerCase().contains('.m3u8');
     final sources = <StreamSource>[StreamSource('Tự động', best.url)];
     if (hls) {
       sources.addAll(await _variants(best.url, headers));
     }
     return ResolveResult(sources: sources, headers: headers, hls: hls);
+  }
+
+  /// Gộp cookie của WebView cho các địa chỉ liên quan thành một dòng `a=1; b=2`.
+  static Future<String> _cookieFor(List<String> urls) async {
+    final jar = <String, String>{};
+    for (final u in urls) {
+      try {
+        if (!u.startsWith('http')) continue;
+        final list = await CookieManager.instance().getCookies(url: WebUri(u));
+        for (final c in list) {
+          jar[c.name] = '${c.value}';
+        }
+      } catch (_) {}
+    }
+    return jar.entries.map((e) => '${e.key}=${e.value}').join('; ');
   }
 
   static _Hit? _best(List<_Hit> hits) {
