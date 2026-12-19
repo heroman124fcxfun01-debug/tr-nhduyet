@@ -610,6 +610,18 @@ class CoverStyles {
     'Vé xem phim',
     'Khung tranh vàng',
     'Truyện tranh',
+    'Cầu vồng',
+    'TV cổ',
+    'Điện thoại',
+    'Cửa sổ web',
+    'Hộp đĩa DVD',
+    'Pixel game',
+    'Sticker',
+    'Ghim giấy',
+    'Hoàng hôn',
+    'Kính mờ',
+    '3D lật',
+    'Nổi bật',
   ];
 
   /// Bọc ảnh bìa theo kiểu [style]; [cover] nhận bán kính bo của ảnh bên trong.
@@ -835,6 +847,342 @@ class CoverStyles {
             child: cover(r * 0.6 - 3),
           ),
         );
+      case 11:
+        return Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(r),
+            gradient: const SweepGradient(colors: [
+              Color(0xFFFF4D4D), Color(0xFFFFB84D), Color(0xFFFFF04D),
+              Color(0xFF4DFF88), Color(0xFF4DB8FF), Color(0xFFB84DFF),
+              Color(0xFFFF4D4D),
+            ]),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4)),
+            ],
+          ),
+          child: cover(r - 3),
+        );
+      case 12:
+        // TV cổ: thân xám, màn hình bo tròn, hai núm vặn dưới.
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xFF8A7A66),
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: 10,
+                  offset: const Offset(0, 5)),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(7, 7, 7, 0),
+            child: Column(
+              children: [
+                Expanded(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFF2B2B2B), width: 3),
+                    ),
+                    child: cover(10),
+                  ),
+                ),
+                SizedBox(
+                  height: 18,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      for (var i = 0; i < 2; i++)
+                        Container(
+                          width: 8,
+                          height: 8,
+                          margin: const EdgeInsets.only(left: 6),
+                          decoration: const BoxDecoration(
+                              color: Color(0xFF2B2B2B), shape: BoxShape.circle),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      case 13:
+        // Điện thoại: viền đen dày, tai thỏ nhỏ phía trên.
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xFF0E0E10),
+            borderRadius: BorderRadius.circular(r + 6),
+            border: Border.all(color: const Color(0xFF3A3A40), width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.4),
+                  blurRadius: 12,
+                  offset: const Offset(0, 6)),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(5),
+            child: Stack(
+              children: [
+                cover(r),
+                Positioned(
+                  top: 5,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Container(
+                      width: 26,
+                      height: 6,
+                      decoration: BoxDecoration(
+                          color: const Color(0xFF0E0E10),
+                          borderRadius: BorderRadius.circular(4)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      case 14:
+        // Cửa sổ trình duyệt: thanh tiêu đề với ba chấm.
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F1F4),
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.28),
+                  blurRadius: 10,
+                  offset: const Offset(0, 5)),
+            ],
+          ),
+          child: Column(
+            children: [
+              SizedBox(
+                height: 18,
+                child: Row(
+                  children: [
+                    const SizedBox(width: 7),
+                    for (final c in const [
+                      Color(0xFFFF5F57), Color(0xFFFEBC2E), Color(0xFF28C840)
+                    ])
+                      Container(
+                        width: 7,
+                        height: 7,
+                        margin: const EdgeInsets.only(right: 4),
+                        decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+                  child: cover(5),
+                ),
+              ),
+            ],
+          ),
+        );
+      case 15:
+        // Hộp đĩa DVD: gáy đen bên trái, dải trắng phía trên.
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xFF14141A),
+            borderRadius: BorderRadius.circular(5),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.4),
+                  blurRadius: 10,
+                  offset: const Offset(0, 5)),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 12,
+                margin: const EdgeInsets.symmetric(vertical: 6),
+                color: const Color(0xFF2A2A34),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(3, 6, 6, 6),
+                  child: Column(
+                    children: [
+                      Container(height: 5, color: Colors.white.withValues(alpha: 0.9)),
+                      const SizedBox(height: 3),
+                      Expanded(child: cover(1)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      case 16:
+        // Pixel game: góc vuông, viền bậc thang, bóng cứng.
+        return Padding(
+          padding: const EdgeInsets.only(right: 4, bottom: 4),
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              color: Color(0xFF2B2B3A),
+              boxShadow: [BoxShadow(color: Color(0xFF111118), offset: Offset(4, 4))],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: const Color(0xFFFFD83D), width: 2),
+                ),
+                child: cover(0),
+              ),
+            ),
+          ),
+        );
+      case 17:
+        // Sticker: viền trắng dày, hơi nghiêng.
+        return Transform.rotate(
+          angle: -0.045,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(r + 4),
+              boxShadow: [
+                BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.3),
+                    blurRadius: 8,
+                    offset: const Offset(2, 5)),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(5),
+              child: cover(r),
+            ),
+          ),
+        );
+      case 18:
+        // Ghim giấy: ảnh dán băng keo lên giấy, hơi nghiêng.
+        return Transform.rotate(
+          angle: 0.04,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFBF3DC),
+                  boxShadow: [
+                    BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.25),
+                        blurRadius: 8,
+                        offset: const Offset(2, 4)),
+                  ],
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(7, 12, 7, 12),
+                  child: cover(2),
+                ),
+              ),
+              Positioned(
+                top: -4,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Container(
+                    width: 38,
+                    height: 12,
+                    color: const Color(0xFFE8D27A).withValues(alpha: 0.85),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      case 19:
+        return Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(r),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFFB347), Color(0xFFFF4D8D), Color(0xFF7A4DFF)],
+            ),
+            boxShadow: [
+              BoxShadow(
+                  color: const Color(0xFFFF4D8D).withValues(alpha: 0.55),
+                  blurRadius: 16),
+            ],
+          ),
+          child: cover(r - 3),
+        );
+      case 20:
+        // Kính mờ: khung trắng trong suốt dày quanh ảnh.
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.28),
+            borderRadius: BorderRadius.circular(r + 6),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.7), width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.2),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5)),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: cover(r),
+          ),
+        );
+      case 21:
+        // 3D lật: nghiêng theo chiều ngược lại, kèm nghiêng lên trên.
+        return Transform(
+          alignment: FractionalOffset.center,
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, 0.0016)
+            ..rotateY(0.3)
+            ..rotateX(-0.08),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(r),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.4),
+                      blurRadius: 16,
+                      offset: const Offset(-10, 10)),
+                ],
+              ),
+              child: cover(r),
+            ),
+          ),
+        );
+      case 22:
+        // Nổi bật: bóng đổ rất lớn và viền sáng mỏng, như thẻ đang nhấc lên.
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(r),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1),
+              boxShadow: [
+                BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.45),
+                    blurRadius: 26,
+                    spreadRadius: 1,
+                    offset: const Offset(0, 14)),
+              ],
+            ),
+            child: cover(r),
+          ),
+        );
       default:
         return DecoratedBox(
           decoration: BoxDecoration(
@@ -890,7 +1238,8 @@ class ShelfPoster extends StatelessWidget {
 
   Widget _body(BuildContext context, ColorScheme cs, double r, String ep,
       double titleSize) {
-    final style = AppSettings.instance.coverStyle;
+    final style =
+        item.coverStyle >= 0 ? item.coverStyle : AppSettings.instance.coverStyle;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,

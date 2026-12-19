@@ -468,6 +468,13 @@ class MacroStore extends ChangeNotifier {
     await saveShelf();
   }
 
+  /// Đặt kiểu bìa riêng cho một phim (-1 = theo kiểu chung).
+  Future<void> setCoverStyle(MovieItem item, int style) async {
+    item.coverStyle = style;
+    await saveShelf();
+    notifyListeners();
+  }
+
   /// Referer để tải ảnh bìa: nguồn macro, hoặc chính trang web đã lưu.
   String refererOf(MovieItem i) => i.isWeb ? i.url : (extOf(i)?.source ?? '');
 

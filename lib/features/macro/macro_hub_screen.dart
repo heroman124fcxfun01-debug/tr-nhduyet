@@ -289,7 +289,10 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           item.favorite ? Icons.star_outline_rounded : Icons.star_rounded,
           () => _store.toggleFavorite(item)),
       NeoMenuItem('Sửa tên', Icons.edit_rounded, () => _renameItem(item)),
-      NeoMenuItem('Kiểu bìa…', Icons.style_rounded, () => _pickCoverStyle(item)),
+      NeoMenuItem('Sửa bìa chung', Icons.style_rounded,
+          () => _pickCoverStyle(item)),
+      NeoMenuItem('Sửa bìa riêng', Icons.auto_awesome_rounded,
+          () => _pickCoverStyle(item, own: true)),
       NeoMenuItem('Xóa khỏi tủ (mất tiến độ)', Icons.delete_outline_rounded,
           () => _store.removeFromShelf(item),
           color: AppColors.coralRed),
@@ -414,14 +417,15 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   /// Thư viện kiểu bìa: xem trước từng kiểu bằng chính bìa này, chọn là đổi ngay
   /// cho mọi bìa. Kiểu "Hiện tại" là kiểu cũ nên luôn quay lại được.
-  Future<void> _pickCoverStyle(MovieItem item) async {
+  /// [own]: chọn kiểu riêng cho phim này; không thì đổi kiểu chung cho mọi bìa.
+  Future<void> _pickCoverStyle(MovieItem item, {bool own = false}) async {
     final st = AppSettings.instance;
     final referer = _store.refererOf(item);
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       builder: (ctx) => ListenableBuilder(
-        listenable: st,
+        listenable: Listenable.merge([st, _store]),
         builder: (ctx, _) => Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
           child: GlassBox(
@@ -432,7 +436,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Kiểu bìa',
+                Text(own ? 'Bìa riêng cho phim này' : 'Bìa chung cho mọi phim',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 12),
                 SizedBox(
@@ -440,26 +444,31 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.only(right: 16),
-                    itemCount: CoverStyles.names.length,
+                    itemCount: CoverStyles.names.length + (own ? 1 : 0),
                     separatorBuilder: (_, __) => const SizedBox(width: 12),
-                    itemBuilder: (_, i) {
-                      final on = st.coverStyle == i;
+                    itemBuilder: (_, k) {
+                      // Kiểu riêng: ô đầu tiên là "Theo bìa chung" (-1).
+                      final i = own ? k - 1 : k;
+                      final shown = i < 0 ? st.coverStyle : i;
+                      final on = own ? item.coverStyle == i : st.coverStyle == i;
                       return GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () => st.update(() => st.coverStyle = i),
+                        onTap: () => own
+                            ? _store.setCoverStyle(item, i)
+                            : st.update(() => st.coverStyle = i),
                         child: SizedBox(
                           width: 104,
                           child: Column(
                             children: [
                               Expanded(
                                 child: CoverStyles.frame(
-                                    i,
+                                    shown,
                                     16,
                                     (rad) => CoverImage(item.cover,
                                         referer: referer, radius: rad)),
                               ),
                               const SizedBox(height: 8),
-                              Text(CoverStyles.names[i],
+                              Text(i < 0 ? 'Theo bìa chung' : CoverStyles.names[i],
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(

@@ -69,7 +69,7 @@ class AppSettings extends ChangeNotifier {
     fontScale = (p.getDouble('as_fscale') ?? 1.0).clamp(0.8, 1.5).toDouble();
     zoom = (p.getDouble('as_zoom') ?? 1.0).clamp(0.8, 1.3).toDouble();
     autoRotate = p.getBool('as_rotate') ?? true;
-    coverStyle = (p.getInt('as_cover') ?? 0).clamp(0, 10).toInt();
+    coverStyle = (p.getInt('as_cover') ?? 0).clamp(0, 40).toInt();
     if (bgPath.isNotEmpty && !File(bgPath).existsSync()) bgPath = '';
     loaded = true;
     notifyListeners();

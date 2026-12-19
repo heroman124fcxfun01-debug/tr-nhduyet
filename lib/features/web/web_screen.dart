@@ -710,6 +710,11 @@ class _WebScreenState extends State<WebScreen> {
         t.lastScrollY = y;
         // Lướt lên (nội dung cuộn xuống) thì ẩn; lướt xuống thì hiện lại.
         if (d > 8) {
+          // Vuốt lên: thanh địa chỉ thu lại thành nút tìm kiếm.
+          if (widget.nav.addressOpen) {
+            _addressFocus.unfocus();
+            widget.nav.setAddressOpen(false);
+          }
           _chrome(false);
         } else if (d < -8) {
           widget.nav.setVisible(true);
