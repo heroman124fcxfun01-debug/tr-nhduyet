@@ -11,6 +11,7 @@ class VideoAssist {
   static bool _land = false;
 
   static const rotateMessage = '__cw:rotate';
+  static const fullFailMessage = '__cw:fsfail';
 
   /// Đổi ngang/dọc theo nút xoay.
   static Future<void> toggleRotate() => setLandscape(!_land);
@@ -70,15 +71,29 @@ class VideoAssist {
   var rotateIco = '<svg ' + sw + '><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>';
 
   var ctrlBackup = null, ctrlVideo = null;
-  function enlarge() {
+  function enlarge(auto) {
     var v = main();
     if (!v) return;
     try {
       ctrlVideo = v; ctrlBackup = v.controls;
       v.controls = true;           // thanh điều khiển gốc của trình phát hệ thống
-      (v.requestFullscreen || v.webkitRequestFullscreen || v.webkitEnterFullscreen).call(v);
-    } catch (e) {}
+      var p = (v.requestFullscreen || v.webkitRequestFullscreen || v.webkitEnterFullscreen).call(v);
+      if (p && p.catch) p.catch(function () {
+        try { v.controls = ctrlBackup; } catch (x) {}
+        if (auto) console.log('__cw:fsfail');
+      });
+    } catch (e) { if (auto) console.log('__cw:fsfail'); }
   }
+  // App ra lệnh phóng to (vd. khi bấm Phát ở màn xem phim); chuyển xuống mọi khung.
+  window.addEventListener('message', function (e) {
+    if (e.data !== 'cwenlarge') return;
+    try {
+      var fr = document.querySelectorAll('iframe');
+      for (var i = 0; i < fr.length; i++) { try { fr[i].contentWindow.postMessage('cwenlarge', '*'); } catch (x) {} }
+    } catch (x) {}
+    if (main()) enlarge(true);
+  });
+  window.__cwEnlarge = function () { try { window.postMessage('cwenlarge', '*'); } catch (e) {} };
   function onFs() {
     if (!fsEl() && ctrlVideo) {
       try { ctrlVideo.controls = ctrlBackup; } catch (e) {}
@@ -87,7 +102,7 @@ class VideoAssist {
   }
   document.addEventListener('fullscreenchange', onFs);
   document.addEventListener('webkitfullscreenchange', onFs);
-  box.appendChild(mk(enlargeIco, 'Phóng to', enlarge));
+  box.appendChild(mk(enlargeIco, 'Phóng to', function () { enlarge(false); }));
   box.appendChild(mk(rotateIco, 'Xoay', function () { console.log('__cw:rotate'); }));
 
   function place() {

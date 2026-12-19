@@ -61,6 +61,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   // Mở thẳng trang phát (iframe) toàn màn hình thay vì ghim khung trong trang tập:
   // trình phát tự co giãn đúng khung và hiện đủ thanh điều khiển gốc.
   bool _playerMode = false;
+  DateTime _fsToastAt = DateTime.fromMillisecondsSinceEpoch(0);
   // Chạm đúp trái/phải để tua lùi/tới 10 giây.
   DateTime _lastUp = DateTime.fromMillisecondsSinceEpoch(0);
   Offset _lastPos = Offset.zero;
@@ -373,8 +374,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               setState(() => _ready = true);
               _showControls();
             }
-            // Không tự bấm phóng to nữa: phóng to thật sẽ phủ lên giao diện app
-            // làm mất nút. Bạn bấm nút phóng to nổi trên video khi muốn.
+            // Tự bấm nút phóng to nổi trên video (như người dùng tự bấm).
+            Future<void>.delayed(const Duration(milliseconds: 900), () {
+              try {
+                _wc?.evaluateJavascript(
+                    source: 'window.__cwEnlarge && window.__cwEnlarge();');
+              } catch (_) {}
+            });
             // Đã hiện khung video: ngừng gửi lệnh phát để nút tạm dừng dùng được.
             t.cancel();
             return;
@@ -972,6 +978,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       onConsoleMessage: (c, m) {
         if (m.message == VideoAssist.rotateMessage && _theater) {
           _setLandscape(!_landscape);
+        } else if (m.message == VideoAssist.fullFailMessage && _theater) {
+          final now = DateTime.now();
+          if (now.difference(_fsToastAt).inSeconds >= 4) {
+            _fsToastAt = now;
+            showToast(context, 'Android chưa cho tự phóng to, bấm nút phóng to ở góc video nhé.');
+          }
         }
       },
       onWebViewCreated: (c) => _wc = c,
