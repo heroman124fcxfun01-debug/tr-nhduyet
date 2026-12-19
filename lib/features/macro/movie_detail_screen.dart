@@ -981,7 +981,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           forMainFrameOnly: false,
         ),
         UserScript(
-          source: VideoCtl.js,
+          source: VideoCtl.source,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: false,
         ),
@@ -990,6 +990,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         if (VideoCtl.instance.handle(m.message, (on) {
           // Trang vào/ra toàn màn hình giả: xoay ngang theo.
           if (_theater) _setLandscape(on);
+        }, controller: c, onLearned: (host, sel) {
+          if (mounted) showToast(context, 'Đã nhớ nút phóng to của $host. Lần sau tự bấm.');
         })) {
           return;
         }
@@ -1171,6 +1173,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       children: [
                         _theaterBtn(Icons.close_rounded, _exitTheater),
                         const SizedBox(width: 8),
+                        _theaterBtn(Icons.ads_click_rounded, () {
+                          VideoCtl.startLearn(_wc);
+                          showToast(context,
+                              'Bấm vào nút phóng to của trình phát. App sẽ nhớ cho lần sau.');
+                        }),
+                        const SizedBox(width: 8),
                         _theaterBtn(
                             _landscape
                                 ? Icons.stay_current_portrait_rounded
@@ -1281,7 +1289,15 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 ),
               ),
             ),
-            if (_theater) _theaterOverlay(),
+            if (_theater)
+              ListenableBuilder(
+                listenable: VideoCtl.instance,
+                builder: (context, _) => (VideoCtl.instance.has &&
+                        VideoCtl.instance.fullscreen &&
+                        WebState.instance.videoCtl)
+                    ? const SizedBox.shrink()
+                    : _theaterOverlay(),
+              ),
             if (_theater && WebState.instance.videoCtl)
               ListenableBuilder(
                 listenable: VideoCtl.instance,

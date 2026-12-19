@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Điều khiển video của trang bằng giao diện của app (kiểu trình phát riêng của Samsung Internet).
 ///
@@ -15,6 +16,41 @@ class VideoCtl extends ChangeNotifier {
 
   static const vcPrefix = '__cw:vc:';
   static const fsPrefix = '__cw:fs:';
+  static const learnPrefix = '__cw:learn:';
+
+  /// Nút phóng to đã dạy cho từng trình phát: tên miền của khung chứa video → bộ chọn CSS.
+  /// (Mỗi site một kiểu, nên để người dùng chỉ một lần rồi app nhớ và tự bấm.)
+  static final Map<String, String> profiles = {};
+  static const _prefKey = 'vc_profiles_v1';
+
+  static Future<void> loadProfiles() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(_prefKey);
+      if (raw == null) return;
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      profiles
+        ..clear()
+        ..addAll({for (final e in m.entries) e.key: '${e.value}'});
+    } catch (_) {}
+  }
+
+  static Future<void> _saveProfiles() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_prefKey, jsonEncode(profiles));
+  }
+
+  static Future<void> forget() async {
+    profiles.clear();
+    await _saveProfiles();
+  }
+
+  /// Mã chèn vào trang: kèm các nút phóng to đã dạy.
+  static String get source =>
+      'window.__cwProf = ${jsonEncode(profiles)};\n$js';
+
+  /// Bắt đầu chế độ dạy: lần chạm kế tiếp của người dùng lên trang được ghi lại làm nút phóng to.
+  static Future<void> startLearn(InAppWebViewController? c) => send(c, 'learn', 1);
 
   bool has = false;
   bool playing = false;
@@ -25,7 +61,24 @@ class VideoCtl extends ChangeNotifier {
 
   /// Xử lý một dòng console của trang. Trả true nếu là thông điệp của script này.
   /// [onFullscreen] được gọi khi trang vào hoặc thoát toàn màn hình giả.
-  bool handle(String msg, void Function(bool on) onFullscreen) {
+  bool handle(String msg, void Function(bool on) onFullscreen,
+      {void Function(String host, String sel)? onLearned,
+      InAppWebViewController? controller}) {
+    if (msg.startsWith(learnPrefix)) {
+      try {
+        final j = jsonDecode(msg.substring(learnPrefix.length)) as Map<String, dynamic>;
+        final host = '${j['host']}', sel = '${j['sel']}';
+        if (host.isNotEmpty && sel.isNotEmpty) {
+          profiles[host] = sel;
+          _saveProfiles();
+          // Tắt chế độ dạy ở mọi khung và báo các khung biết nút mới.
+          send(controller, 'learn', 0);
+          sendMap(controller, {'op': 'prof', 'host': host, 'sel': sel});
+          onLearned?.call(host, sel);
+        }
+      } catch (_) {}
+      return true;
+    }
     if (msg.startsWith(fsPrefix)) {
       final on = msg.endsWith('1');
       fullscreen = on;
@@ -62,7 +115,15 @@ class VideoCtl extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Gửi lệnh vào video của trang: play, pause, toggle, seek, by, rate, exit.
+  static Future<void> sendMap(InAppWebViewController? c, Map<String, Object?> m) async {
+    if (c == null) return;
+    try {
+      await c.evaluateJavascript(
+          source: 'window.__cwBroadcast && window.__cwBroadcast(${jsonEncode(m)});');
+    } catch (_) {}
+  }
+
+  /// Gửi lệnh vào video của trang: play, pause, toggle, seek, by, rate, exit, learn.
   static Future<void> send(InAppWebViewController? c, String op, [num? v]) async {
     if (c == null) return;
     final msg = jsonEncode({'op': op, if (v != null) 'v': v});
@@ -78,6 +139,8 @@ class VideoCtl extends ChangeNotifier {
   window.__cwVC = true;
   var isTop = (window.top === window);
   var fsEl = null, saved = [], htmlOv = '';
+  var learning = false;
+  var prof = window.__cwProf || {};
   function log(s) { try { console.log(s); } catch (e) {} }
 
   function mainVideo() {
@@ -116,6 +179,15 @@ class VideoCtl extends ChangeNotifier {
     htmlOv = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
     put(el, 'position:fixed;top:0;left:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;z-index:2147483646;background:#000;transform:none');
+    // Ẩn mọi phần tử khác của trang (đầu trang, chân trang, danh sách tập...), chỉ giữ chuỗi dẫn tới video.
+    for (var n = el; n && n !== document.documentElement; n = n.parentElement) {
+      var par = n.parentElement;
+      if (!par || par === document.documentElement) break;
+      for (var k = 0; k < par.children.length; k++) {
+        var sib = par.children[k];
+        if (sib !== n && !/^(SCRIPT|STYLE|LINK|META|NOSCRIPT)$/.test(sib.tagName)) put(sib, 'display:none');
+      }
+    }
     for (var p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) {
       put(p, 'transform:none;filter:none;contain:none;overflow:visible;perspective:none;backdrop-filter:none;clip-path:none;will-change:auto');
     }
@@ -139,6 +211,8 @@ class VideoCtl extends ChangeNotifier {
 
   function apply(m) {
     if (m.op === 'exit') { exitFake(); return; }
+    if (m.op === 'learn') { learning = !!m.v; return; }
+    if (m.op === 'prof') { prof[m.host] = m.sel; return; }
     var v = mainVideo();
     if (!v) return;
     try {
@@ -193,6 +267,61 @@ class VideoCtl extends ChangeNotifier {
     HTMLVideoElement.prototype.webkitEnterFullscreen = function () { enterFake(this); };
     HTMLVideoElement.prototype.webkitExitFullscreen = function () { exitFake(); };
   } catch (e) {}
+
+  // ---- Dạy nút phóng to: chạm vào nút của trình phát, app nhớ bộ chọn của nó.
+  function selOf(el) {
+    var t = el.closest ? el.closest('button,[role=button],a,[class*=full],[class*=Full],[aria-label*=ull],[title*=ull]') : null;
+    el = t || el;
+    var parts = [];
+    for (var n = el, d = 0; n && n.nodeType === 1 && n !== document.body && d < 7; n = n.parentElement, d++) {
+      if (n.id && /^[A-Za-z][\w-]*$/.test(n.id) && !/\d{3,}/.test(n.id)) { parts.unshift('#' + n.id); break; }
+      var s = n.tagName.toLowerCase();
+      var cls = (n.getAttribute('class') || '').split(/\s+/).filter(function (c) { return c && !/\d{2,}/.test(c) && c.length < 30; }).slice(0, 2);
+      if (cls.length) s += '.' + cls.join('.');
+      var par = n.parentElement;
+      if (par) {
+        var same = 0, idx = 0;
+        for (var i = 0; i < par.children.length; i++) {
+          if (par.children[i].tagName === n.tagName) { same++; if (par.children[i] === n) idx = same; }
+        }
+        if (same > 1) s += ':nth-of-type(' + idx + ')';
+      }
+      parts.unshift(s);
+    }
+    return parts.join(' > ');
+  }
+  document.addEventListener('click', function (e) {
+    if (!learning) return;
+    learning = false;
+    var sel = '';
+    try { sel = selOf(e.target); } catch (err) {}
+    if (sel) log('__cw:learn:' + JSON.stringify({ host: location.hostname, sel: sel }));
+  }, true);
+
+  function press(b) {
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(function (t) {
+      try { b.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })); } catch (e) {}
+    });
+  }
+  // Khi video bắt đầu phát: nếu đã dạy nút phóng to cho trình phát này thì tự bấm.
+  var autoDone = false;
+  document.addEventListener('playing', function (e) {
+    if (autoDone || fsEl) return;
+    var sel = prof[location.hostname];
+    if (!sel) return;
+    var v = e.target;
+    if (!(v && v.tagName === 'VIDEO')) return;
+    autoDone = true;
+    setTimeout(function () {
+      if (fsEl) return;
+      var b = null;
+      try { b = document.querySelector(sel); } catch (err) {}
+      if (b) press(b);
+      setTimeout(function () {
+        if (!fsEl) { var mv = mainVideo(); if (mv) enterFake(mv); }
+      }, 1200);
+    }, 600);
+  }, true);
 
   var was = false;
   setInterval(function () {

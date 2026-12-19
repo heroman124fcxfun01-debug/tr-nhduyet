@@ -618,6 +618,14 @@ class _WebScreenState extends State<WebScreen> {
         web.setVideoCtl(!web.videoCtl);
         showToast(context, 'Mở lại trang để áp dụng.');
       }),
+      NeoMenuItem('Dạy nút phóng to cho trình phát', Icons.ads_click_rounded, () {
+        VideoCtl.startLearn(_tab.controller);
+        showToast(context, 'Bấm vào nút phóng to của trình phát video. App sẽ nhớ.');
+      }),
+      NeoMenuItem('Quên các nút đã dạy', Icons.restart_alt_rounded, () {
+        VideoCtl.forget();
+        showToast(context, 'Đã xóa. Mở lại trang để áp dụng.');
+      }),
       NeoMenuItem('Script của bạn', Icons.code_rounded,
           () => showUserScripts(context)),
       NeoMenuItem('Sao lưu và khôi phục', Icons.backup_outlined,
@@ -851,7 +859,7 @@ class _WebScreenState extends State<WebScreen> {
       ),
       if (web.videoCtl)
         UserScript(
-          source: VideoCtl.js,
+          source: VideoCtl.source,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: false,
         ),
@@ -1043,7 +1051,11 @@ class _WebScreenState extends State<WebScreen> {
       onLongPressHitTestResult: (c, hit) => _onLongPress(t, c, hit),
       onConsoleMessage: (c, m) {
         if (identical(t, _tab) &&
-            VideoCtl.instance.handle(m.message, _applyFullscreen)) {
+            VideoCtl.instance.handle(m.message, _applyFullscreen,
+                controller: c,
+                onLearned: (host, sel) {
+                  if (mounted) showToast(context, 'Đã nhớ nút phóng to của $host. Lần sau tự bấm.');
+                })) {
           return;
         }
         if (m.message.startsWith(BgAudio.prefix)) {

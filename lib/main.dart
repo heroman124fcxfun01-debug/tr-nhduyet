@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'core/app_settings.dart';
 import 'core/bg_audio.dart';
+import 'core/video_ctl.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/floating_nav.dart';
 import 'features/macro/macro_hub_screen.dart';
@@ -19,6 +20,7 @@ Future<void> main() async {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await AppSettings.instance.load();
   BgAudio.instance.init();
+  await VideoCtl.loadProfiles();
   await WebState.instance.load();
   MacroStore.instance.load();
   runApp(const CubixApp());
