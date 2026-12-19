@@ -677,7 +677,7 @@ class _WebScreenState extends State<WebScreen> {
       ),
       UserScript(
         source: VideoAssist.js,
-        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
         forMainFrameOnly: false,
       ),
       if (web.adblock && web.youtubeAds)

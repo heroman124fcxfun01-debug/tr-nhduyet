@@ -971,7 +971,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         ),
         UserScript(
           source: VideoAssist.js,
-          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: false,
         ),
       ]),
