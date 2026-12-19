@@ -68,10 +68,19 @@ class _WebScreenState extends State<WebScreen> {
   bool _miniDisc = false;
   bool _miniRight = true;
   bool _miniCtl = true;
-  Offset _miniPos = const Offset(12, 90);
+  Offset? _miniPos;
   double _discY = 200;
   Size _areaSize = const Size(400, 700);
   Timer? _miniT;
+
+  /// Vị trí cửa sổ nổi, luôn nằm gọn trong khung hiện tại (kể cả sau khi xoay màn hình).
+  Offset _miniPosFor(Size box) {
+    final p = _miniPos ?? Offset(box.width - _mw - 12, 16);
+    return Offset(
+      p.dx.clamp(-_mw * 0.6, box.width - _mw * 0.4).toDouble(),
+      p.dy.clamp(0.0, (box.height - _mh).clamp(0.0, 99999.0)).toDouble(),
+    );
+  }
 
   void _miniArm() {
     _miniT?.cancel();
@@ -84,12 +93,11 @@ class _WebScreenState extends State<WebScreen> {
   void _miniStart() {
     final t = _tab;
     if (t.controller == null) return;
-    final sz = MediaQuery.sizeOf(context);
     setState(() {
+      _miniPos = null;
       _miniTab = t;
       _miniDisc = false;
       _miniCtl = true;
-      _miniPos = Offset(sz.width - _mw - 12, 90);
       _tabs.add(BrowserTab(id: _nextId++));
       _current = _tabs.length - 1;
     });
@@ -128,7 +136,7 @@ class _WebScreenState extends State<WebScreen> {
     setState(() {
       _miniDisc = true;
       _miniRight = right;
-      _discY = (_miniPos.dy + _mh / 2 - 24).clamp(0.0, _areaSize.height - 48).toDouble();
+      _discY = (_miniPosFor(_areaSize).dy + _mh / 2 - 24).clamp(0.0, _areaSize.height - 48).toDouble();
     });
   }
 
@@ -200,10 +208,11 @@ class _WebScreenState extends State<WebScreen> {
         nav.setAddressOpen(false);
         return;
       }
+      // Chỉ sổ thanh ra; chạm vào chữ trong thanh mới bắt đầu sửa.
       nav.setVisible(true);
       nav.setAddressOpen(true);
-      _addressFocus.requestFocus();
     };
+    nav.onMenu = _menu;
     _addressFocus.addListener(() {
       _syncAddress();
       if (_addressFocus.hasFocus) widget.nav.setVisible(true);
@@ -240,6 +249,7 @@ class _WebScreenState extends State<WebScreen> {
     widget.nav.onHome = null;
     widget.nav.onBookmark = null;
     widget.nav.onSearch = null;
+    widget.nav.onMenu = null;
     _suggT?.cancel();
     _address.removeListener(_onTyping);
     _address.dispose();
@@ -252,6 +262,7 @@ class _WebScreenState extends State<WebScreen> {
 
   InAppWebViewSettings _settingsFor(BrowserTab t) => InAppWebViewSettings(
         javaScriptEnabled: true,
+        allowBackgroundAudioPlaying: web.bgAudio,
         javaScriptCanOpenWindowsAutomatically: !web.blockPopups,
         supportMultipleWindows: true,
         useShouldOverrideUrlLoading: true,
@@ -648,6 +659,18 @@ class _WebScreenState extends State<WebScreen> {
     final t = _tab;
     final marked = web.isBookmarked(t.url);
     showNeoMenu(context, [
+      NeoMenuItem(
+          'Các tab (${_tabs.length})',
+          Icons.tab_rounded,
+          () => showTabSwitcher(
+                context,
+                tabs: _tabs,
+                current: _current,
+                onSelect: _select,
+                onClose: _closeTab,
+                onNew: _newTab,
+                onNewPrivate: () => _newTab(incognito: true),
+              )),
       if (t.canForward)
         NeoMenuItem('Trang sau', Icons.arrow_forward_rounded,
             () => t.controller?.goForward()),
@@ -869,32 +892,6 @@ class _WebScreenState extends State<WebScreen> {
                 t.controller?.reload();
               }
             }),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => showTabSwitcher(
-              context,
-              tabs: _tabs,
-              current: _current,
-              onSelect: _select,
-              onClose: _closeTab,
-              onNew: _newTab,
-              onNewPrivate: () => _newTab(incognito: true),
-            ),
-            child: Container(
-              width: 24,
-              height: 24,
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(color: cs.onSurface, width: 1.4),
-              ),
-              child: Text('${_tabs.length}',
-                  style: const TextStyle(
-                      fontSize: 11.5, fontWeight: FontWeight.w900)),
-            ),
-          ),
-          tap(Icons.more_vert_rounded, _menu),
         ],
       ),
     );
@@ -1329,8 +1326,8 @@ class _WebScreenState extends State<WebScreen> {
     }
     return Positioned(
       key: ObjectKey(tab),
-      left: _miniPos.dx,
-      top: _miniPos.dy,
+      left: _miniPosFor(box).dx,
+      top: _miniPosFor(box).dy,
       width: _mw,
       height: _mh,
       child: body,
@@ -1362,9 +1359,10 @@ class _WebScreenState extends State<WebScreen> {
           );
         }
         final prog = ctl.dur > 0 ? (ctl.pos / ctl.dur).clamp(0.0, 1.0).toDouble() : 0.0;
+        final mp = _miniPosFor(box);
         return Positioned(
-          left: _miniPos.dx,
-          top: _miniPos.dy,
+          left: mp.dx,
+          top: mp.dy,
           width: _mw,
           height: _mh,
           child: GestureDetector(
@@ -1376,14 +1374,14 @@ class _WebScreenState extends State<WebScreen> {
             onDoubleTap: _miniExpand,
             onPanUpdate: (d) => setState(() {
               _miniPos = Offset(
-                (_miniPos.dx + d.delta.dx).clamp(-_mw * 0.6, box.width - _mw * 0.4).toDouble(),
-                (_miniPos.dy + d.delta.dy).clamp(0.0, box.height - _mh).toDouble(),
+                (mp.dx + d.delta.dx).clamp(-_mw * 0.6, box.width - _mw * 0.4).toDouble(),
+                (mp.dy + d.delta.dy).clamp(0.0, box.height - _mh).toDouble(),
               );
             }),
             onPanEnd: (_) {
-              if (_miniPos.dx < -_mw * 0.35) {
+              if (_miniPosFor(box).dx < -_mw * 0.35) {
                 _miniToDisc(false);
-              } else if (_miniPos.dx > box.width - _mw * 0.65) {
+              } else if (_miniPosFor(box).dx > box.width - _mw * 0.65) {
                 _miniToDisc(true);
               }
             },
@@ -1476,6 +1474,8 @@ class _WebScreenState extends State<WebScreen> {
               child: SafeArea(
                 bottom: false,
                 top: !immersive,
+                left: !immersive,
+                right: !immersive,
                 child: Column(
                   children: [
                     if (!immersive && _finding) _findBar(context),

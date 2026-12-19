@@ -50,6 +50,7 @@ class NavController extends ChangeNotifier {
   VoidCallback? onHome;
   VoidCallback? onBookmark;
   VoidCallback? onSearch;
+  VoidCallback? onMenu;
 
   /// Thanh địa chỉ đang sổ ra (chỉ khi người dùng bấm nút tìm kiếm).
   bool addressOpen = false;
@@ -149,6 +150,10 @@ class _CatDockState extends State<CatDock> {
         _pulse(i);
         if (!onWeb) nav.select(AppTab.web);
         nav.onSearch?.call();
+      case 8:
+        _pulse(i);
+        if (!onWeb) nav.select(AppTab.web);
+        nav.onMenu?.call();
     }
   }
 
@@ -190,10 +195,11 @@ class _CatDockState extends State<CatDock> {
   Widget _dock(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
       final avail = box.maxWidth - _pad * 2;
-      final tabW = ((avail - _iconW * 5) / 3).clamp(40.0, _maxTabW);
+      final tabW = ((avail - _iconW * 6) / 3).clamp(40.0, _maxTabW);
       final widths = <double>[
         for (var i = 0; i < 5; i++) _iconW,
         for (var i = 0; i < 3; i++) tabW,
+        _iconW,
       ];
       final lefts = <double>[];
       var x = 0.0;
@@ -251,6 +257,7 @@ class _CatDockState extends State<CatDock> {
                   iconColor(onWeb, marked: nav.bookmarked.value && onWeb)),
               iconItem(3, Icons.home_rounded, iconColor(true)),
               iconItem(4, Icons.search_rounded, iconColor(true)),
+              iconItem(8, Icons.more_vert_rounded, iconColor(onWeb)),
               for (final t in AppTab.values)
                 Positioned(
                   left: lefts[5 + t.index],
@@ -289,10 +296,14 @@ class _CatDockState extends State<CatDock> {
 /// Chỗ đặt thanh phía trên dock (thanh địa chỉ web, thanh ba mục của Macro...).
 /// Ẩn/hiện cùng dock. Phải đặt trực tiếp trong một [Stack].
 class DockAddress extends StatelessWidget {
-  const DockAddress({super.key, required this.nav, required this.child});
+  const DockAddress(
+      {super.key, required this.nav, required this.child, this.always = false});
 
   final NavController nav;
   final Widget child;
+
+  /// Luôn hiện khi dock hiện (thanh của Macro), không cần bấm nút tìm kiếm.
+  final bool always;
 
   @override
   Widget build(BuildContext context) {
@@ -301,7 +312,7 @@ class DockAddress extends StatelessWidget {
       animation: Listenable.merge([nav, nav.immersive]),
       builder: (context, _) {
         if (nav.immersive.value) return const SizedBox.shrink();
-        final show = nav.visible && nav.addressOpen;
+        final show = nav.visible && (always || nav.addressOpen);
         // Có bàn phím: thanh sát đáy (ngay trên bàn phím), không chừa chỗ dock.
         // Khung không co theo bàn phím nên thanh tự nhích lên theo chiều cao
         // bàn phím, bám từng khung hình (không hiệu ứng) để không bị trễ.

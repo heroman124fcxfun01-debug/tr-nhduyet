@@ -581,7 +581,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             ),
           ),
         _sortSheet(inset),
-        DockAddress(nav: widget.nav, child: _bar()),
+        DockAddress(nav: widget.nav, always: true, child: _bar()),
       ],
     );
   }

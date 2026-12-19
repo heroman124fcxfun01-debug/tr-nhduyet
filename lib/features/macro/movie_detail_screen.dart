@@ -233,6 +233,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   InAppWebViewSettings _webSettings(bool needGesture) => InAppWebViewSettings(
         javaScriptEnabled: true,
+        allowBackgroundAudioPlaying: true,
         javaScriptCanOpenWindowsAutomatically: false,
         supportMultipleWindows: false,
         useShouldOverrideUrlLoading: true,
@@ -1049,6 +1050,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         if (VideoCtl.instance.handle(m.message, (on) {
           // Trang vào/ra toàn màn hình giả: xoay ngang theo.
           if (on) _vcWait = false;
+          if (!on && _theater) {
+            _vcWait = true;
+            _vcWaitT?.cancel();
+            _vcWaitT = Timer(const Duration(seconds: 45), () {
+              if (mounted) setState(() => _vcWait = false);
+            });
+          }
           if (_theater) _setLandscape(on);
         }, controller: c, onLearned: (host, sel) {
           if (mounted) showToast(context, 'Đã nhớ nút phóng to của $host. Lần sau tự bấm.');
@@ -1132,6 +1140,81 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     );
   }
 
+  /// Hàng nút công cụ của chế độ xem: thoát, dạy nút, xoay, đổi tập, chọn tập/server.
+  Widget _toolBar() {
+    return Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Wrap(
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _theaterBtn(Icons.close_rounded, _exitTheater),
+                        const SizedBox(width: 8),
+                        _theaterBtn(Icons.ads_click_rounded, () {
+                          VideoCtl.startLearn(_wc);
+                          showToast(context,
+                              'Bấm vào nút phóng to của trình phát. App sẽ nhớ cho lần sau.');
+                        }),
+                        const SizedBox(width: 8),
+                        _theaterBtn(
+                            _landscape
+                                ? Icons.stay_current_portrait_rounded
+                                : Icons.screen_rotation_rounded, () {
+                          _setLandscape(!_landscape);
+                          _showControls();
+                        }),
+                        if (_embedEp > 0) ...[
+                          const SizedBox(width: 8),
+                          _theaterBtn(Icons.skip_previous_rounded,
+                              () => _confirmSwitch(-1)),
+                        ],
+                        if (_embedEp + 1 < _episodes.length) ...[
+                          const SizedBox(width: 8),
+                          _theaterBtn(Icons.skip_next_rounded,
+                              () => _confirmSwitch(1)),
+                        ],
+                        const SizedBox(width: 8),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _openPanel,
+                          child: GlassBox(
+                            blur: 0,
+                            height: 40,
+                            tint: Colors.black,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('Tập ${_embedEp + 1}',
+                                    style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800)),
+                                const SizedBox(width: 4),
+                                const Icon(Icons.expand_more_rounded,
+                                    size: 18, color: Colors.white),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        // [KOTLIN-IOS-2] tốc độ mạng
+                        GlassBox(
+                          blur: 0,
+                          height: 40,
+                          tint: Colors.black,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: const NetSpeedText(
+                              style: TextStyle(
+                                  color: Color(0xFF7CFFB2),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800)),
+                        ),
+                      ],
+                    ),
+                  );
+  }
+
   Widget _theaterOverlay() {
     final size = MediaQuery.sizeOf(context);
     return Positioned.fill(
@@ -1202,115 +1285,16 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 ),
               ),
             ),
-          // Nút nhỏ mờ luôn có mặt khi thanh nút đang ẩn: chạm vào để hiện lại
-          // (kể cả khi tắt tự xoay ngang, vẫn có nút xoay/thoát để dùng).
-          if (_ready && !_controls)
-            Positioned(
-              top: 0,
-              left: 0,
-              child: SafeArea(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _showControls,
-                  child: Container(
-                    width: 56,
-                    height: 56,
-                    alignment: Alignment.center,
-                    child: Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.black.withValues(alpha: 0.55),
-                        border: Border.all(color: Colors.white54),
-                      ),
-                      child: const Icon(Icons.more_horiz_rounded,
-                          size: 22, color: Colors.white),
-                    ),
-                  ),
-                ),
-              ),
-            ),
           Positioned(
             top: 0,
             left: 0,
             child: SafeArea(
               child: IgnorePointer(
-                ignoring: !_controls && _ready,
+                ignoring: false,
                 child: AnimatedOpacity(
                   duration: const Duration(milliseconds: 220),
-                  opacity: (_controls || !_ready) ? 1 : 0,
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Wrap(
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        _theaterBtn(Icons.close_rounded, _exitTheater),
-                        const SizedBox(width: 8),
-                        _theaterBtn(Icons.ads_click_rounded, () {
-                          VideoCtl.startLearn(_wc);
-                          showToast(context,
-                              'Bấm vào nút phóng to của trình phát. App sẽ nhớ cho lần sau.');
-                        }),
-                        const SizedBox(width: 8),
-                        _theaterBtn(
-                            _landscape
-                                ? Icons.stay_current_portrait_rounded
-                                : Icons.screen_rotation_rounded, () {
-                          _setLandscape(!_landscape);
-                          _showControls();
-                        }),
-                        if (_embedEp > 0) ...[
-                          const SizedBox(width: 8),
-                          _theaterBtn(Icons.skip_previous_rounded,
-                              () => _confirmSwitch(-1)),
-                        ],
-                        if (_embedEp + 1 < _episodes.length) ...[
-                          const SizedBox(width: 8),
-                          _theaterBtn(Icons.skip_next_rounded,
-                              () => _confirmSwitch(1)),
-                        ],
-                        const SizedBox(width: 8),
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _openPanel,
-                          child: GlassBox(
-                            blur: 0,
-                            height: 40,
-                            tint: Colors.black,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text('Tập ${_embedEp + 1}',
-                                    style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w800)),
-                                const SizedBox(width: 4),
-                                const Icon(Icons.expand_more_rounded,
-                                    size: 18, color: Colors.white),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        // [KOTLIN-IOS-2] tốc độ mạng
-                        GlassBox(
-                          blur: 0,
-                          height: 40,
-                          tint: Colors.black,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: const NetSpeedText(
-                              style: TextStyle(
-                                  color: Color(0xFF7CFFB2),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800)),
-                        ),
-                      ],
-                    ),
-                  ),
+                  opacity: 1,
+                  child: _toolBar(),
                 ),
               ),
             ),
@@ -1442,14 +1426,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                               Positioned(
                                 top: 0,
                                 left: 0,
-                                child: SafeArea(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(8),
-                                    child: VideoRoundButton(
-                                        icon: Icons.close_rounded,
-                                        onTap: _exitTheater),
-                                  ),
-                                ),
+                                child: SafeArea(child: _toolBar()),
                               ),
                             ],
                           ),

@@ -78,6 +78,7 @@ class MacroMini extends ChangeNotifier {
       initialUrlRequest: URLRequest(url: WebUri(embedUrl)),
       initialSettings: InAppWebViewSettings(
         javaScriptEnabled: true,
+        allowBackgroundAudioPlaying: true,
         mediaPlaybackRequiresUserGesture: false,
         allowsInlineMediaPlayback: true,
         useShouldOverrideUrlLoading: true,

@@ -305,7 +305,8 @@ class VideoCtl extends ChangeNotifier {
   // Thay toàn màn hình của trang bằng toàn màn hình giả.
   try {
     var rf = function () { enterFake(this); return Promise.resolve(); };
-    var ef = function () { exitFake(); return Promise.resolve(); };
+    // Trang tự gọi thoát toàn màn hình (hết quảng cáo, hết video...) thì bỏ qua; chỉ app mới được thoát.
+    var ef = function () { return Promise.resolve(); };
     ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen', 'mozRequestFullScreen']
       .forEach(function (n) { try { Element.prototype[n] = rf; } catch (e) {} });
     ['exitFullscreen', 'webkitExitFullscreen', 'webkitCancelFullScreen', 'mozCancelFullScreen']
@@ -319,7 +320,7 @@ class VideoCtl extends ChangeNotifier {
         try { Object.defineProperty(Document.prototype, n, { get: function () { return true; }, configurable: true }); } catch (e) {}
       });
     HTMLVideoElement.prototype.webkitEnterFullscreen = function () { enterFake(this); };
-    HTMLVideoElement.prototype.webkitExitFullscreen = function () { exitFake(); };
+    HTMLVideoElement.prototype.webkitExitFullscreen = function () {};
   } catch (e) {}
 
   // Lúc toàn màn hình giả: nuốt mọi cú chạm vào trang (điều khiển của trang không phản ứng), chỉ báo cho app biết.
