@@ -7,6 +7,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/net_speed.dart';
+import '../../core/video_assist.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/rise_in.dart';
@@ -967,7 +968,17 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: false,
         ),
+        UserScript(
+          source: VideoAssist.js,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+          forMainFrameOnly: false,
+        ),
       ]),
+      onConsoleMessage: (c, m) {
+        if (m.message == VideoAssist.rotateMessage && _theater) {
+          _setLandscape(!_landscape);
+        }
+      },
       onWebViewCreated: (c) => _wc = c,
       onLoadStop: (c, url) async {
         if (url == null || url.toString() == 'about:blank') return;
@@ -1029,7 +1040,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               behavior: HitTestBehavior.translucent,
               onPointerUp: (e) {
                 if (!_ready) return;
-                if (_maybeSeek(e.position, size)) return;
                 final corner = e.position.dx < 96 && e.position.dy < 72;
                 if (corner) {
                   _showControls();

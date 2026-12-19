@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/net_speed.dart';
+import '../../core/video_assist.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
@@ -568,6 +569,11 @@ class _WebScreenState extends State<WebScreen> {
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
         forMainFrameOnly: true,
       ),
+      UserScript(
+        source: VideoAssist.js,
+        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+        forMainFrameOnly: false,
+      ),
       if (web.adblock && web.youtubeAds)
         UserScript(
           source: AdBlock.youtubeScript,
@@ -675,13 +681,18 @@ class _WebScreenState extends State<WebScreen> {
       onGeolocationPermissionsShowPrompt: (c, origin) async =>
           GeolocationPermissionShowPromptResponse(
               origin: origin, allow: false, retain: false),
+      onConsoleMessage: (c, m) {
+        if (m.message == VideoAssist.rotateMessage) VideoAssist.toggleRotate();
+      },
       onEnterFullscreen: (c) {
         widget.nav.immersive.value = true;
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+        VideoAssist.setLandscape(true);
       },
       onExitFullscreen: (c) {
         widget.nav.immersive.value = false;
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+        VideoAssist.reset();
       },
     );
   }
