@@ -393,6 +393,39 @@ Future<GeolocationPermissionShowPromptResponse> handleWebGeolocation(
       origin: origin, allow: allow, retain: false);
 }
 
+// ================================================ biểu ngữ cookie
+
+/// Tự từ chối hoặc ẩn biểu ngữ xin cookie phổ biến, mở lại cuộn trang nếu bị khóa.
+const String cookieBannerJs = r'''
+(function () {
+  var rejectSel = [
+    '#onetrust-reject-all-handler', '#CybotCookiebotDialogBodyButtonDecline',
+    'button[aria-label*="Reject" i]', 'button[aria-label*="Từ chối" i]',
+    '.fc-cta-do-not-consent', '#truste-consent-required', '.cc-deny', '.cmp-reject'
+  ];
+  var hideSel = [
+    '#onetrust-banner-sdk', '#onetrust-consent-sdk', '#CybotCookiebotDialog',
+    '.fc-consent-root', '#cookie-law-info-bar', '.cc-window', '.cookie-banner',
+    '#cookie-banner', '#cookieNotice', '.cookie-notice', '[id*="cookie-consent" i]',
+    '[class*="cookie-consent" i]', '[class*="cookieconsent" i]'
+  ];
+  function run() {
+    rejectSel.forEach(function (s) {
+      var b = document.querySelector(s);
+      if (b) { try { b.click(); } catch (e) {} }
+    });
+    hideSel.forEach(function (s) {
+      document.querySelectorAll(s).forEach(function (n) { n.style.display = 'none'; });
+    });
+    if (document.body && document.body.style.overflow === 'hidden' &&
+        !document.getElementById('__cwReader')) document.body.style.overflow = '';
+  }
+  var n = 0;
+  var t = setInterval(function () { run(); if (++n > 6) clearInterval(t); }, 700);
+  run();
+})();
+''';
+
 // ===================================================== chế độ đọc
 
 /// Bật/tắt chế độ đọc: lấy phần bài viết chính, hiện chữ lớn, nền dịu.

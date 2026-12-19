@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 
@@ -22,7 +23,10 @@ import '../settings/app_settings_screen.dart';
 import 'adblock.dart';
 import 'start_page.dart';
 import 'web_sheets.dart';
+import 'backup.dart';
+import 'userscripts.dart';
 import 'web_tools.dart';
+import 'package:http/http.dart' as http;
 import 'web_state.dart';
 
 /// Mục Web: trình duyệt nhiều tab có chặn quảng cáo.
@@ -47,6 +51,11 @@ class _WebScreenState extends State<WebScreen> {
   bool _addrFocused = false;
   final _find = TextEditingController();
   bool _finding = false;
+
+  // Gợi ý khi gõ ở thanh địa chỉ: yêu thích và lịch sử khớp, rồi gợi ý tìm kiếm.
+  List<({String text, String url, bool local})> _sugg = [];
+  Timer? _suggT;
+  int _suggSeq = 0;
 
   BrowserTab get _tab => _tabs[_current];
 
@@ -113,6 +122,8 @@ class _WebScreenState extends State<WebScreen> {
         setState(() => _addrFocused = _addressFocus.hasFocus);
       }
     });
+    UserScriptStore.instance.load();
+    _address.addListener(_onTyping);
     web.load().then((_) {
       if (!mounted) return;
       setState(() {});
@@ -135,6 +146,8 @@ class _WebScreenState extends State<WebScreen> {
     widget.nav.onHome = null;
     widget.nav.onBookmark = null;
     widget.nav.onSearch = null;
+    _suggT?.cancel();
+    _address.removeListener(_onTyping);
     _address.dispose();
     _addressFocus.dispose();
     _find.dispose();
@@ -324,11 +337,103 @@ class _WebScreenState extends State<WebScreen> {
     _address.text = t.isStart ? '' : t.url;
   }
 
+  void _onTyping() {
+    if (!_addressFocus.hasFocus) return;
+    final q = _address.text.trim();
+    _suggT?.cancel();
+    if (q.isEmpty || q == _tab.url || q.startsWith('http')) {
+      if (_sugg.isNotEmpty) setState(() => _sugg = []);
+      return;
+    }
+    _suggT = Timer(const Duration(milliseconds: 200), () => _loadSugg(q));
+  }
+
+  Future<void> _loadSugg(String q) async {
+    final seq = ++_suggSeq;
+    final lower = q.toLowerCase();
+    final local = <({String text, String url, bool local})>[];
+    for (final b in web.bookmarks) {
+      if (local.length >= 3) break;
+      if (b.title.toLowerCase().contains(lower) || b.url.toLowerCase().contains(lower)) {
+        local.add((text: b.title.isEmpty ? b.url : b.title, url: b.url, local: true));
+      }
+    }
+    for (final h in web.history) {
+      if (local.length >= 5) break;
+      if ((h.title.toLowerCase().contains(lower) || h.url.toLowerCase().contains(lower)) &&
+          !local.any((e) => e.url == h.url)) {
+        local.add((text: h.title.isEmpty ? h.url : h.title, url: h.url, local: true));
+      }
+    }
+    if (mounted) setState(() => _sugg = local);
+    try {
+      final res = await http
+          .get(Uri.parse('https://duckduckgo.com/ac/?q=${Uri.encodeQueryComponent(q)}'))
+          .timeout(const Duration(seconds: 4));
+      if (res.statusCode != 200 || seq != _suggSeq || !mounted) return;
+      final list = jsonDecode(res.body) as List;
+      final remote = [
+        for (final e in list.take(5))
+          (text: '${(e as Map)['phrase']}', url: '', local: false)
+      ];
+      setState(() => _sugg = [...local, ...remote]);
+    } catch (_) {}
+  }
+
+  void _pickSugg(({String text, String url, bool local}) s) {
+    setState(() => _sugg = []);
+    _go(s.local ? s.url : s.text);
+  }
+
+  Widget _suggestions(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final inset = MediaQuery.paddingOf(context).bottom;
+    final kb = MediaQuery.viewInsetsOf(context).bottom;
+    final base = widget.nav.keyboard ? kb + 6.0 : inset + kDockBottom + kDockHeight + kDockGap;
+    return Positioned(
+      left: 12,
+      right: 12,
+      bottom: base + kAddressHeight + 6,
+      child: Material(
+        elevation: 6,
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final s in _sugg.take(8))
+              InkWell(
+                onTap: () => _pickSugg(s),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: Row(
+                    children: [
+                      Icon(s.local ? Icons.history_rounded : Icons.search_rounded,
+                          size: 18, color: cs.onSurfaceVariant),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(s.text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 14)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _go(String input) {
     final url = web.resolve(input);
     if (url.isEmpty) return;
     _addressFocus.unfocus();
     widget.nav.setAddressOpen(false);
+    if (_sugg.isNotEmpty) setState(() => _sugg = []);
     _openInCurrent(url);
   }
 
@@ -501,6 +606,10 @@ class _WebScreenState extends State<WebScreen> {
           web.httpsUpgrade ? 'Tắt tự nâng lên HTTPS' : 'Bật tự nâng lên HTTPS',
           Icons.https_outlined,
           () => web.setHttpsUpgrade(!web.httpsUpgrade)),
+      NeoMenuItem('Script của bạn', Icons.code_rounded,
+          () => showUserScripts(context)),
+      NeoMenuItem('Sao lưu và khôi phục', Icons.backup_outlined,
+          () => showBackup(context)),
       NeoMenuItem('Tải xuống', Icons.download_rounded,
           () => showDownloads(context)),
       NeoMenuItem('Cỡ chữ: ${web.textZoom}%', Icons.text_fields_rounded, () {
@@ -728,6 +837,12 @@ class _WebScreenState extends State<WebScreen> {
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
         forMainFrameOnly: false,
       ),
+      if (web.adblock && web.cosmetic)
+        UserScript(
+          source: cookieBannerJs,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+          forMainFrameOnly: true,
+        ),
       if (web.adblock && web.youtubeAds)
         UserScript(
           source: AdBlock.youtubeScript,
@@ -820,6 +935,11 @@ class _WebScreenState extends State<WebScreen> {
           if (url != null) t.url = url.toString();
         });
         if (!t.incognito) web.addHistory(t.title, t.url);
+        if (t.url.startsWith('http')) {
+          for (final s in UserScriptStore.instance.forUrl(t.url)) {
+            c.evaluateJavascript(source: s.wrapped);
+          }
+        }
         // Tab mở từ bìa trong Tủ phim: sang tập khác cùng trang web thì lưu link mới.
         final sk = t.shelfKey;
         if (sk != null) {
@@ -1068,6 +1188,7 @@ class _WebScreenState extends State<WebScreen> {
                 ),
               ),
             ),
+            if (!immersive && _addrFocused && _sugg.isNotEmpty) _suggestions(context),
             if (!immersive) DockAddress(nav: widget.nav, child: _addressBar(context)),
           ],
         ),

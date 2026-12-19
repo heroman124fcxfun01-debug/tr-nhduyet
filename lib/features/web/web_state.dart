@@ -122,6 +122,10 @@ class WebState extends ChangeNotifier {
   final List<String> exceptHosts = [];
   final List<Bookmark> bookmarks = [];
   final List<HistoryEntry> history = [];
+  bool advancedLists = false;
+  int advCount = 0;
+  int advCss = 0;
+  int advUpdated = 0;
   int extraCount = 0;
   int extraUpdated = 0;
 
@@ -129,6 +133,8 @@ class WebState extends ChangeNotifier {
   int ruleVersion = 0;
 
   List<String> _extra = const [];
+  List<String> _advHosts = const [];
+  List<String> _advCss = const [];
   List<ContentBlocker>? _rules;
   bool _loaded = false;
 
@@ -138,7 +144,8 @@ class WebState extends ChangeNotifier {
   /// Màn Web đăng ký: mở [url] trong một tab, gắn với bìa [shelfKey] của Tủ phim.
   void Function(String url, String shelfKey)? openFromShelf;
 
-  int get hostCount => AdBlock.builtinHosts.length + _extra.length;
+  int get hostCount =>
+      AdBlock.builtinHosts.length + _extra.length + (advancedLists ? _advHosts.length : 0);
 
   Future<void> load() async {
     if (_loaded) return;
@@ -161,6 +168,10 @@ class WebState extends ChangeNotifier {
         textZoom = (int.tryParse('${j['textZoom']}') ?? 100).clamp(50, 200);
         engine = '${j['engine'] ?? 'duckduckgo'}';
         extraCount = int.tryParse('${j['extraCount']}') ?? 0;
+        advancedLists = j['advancedLists'] == true;
+        advCount = int.tryParse('${j['advCount']}') ?? 0;
+        advCss = int.tryParse('${j['advCss']}') ?? 0;
+        advUpdated = int.tryParse('${j['advUpdated']}') ?? 0;
         extraUpdated = int.tryParse('${j['extraUpdated']}') ?? 0;
         exceptHosts.addAll([for (final h in j['except'] as List? ?? []) '$h']);
         bookmarks.addAll([
@@ -175,6 +186,9 @@ class WebState extends ChangeNotifier {
     }
     BgAudio.instance.enabled = bgAudio;
     _extra = await AdBlock.loadExtra();
+    final adv = await AdBlock.loadAdvanced();
+    _advHosts = adv.$1;
+    _advCss = adv.$2;
     if (bookmarks.isEmpty) {
       bookmarks.addAll([
         Bookmark('Wikipedia', 'https://vi.wikipedia.org'),
@@ -205,6 +219,10 @@ class WebState extends ChangeNotifier {
           'textZoom': textZoom,
           'engine': engine,
           'extraCount': extraCount,
+          'advancedLists': advancedLists,
+          'advCount': advCount,
+          'advCss': advCss,
+          'advUpdated': advUpdated,
           'extraUpdated': extraUpdated,
           'except': exceptHosts,
           'bookmarks': [for (final b in bookmarks) b.toJson()],
@@ -216,9 +234,10 @@ class WebState extends ChangeNotifier {
   List<ContentBlocker> get rules {
     if (!adblock) return const [];
     return _rules ??= AdBlock.buildRules(
-      hosts: [...AdBlock.builtinHosts, ..._extra],
+      hosts: [...AdBlock.builtinHosts, ..._extra, if (advancedLists) ..._advHosts],
       cosmetic: cosmetic,
       exceptHosts: exceptHosts,
+      extraSelectors: advancedLists ? _advCss : const [],
     );
   }
 
@@ -228,6 +247,20 @@ class WebState extends ChangeNotifier {
     ruleVersion++;
     notifyListeners();
     save();
+  }
+
+  /// Tải EasyList và EasyPrivacy. Trả về (số tên miền, số bộ chọn ẩn).
+  Future<(int, int)> updateAdvancedLists() async {
+    final r = await AdBlock.downloadAdvanced();
+    final adv = await AdBlock.loadAdvanced();
+    _advHosts = adv.$1;
+    _advCss = adv.$2;
+    advCount = r.$1;
+    advCss = r.$2;
+    advUpdated = DateTime.now().millisecondsSinceEpoch;
+    advancedLists = true;
+    changed();
+    return r;
   }
 
   bool isExcepted(String host) =>
@@ -284,6 +317,38 @@ class WebState extends ChangeNotifier {
     history.clear();
     notifyListeners();
     save();
+  }
+
+  /// Dữ liệu duyệt web để sao lưu (yêu thích, lịch sử, cài đặt chính).
+  Map<String, dynamic> exportJson() => {
+        'bookmarks': [for (final b in bookmarks) b.toJson()],
+        'history': [for (final h in history) h.toJson()],
+        'engine': engine,
+        'textZoom': textZoom,
+        'desktop': desktop,
+        'except': exceptHosts,
+      };
+
+  /// Khôi phục: thêm yêu thích và lịch sử chưa có, lấy lại cài đặt chính.
+  void importJson(Map<String, dynamic> j) {
+    for (final b in j['bookmarks'] as List? ?? const []) {
+      final bm = Bookmark.fromJson(b as Map<String, dynamic>);
+      if (bm.url.isNotEmpty && !bookmarks.any((e) => e.url == bm.url)) bookmarks.add(bm);
+    }
+    for (final h in j['history'] as List? ?? const []) {
+      final he = HistoryEntry.fromJson(h as Map<String, dynamic>);
+      if (he.url.isNotEmpty && !history.any((e) => e.url == he.url && e.time == he.time)) {
+        history.add(he);
+      }
+    }
+    history.sort((a, b) => b.time.compareTo(a.time));
+    if (history.length > 300) history.removeRange(300, history.length);
+    engine = '${j['engine'] ?? engine}';
+    textZoom = (int.tryParse('${j['textZoom']}') ?? textZoom).clamp(50, 200);
+    for (final h in j['except'] as List? ?? const []) {
+      if (!exceptHosts.contains('$h')) exceptHosts.add('$h');
+    }
+    changed();
   }
 
   /// Host đã được người dùng cho phép vẫn tiếp tục dù chứng chỉ lỗi (chỉ trong phiên này).

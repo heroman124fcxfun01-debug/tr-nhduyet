@@ -226,6 +226,83 @@ class AdBlock {
     return hosts.length;
   }
 
+  // ------------------------------------------- danh sách nâng cao (EasyList)
+
+  /// Các danh sách định dạng Adblock Plus: quảng cáo và theo dõi.
+  static const advancedSources = <String>[
+    'https://easylist.to/easylist/easylist.txt',
+    'https://easylist.to/easylist/easyprivacy.txt',
+  ];
+
+  static final _abpHost =
+      RegExp(r'^\|\|([a-z0-9][a-z0-9.\-]*\.[a-z]{2,})\^(\$third-party)?$');
+  static final _abpCss = RegExp(r'^##([.#]?[A-Za-z0-9_\-\[\]="\^\$\*~|:. >+]+)$');
+
+  /// Đọc danh sách Adblock Plus: lấy luật chặn theo tên miền (`||ten-mien^`) và
+  /// bộ chọn ẩn phần tử dùng chung (`##.ten-lop`). Bỏ qua luật có đường dẫn hay điều kiện riêng.
+  static ({List<String> hosts, List<String> selectors}) parseAbp(String text) {
+    final hosts = <String>{};
+    final css = <String>{};
+    for (final raw in text.split('\n')) {
+      final line = raw.trim();
+      if (line.isEmpty || line.startsWith('!') || line.startsWith('[')) continue;
+      final h = _abpHost.firstMatch(line);
+      if (h != null) {
+        hosts.add(h.group(1)!);
+        continue;
+      }
+      final c = _abpCss.firstMatch(line);
+      if (c != null && !line.contains(':-abp') && !line.contains(':has')) {
+        css.add(c.group(1)!);
+      }
+    }
+    return (hosts: hosts.toList(), selectors: css.toList());
+  }
+
+  static Future<File> _advFile(String name) async {
+    final dir = await getApplicationSupportDirectory();
+    return File('${dir.path}/$name');
+  }
+
+  /// Tải các danh sách nâng cao, lưu tên miền và bộ chọn. Trả về (số tên miền, số bộ chọn).
+  static Future<(int, int)> downloadAdvanced() async {
+    final hosts = <String>{};
+    final css = <String>{};
+    for (final url in advancedSources) {
+      final res =
+          await http.get(Uri.parse(url)).timeout(const Duration(seconds: 60));
+      if (res.statusCode != 200) {
+        throw Exception('Máy chủ trả mã ${res.statusCode}');
+      }
+      final p = parseAbp(res.body);
+      hosts.addAll(p.hosts);
+      css.addAll(p.selectors);
+    }
+    if (hosts.length < 500) throw Exception('Danh sách tải về quá ngắn, bỏ qua.');
+    // Giới hạn để không làm chậm tải trang.
+    final h = hosts.take(9000).toList();
+    final c = css.take(1500).toList();
+    await (await _advFile('adblock_adv_hosts.txt')).writeAsString(h.join('\n'));
+    await (await _advFile('adblock_adv_css.txt')).writeAsString(c.join('\n'));
+    return (h.length, c.length);
+  }
+
+  static Future<(List<String>, List<String>)> loadAdvanced() async {
+    try {
+      final hf = await _advFile('adblock_adv_hosts.txt');
+      final cf = await _advFile('adblock_adv_css.txt');
+      final h = await hf.exists()
+          ? (await hf.readAsString()).split('\n').where((e) => e.isNotEmpty).toList()
+          : <String>[];
+      final c = await cf.exists()
+          ? (await cf.readAsString()).split('\n').where((e) => e.isNotEmpty).toList()
+          : <String>[];
+      return (h, c);
+    } catch (_) {
+      return (<String>[], <String>[]);
+    }
+  }
+
   static String _escape(String host) => host.replaceAll('.', r'\.');
 
   static String _hostRegex(List<String> hosts) =>
@@ -238,6 +315,7 @@ class AdBlock {
     required Iterable<String> hosts,
     required bool cosmetic,
     List<String> exceptHosts = const [],
+    List<String> extraSelectors = const [],
   }) {
     final unique = hosts.toSet().toList()..sort();
     final unless = exceptHosts.isEmpty
@@ -264,7 +342,7 @@ class AdBlock {
         ),
         action: ContentBlockerAction(
           type: ContentBlockerActionType.CSS_DISPLAY_NONE,
-          selector: cosmeticSelectors.join(', '),
+          selector: [...cosmeticSelectors, ...extraSelectors].join(', '),
         ),
       ));
     }

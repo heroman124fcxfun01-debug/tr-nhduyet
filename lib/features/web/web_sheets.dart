@@ -287,6 +287,20 @@ class _ShieldSheetState extends State<_ShieldSheet> {
     }
   }
 
+  Future<void> _updateAdvanced() async {
+    setState(() => _updating = true);
+    try {
+      final r = await widget.web.updateAdvancedLists();
+      if (mounted) {
+        showToast(context, 'Đã bật: ${r.$1} tên miền và ${r.$2} luật ẩn khung. Tải lại trang để áp dụng.');
+      }
+    } catch (e) {
+      if (mounted) showToast(context, 'Không tải được: $e');
+    } finally {
+      if (mounted) setState(() => _updating = false);
+    }
+  }
+
   String _updated(WebState web) {
     if (web.extraUpdated == 0) return 'Chưa tải danh sách bổ sung';
     final d = DateTime.fromMillisecondsSinceEpoch(web.extraUpdated);
@@ -405,6 +419,35 @@ class _ShieldSheetState extends State<_ShieldSheet> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 10),
+                    NeoSwitchRow(
+                      icon: Icons.security_rounded,
+                      title: 'Danh sách nâng cao (EasyList, EasyPrivacy)',
+                      subtitle: web.advCount == 0
+                          ? 'Chặn nhiều hơn, như Brave. Cần tải về trước.'
+                          : '${web.advCount} tên miền, ${web.advCss} luật ẩn khung',
+                      value: web.advancedLists,
+                      onChanged: (v) {
+                        if (v && web.advCount == 0) {
+                          _updateAdvanced();
+                        } else {
+                          web.advancedLists = v;
+                          web.changed();
+                        }
+                      },
+                    ),
+                    if (web.advancedLists)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: NeoBlockButton(
+                          text: _updating
+                              ? 'Đang tải danh sách…'
+                              : 'Cập nhật danh sách nâng cao',
+                          icon: Icons.cloud_download_outlined,
+                          enabled: !_updating,
+                          onTap: _updateAdvanced,
+                        ),
+                      ),
                     const SizedBox(height: 14),
                     NeoBlockButton(
                       text: _updating

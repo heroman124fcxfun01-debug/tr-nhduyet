@@ -431,7 +431,27 @@ class MacroStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  int get shelfCount => shelf.values.where((i) => i.inShelf).length;
+  /// Dữ liệu Tủ phim để sao lưu.
+  List<Map<String, dynamic>> exportItems() =>
+      [for (final i in shelf.values) if (i.inShelf) i.toJson()];
+
+  /// Khôi phục Tủ phim: thêm các bìa chưa có (bìa đã có thì giữ nguyên). Trả về số bìa thêm.
+  Future<int> importItems(List<dynamic> list) async {
+    var n = 0;
+    for (final raw in list) {
+      try {
+        final item = MovieItem.fromJson(raw as Map<String, dynamic>);
+        if (!shelf.containsKey(item.key)) {
+          shelf[item.key] = item;
+          n++;
+        }
+      } catch (_) {}
+    }
+    if (n > 0) await saveShelf();
+    return n;
+  }
+
+  int get shelfCount = shelf.values.where((i) => i.inShelf).length;
 
   /// Nguồn của phim. Nếu mã nguồn cũ không còn (đổi kho, cài lại), tìm nguồn
   /// cùng tên thư mục ở kho khác; chỉ nhận khi chỉ có đúng một nguồn như vậy.
