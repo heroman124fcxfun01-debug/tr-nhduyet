@@ -132,9 +132,21 @@ class _MiniWindow extends StatefulWidget {
 }
 
 class _MiniWindowState extends State<_MiniWindow> {
-  static const double _w = 200, _h = 113;
-  Offset? _pos;
+  static const double _w = 200, _h = 113, _d = 58;
+  // Vị trí đổi liên tục khi kéo: chỉ vẽ lại ô định vị, không dựng lại WebView.
+  final ValueNotifier<Offset> _p = ValueNotifier(Offset.zero);
+  bool _init = false;
   bool _ctl = true;
+  bool _drag = false;
+  bool _instant = false;
+  // 0: cửa sổ; -1 / 1: thu thành nửa cái đĩa ở mép trái / phải (chỉ nghe tiếng).
+  int _dock = 0;
+
+  @override
+  void dispose() {
+    _p.dispose();
+    super.dispose();
+  }
 
   void _openFull() {
     final nav = appNavKey.currentState;
@@ -143,100 +155,185 @@ class _MiniWindowState extends State<_MiniWindow> {
     nav.push(MaterialPageRoute<void>(builder: (_) => const MacroMiniFullPage()));
   }
 
+  void _move(PointerMoveEvent e, Size size, EdgeInsets pad) {
+    if (!_drag) return;
+    final o = _p.value;
+    if (_dock != 0) {
+      _p.value = Offset(
+          o.dx, (o.dy + e.delta.dy).clamp(pad.top, size.height - _d - pad.bottom - 8).toDouble());
+      return;
+    }
+    // Cho kéo lấn ra ngoài mép để thả vào là thu thành đĩa.
+    _p.value = Offset(
+      (o.dx + e.delta.dx).clamp(-_w * 0.7, size.width - _w * 0.3).toDouble(),
+      (o.dy + e.delta.dy).clamp(pad.top, size.height - _h - 8).toDouble(),
+    );
+  }
+
+  void _release(Size size, EdgeInsets pad) {
+    if (!_drag) return;
+    _drag = false;
+    if (_dock != 0) {
+      setState(() {});
+      return;
+    }
+    final o = _p.value;
+    if (o.dx < -_w * 0.25) {
+      setState(() => _dock = -1);
+    } else if (o.dx > size.width - _w * 0.75) {
+      setState(() => _dock = 1);
+    } else {
+      _p.value = Offset(o.dx.clamp(0.0, size.width - _w).toDouble(), o.dy);
+    }
+  }
+
+  void _undock(Size size) {
+    final side = _dock;
+    _instant = true;
+    _p.value = Offset(side < 0 ? 8 : size.width - _w - 8, _p.value.dy);
+    setState(() => _dock = 0);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _instant = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final pad = MediaQuery.paddingOf(context);
-    final pos = _pos ?? Offset(size.width - _w - 12, size.height - _h - 112 - pad.bottom);
-    final m = MacroMini.instance;
-    return Stack(
-      children: [
-        Positioned(
-          left: pos.dx,
-          top: pos.dy,
-          width: _w,
-          height: _h,
-          child: Material(
-            color: Colors.black,
-            elevation: 10,
-            borderRadius: BorderRadius.circular(12),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              children: [
-                Positioned.fill(child: m.webView()),
-                Positioned.fill(
+    if (!_init) {
+      _init = true;
+      _p.value = Offset(size.width - _w - 12, size.height - _h - 112 - pad.bottom);
+    }
+    final win = _window(size, pad);
+    return ValueListenableBuilder<Offset>(
+      valueListenable: _p,
+      child: win,
+      builder: (context, pos, win) {
+        final docked = _dock != 0;
+        final dur = (_drag || docked || _instant)
+            ? Duration.zero
+            : const Duration(milliseconds: 220);
+        return Stack(
+          children: [
+            // Đang thu thành đĩa: WebView vẫn sống (còn tiếng) nhưng đặt ngoài màn hình.
+            AnimatedPositioned(
+              duration: dur,
+              curve: Curves.easeOutCubic,
+              left: docked ? -4000 : pos.dx,
+              top: docked ? 0 : pos.dy,
+              width: _w,
+              height: _h,
+              child: win!,
+            ),
+            if (docked)
+              Positioned(
+                left: _dock < 0 ? -_d / 2 : size.width - _d / 2,
+                top: pos.dy.clamp(pad.top, size.height - _d - pad.bottom - 8).toDouble(),
+                width: _d,
+                height: _d,
+                child: Listener(
+                  onPointerDown: (_) => _drag = true,
+                  onPointerMove: (e) => _move(e, size, pad),
+                  onPointerUp: (_) => _release(size, pad),
+                  onPointerCancel: (_) => _release(size, pad),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => _ctl = !_ctl),
-                    onDoubleTap: _openFull,
-                    onPanUpdate: (d) => setState(() {
-                      _pos = Offset(
-                        (pos.dx + d.delta.dx).clamp(0.0, size.width - _w).toDouble(),
-                        (pos.dy + d.delta.dy).clamp(pad.top, size.height - _h).toDouble(),
-                      );
-                    }),
+                    onTap: () => _undock(size),
+                    onLongPress: () => MacroMini.instance.close(),
                     child: ListenableBuilder(
                       listenable: VideoCtl.instance,
-                      builder: (context, _) {
-                        final c = VideoCtl.instance;
-                        final prog =
-                            c.dur > 0 ? (c.pos / c.dur).clamp(0.0, 1.0).toDouble() : 0.0;
-                        return Stack(
-                          children: [
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              child: LinearProgressIndicator(
-                                value: prog,
-                                minHeight: 2.5,
-                                color: AppColors.cobaltBlue,
-                                backgroundColor: Colors.white24,
-                              ),
-                            ),
-                            if (_ctl) ...[
-                              Positioned.fill(
-                                  child: ColoredBox(
-                                      color: Colors.black.withValues(alpha: 0.4))),
-                              Center(
-                                child: VideoRoundButton(
-                                  icon: c.playing
-                                      ? Icons.pause_rounded
-                                      : Icons.play_arrow_rounded,
-                                  size: 28,
-                                  onTap: () => VideoCtl.send(m.ctrl, 'toggle'),
-                                ),
-                              ),
-                              Positioned(
-                                top: 4,
-                                left: 4,
-                                child: VideoRoundButton(
-                                    icon: Icons.open_in_full_rounded,
-                                    size: 15,
-                                    pad: 5,
-                                    onTap: _openFull),
-                              ),
-                              Positioned(
-                                top: 4,
-                                right: 4,
-                                child: VideoRoundButton(
-                                    icon: Icons.close_rounded,
-                                    size: 15,
-                                    pad: 5,
-                                    onTap: () => MacroMini.instance.close()),
-                              ),
-                            ],
-                          ],
-                        );
-                      },
+                      builder: (context, _) =>
+                          MiniDisc(playing: VideoCtl.instance.playing),
                     ),
                   ),
                 ),
-              ],
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _window(Size size, EdgeInsets pad) {
+    final m = MacroMini.instance;
+    return Material(
+      color: Colors.black,
+      elevation: 10,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned.fill(child: m.webView()),
+          Positioned.fill(
+            // Listener nhận ngón tay ngay lập tức (không chờ vượt ngưỡng vuốt) nên kéo không bị dính.
+            child: Listener(
+              onPointerDown: (_) => _drag = true,
+              onPointerMove: (e) => _move(e, size, pad),
+              onPointerUp: (_) => _release(size, pad),
+              onPointerCancel: (_) => _release(size, pad),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _ctl = !_ctl),
+                onDoubleTap: _openFull,
+                child: ListenableBuilder(
+                  listenable: VideoCtl.instance,
+                  builder: (context, _) {
+                    final c = VideoCtl.instance;
+                    final prog =
+                        c.dur > 0 ? (c.pos / c.dur).clamp(0.0, 1.0).toDouble() : 0.0;
+                    return Stack(
+                      children: [
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: LinearProgressIndicator(
+                            value: prog,
+                            minHeight: 2.5,
+                            color: AppColors.cobaltBlue,
+                            backgroundColor: Colors.white24,
+                          ),
+                        ),
+                        if (_ctl) ...[
+                          Positioned.fill(
+                              child: ColoredBox(
+                                  color: Colors.black.withValues(alpha: 0.4))),
+                          Center(
+                            child: VideoRoundButton(
+                              icon: c.playing
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              size: 28,
+                              onTap: () => VideoCtl.send(m.ctrl, 'toggle'),
+                            ),
+                          ),
+                          Positioned(
+                            top: 4,
+                            left: 4,
+                            child: VideoRoundButton(
+                                icon: Icons.open_in_full_rounded,
+                                size: 15,
+                                pad: 5,
+                                onTap: _openFull),
+                          ),
+                          Positioned(
+                            top: 4,
+                            right: 4,
+                            child: VideoRoundButton(
+                                icon: Icons.close_rounded,
+                                size: 15,
+                                pad: 5,
+                                onTap: () => MacroMini.instance.close()),
+                          ),
+                        ],
+                      ],
+                    );
+                  },
+                ),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
