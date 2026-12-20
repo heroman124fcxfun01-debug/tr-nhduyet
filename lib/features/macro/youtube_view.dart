@@ -855,7 +855,7 @@ class _YouTubeViewState extends State<YouTubeView> {
                   ? ListView.separated(
                       padding: EdgeInsets.fromLTRB(12, 6, 12, widget.bottomPad),
                       itemCount: cur.items.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      separatorBuilder: (_, __) => const SizedBox(height: 4),
                       itemBuilder: (_, i) => _row(cur, cur.items[i]),
                     )
                   : GridView.builder(
@@ -882,12 +882,13 @@ class _YouTubeViewState extends State<YouTubeView> {
       onLongPress: () => _itemMenu(coll, it),
       child: GlassBox(
         blur: 0,
-        radius: 14,
+        radius: 10,
         child: Row(
           children: [
+            // Hàng thấp gọn như danh sách đọc sách: ảnh nhỏ, chữ một đến hai dòng.
             SizedBox(
-              width: 128,
-              height: 72,
+              width: 68,
+              height: 40,
               child: Image.network(
                 it.thumb,
                 fit: BoxFit.cover,
@@ -899,20 +900,20 @@ class _YouTubeViewState extends State<YouTubeView> {
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Text(it.title.isEmpty ? it.id : it.title,
-                    maxLines: 3,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w600, color: cs.onSurface)),
+                        fontSize: 12, height: 1.2, fontWeight: FontWeight.w600, color: cs.onSurface)),
               ),
             ),
             GestureDetector(
               onTap: () => _itemMenu(coll, it),
               behavior: HitTestBehavior.opaque,
               child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Icon(Icons.more_vert_rounded, size: 20, color: cs.onSurface),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Icon(Icons.more_vert_rounded, size: 18, color: cs.onSurface),
               ),
             ),
           ],
