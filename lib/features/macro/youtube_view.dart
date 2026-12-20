@@ -1,0 +1,635 @@
+import 'dart:collection';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/bg_audio.dart';
+import '../../core/toast.dart';
+import '../../core/widgets/glass.dart';
+import '../../core/widgets/neo_controls.dart';
+import '../web/adblock.dart';
+import '../web/web_state.dart';
+import 'macro_mini.dart';
+
+/// Một video YouTube đã lưu vào thư viện riêng.
+class YtItem {
+  YtItem(this.id, this.title);
+  final String id;
+  String title;
+
+  String get thumb => 'https://i.ytimg.com/vi/$id/mqdefault.jpg';
+  String get url => 'https://m.youtube.com/watch?v=$id';
+
+  Map<String, dynamic> toJson() => {'id': id, 'title': title};
+  factory YtItem.fromJson(Map<String, dynamic> j) =>
+      YtItem('${j['id'] ?? ''}', '${j['title'] ?? ''}');
+}
+
+/// Bộ sưu tập (danh sách) của thư viện YouTube riêng.
+class YtColl {
+  YtColl(this.name, [List<YtItem>? items]) : items = items ?? [];
+  String name;
+  final List<YtItem> items;
+
+  Map<String, dynamic> toJson() =>
+      {'name': name, 'items': [for (final i in items) i.toJson()]};
+  factory YtColl.fromJson(Map<String, dynamic> j) => YtColl(
+        '${j['name'] ?? ''}',
+        [
+          for (final e in (j['items'] as List? ?? []))
+            YtItem.fromJson(Map<String, dynamic>.from(e as Map))
+        ],
+      );
+}
+
+/// Thư viện YouTube riêng: nhiều bộ sưu tập, lưu trong máy.
+class YtLibrary extends ChangeNotifier {
+  YtLibrary._();
+  static final YtLibrary instance = YtLibrary._();
+  static const _key = 'yt_lib_v1';
+
+  final List<YtColl> colls = [];
+  bool loaded = false;
+
+  Future<void> load() async {
+    if (loaded) return;
+    loaded = true;
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(_key);
+      if (raw != null) {
+        for (final e in (jsonDecode(raw) as List)) {
+          colls.add(YtColl.fromJson(Map<String, dynamic>.from(e as Map)));
+        }
+      }
+    } catch (_) {}
+    if (colls.isEmpty) colls.add(YtColl('Xem sau'));
+    notifyListeners();
+  }
+
+  Future<void> _save() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_key, jsonEncode([for (final c in colls) c.toJson()]));
+  }
+
+  void changed() {
+    notifyListeners();
+    _save();
+  }
+
+  YtColl add(String name) {
+    final c = YtColl(name);
+    colls.add(c);
+    changed();
+    return c;
+  }
+
+  bool has(YtColl c, String id) => c.items.any((i) => i.id == id);
+
+  void toggle(YtColl c, String id, String title) {
+    final i = c.items.indexWhere((x) => x.id == id);
+    if (i >= 0) {
+      c.items.removeAt(i);
+    } else {
+      c.items.insert(0, YtItem(id, title));
+    }
+    changed();
+  }
+}
+
+/// Mục YouTube: xem như trình duyệt (bản điện thoại hoặc máy tính), gọn giao diện,
+/// lưu video vào thư viện riêng theo bộ sưu tập, mở cửa sổ phát nhỏ.
+class YouTubeView extends StatefulWidget {
+  const YouTubeView({super.key, required this.bottomPad});
+  final double bottomPad;
+
+  @override
+  State<YouTubeView> createState() => _YouTubeViewState();
+}
+
+class _YouTubeViewState extends State<YouTubeView> {
+  // Giữ trạng thái khi chuyển qua lại giữa các mục.
+  static final InAppWebViewKeepAlive _keep = InAppWebViewKeepAlive();
+  static InAppWebViewController? _c;
+  static int _sub = 0; // 0 xem, 1 thư viện
+  static bool _desktop = false;
+  static bool _clean = true;
+  static bool _prefsLoaded = false;
+  static String _start = 'https://m.youtube.com';
+  static String _curId = '';
+  static String _curTitle = '';
+  static int _collIdx = 0;
+
+  final lib = YtLibrary.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    lib.addListener(_r);
+    lib.load();
+    _loadPrefs();
+  }
+
+  @override
+  void dispose() {
+    lib.removeListener(_r);
+    super.dispose();
+  }
+
+  void _r() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadPrefs() async {
+    if (_prefsLoaded) return;
+    _prefsLoaded = true;
+    final p = await SharedPreferences.getInstance();
+    _desktop = p.getBool('yt_desktop') ?? false;
+    _clean = p.getBool('yt_clean') ?? true;
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _savePrefs() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('yt_desktop', _desktop);
+    await p.setBool('yt_clean', _clean);
+  }
+
+  InAppWebViewSettings _settings() => InAppWebViewSettings(
+        javaScriptEnabled: true,
+        allowBackgroundAudioPlaying: true,
+        mediaPlaybackRequiresUserGesture: false,
+        allowsInlineMediaPlayback: true,
+        useShouldOverrideUrlLoading: true,
+        allowFileAccess: false,
+        allowContentAccess: false,
+        saveFormData: false,
+        safeBrowsingEnabled: true,
+        builtInZoomControls: true,
+        displayZoomControls: false,
+        supportZoom: true,
+        preferredContentMode: _desktop
+            ? UserPreferredContentMode.DESKTOP
+            : UserPreferredContentMode.MOBILE,
+      );
+
+  // Gọn giao diện: ẩn Shorts, ô quảng cáo, thanh mời dùng thử.
+  static const _cleanJs = r'''
+(function () {
+  if (window.__cwYtClean) return;
+  window.__cwYtClean = true;
+  var css = [
+    'ytm-reel-shelf-renderer', 'ytd-reel-shelf-renderer', 'ytm-shorts-lockup-view-model',
+    'ytm-shorts-lockup-view-model-v2', 'ytd-rich-shelf-renderer[is-shorts]',
+    'ytm-promoted-sparkles-web-renderer', 'ytd-promoted-sparkles-web-renderer',
+    'ytd-ad-slot-renderer', 'ytm-companion-slot', '#masthead-ad', 'ytm-mealbar-promo-renderer',
+    'ytd-statement-banner-renderer', 'ytm-statement-banner-renderer', 'ytd-banner-promo-renderer-background'
+  ].join(',') + '{display:none !important}';
+  function add() {
+    var s = document.createElement('style');
+    s.textContent = css;
+    (document.head || document.documentElement).appendChild(s);
+  }
+  add();
+})();
+''';
+
+  void _setPref(void Function() f) {
+    setState(f);
+    _savePrefs();
+  }
+
+  Future<void> _applyMode() async {
+    final c = _c;
+    if (c == null) return;
+    try {
+      await c.setSettings(settings: _settings());
+      await c.reload();
+    } catch (_) {}
+  }
+
+  String _idOf(String url) {
+    final u = Uri.tryParse(url);
+    if (u == null) return '';
+    if (u.host.contains('youtu.be') && u.pathSegments.isNotEmpty) {
+      return u.pathSegments.first;
+    }
+    if (u.path == '/watch') return u.queryParameters['v'] ?? '';
+    if (u.pathSegments.length >= 2 && u.pathSegments.first == 'shorts') {
+      return u.pathSegments[1];
+    }
+    return '';
+  }
+
+  Future<void> _sync(InAppWebViewController c, String url) async {
+    final id = _idOf(url);
+    String t = '';
+    if (id.isNotEmpty) {
+      try {
+        t = (await c.getTitle() ?? '').replaceAll(RegExp(r'\s*-\s*YouTube\s*$'), '').trim();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _curId = id;
+      if (id.isNotEmpty && t.isNotEmpty) _curTitle = t;
+    });
+  }
+
+  void _open(YtItem it) {
+    final u = it.url;
+    setState(() => _sub = 0);
+    final c = _c;
+    if (c != null) {
+      c.loadUrl(urlRequest: URLRequest(url: WebUri(u)));
+    } else {
+      _start = u;
+    }
+  }
+
+  /// Phát trong cửa sổ nhỏ nổi trên mọi màn hình; trang đang xem được tạm dừng.
+  Future<void> _popup(String id, String title) async {
+    if (id.isEmpty) return;
+    try {
+      await _c?.evaluateJavascript(
+          source: "document.querySelectorAll('video').forEach(function(v){v.pause();})");
+    } catch (_) {}
+    MacroMini.instance.start(
+      keepAlive: InAppWebViewKeepAlive(),
+      title: title.isEmpty ? 'YouTube' : title,
+      url: 'https://www.youtube.com/embed/$id?autoplay=1&playsinline=1&rel=0',
+    );
+  }
+
+  Future<String?> _askName(String title, [String initial = '']) {
+    final ctl = TextEditingController(text: initial);
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: ctl,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Tên bộ sưu tập'),
+          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, ctl.text.trim()),
+              child: const Text('Lưu')),
+        ],
+      ),
+    );
+  }
+
+  /// Chọn các bộ sưu tập để lưu video đang xem vào.
+  Future<void> _saveSheet(String id, String title) async {
+    if (id.isEmpty) {
+      showToast(context, 'Mở một video rồi hãy lưu.');
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: Container(
+            margin: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: Theme.of(ctx).colorScheme.surface,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(18, 8, 18, 4),
+                  child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('Lưu vào bộ sưu tập',
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                ),
+                for (final c in lib.colls)
+                  CheckboxListTile(
+                    dense: true,
+                    value: lib.has(c, id),
+                    title: Text(c.name),
+                    onChanged: (_) {
+                      lib.toggle(c, id, title);
+                      set(() {});
+                    },
+                  ),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.add_rounded),
+                  title: const Text('Bộ sưu tập mới'),
+                  onTap: () async {
+                    final n = await _askName('Bộ sưu tập mới');
+                    if (n != null && n.isNotEmpty) {
+                      final c = lib.add(n);
+                      lib.toggle(c, id, title);
+                      set(() {});
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pill(IconData icon, String label, VoidCallback onTap,
+      {bool on = false}) {
+    final cs = Theme.of(context).colorScheme;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: GlassBox(
+        blur: 0,
+        height: 34,
+        radius: 17,
+        tint: on ? const Color(0xFFFF4D4D) : null,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: cs.onSurface),
+            if (label.isNotEmpty) ...[
+              const SizedBox(width: 5),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurface)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _toolbar() {
+    return SizedBox(
+      height: 42,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        children: [
+          _pill(Icons.play_circle_outline_rounded, 'Xem', () => setState(() => _sub = 0),
+              on: _sub == 0),
+          const SizedBox(width: 6),
+          _pill(Icons.video_library_outlined, 'Thư viện', () => setState(() => _sub = 1),
+              on: _sub == 1),
+          const SizedBox(width: 14),
+          _pill(Icons.bookmark_add_outlined, 'Lưu', () => _saveSheet(_curId, _curTitle)),
+          const SizedBox(width: 6),
+          _pill(Icons.picture_in_picture_alt_rounded, 'Cửa sổ nhỏ',
+              () => _popup(_curId, _curTitle)),
+          const SizedBox(width: 6),
+          _pill(_desktop ? Icons.desktop_windows_outlined : Icons.smartphone_rounded,
+              _desktop ? 'Máy tính' : 'Điện thoại', () {
+            _setPref(() => _desktop = !_desktop);
+            _applyMode();
+          }, on: _desktop),
+          const SizedBox(width: 6),
+          _pill(Icons.auto_fix_high_rounded, 'Gọn', () {
+            _setPref(() => _clean = !_clean);
+            _applyMode();
+          }, on: _clean),
+          const SizedBox(width: 6),
+          _pill(Icons.home_outlined, '', () {
+            setState(() => _sub = 0);
+            _c?.loadUrl(
+                urlRequest: URLRequest(
+                    url: WebUri(_desktop ? 'https://www.youtube.com' : 'https://m.youtube.com')));
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _web() {
+    final web = WebState.instance;
+    return InAppWebView(
+      key: const ValueKey('yt-web'),
+      keepAlive: _keep,
+      initialUrlRequest: URLRequest(url: WebUri(_start)),
+      initialSettings: _settings(),
+      initialUserScripts: UnmodifiableListView([
+        UserScript(
+          source: BgAudio.js,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: false,
+        ),
+        if (_clean)
+          UserScript(
+            source: _cleanJs,
+            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+            forMainFrameOnly: true,
+          ),
+        if (web.adblock && web.youtubeAds)
+          UserScript(
+            source: AdBlock.youtubeScript,
+            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+            forMainFrameOnly: true,
+          ),
+      ]),
+      onWebViewCreated: (c) => _c = c,
+      onLoadStop: (c, u) => _sync(c, u?.toString() ?? ''),
+      onUpdateVisitedHistory: (c, u, _) => _sync(c, u?.toString() ?? ''),
+      onConsoleMessage: (c, m) {
+        if (m.message.startsWith(BgAudio.prefix)) {
+          BgAudio.instance.onMessage(c, m.message);
+        }
+      },
+      shouldOverrideUrlLoading: (c, a) async {
+        final s = a.request.url?.scheme ?? '';
+        return (s == 'http' || s == 'https' || s == 'about' || s == 'blob' || s == 'data')
+            ? NavigationActionPolicy.ALLOW
+            : NavigationActionPolicy.CANCEL;
+      },
+      onPermissionRequest: (c, r) async => PermissionResponse(
+          resources: r.resources, action: PermissionResponseAction.DENY),
+    );
+  }
+
+  Widget _library() {
+    final cs = Theme.of(context).colorScheme;
+    if (lib.colls.isEmpty) return const SizedBox.shrink();
+    if (_collIdx >= lib.colls.length) _collIdx = 0;
+    final cur = lib.colls[_collIdx];
+    return Column(
+      children: [
+        SizedBox(
+          height: 40,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+            children: [
+              for (var i = 0; i < lib.colls.length; i++) ...[
+                GestureDetector(
+                  onTap: () => setState(() => _collIdx = i),
+                  onLongPress: () => _collMenu(lib.colls[i]),
+                  child: GlassBox(
+                    blur: 0,
+                    height: 32,
+                    radius: 16,
+                    tint: i == _collIdx ? const Color(0xFFFF4D4D) : null,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text('${lib.colls[i].name} (${lib.colls[i].items.length})',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: cs.onSurface)),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              GestureDetector(
+                onTap: () async {
+                  final n = await _askName('Bộ sưu tập mới');
+                  if (n != null && n.isNotEmpty) {
+                    lib.add(n);
+                    setState(() => _collIdx = lib.colls.length - 1);
+                  }
+                },
+                child: GlassBox(
+                  blur: 0,
+                  height: 32,
+                  width: 32,
+                  radius: 16,
+                  child: Icon(Icons.add_rounded, size: 18, color: cs.onSurface),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: cur.items.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: widget.bottomPad),
+                    child: Text(
+                        'Chưa có video. Mở một video ở mục Xem rồi bấm Lưu.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: cs.onSurfaceVariant)),
+                  ),
+                )
+              : GridView.builder(
+                  padding: EdgeInsets.fromLTRB(12, 6, 12, widget.bottomPad),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 1.18,
+                  ),
+                  itemCount: cur.items.length,
+                  itemBuilder: (_, i) => _card(cur, cur.items[i]),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _card(YtColl coll, YtItem it) {
+    final cs = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: () => _open(it),
+      onLongPress: () => _itemMenu(coll, it),
+      child: GlassBox(
+        blur: 0,
+        radius: 16,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Image.network(
+                it.thumb,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => ColoredBox(
+                  color: Colors.black26,
+                  child: Icon(Icons.play_circle_outline_rounded, color: cs.onSurface),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(it.title.isEmpty ? it.id : it.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: cs.onSurface)),
+                  ),
+                  GestureDetector(
+                    onTap: () => _itemMenu(coll, it),
+                    child: Icon(Icons.more_vert_rounded, size: 18, color: cs.onSurface),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _itemMenu(YtColl coll, YtItem it) {
+    showNeoMenu(context, [
+      NeoMenuItem('Xem', Icons.play_arrow_rounded, () => _open(it)),
+      NeoMenuItem('Cửa sổ nhỏ', Icons.picture_in_picture_alt_rounded,
+          () => _popup(it.id, it.title)),
+      NeoMenuItem('Xóa khỏi bộ sưu tập', Icons.delete_outline_rounded, () {
+        coll.items.remove(it);
+        lib.changed();
+      }, color: Colors.redAccent),
+    ]);
+  }
+
+  void _collMenu(YtColl c) {
+    showNeoMenu(context, [
+      NeoMenuItem('Đổi tên', Icons.edit_outlined, () async {
+        final n = await _askName('Đổi tên', c.name);
+        if (n != null && n.isNotEmpty) {
+          c.name = n;
+          lib.changed();
+        }
+      }),
+      if (lib.colls.length > 1)
+        NeoMenuItem('Xóa bộ sưu tập', Icons.delete_outline_rounded, () {
+          lib.colls.remove(c);
+          _collIdx = 0;
+          lib.changed();
+        }, color: Colors.redAccent),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _toolbar(),
+        Expanded(
+          child: IndexedStack(
+            index: _sub,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(bottom: widget.bottomPad - 6),
+                child: _web(),
+              ),
+              _library(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

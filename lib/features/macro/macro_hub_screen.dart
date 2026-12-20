@@ -21,6 +21,7 @@ import 'macro_store.dart';
 import 'macro_store_screen.dart';
 import 'macro_widgets.dart';
 import 'movie_detail_screen.dart';
+import 'youtube_view.dart';
 
 enum _HubTab { shelf, mine, youtube }
 
@@ -603,16 +604,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     );
   }
 
-  /// Mục YouTube riêng: để trống, làm sau.
-  Widget _youtube(double inset) {
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.only(bottom: _bottomPad(inset)),
-        child: Text('YouTube riêng: sắp có',
-            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      ),
-    );
-  }
+  /// Mục YouTube: xem như trình duyệt, thư viện riêng theo bộ sưu tập, cửa sổ phát nhỏ.
+  Widget _youtube(double inset) => YouTubeView(bottomPad: _bottomPad(inset));
 
   /// Hàng trên cùng: chấm than (mô tả) bên trái, cài đặt bên phải, không tiêu đề.
   Widget _topRow() {
