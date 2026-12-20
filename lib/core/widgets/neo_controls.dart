@@ -565,6 +565,7 @@ class _GlassMenuPage extends StatelessWidget {
             child: GlassBox(
             radius: 26,
             blur: 0,
+            shrink: true,
             child: Material(
               type: MaterialType.transparency,
               borderRadius: BorderRadius.circular(26),

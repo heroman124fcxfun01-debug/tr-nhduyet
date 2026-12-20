@@ -19,6 +19,7 @@ class GlassBox extends StatelessWidget {
     this.width,
     this.blur = 22,
     this.tint,
+    this.shrink = false,
   });
 
   final Widget child;
@@ -32,6 +33,9 @@ class GlassBox extends StatelessWidget {
 
   /// Màu nhấn nhẹ phủ lên kính (ví dụ ô đang chọn).
   final Color? tint;
+
+  /// true = ôm vừa nội dung (không căn giữa nên không phình ra hết chỗ trống), dùng cho menu xổ.
+  final bool shrink;
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +114,7 @@ class GlassBox extends StatelessWidget {
             : _InkPainter(mix, dark ? 1.25 : 1.0, st.glassOpacity),
         child: Container(
           padding: padding,
-          alignment: Alignment.center,
+          alignment: shrink ? null : Alignment.center,
           child: child,
         ),
       ),
