@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'core/app_settings.dart';
 import 'core/bg_audio.dart';
+import 'core/toast.dart';
 import 'core/video_ctl.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/floating_nav.dart';
@@ -148,13 +149,24 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     setState(() {});
   }
 
+  DateTime? _lastBack;
+
   void _onBack() {
     if (_nav.tab == AppTab.web &&
         (WebState.instance.backHandler?.call() ?? false)) {
       return;
     }
+    // Mỗi mục tự lùi trong phạm vi của nó, không nhảy sang mục khác.
+    if (_nav.tab == AppTab.macro && (_nav.macroBack?.call() ?? false)) return;
+    // Hết bước để lùi: lùi hai lần liên tiếp mới thoát app, tránh thoát nhầm.
+    final now = DateTime.now();
+    if (_lastBack != null && now.difference(_lastBack!) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBack = now;
     if (_nav.tab != AppTab.web) {
-      _nav.select(AppTab.web);
+      showToast(context, 'Lùi thêm lần nữa để thoát');
       return;
     }
     SystemNavigator.pop();

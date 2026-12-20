@@ -50,6 +50,9 @@ class NavController extends ChangeNotifier {
   VoidCallback? onSearch;
   VoidCallback? onMenu;
   VoidCallback? onMacroMenu;
+
+  /// Vuốt lùi / nút Back khi đang ở Macro: trả về true nếu đã hoàn tác được một bước trong mục.
+  bool Function()? macroBack;
   VoidCallback? onTabs;
   VoidCallback? onNewTab;
   VoidCallback? onDownloads;

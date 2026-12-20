@@ -105,6 +105,9 @@ class YouTubeView extends StatefulWidget {
   const YouTubeView({super.key, required this.bottomPad});
   final double bottomPad;
 
+  /// Lùi một bước trong mục YouTube (true nếu đã lùi).
+  static bool handleBack() => _YouTubeViewState.handleBack();
+
   @override
   State<YouTubeView> createState() => _YouTubeViewState();
 }
@@ -121,6 +124,22 @@ class _YouTubeViewState extends State<YouTubeView> {
   static String _curId = '';
   static String _curTitle = '';
   static int _collIdx = 0;
+  static bool _canBack = false;
+
+  /// Lùi một bước trong mục YouTube: về từ Thư viện, rồi lùi trang. true nếu đã lùi.
+  static bool handleBack() {
+    final st = _active;
+    if (st == null) return false;
+    if (_sub == 1) {
+      st.setState(() => _sub = 0);
+      return true;
+    }
+    if (_canBack && _c != null) {
+      _c!.goBack();
+      return true;
+    }
+    return false;
+  }
 
   final lib = YtLibrary.instance;
 
@@ -458,8 +477,14 @@ class _YouTubeViewState extends State<YouTubeView> {
           ),
       ]),
       onWebViewCreated: (c) => _c = c,
-      onLoadStop: (c, u) => _sync(c, u?.toString() ?? ''),
-      onUpdateVisitedHistory: (c, u, _) => _sync(c, u?.toString() ?? ''),
+      onLoadStop: (c, u) {
+        c.canGoBack().then((v) => _canBack = v);
+        _sync(c, u?.toString() ?? '');
+      },
+      onUpdateVisitedHistory: (c, u, _) {
+        c.canGoBack().then((v) => _canBack = v);
+        _sync(c, u?.toString() ?? '');
+      },
       onConsoleMessage: (c, m) {
         if (m.message.startsWith(BgAudio.prefix)) {
           BgAudio.instance.onMessage(c, m.message);

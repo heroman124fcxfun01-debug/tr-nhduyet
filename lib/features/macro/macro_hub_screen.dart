@@ -60,6 +60,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     widget.nav.addListener(_navChanged);
     widget.nav.macroBar = (ctx) => _bar();
     widget.nav.onMacroMenu = _gearMenu;
+    widget.nav.macroBack = _back;
     _store.addListener(_changed);
     _store.load().then((_) {
       if (mounted) setState(() {});
@@ -70,6 +71,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   void dispose() {
     widget.nav.macroBar = null;
     widget.nav.onMacroMenu = null;
+    widget.nav.macroBack = null;
     widget.nav.typing = false;
     widget.nav.removeListener(_navChanged);
     _store.removeListener(_changed);
@@ -555,6 +557,28 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       _searching = false;
       _search.clear();
     });
+  }
+
+  /// Lùi một bước trong Macro: đóng bảng đang mở, bỏ lọc tìm kiếm, rồi lùi trong YouTube.
+  bool _back() {
+    if (_searching) {
+      _focus.unfocus();
+      return true;
+    }
+    if (_sortOpen) {
+      setState(() => _sortOpen = false);
+      return true;
+    }
+    if (_ytOpen) {
+      setState(() => _ytOpen = false);
+      return true;
+    }
+    if (_tab == _HubTab.youtube && YouTubeView.handleBack()) return true;
+    if (_search.text.isNotEmpty) {
+      _closeSearch();
+      return true;
+    }
+    return false;
   }
 
   void _toggleSort() {
