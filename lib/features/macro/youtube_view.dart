@@ -823,6 +823,12 @@ class _YouTubeViewState extends State<YouTubeView> {
             });
           }, on: YtBg.auto),
           const SizedBox(width: 2),
+          _pill(Icons.account_circle_outlined, 'Tài khoản / Đăng nhập', () {
+            setState(() => _sub = 0);
+            _c?.loadUrl(
+                urlRequest: URLRequest(url: WebUri('https://m.youtube.com/feed/account')));
+          }),
+          const SizedBox(width: 2),
           _pill(Icons.home_outlined, 'Trang chủ', () {
             setState(() => _sub = 0);
             _c?.loadUrl(
