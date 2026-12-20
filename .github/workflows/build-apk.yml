@@ -148,7 +148,7 @@ jobs:
             echo "Chưa có khóa ký trong Secrets, dùng cách ký mặc định."
             exit 0
           fi
-          echo "$CW_KS_B64" | base64 -d > android/app/catweb.jks
+          echo "$CW_KS_B64" | tr -d ' \r\n\t"' | base64 -d > android/app/catweb.jks
           python3 - <<'PY'
           import os, re
           for gp in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
