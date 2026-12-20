@@ -908,7 +908,7 @@ class _YouTubeViewState extends State<YouTubeView> {
         c
             .evaluateJavascript(
                 source:
-                    "(function(){if(document.documentElement.hasAttribute('dark')||(document.body&&document.body.hasAttribute('dark')))return '1';var m=document.body?getComputedStyle(document.body).backgroundColor.match(/\\d+/g):null;return m&&m.length>=3&&(+m[0]+ +m[1]+ +m[2])<120?'1':'0'})()")
+                    "(function(){var h=document.documentElement;if(h.hasAttribute('dark')||(document.body&&document.body.hasAttribute('dark')))return '1';var els=[document.body,h];for(var k=0;k<els.length;k++){if(!els[k])continue;var m=getComputedStyle(els[k]).backgroundColor.match(/[\\d.]+/g);if(m&&m.length>=3&&(m.length<4||+m[3]>0.5)){return (+m[0]+ +m[1]+ +m[2])<120?'1':'0';}}return '0'})()")
             .then((r) {
           final d = r.toString() == '1';
           if (d != _ytDark && mounted) setState(() => _ytDark = d);
