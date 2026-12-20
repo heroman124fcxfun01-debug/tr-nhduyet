@@ -108,6 +108,7 @@ try {
   }
   if (op === 'edit') {
     const acts = [];
+    if (a.name) acts.push({ action: 'ACTION_SET_PLAYLIST_NAME', playlistName: a.name });
     (a.add || []).forEach(function (v) { acts.push({ action: 'ACTION_ADD_VIDEO', addedVideoId: v }); });
     (a.del || []).forEach(function (v) { acts.push({ action: 'ACTION_REMOVE_VIDEO_BY_VIDEO_ID', removedVideoId: v }); });
     for (let i = 0; i < acts.length; i += 25) {
@@ -167,7 +168,7 @@ try {
         for (final e in (lr['lists'] as List))
           (id: '${(e as Map)['id']}', title: '${e['title']}')
       ];
-      var created = 0, pulled = 0, pushed = 0, removedL = 0, removedR = 0, madeRemote = 0;
+      var renamed = 0, created = 0, pulled = 0, pushed = 0, removedL = 0, removedR = 0, madeRemote = 0;
 
       for (final r in remote) {
         YtColl? coll;
@@ -188,6 +189,18 @@ try {
           created++;
         }
         coll.plId = r.id;
+
+        // Đổi tên: bên nào đổi so với lần đồng bộ trước thì bên kia theo.
+        var renameRemote = '';
+        final sn = coll.snapName ?? r.title;
+        if (coll.name != sn) {
+          renameRemote = coll.name;
+          renamed++;
+        } else if (r.title != sn) {
+          coll.name = r.title;
+          renamed++;
+        }
+        coll.snapName = coll.name;
 
         final ir = await _js(c, 'items', {'id': r.id});
         final ritems = [
@@ -217,8 +230,13 @@ try {
             for (final x in S) if (!lset.contains(x) && rset.contains(x)) x
           ];
         }
-        if (addRemote.isNotEmpty || delRemote.isNotEmpty) {
-          await _js(c, 'edit', {'id': r.id, 'add': addRemote, 'del': delRemote});
+        if (addRemote.isNotEmpty || delRemote.isNotEmpty || renameRemote.isNotEmpty) {
+          await _js(c, 'edit', {
+            'id': r.id,
+            'add': addRemote,
+            'del': delRemote,
+            if (renameRemote.isNotEmpty) 'name': renameRemote,
+          });
         }
         coll.items.removeWhere((x) => delLocal.contains(x.id));
         final titles = {for (final x in ritems) x.id: x.title};
@@ -239,6 +257,7 @@ try {
         final cr = await _js(c, 'create', {'title': coll.name, 'ids': ids});
         coll.plId = '${cr['id']}';
         coll.snap = ids;
+        coll.snapName = coll.name;
         madeRemote++;
         pushed += ids.length;
       }
@@ -249,6 +268,7 @@ try {
       if (madeRemote > 0) parts.add('tạo $madeRemote danh sách phát trên YouTube');
       if (pulled > 0) parts.add('nhận $pulled video');
       if (pushed > 0) parts.add('đẩy $pushed video lên');
+      if (renamed > 0) parts.add('đổi tên $renamed bộ sưu tập');
       if (removedL + removedR > 0) parts.add('xóa ${removedL + removedR} video');
       return parts.isEmpty
           ? 'Đã đồng bộ, hai bên đã khớp nhau.'

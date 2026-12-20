@@ -40,11 +40,15 @@ class YtColl {
   String plId;
   List<String>? snap;
 
+  /// Tên ở lần đồng bộ trước, để biết bên nào vừa đổi tên.
+  String? snapName;
+
   Map<String, dynamic> toJson() => {
         'name': name,
         'items': [for (final i in items) i.toJson()],
         'pl': plId,
         if (snap != null) 'snap': snap,
+        if (snapName != null) 'sn': snapName,
       };
   factory YtColl.fromJson(Map<String, dynamic> j) => YtColl(
         '${j['name'] ?? ''}',
@@ -54,7 +58,7 @@ class YtColl {
         ],
         '${j['pl'] ?? ''}',
         j['snap'] is List ? [for (final e in (j['snap'] as List)) '$e'] : null,
-      );
+      )..snapName = j['sn'] == null ? null : '${j['sn']}';
 }
 
 /// Thư viện YouTube riêng: nhiều bộ sưu tập, lưu trong máy.
@@ -140,7 +144,7 @@ class _YouTubeViewState extends State<YouTubeView> {
   static bool _canBack = false;
   // Kiểu hiện thư viện: 0 bìa (2 cột), 1 danh sách, 2 nhiều cột nhỏ.
   static int _mode = 0;
-  static bool _auto = false;
+  static bool _auto = true;
   static bool _syncing = false;
   static bool _autoDone = false;
   Timer? _autoT;
@@ -210,8 +214,12 @@ class _YouTubeViewState extends State<YouTubeView> {
     _syncing = false;
     if (!mounted) return;
     setState(() {});
-    // Chạy ngầm thì chỉ báo khi có thay đổi hoặc lỗi.
-    if (!silent || !msg.contains('đã khớp')) showToast(context, msg);
+    // Chạy ngầm thì chỉ báo khi có thay đổi hoặc lỗi thật (chưa đăng nhập, chưa mở YouTube thì im lặng).
+    final quiet = msg.contains('đã khớp') ||
+        msg.contains('Chưa đăng nhập') ||
+        msg.contains('Mở YouTube') ||
+        msg.contains('chưa sẵn sàng');
+    if (!silent || !quiet) showToast(context, msg);
   }
 
   Future<void> _loadPrefs() async {
@@ -221,7 +229,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     _desktop = p.getBool('yt_desktop') ?? true;
     _clean = p.getBool('yt_clean') ?? true;
     _mode = (p.getInt('yt_mode') ?? 0).clamp(0, 2);
-    _auto = p.getBool('yt_auto') ?? false;
+    _auto = p.getBool('yt_auto') ?? true;
     if (mounted) setState(() {});
   }
 
