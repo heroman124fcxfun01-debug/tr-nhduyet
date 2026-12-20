@@ -151,7 +151,12 @@ jobs:
             exit 0
           fi
           echo "Độ dài secret CW_KS_B64: ${#CW_KS_B64} (mong đợi 2836); CW_KS_PASS: ${#CW_KS_PASS} (mong đợi 25)"
-          echo "$CW_KS_B64" | tr -d ' \r\n\t"' | base64 -d > android/app/catweb.jks
+          if ! echo "$CW_KS_B64" | tr -d ' \r\n\t"' | base64 -d > android/app/catweb.jks 2>/dev/null \
+             || ! keytool -list -keystore android/app/catweb.jks -storepass "$CW_KS_PASS" >/dev/null 2>&1; then
+            echo "::warning::Khóa ký trong Secrets sai (xem độ dài ở trên), dùng cách ký mặc định."
+            rm -f android/app/catweb.jks
+            exit 0
+          fi
           python3 - <<'PY'
           import os, re
           for gp in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
