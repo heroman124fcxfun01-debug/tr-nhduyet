@@ -686,8 +686,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         34 + // tìm kiếm
         (shelf ? 34 : 0) + // sắp xếp
         (_tab == _HubTab.youtube ? 34 : 0) + // nút xổ hàng YouTube
-        6 +
-        (_search.text.isNotEmpty ? 62 : 0);
+        6;
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerRight,
@@ -734,39 +733,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       children: [
         _barIcon(Icons.settings_outlined, _gearMenu, false),
         if (shelf) _barIcon(Icons.sort_rounded, _toggleSort, _sortOpen),
-        if (_search.text.isEmpty)
-          _barIcon(Icons.search_rounded, _openSearch, false)
-        else
-          // Đang lọc: chữ tìm hiện ở thanh dưới; bấm để sửa, bấm × để xóa.
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _openSearch,
-            child: Container(
-              width: 96,
-              height: 28,
-              margin: const EdgeInsets.only(left: 4),
-              padding: const EdgeInsets.only(left: 8),
-              decoration: raisedPill(cs, radius: 14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(_search.text,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-                  ),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _closeSearch,
-                    child: const Padding(
-                      padding: EdgeInsets.all(5),
-                      child: Icon(Icons.close_rounded, size: 15),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        // Đang có kết quả tìm: biểu tượng đổi màu (không còn ô chữ thừa). Lùi hoặc bấm lại để xóa.
+        _barIcon(Icons.search_rounded, _openSearch, _search.text.isNotEmpty),
         if (_tab == _HubTab.youtube)
           GestureDetector(
             behavior: HitTestBehavior.opaque,
