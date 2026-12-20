@@ -102,6 +102,7 @@ class MacroMini extends ChangeNotifier {
             : null,
       ),
       initialSettings: InAppWebViewSettings(
+        useHybridComposition: false,
         javaScriptEnabled: true,
         allowBackgroundAudioPlaying: true,
         mediaPlaybackRequiresUserGesture: false,

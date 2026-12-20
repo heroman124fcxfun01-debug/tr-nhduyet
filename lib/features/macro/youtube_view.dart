@@ -294,6 +294,7 @@ class _YouTubeViewState extends State<YouTubeView> {
   }
 
   InAppWebViewSettings _settings() => InAppWebViewSettings(
+        useHybridComposition: false,
         transparentBackground: _glass,
         javaScriptEnabled: true,
         allowBackgroundAudioPlaying: true,
@@ -1285,16 +1286,6 @@ class _YouTubeViewState extends State<YouTubeView> {
     return InAppWebView(
       key: const ValueKey('yt-web'),
       keepAlive: _keep,
-      pullToRefreshController: _ptr ??= PullToRefreshController(
-        settings: PullToRefreshSettings(color: const Color(0xFFE53935)),
-        onRefresh: () async {
-          try {
-            await _c?.reload();
-          } catch (_) {
-            _ptr?.endRefreshing();
-          }
-        },
-      ),
       initialUrlRequest: URLRequest(url: WebUri(_start)),
       initialSettings: _settings(),
       initialUserScripts: UnmodifiableListView(_scripts()),

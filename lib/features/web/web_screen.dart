@@ -319,6 +319,8 @@ class _WebScreenState extends State<WebScreen> {
   // ------------------------------------------------------------- cài đặt
 
   InAppWebViewSettings _settingsFor(BrowserTab t) => InAppWebViewSettings(
+        // Vẽ WebView thành texture (không dùng hybrid composition): cuộn, hiệu ứng và phóng giao diện không bắt WebView vẽ lại qua lớp view gốc.
+        useHybridComposition: false,
         javaScriptEnabled: true,
         allowBackgroundAudioPlaying: web.bgAudio,
         javaScriptCanOpenWindowsAutomatically: !web.blockPopups,
@@ -1219,14 +1221,6 @@ class _WebScreenState extends State<WebScreen> {
           t.windowId == null ? URLRequest(url: WebUri(t.url)) : null,
       initialSettings: _settingsFor(t),
       initialUserScripts: scripts,
-      pullToRefreshController: t.ptr ??= PullToRefreshController(
-        settings: PullToRefreshSettings(
-            enabled: web.pullRefresh, color: AppColors.cobaltBlue),
-        onRefresh: () async {
-          final c = t.controller;
-          if (c != null) await c.reload();
-        },
-      ),
       onWebViewCreated: (c) {
         t.controller = c;
         c.addJavaScriptHandler(

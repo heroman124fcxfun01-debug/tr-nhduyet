@@ -250,6 +250,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 
   InAppWebViewSettings _webSettings(bool needGesture) => InAppWebViewSettings(
+        useHybridComposition: false,
         javaScriptEnabled: true,
         allowBackgroundAudioPlaying: true,
         javaScriptCanOpenWindowsAutomatically: false,
