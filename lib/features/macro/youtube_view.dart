@@ -654,7 +654,7 @@ class _YouTubeViewState extends State<YouTubeView> {
       keepAlive: InAppWebViewKeepAlive(),
       title: title.isEmpty ? 'YouTube' : title,
       url:
-          'https://www.youtube.com/embed/$id?autoplay=1&playsinline=1&rel=0${start > 0 ? '&start=$start' : ''}',
+          'https://www.youtube.com/embed/$id?autoplay=1&playsinline=1&rel=0&controls=0&fs=0&disablekb=1&modestbranding=1&iv_load_policy=3${start > 0 ? '&start=$start' : ''}',
     );
   }
 
