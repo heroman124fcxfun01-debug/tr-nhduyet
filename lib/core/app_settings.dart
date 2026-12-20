@@ -41,7 +41,7 @@ class AppSettings extends ChangeNotifier {
   double bgDim = 0.25;
   String font = 'default';
   double fontScale = 1.0;
-  double zoom = 1.0;
+  double zoom = 1.15;
   bool autoRotate = true;
   // Phim kiểu trang nhúng: thử lấy link video thật và phát bằng trình phát riêng của app.
   bool nativePlayer = false;
@@ -69,7 +69,13 @@ class AppSettings extends ChangeNotifier {
     font = p.getString('as_font') ?? 'default';
     if (!fonts.containsKey(font)) font = 'default';
     fontScale = (p.getDouble('as_fscale') ?? 1.0).clamp(0.8, 1.5).toDouble();
-    zoom = (p.getDouble('as_zoom') ?? 1.0).clamp(0.8, 1.3).toDouble();
+    zoom = (p.getDouble('as_zoom') ?? 1.15).clamp(0.8, 1.3).toDouble();
+    // Một lần: nâng chữ và icon toàn app lên 1,15 lần (chỉnh lại được trong Cài đặt).
+    if (!(p.getBool('as_zoom115') ?? false)) {
+      zoom = 1.15;
+      await p.setBool('as_zoom115', true);
+      await p.setDouble('as_zoom', zoom);
+    }
     autoRotate = p.getBool('as_rotate') ?? true;
     nativePlayer = p.getBool('as_native2') ?? false;
     coverStyle = (p.getInt('as_cover') ?? 0).clamp(0, 40).toInt();
@@ -107,7 +113,7 @@ class AppSettings extends ChangeNotifier {
     bgDim = 0.25;
     font = 'default';
     fontScale = 1.0;
-    zoom = 1.0;
+    zoom = 1.15;
     autoRotate = true;
     nativePlayer = false;
     coverStyle = 0;
