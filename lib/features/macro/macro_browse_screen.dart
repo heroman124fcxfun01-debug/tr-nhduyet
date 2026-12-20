@@ -6,7 +6,7 @@ import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/lumia_dots.dart';
-import '../../core/widgets/neo_droplet_segmented.dart';
+import '../../core/widgets/neo_liquid_droplet.dart';
 import '../../core/widgets/rise_in.dart';
 import 'macro_models.dart';
 import 'macro_store.dart';
@@ -181,29 +181,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
                 if (showTabs)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: LayoutBuilder(builder: (context, box) {
-                      // Ít mục thì chia đều; nhiều mục thì mỗi mục rộng tối thiểu và vuốt ngang.
-                      final w = (_tabs.length * 92.0) > box.maxWidth
-                          ? _tabs.length * 92.0
-                          : box.maxWidth;
-                      return SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: SizedBox(
-                          width: w,
-                          child: NeoDropletSegmented<int>(
-                            height: 42,
-                            values: [for (var i = 0; i < _tabs.length; i++) i],
-                            selected: _tabIndex,
-                            labelOf: (i) => _tabs[i].title,
-                            onChanged: (i) {
-                              if (i == _tabIndex) return;
-                              _tabIndex = i;
-                              _loadFirst();
-                            },
-                          ),
-                        ),
-                      );
-                    }),
+                    child: _tabBar(cs),
                   ),
                 Container(
                   height: kDockHeight,
@@ -216,6 +194,75 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  /// Một viên thuốc dài có viền, nằm trên thanh dưới: các mục, giọt nước nhảy qua mục đang chọn.
+  Widget _tabBar(ColorScheme cs) {
+    final n = _tabs.length;
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.all(3),
+      decoration: raisedPill(cs),
+      child: LayoutBuilder(builder: (context, box) {
+        // Ít mục thì chia đều; nhiều mục thì mỗi mục rộng tối thiểu 96 và vuốt ngang trong viên thuốc.
+        final each = box.maxWidth / n < 96 ? 96.0 : box.maxWidth / n;
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(99),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: each * n,
+              height: 38,
+              child: Stack(
+                children: [
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 380),
+                    curve: Curves.easeOutBack,
+                    left: each * _tabIndex,
+                    top: 0,
+                    bottom: 0,
+                    width: each,
+                    child: const NeoLiquidGlassDropletPill(child: SizedBox.expand()),
+                  ),
+                  Row(
+                    children: [
+                      for (var i = 0; i < n; i++)
+                        SizedBox(
+                          width: each,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              if (i == _tabIndex) return;
+                              setState(() => _tabIndex = i);
+                              _loadFirst();
+                            },
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                child: Text(
+                                  _tabs[i].title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight:
+                                        i == _tabIndex ? FontWeight.w800 : FontWeight.w500,
+                                    color: cs.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }),
     );
   }
 
