@@ -25,6 +25,7 @@ class BgAudio with WidgetsBindingObserver {
   bool _background = false;
   Timer? _keep;
   Timer? _idle;
+  Timer? _tick;
   // Người dùng đang muốn phát: nếu hệ thống tự dừng lúc ở nền thì phát lại.
   bool _want = false;
   int _retry = 0;
@@ -33,9 +34,17 @@ class BgAudio with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _ch.setMethodCallHandler((call) async {
       if (call.method != 'action') return;
-      if (call.arguments == 'toggle') {
+      final a = '${call.arguments}';
+      if (a == 'toggle') {
         await _toggle();
-      } else if (call.arguments == 'stop') {
+      } else if (a == 'back') {
+        await _skip(-10);
+      } else if (a == 'fwd') {
+        await _skip(10);
+      } else if (a.startsWith('seek:')) {
+        final ms = int.tryParse(a.substring(5)) ?? 0;
+        await _seekTo(ms / 1000);
+      } else if (a == 'stop') {
         await _pause();
         _shutdown(native: false);
       }
@@ -81,9 +90,55 @@ class BgAudio with WidgetsBindingObserver {
   }
 
   Future<void> _show() async {
+    var pos = 0, dur = 0;
     try {
-      await _ch.invokeMethod('show', {'title': _title, 'playing': _playing});
+      final r = '${await _ctrl?.evaluateJavascript(source: _posJs)}'.split('|');
+      if (r.length == 2) {
+        pos = ((double.tryParse(r[0]) ?? 0) * 1000).round();
+        dur = ((double.tryParse(r[1]) ?? 0) * 1000).round();
+      }
     } catch (_) {}
+    try {
+      await _ch.invokeMethod('show',
+          {'title': _title, 'playing': _playing, 'pos': pos, 'dur': dur});
+    } catch (_) {}
+  }
+
+  // Đọc vị trí / độ dài của video chính (độ dài 0 nếu là phát trực tiếp).
+  static const _posJs = r'''
+(function () {
+  var m = [].slice.call(document.querySelectorAll('video,audio'));
+  var t = m.filter(function (v) { return !v.paused && v.readyState > 0; })[0] ||
+          m.filter(function (v) { return v.readyState > 0 && (!isFinite(v.duration) || v.duration > 45); })[0] || m[0];
+  if (!t) return '0|0';
+  return (t.currentTime || 0) + '|' + (isFinite(t.duration) ? t.duration : 0);
+})()
+''';
+
+  Future<void> _skip(int sec) async {
+    try {
+      await _ctrl?.evaluateJavascript(source: '''
+(function () {
+  var m = [].slice.call(document.querySelectorAll('video,audio'));
+  var t = m.filter(function (v) { return v.readyState > 0 && (!isFinite(v.duration) || v.duration > 45); })[0];
+  if (t) t.currentTime = Math.max(0, t.currentTime + ($sec));
+})()
+''');
+    } catch (_) {}
+    await _show();
+  }
+
+  Future<void> _seekTo(double sec) async {
+    try {
+      await _ctrl?.evaluateJavascript(source: '''
+(function () {
+  var m = [].slice.call(document.querySelectorAll('video,audio'));
+  var t = m.filter(function (v) { return v.readyState > 0 && (!isFinite(v.duration) || v.duration > 45); })[0];
+  if (t) t.currentTime = $sec;
+})()
+''');
+    } catch (_) {}
+    await _show();
   }
 
   void _shutdown({bool native = true}) {
@@ -92,6 +147,8 @@ class BgAudio with WidgetsBindingObserver {
     _idle?.cancel();
     _keep?.cancel();
     _keep = null;
+    _tick?.cancel();
+    _tick = null;
     if (native) {
       unawaited(_ch.invokeMethod('stop').catchError((_) => null));
     }
@@ -157,6 +214,13 @@ class BgAudio with WidgetsBindingObserver {
 
   /// Ở nền mà đang phát: cứ vài giây đánh thức lại WebView và bộ đếm giờ của nó.
   void _syncKeep() {
+    // Cứ 5 giây chỉnh lại vị trí trên thông báo cho khớp (hệ thống tự chạy thanh giữa hai lần).
+    if (_active && _playing) {
+      _tick ??= Timer.periodic(const Duration(seconds: 5), (_) => _show());
+    } else {
+      _tick?.cancel();
+      _tick = null;
+    }
     final need = _active && _playing && _background;
     if (!need) {
       _keep?.cancel();

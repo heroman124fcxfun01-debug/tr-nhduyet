@@ -1,7 +1,7 @@
 package com.cubix.cubix
 
 // ===== MÃ KOTLIN (CHỈ ANDROID) [KOTLIN-IOS-3] =====
-// Nghe nền: dịch vụ chạy nền (foreground service) + thông báo có nút Phát/Tạm dừng/Tắt,
+// Nghe nền: dịch vụ chạy nền (foreground service) + thông báo kiểu trình phát nhạc (MediaSession): tên, nút lùi/phát/tới/tắt, thanh tiến độ, hiện cả ở màn hình khóa,
 // giữ CPU thức để âm thanh của trang web không bị ngắt khi tắt màn hình hay thoát app.
 // iOS: dùng AVAudioSession (category .playback + UIBackgroundModes=audio) và
 // MPNowPlayingInfoCenter / MPRemoteCommandCenter thay cho thông báo này.
@@ -17,9 +17,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
+import android.media.MediaMetadata
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -33,16 +37,29 @@ object BgAudio {
         ch.setMethodCallHandler { call, result ->
             when (call.method) {
                 "show" -> {
-                    val i = Intent(activity, BgAudioService::class.java)
-                    i.action = "show"
-                    i.putExtra("title", call.argument<String>("title") ?: "")
-                    i.putExtra("playing", call.argument<Boolean>("playing") ?: true)
-                    try {
-                        if (Build.VERSION.SDK_INT >= 26) activity.startForegroundService(i)
-                        else activity.startService(i)
+                    val title = call.argument<String>("title") ?: ""
+                    val playing = call.argument<Boolean>("playing") ?: true
+                    val pos = (call.argument<Number>("pos") ?: 0).toLong()
+                    val dur = (call.argument<Number>("dur") ?: 0).toLong()
+                    val live = BgAudioService.instance
+                    if (live != null) {
+                        // Dịch vụ đang chạy: cập nhật thẳng, không cần gọi lại startForegroundService.
+                        live.show(title, playing, pos, dur)
                         result.success(true)
-                    } catch (e: Exception) {
-                        result.success(false)
+                    } else {
+                        val i = Intent(activity, BgAudioService::class.java)
+                        i.action = "show"
+                        i.putExtra("title", title)
+                        i.putExtra("playing", playing)
+                        i.putExtra("pos", pos)
+                        i.putExtra("dur", dur)
+                        try {
+                            if (Build.VERSION.SDK_INT >= 26) activity.startForegroundService(i)
+                            else activity.startService(i)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
                     }
                 }
                 "stop" -> {
@@ -69,20 +86,48 @@ object BgAudio {
 }
 
 class BgAudioService : Service() {
+    companion object {
+        var instance: BgAudioService? = null
+    }
+
     private var wake: PowerManager.WakeLock? = null
+    private var session: MediaSession? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+        val s = MediaSession(this, "catweb")
+        s.setCallback(object : MediaSession.Callback() {
+            override fun onPlay() = BgAudio.send("toggle")
+            override fun onPause() = BgAudio.send("toggle")
+            override fun onSkipToNext() = BgAudio.send("fwd")
+            override fun onSkipToPrevious() = BgAudio.send("back")
+            override fun onSeekTo(pos: Long) = BgAudio.send("seek:$pos")
+            override fun onStop() {
+                BgAudio.send("stop")
+                stopSelf()
+            }
+        })
+        s.isActive = true
+        session = s
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             "toggle" -> BgAudio.send("toggle")
+            "back" -> BgAudio.send("back")
+            "fwd" -> BgAudio.send("fwd")
             "stop" -> {
                 BgAudio.send("stop")
                 stopSelf()
             }
             else -> show(
                 intent?.getStringExtra("title") ?: "",
-                intent?.getBooleanExtra("playing", true) ?: true
+                intent?.getBooleanExtra("playing", true) ?: true,
+                intent?.getLongExtra("pos", 0L) ?: 0L,
+                intent?.getLongExtra("dur", 0L) ?: 0L
             )
         }
         return START_NOT_STICKY
@@ -95,14 +140,41 @@ class BgAudioService : Service() {
         return PendingIntent.getService(this, code, i, f)
     }
 
-    private fun show(title: String, playing: Boolean) {
+    private fun act(icon: Int, label: String, name: String, code: Int) =
+        Notification.Action.Builder(Icon.createWithResource(this, icon), label, action(name, code)).build()
+
+    fun show(title: String, playing: Boolean, pos: Long, dur: Long) {
+        val name = if (title.isEmpty()) "Catweb" else title
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(
-                NotificationChannel("bgaudio", "Nghe nền", NotificationManager.IMPORTANCE_LOW)
+            val ch = NotificationChannel("bgaudio2", "Nghe nền", NotificationManager.IMPORTANCE_LOW)
+            ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            ch.setShowBadge(false)
+            nm.createNotificationChannel(ch)
+        }
+        // Thanh tiến độ (sóng trên Samsung) lấy từ MediaSession: cần độ dài + vị trí + tốc độ.
+        session?.let { s ->
+            val md = MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, name)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Catweb")
+            if (dur > 0) md.putLong(MediaMetadata.METADATA_KEY_DURATION, dur)
+            s.setMetadata(md.build())
+            val acts = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
+                PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or
+                PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or
+                (if (dur > 0) PlaybackState.ACTION_SEEK_TO else 0L)
+            s.setPlaybackState(
+                PlaybackState.Builder()
+                    .setActions(acts)
+                    .setState(
+                        if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
+                        if (dur > 0) pos else PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+                        if (playing) 1f else 0f,
+                        SystemClock.elapsedRealtime()
+                    ).build()
             )
         }
-        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "bgaudio")
+        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "bgaudio2")
         else Notification.Builder(this)
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
             PendingIntent.getActivity(
@@ -110,26 +182,26 @@ class BgAudioService : Service() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         }
-        val playIcon = if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
         b.setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle(if (title.isEmpty()) "Catweb" else title)
+            .setContentTitle(name)
             .setContentText(if (playing) "Đang phát nền" else "Đã tạm dừng")
-            .setOngoing(true)
+            .setOngoing(playing)
             .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(open)
+            .addAction(act(android.R.drawable.ic_media_rew, "Lùi 10 giây", "back", 3))
             .addAction(
-                Notification.Action.Builder(
-                    Icon.createWithResource(this, playIcon),
-                    if (playing) "Tạm dừng" else "Phát", action("toggle", 1)
-                ).build()
+                act(
+                    if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                    if (playing) "Tạm dừng" else "Phát", "toggle", 1
+                )
             )
-            .addAction(
-                Notification.Action.Builder(
-                    Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
-                    "Tắt", action("stop", 2)
-                ).build()
-            )
-            .setStyle(Notification.MediaStyle().setShowActionsInCompactView(0, 1))
+            .addAction(act(android.R.drawable.ic_media_ff, "Tới 10 giây", "fwd", 4))
+            .addAction(act(android.R.drawable.ic_menu_close_clear_cancel, "Tắt", "stop", 2))
+        val st = Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2)
+        session?.let { st.setMediaSession(it.sessionToken) }
+        b.setStyle(st)
         val n = b.build()
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(7001, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
@@ -144,6 +216,9 @@ class BgAudioService : Service() {
     }
 
     override fun onDestroy() {
+        instance = null
+        session?.let { it.isActive = false; it.release() }
+        session = null
         wake?.let { if (it.isHeld) it.release() }
         wake = null
         super.onDestroy()
