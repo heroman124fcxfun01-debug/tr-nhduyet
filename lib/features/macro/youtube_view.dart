@@ -268,8 +268,6 @@ class _YouTubeViewState extends State<YouTubeView> {
 
   InAppWebViewSettings _settings() => InAppWebViewSettings(
         transparentBackground: _glass,
-        // Trang không được kéo ngang (giống Chrome): cố định, chỉ cuộn dọc.
-        disableHorizontalScroll: true,
         javaScriptEnabled: true,
         allowBackgroundAudioPlaying: true,
         mediaPlaybackRequiresUserGesture: false,
@@ -285,8 +283,9 @@ class _YouTubeViewState extends State<YouTubeView> {
         // Bản máy tính nhưng khung nhìn đúng cỡ điện thoại (không thu nhỏ cả trang như chế độ máy tính thường).
         userAgent: _desktop ? _uaDesktop : _uaMobile,
         preferredContentMode: UserPreferredContentMode.RECOMMENDED,
-        useWideViewPort: false,
-        loadWithOverviewMode: false,
+        // Như "Trang web cho máy tính" của Chrome: bố cục rộng ~980 px thu vừa khít chiều ngang màn hình, không bị cắt mép.
+        useWideViewPort: true,
+        loadWithOverviewMode: true,
       );
 
   static const _uaDesktop =
@@ -386,7 +385,7 @@ class _YouTubeViewState extends State<YouTubeView> {
   if (window.__cwYtFix) return;
   window.__cwYtFix = true;
   var s = document.createElement('style');
-  s.textContent = 'html,body{overflow-x:hidden !important;max-width:100vw !important}';
+  s.textContent = 'html,body{overflow-x:hidden !important}';
   (document.head || document.documentElement).appendChild(s);
 })();
 ''';
