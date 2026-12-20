@@ -680,10 +680,16 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   /// Thanh kính nằm đúng chỗ thanh địa chỉ web: ba mục + tìm kiếm + sắp xếp.
   Widget _bar() {
     final shelf = _tab == _HubTab.shelf;
-    final w = _tabsTotal + 34 + (shelf ? 34 : 0) + 6 + (_search.text.isNotEmpty ? 100 : 0);
+    final w = _tabsTotal +
+        34 + // cài đặt
+        34 + // tìm kiếm
+        (shelf ? 34 : 0) + // sắp xếp
+        (_tab == _HubTab.youtube ? 34 : 0) + // nút xổ hàng YouTube
+        6 +
+        (_search.text.isNotEmpty ? 62 : 0);
     return FittedBox(
       fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
+      alignment: Alignment.centerRight,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
@@ -716,7 +722,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             tintText: t == _tab,
           ),
       ],
-      origin: Alignment.bottomLeft,
+      origin: Alignment.bottomRight,
     );
   }
 
@@ -725,48 +731,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     return Row(
       key: const ValueKey('tabs'),
       children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _pickTab,
-          child: Container(
-            width: _tabsTotal,
-            height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: cs.onSurface.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _tabLabel(_tab),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w800, color: cs.onSurface),
-                  ),
-                ),
-                Icon(Icons.keyboard_arrow_up_rounded, size: 20, color: cs.onSurface),
-              ],
-            ),
-          ),
-        ),
-        if (_tab == _HubTab.youtube)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() => _ytOpen = !_ytOpen),
-            child: SizedBox(
-              width: 34,
-              height: 34,
-              child: AnimatedRotation(
-                turns: _ytOpen ? 0.5 : 0,
-                duration: const Duration(milliseconds: 220),
-                child: Icon(Icons.keyboard_arrow_up_rounded,
-                    size: 24, color: cs.onSurface),
-              ),
-            ),
-          ),
+        _barIcon(Icons.settings_outlined, _gearMenu, false),
+        if (shelf) _barIcon(Icons.sort_rounded, _toggleSort, _sortOpen),
         if (_search.text.isEmpty)
           _barIcon(Icons.search_rounded, _openSearch, false)
         else
@@ -803,7 +769,48 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
               ),
             ),
           ),
-        if (shelf) _barIcon(Icons.sort_rounded, _toggleSort, _sortOpen),
+        if (_tab == _HubTab.youtube)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _ytOpen = !_ytOpen),
+            child: SizedBox(
+              width: 34,
+              height: 34,
+              child: AnimatedRotation(
+                turns: _ytOpen ? 0.5 : 0,
+                duration: const Duration(milliseconds: 220),
+                child: Icon(Icons.keyboard_arrow_up_rounded,
+                    size: 24, color: cs.onSurface),
+              ),
+            ),
+          ),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _pickTab,
+          child: Container(
+            width: _tabsTotal,
+            height: 30,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: cs.onSurface.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _tabLabel(_tab),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w800, color: cs.onSurface),
+                  ),
+                ),
+                Icon(Icons.keyboard_arrow_up_rounded, size: 20, color: cs.onSurface),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }

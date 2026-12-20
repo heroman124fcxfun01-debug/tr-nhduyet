@@ -272,24 +272,22 @@ class _CatDockState extends State<CatDock> {
               AppTab.music => const SizedBox.shrink(),
             },
           ),
+          // Web: thanh địa chỉ, cài đặt, công cụ, rồi tên mục (Macro tự vẽ nút cài đặt trong thanh của nó).
           if (onWeb)
             _btn(
-              AnimatedRotation(
-                turns: nav.toolsOpen ? 0.5 : 0,
-                duration: const Duration(milliseconds: 220),
-                child: Icon(Icons.keyboard_arrow_up_rounded,
-                    size: 24, color: cs.onSurface),
-              ),
-              () => nav.setTools(!nav.toolsOpen),
-            ),
-          if (tab != AppTab.music)
-            _btn(
-              Icon(Icons.more_vert_rounded, size: 20, color: cs.onSurface),
+              Icon(Icons.settings_outlined, size: 21, color: cs.onSurface),
               () {
                 nav.setTools(false);
                 nav.setPicker(false);
-                (onWeb ? nav.onMenu : nav.onMacroMenu)?.call();
+                nav.onMenu?.call();
               },
+            ),
+          if (onWeb)
+            _btn(
+              Icon(Icons.apps_rounded,
+                  size: 22,
+                  color: nav.toolsOpen ? cs.primary : cs.onSurface),
+              () => nav.setTools(!nav.toolsOpen),
             ),
           const SizedBox(width: 4),
           _selector(cs),

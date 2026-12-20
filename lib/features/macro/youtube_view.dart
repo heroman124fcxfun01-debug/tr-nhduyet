@@ -138,7 +138,8 @@ class _YouTubeViewState extends State<YouTubeView> {
   static bool _desktop = true;
   static bool _clean = true;
   // Nền YouTube trong suốt để thấy nền của app; khung video và chữ vẫn có nền trắng/tối mờ.
-  static bool _glass = true;
+  static bool _glass = false;
+  static PullToRefreshController? _ptr;
   static bool _prefsLoaded = false;
   static String _start = 'https://www.youtube.com';
   static String _curId = '';
@@ -161,6 +162,11 @@ class _YouTubeViewState extends State<YouTubeView> {
     }
     final c = _c;
     if (c == null) return false;
+    // Đang xem video (bản máy tính): lùi = thu nhỏ vào góc, vẫn phát tiếng.
+    if (_desktop && _isWatch()) {
+      _minimize();
+      return true;
+    }
     // Đang ở trang chủ YouTube thì hết bước lùi; ở trang khác (đăng nhập Google, video...) luôn lùi trong mục này.
     if (_atHome()) return false;
     c.canGoBack().then((ok) {
@@ -245,7 +251,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     final p = await SharedPreferences.getInstance();
     _desktop = p.getBool('yt_desktop') ?? true;
     _clean = p.getBool('yt_clean') ?? true;
-    _glass = p.getBool('yt_glass') ?? true;
+    _glass = p.getBool('yt_glass') ?? false;
     _mode = (p.getInt('yt_mode') ?? 0).clamp(0, 2);
     await YtBg.load();
     if (mounted) setState(() {});
@@ -262,6 +268,8 @@ class _YouTubeViewState extends State<YouTubeView> {
 
   InAppWebViewSettings _settings() => InAppWebViewSettings(
         transparentBackground: _glass,
+        // Trang không được kéo ngang (giống Chrome): cố định, chỉ cuộn dọc.
+        disableHorizontalScroll: true,
         javaScriptEnabled: true,
         allowBackgroundAudioPlaying: true,
         mediaPlaybackRequiresUserGesture: false,
@@ -339,6 +347,41 @@ class _YouTubeViewState extends State<YouTubeView> {
   (document.head || document.documentElement).appendChild(s);
 })();
 ''';
+
+  // Cố định chiều ngang: không cho trang tràn ra hai bên rồi kéo xê dịch.
+  static const _fixJs = r'''
+(function () {
+  if (window.__cwYtFix) return;
+  window.__cwYtFix = true;
+  var s = document.createElement('style');
+  s.textContent = 'html,body{overflow-x:hidden !important;max-width:100vw !important}';
+  (document.head || document.documentElement).appendChild(s);
+})();
+''';
+
+  // Thu nhỏ trình phát về góc (miniplayer của chính YouTube): vẫn phát tiếng để tìm video khác.
+  static const _miniJs = r'''
+(function () {
+  var b = document.querySelector('.ytp-miniplayer-button');
+  if (b) { b.click(); return '1'; }
+  var e = { key: 'i', code: 'KeyI', keyCode: 73, which: 73, bubbles: true, cancelable: true };
+  document.dispatchEvent(new KeyboardEvent('keydown', e));
+  document.dispatchEvent(new KeyboardEvent('keyup', e));
+  return '0';
+})()
+''';
+
+  /// Đang xem một video thì thu nhỏ vào góc, nhạc vẫn phát. true nếu đã thu nhỏ.
+  static bool _isWatch() {
+    final u = Uri.tryParse(_cur);
+    return u != null && u.host.endsWith('youtube.com') && u.path == '/watch';
+  }
+
+  static Future<void> _minimize() async {
+    try {
+      await _c?.evaluateJavascript(source: _miniJs);
+    } catch (_) {}
+  }
 
   void _setPref(void Function() f) {
     setState(f);
@@ -543,6 +586,8 @@ class _YouTubeViewState extends State<YouTubeView> {
             _applyMode();
           }, on: _desktop),
           const SizedBox(width: 6),
+          _pill(Icons.picture_in_picture_alt_rounded, 'Thu nhỏ', _minimize),
+          const SizedBox(width: 6),
           _pill(Icons.blur_on_rounded, 'Nền app', () {
             _setPref(() => _glass = !_glass);
             _applyMode();
@@ -583,6 +628,11 @@ class _YouTubeViewState extends State<YouTubeView> {
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: false,
         ),
+        UserScript(
+          source: _fixJs,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: true,
+        ),
         if (_glass)
           UserScript(
             source: _glassJs,
@@ -609,6 +659,16 @@ class _YouTubeViewState extends State<YouTubeView> {
     return InAppWebView(
       key: const ValueKey('yt-web'),
       keepAlive: _keep,
+      pullToRefreshController: _ptr ??= PullToRefreshController(
+        settings: PullToRefreshSettings(color: const Color(0xFFE53935)),
+        onRefresh: () async {
+          try {
+            await _c?.reload();
+          } catch (_) {
+            _ptr?.endRefreshing();
+          }
+        },
+      ),
       initialUrlRequest: URLRequest(url: WebUri(_start)),
       initialSettings: _settings(),
       initialUserScripts: UnmodifiableListView(_scripts()),
@@ -616,7 +676,9 @@ class _YouTubeViewState extends State<YouTubeView> {
         _c = c;
         YtBg.ctrl = c;
       },
+      onReceivedError: (c, req, err) => _ptr?.endRefreshing(),
       onLoadStop: (c, u) {
+        _ptr?.endRefreshing();
         c.canGoBack().then((v) => _canBack = v);
         // Tự đồng bộ một lần mỗi lần mở app, khi trang YouTube đã nạp xong.
         if (YtBg.auto && !_autoDone && (u?.host ?? '').contains('youtube.com')) {
