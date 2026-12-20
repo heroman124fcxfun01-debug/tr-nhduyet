@@ -11,6 +11,7 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/secure_screen.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/bg_audio.dart';
@@ -339,6 +340,8 @@ class _WebScreenState extends State<WebScreen> {
         safeBrowsingEnabled: true,
         saveFormData: false,
         domStorageEnabled: true,
+        // Như Chrome: chặn nội dung chủ động (script) lẫn http trên trang https, chỉ cho ảnh.
+        mixedContentMode: MixedContentMode.MIXED_CONTENT_COMPATIBILITY_MODE,
         thirdPartyCookiesEnabled: !(web.adblock && web.blockThirdPartyCookies),
         builtInZoomControls: true,
         displayZoomControls: false,
@@ -1126,7 +1129,14 @@ class _WebScreenState extends State<WebScreen> {
     if (uri == null) return NavigationActionPolicy.ALLOW;
     final scheme = uri.scheme;
     if (scheme == 'tel' || scheme == 'mailto' || scheme == 'sms') {
-      launchUrl(Uri.parse(uri.toString()), mode: LaunchMode.externalApplication);
+      // Chỉ mở ứng dụng gọi/thư khi người dùng tự bấm; trang tự động bật thì bỏ qua.
+      if (action.hasGesture == true) {
+        launchUrl(Uri.parse(uri.toString()), mode: LaunchMode.externalApplication);
+      }
+      return NavigationActionPolicy.CANCEL;
+    }
+    // Trang tự chuyển cả màn sang data: là chiêu giả mạo trang; chỉ cho khi người dùng tự bấm.
+    if (scheme == 'data' && action.isForMainFrame && action.hasGesture != true) {
       return NavigationActionPolicy.CANCEL;
     }
     const allowed = {'http', 'https', 'about', 'data', 'blob', 'javascript'};
@@ -1328,7 +1338,8 @@ class _WebScreenState extends State<WebScreen> {
       },
       shouldOverrideUrlLoading: (c, action) => _onNavigate(t, action),
       onCreateWindow: (c, action) async {
-        if (!mounted) return false;
+        // Giới hạn số tab để trang không thể mở tràn tab làm treo máy.
+        if (!mounted || _tabs.length >= 40) return false;
         setState(() {
           _tabs.add(BrowserTab(
               id: _nextId++,
@@ -1355,9 +1366,12 @@ class _WebScreenState extends State<WebScreen> {
         _download(req.url.toString(),
             name: req.suggestedFilename, ua: req.userAgent ?? '', referer: t.url);
       },
-      onPermissionRequest: (c, req) => handleWebPermission(context, t.host, req),
+      // Quyền được hỏi theo trang thật sự đang xin (khung quảng cáo lồng bên trong không dùng ké quyền của trang chính).
+      onPermissionRequest: (c, req) => handleWebPermission(
+          context, req.origin.host.isNotEmpty ? req.origin.host : t.host, req,
+          incognito: t.incognito),
       onGeolocationPermissionsShowPrompt: (c, origin) =>
-          handleWebGeolocation(context, origin),
+          handleWebGeolocation(context, origin, incognito: t.incognito),
       onReceivedError: (c, request, error) async {
         t.ptr?.endRefreshing();
         if (request.isForMainFrame != true) return;
@@ -1746,7 +1760,10 @@ class _WebScreenState extends State<WebScreen> {
     final t = _tab;
     if (widget.nav.private.value != t.incognito) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.nav.private.value = _tab.incognito;
+        if (mounted) {
+          widget.nav.private.value = _tab.incognito;
+          SecureScreen.set(_tab.incognito);
+        }
       });
     }
     return ValueListenableBuilder<bool>(

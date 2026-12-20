@@ -306,8 +306,16 @@ class PermissionMemory {
     } catch (_) {}
   }
 
-  static bool? get(String host, String kind) => _m['$host|$kind'];
-  static void set(String host, String kind, bool v) {
+  // Tab riêng tư: nhớ tạm trong phiên, không ghi ra máy (không để lộ trang đã vào).
+  static final Map<String, bool> _session = {};
+
+  static bool? get(String host, String kind) =>
+      _session['$host|$kind'] ?? _m['$host|$kind'];
+  static void set(String host, String kind, bool v, {bool persist = true}) {
+    if (!persist) {
+      _session['$host|$kind'] = v;
+      return;
+    }
     _m['$host|$kind'] = v;
     _save();
   }
@@ -488,7 +496,8 @@ Future<bool> _askYesNo(BuildContext context,
 
 /// Xử lý yêu cầu camera, micro, DRM của trang: hỏi người dùng, xin quyền hệ thống rồi trả lời.
 Future<PermissionResponse> handleWebPermission(
-    BuildContext context, String host, PermissionRequest req) async {
+    BuildContext context, String host, PermissionRequest req,
+    {bool incognito = false}) async {
   var cam = false, mic = false, drm = false, other = false;
   for (final r in req.resources) {
     final s = r.toString().toLowerCase();
@@ -523,7 +532,7 @@ Future<PermissionResponse> handleWebPermission(
     allow = await _askYesNo(context,
         title: 'Cho phép dùng $what?',
         body: '${host.isEmpty ? 'Trang này' : host} muốn dùng $what của máy.');
-    PermissionMemory.set(host, kind, allow);
+    PermissionMemory.set(host, kind, allow, persist: !incognito);
   }
   if (!allow) return deny();
   final need = <Permission>[if (cam) Permission.camera, if (mic) Permission.microphone];
@@ -534,7 +543,8 @@ Future<PermissionResponse> handleWebPermission(
 
 /// Trang xin vị trí: hỏi rồi xin quyền hệ thống.
 Future<GeolocationPermissionShowPromptResponse> handleWebGeolocation(
-    BuildContext context, String origin) async {
+    BuildContext context, String origin,
+    {bool incognito = false}) async {
   final host = Uri.tryParse(origin)?.host ?? origin;
   var allow = PermissionMemory.get(host, 'geo');
   if (allow == null) {
@@ -545,7 +555,7 @@ Future<GeolocationPermissionShowPromptResponse> handleWebGeolocation(
     allow = await _askYesNo(context,
         title: 'Cho phép dùng vị trí?',
         body: '$host muốn biết vị trí của bạn.');
-    PermissionMemory.set(host, 'geo', allow);
+    PermissionMemory.set(host, 'geo', allow, persist: !incognito);
   }
   if (allow) {
     final st = await Permission.locationWhenInUse.request();

@@ -75,5 +75,29 @@ class MainActivity : FlutterActivity() {
                 }
             }
         //endregion [KOTLIN-IOS-6]
+        //region [KOTLIN-IOS-7] Chặn chụp màn hình / ẩn khung xem gần đây cho tab riêng tư
+        // Bật FLAG_SECURE: ảnh chụp màn hình bị chặn và app hiện màn đen trong danh sách ứng dụng gần đây.
+        // iOS: không có tương đương trực tiếp; phủ một lớp mờ lên cửa sổ khi app mất focus
+        // (applicationWillResignActive) là đủ, viết ở AppDelegate.swift.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cubix/secure")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "set") {
+                    val on = call.arguments as? Boolean ?: false
+                    runOnUiThread {
+                        if (on) {
+                            window.setFlags(
+                                android.view.WindowManager.LayoutParams.FLAG_SECURE,
+                                android.view.WindowManager.LayoutParams.FLAG_SECURE
+                            )
+                        } else {
+                            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                        }
+                    }
+                    result.success(true)
+                } else {
+                    result.notImplemented()
+                }
+            }
+        //endregion [KOTLIN-IOS-7]
     }
 }
