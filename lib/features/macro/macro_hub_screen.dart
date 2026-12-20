@@ -517,8 +517,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   // ------------------------------------------------------------------- giao diện
 
   static const double _barH = 42;
-  static const List<double> _tabW = [62, 80, 64];
-  static const double _tabsTotal = 62 + 80 + 64;
+  static const List<double> _tabW = [70, 70, 70];
+  static const double _tabsTotal = 70 + 70 + 70;
 
   String get _q => foldVietnamese(_search.text.trim());
 

@@ -122,6 +122,11 @@ class NavController extends ChangeNotifier {
   void setKeyboard(bool v) {
     if (keyboard == v) return;
     keyboard = v;
+    // Bàn phím đóng (bấm Back, vuốt xuống...) thì thanh tìm kiếm về lại đáy.
+    if (!v && typing) {
+      typing = false;
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
     notifyListeners();
   }
 

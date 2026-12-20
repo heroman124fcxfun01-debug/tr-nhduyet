@@ -237,6 +237,7 @@ class _WebScreenState extends State<WebScreen> {
     nav.onTabs = _openTabs;
     nav.onNewTab = () => _newTab();
     nav.onDownloads = () => showDownloads(context);
+    VideoCtl.instance.addListener(_fsWatch);
     _addressFocus.addListener(() {
       _syncAddress();
       widget.nav.setTyping(_addressFocus.hasFocus);
@@ -262,8 +263,27 @@ class _WebScreenState extends State<WebScreen> {
     });
   }
 
+  Timer? _fsDog;
+
+  // Đang toàn màn hình mà không thấy video nào báo về quá 4 giây: thoát ra để khỏi kẹt màn trắng.
+  void _fsWatch() {
+    final v = VideoCtl.instance;
+    if (v.fullscreen && !v.has) {
+      _fsDog ??= Timer(const Duration(seconds: 4), () {
+        _fsDog = null;
+        final c = VideoCtl.instance;
+        if (mounted && c.fullscreen && !c.has) VideoCtl.send(_tab.controller, 'exit');
+      });
+    } else {
+      _fsDog?.cancel();
+      _fsDog = null;
+    }
+  }
+
   @override
   void dispose() {
+    VideoCtl.instance.removeListener(_fsWatch);
+    _fsDog?.cancel();
     _miniT?.cancel();
     web.removeListener(_onSettings);
     if (web.backHandler == _onBack) web.backHandler = null;
@@ -1525,6 +1545,7 @@ class _WebScreenState extends State<WebScreen> {
     return ValueListenableBuilder<bool>(
       valueListenable: widget.nav.immersive,
       builder: (context, immersive, _) => Scaffold(
+        backgroundColor: immersive ? Colors.black : null,
         resizeToAvoidBottomInset: !_addrFocused,
         body: Stack(
           children: [
