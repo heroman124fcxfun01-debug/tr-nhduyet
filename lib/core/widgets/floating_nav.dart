@@ -37,6 +37,9 @@ class NavController extends ChangeNotifier {
   /// Video trên trang đang toàn màn hình: ẩn hẳn.
   final ValueNotifier<bool> immersive = ValueNotifier(false);
 
+  /// Tab Web đang mở là tab riêng tư: cả app chuyển giao diện tối.
+  final ValueNotifier<bool> private = ValueNotifier(false);
+
   /// Trạng thái của tab web đang mở, để vẽ các nút của dock.
   final ValueNotifier<bool> canBack = ValueNotifier(false);
   final ValueNotifier<bool> canForward = ValueNotifier(false);

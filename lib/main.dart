@@ -182,7 +182,22 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _onBack();
       },
-      child: Scaffold(
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_nav, _nav.private]),
+        // Tab riêng tư đang mở ở mục Web: cả giao diện chuyển sang tối.
+        builder: (context, child) {
+          final dark = _nav.private.value && _nav.tab == AppTab.web;
+          // Cấu trúc luôn giữ nguyên để không dựng lại các trang web khi đổi chế độ.
+          return Theme(
+            data: dark
+                ? AppTheme.dark(font: AppSettings.instance.fontFamily)
+                : Theme.of(context),
+            child: ColoredBox(
+                color: dark ? const Color(0xFF15111F) : Colors.transparent,
+                child: child!),
+          );
+        },
+        child: Scaffold(
         resizeToAvoidBottomInset: false,
         body: Stack(
           children: [
@@ -201,6 +216,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             CatDock(nav: _nav),
           ],
         ),
+      ),
       ),
     );
   }

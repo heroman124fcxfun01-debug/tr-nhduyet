@@ -360,6 +360,7 @@ class _WebScreenState extends State<WebScreen> {
     });
     _syncAddress();
     widget.nav.setVisible(true);
+    if (incognito) showToast(context, 'Tab riêng tư: không lưu lịch sử');
     if (url.isEmpty) _openSearch();
   }
 
@@ -939,7 +940,9 @@ class _WebScreenState extends State<WebScreen> {
       height: 34,
       padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
-        color: cs.onSurface.withValues(alpha: 0.07),
+        color: t.incognito
+            ? const Color(0xFF7C4DFF).withValues(alpha: 0.22)
+            : cs.onSurface.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(99),
       ),
       child: Row(
@@ -1591,6 +1594,11 @@ class _WebScreenState extends State<WebScreen> {
   @override
   Widget build(BuildContext context) {
     final t = _tab;
+    if (widget.nav.private.value != t.incognito) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.nav.private.value = _tab.incognito;
+      });
+    }
     return ValueListenableBuilder<bool>(
       valueListenable: widget.nav.immersive,
       builder: (context, immersive, _) => Scaffold(
@@ -1675,6 +1683,36 @@ class _WebScreenState extends State<WebScreen> {
               ),
             if (!immersive && _searchOpen && _addrFocused && _sugg.isNotEmpty)
               _suggestions(context),
+            // Tab riêng tư: nhãn nhỏ ở đầu màn hình để biết đang bật.
+            if (!immersive && t.incognito)
+              Positioned(
+                top: MediaQuery.paddingOf(context).top + 2,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF7C4DFF).withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.visibility_off_rounded, size: 12, color: Colors.white),
+                          SizedBox(width: 5),
+                          Text('Riêng tư',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
