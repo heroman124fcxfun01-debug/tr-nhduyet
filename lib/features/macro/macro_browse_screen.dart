@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/widgets/cat_route.dart';
 
 import '../../core/toast.dart';
+import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/lumia_dots.dart';
 import '../../core/widgets/rise_in.dart';
@@ -52,6 +53,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
   @override
   void dispose() {
     _scroll.dispose();
+    _searchFocus.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -145,58 +147,164 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
     _loadFirst();
   }
 
+  bool _searchMode = false;
+  final _searchFocus = FocusNode();
+
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final canSearch = widget.ext.scripts['search'] != null;
+    final inset = MediaQuery.paddingOf(context).bottom;
+    final showTabs = _tabs.length > 1 && _query.isEmpty && !_searchMode;
+    // Chừa chỗ cho thanh viên thuốc ở đáy (và hàng mục phía trên nó).
+    final bottomPad = inset + kDockBottom + kDockHeight + 14 + (showTabs ? 48 : 0);
     return Scaffold(
       body: Stack(
         children: [
           const Positioned.fill(child: GlassBackdrop()),
-          SafeArea(
-        child: Column(
-          children: [
-            MacroHeader(title: widget.ext.name),
-            if (canSearch)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                child: MacroSearchPill(
-                  controller: _search,
-                  hint: 'Tìm phim trong ${widget.ext.name}',
-                  onSubmitted: _doSearch,
-                  onChanged: (v) {
-                    if (v.isEmpty && _query.isNotEmpty) _doSearch('');
-                  },
-                ),
-              ),
-            if (_tabs.length > 1 && _query.isEmpty)
-              SizedBox(
-                height: 50,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                  itemCount: _tabs.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (_, i) => MacroPill(
-                    label: _tabs[i].title,
-                    selected: i == _tabIndex,
-                    onTap: () {
-                      if (i == _tabIndex) return;
-                      _tabIndex = i;
-                      _loadFirst();
-                    },
+          Positioned.fill(
+            child: SafeArea(
+              bottom: false,
+              child: _body(bottomPad),
+            ),
+          ),
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: inset + kDockBottom,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Các mục: mới cập nhật, xem nhiều... nằm ngay trên thanh viên thuốc.
+                if (showTabs)
+                  SizedBox(
+                    height: 44,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.only(bottom: 6),
+                      itemCount: _tabs.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (_, i) => MacroPill(
+                        label: _tabs[i].title,
+                        selected: i == _tabIndex,
+                        onTap: () {
+                          if (i == _tabIndex) return;
+                          _tabIndex = i;
+                          _loadFirst();
+                        },
+                      ),
+                    ),
                   ),
+                Container(
+                  height: kDockHeight,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: raisedPill(cs),
+                  child: _searchMode ? _searchRow(cs) : _nameRow(cs, canSearch),
                 ),
-              ),
-            Expanded(child: _body()),
-          ],
-        ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _body() {
+  /// Một viên thuốc dài: nút lùi, tên nguồn, nút tìm kiếm bên cạnh.
+  Widget _nameRow(ColorScheme cs, bool canSearch) {
+    return Row(
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.of(context).maybePop(),
+          child: SizedBox(
+            width: 40,
+            height: kDockHeight,
+            child: Icon(Icons.arrow_back_rounded, size: 22, color: cs.onSurface),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            _query.isEmpty ? widget.ext.name : '${widget.ext.name}: $_query',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 14, fontWeight: FontWeight.w800, color: cs.onSurface),
+          ),
+        ),
+        if (canSearch)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              setState(() => _searchMode = true);
+              WidgetsBinding.instance
+                  .addPostFrameCallback((_) => _searchFocus.requestFocus());
+            },
+            child: SizedBox(
+              width: 40,
+              height: kDockHeight,
+              child: Icon(Icons.search_rounded,
+                  size: 22,
+                  color: _query.isNotEmpty ? const Color(0xFF1D5CD6) : cs.onSurface),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Bấm tìm kiếm: viên thuốc đổi thành ô nhập ngay tại chỗ.
+  Widget _searchRow(ColorScheme cs) {
+    return Row(
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            _searchFocus.unfocus();
+            setState(() => _searchMode = false);
+          },
+          child: SizedBox(
+            width: 40,
+            height: kDockHeight,
+            child: Icon(Icons.arrow_back_rounded, size: 22, color: cs.onSurface),
+          ),
+        ),
+        Expanded(
+          child: TextField(
+            controller: _search,
+            focusNode: _searchFocus,
+            textInputAction: TextInputAction.search,
+            style: const TextStyle(fontSize: 14),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              hintText: 'Tìm phim trong ${widget.ext.name}',
+            ),
+            onSubmitted: (v) {
+              setState(() => _searchMode = false);
+              _doSearch(v);
+            },
+          ),
+        ),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            _search.clear();
+            if (_query.isNotEmpty) _doSearch('');
+          },
+          child: SizedBox(
+            width: 40,
+            height: kDockHeight,
+            child: Icon(Icons.close_rounded, size: 20, color: cs.onSurface),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _body(double bottomPad) {
     if (_loading && _items.isEmpty) {
       return Center(
         child: LumiaDots(color: Theme.of(context).colorScheme.onSurface),
@@ -224,7 +332,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
     }
     return GridView.builder(
       controller: _scroll,
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
+      padding: EdgeInsets.fromLTRB(14, 4, 14, bottomPad),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
         childAspectRatio: 0.5,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'floating_nav.dart';
+import 'glass.dart';
 import 'neo_components.dart';
 import 'neo_liquid_droplet.dart';
 
@@ -554,27 +555,16 @@ class _GlassMenuPage extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 310),
           // Vẽ một lần rồi phóng to/cuộn như tấm ảnh, đỡ giật khi nằm trên trang web.
           child: RepaintBoundary(
+            // Cùng kính với dock và thẻ: đổi nền, độ trong, màu pha ở Cài đặt thì menu đổi theo.
+            // Lớp nền đục nhẹ phía sau để chữ vẫn rõ khi menu nằm trên trang web.
             child: DecoratedBox(
             decoration: BoxDecoration(
+              color: base.withValues(alpha: 0.62),
               borderRadius: BorderRadius.circular(26),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  base.withValues(alpha: 0.88),
-                  base.withValues(alpha: 0.74),
-                ],
-              ),
-              border: Border.all(
-                  color: Colors.white.withValues(alpha: dark ? 0.26 : 0.8)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: dark ? 0.4 : 0.2),
-                  blurRadius: 14,
-                  offset: const Offset(0, 5),
-                ),
-              ],
             ),
+            child: GlassBox(
+            radius: 26,
+            blur: 0,
             child: Material(
               type: MaterialType.transparency,
               borderRadius: BorderRadius.circular(26),
@@ -612,6 +602,7 @@ class _GlassMenuPage extends StatelessWidget {
                 },
               ),
             ),
+          ),
           ),
           ),
         ),
