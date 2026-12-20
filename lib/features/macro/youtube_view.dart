@@ -157,11 +157,25 @@ class _YouTubeViewState extends State<YouTubeView> {
       st.setState(() => _sub = 0);
       return true;
     }
-    if (_canBack && _c != null) {
-      _c!.goBack();
-      return true;
-    }
-    return false;
+    final c = _c;
+    if (c == null) return false;
+    // Đang ở trang chủ YouTube thì hết bước lùi; ở trang khác (đăng nhập Google, video...) luôn lùi trong mục này.
+    if (_atHome()) return false;
+    c.canGoBack().then((ok) {
+      if (ok) {
+        c.goBack();
+      } else {
+        c.loadUrl(urlRequest: URLRequest(url: WebUri('https://www.youtube.com')));
+      }
+    });
+    return true;
+  }
+
+  static String _cur = '';
+  static bool _atHome() {
+    final u = Uri.tryParse(_cur);
+    if (u == null) return false;
+    return u.host.endsWith('youtube.com') && (u.path == '/' || u.path.isEmpty);
   }
 
   final lib = YtLibrary.instance;
@@ -316,6 +330,7 @@ class _YouTubeViewState extends State<YouTubeView> {
   }
 
   Future<void> _sync(InAppWebViewController c, String url) async {
+    _cur = url;
     final id = _idOf(url);
     String t = '';
     if (id.isNotEmpty) {
