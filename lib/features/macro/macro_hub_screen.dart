@@ -519,8 +519,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   // ------------------------------------------------------------------- giao diện
 
   static const double _barH = 42;
-  static const List<double> _tabW = [70, 70, 70];
-  static const double _tabsTotal = 70 + 70 + 70;
+  static const double _tabsTotal = 116;
 
   String get _q => foldVietnamese(_search.text.trim());
 
@@ -665,47 +664,59 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     );
   }
 
+  /// Ba mục (Tủ phim, Nguồn trang, YouTube) gom vào một nút; bấm thì xổ lên chọn.
+  void _pickTab() {
+    const icons = {
+      _HubTab.shelf: Icons.video_library_outlined,
+      _HubTab.mine: Icons.extension_outlined,
+      _HubTab.youtube: Icons.smart_display_outlined,
+    };
+    showNeoMenu(
+      context,
+      [
+        for (final t in _HubTab.values)
+          NeoMenuItem(
+            _tabLabel(t),
+            t == _tab ? Icons.check_rounded : icons[t]!,
+            () => _selectTab(t),
+            color: t == _tab ? const Color(0xFF1D5CD6) : null,
+            tintText: t == _tab,
+          ),
+      ],
+      origin: Alignment.bottomLeft,
+    );
+  }
+
   Widget _tabsRow(bool shelf) {
     final cs = Theme.of(context).colorScheme;
-    final i = _tab.index;
-    var left = 0.0;
-    for (var k = 0; k < i; k++) {
-      left += _tabW[k];
-    }
     return Row(
       key: const ValueKey('tabs'),
       children: [
-        SizedBox(
-          width: _tabsTotal,
-          height: 34,
-          child: Stack(
-            children: [
-              ElasticDroplet(left: left, width: _tabW[i]),
-              Row(
-                children: [
-                  for (final t in _HubTab.values)
-                    SizedBox(
-                      width: _tabW[t.index],
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _selectTab(t),
-                        child: Center(
-                          child: Text(
-                            _tabLabel(t),
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight:
-                                  t == _tab ? FontWeight.w800 : FontWeight.w500,
-                              color: cs.onSurface,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _pickTab,
+          child: Container(
+            width: _tabsTotal,
+            height: 30,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: cs.onSurface.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _tabLabel(_tab),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w800, color: cs.onSurface),
+                  ),
+                ),
+                Icon(Icons.keyboard_arrow_up_rounded, size: 20, color: cs.onSurface),
+              ],
+            ),
           ),
         ),
         if (_search.text.isEmpty)
