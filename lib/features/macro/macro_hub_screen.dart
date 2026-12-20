@@ -22,7 +22,7 @@ import 'macro_store_screen.dart';
 import 'macro_widgets.dart';
 import 'movie_detail_screen.dart';
 
-enum _HubTab { shelf, mine }
+enum _HubTab { shelf, mine, youtube }
 
 enum _ShelfFilter { all, watching, favorite }
 
@@ -54,6 +54,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   void initState() {
     super.initState();
     widget.nav.addListener(_navChanged);
+    widget.nav.macroBar = (ctx) => _bar();
+    widget.nav.onMacroMenu = _gearMenu;
     _store.addListener(_changed);
     _store.load().then((_) {
       if (mounted) setState(() {});
@@ -62,6 +64,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   @override
   void dispose() {
+    widget.nav.macroBar = null;
+    widget.nav.onMacroMenu = null;
     widget.nav.removeListener(_navChanged);
     _store.removeListener(_changed);
     _focus.dispose();
@@ -71,6 +75,13 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   void _changed() {
     if (mounted) setState(() {});
+  }
+
+  /// Thanh tủ phim nằm trong dock: vẽ lại là báo dock vẽ lại theo.
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    widget.nav.bump();
   }
 
   void _navChanged() {
@@ -504,13 +515,15 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   // ------------------------------------------------------------------- giao diện
 
   static const double _barH = 42;
-  static const List<double> _tabW = [80, 96];
+  static const List<double> _tabW = [62, 80, 64];
+  static const double _tabsTotal = 62 + 80 + 64;
 
   String get _q => foldVietnamese(_search.text.trim());
 
   String _tabLabel(_HubTab t) => switch (t) {
         _HubTab.shelf => 'Tủ phim',
         _HubTab.mine => 'Nguồn trang',
+        _HubTab.youtube => 'YouTube',
       };
 
   void _selectTab(_HubTab t) {
@@ -566,6 +579,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                     child: switch (_tab) {
                       _HubTab.shelf => _shelf(inset),
                       _HubTab.mine => _mine(inset),
+                      _HubTab.youtube => _youtube(inset),
                     },
                   ),
                 ),
@@ -581,8 +595,18 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             ),
           ),
         _sortSheet(inset),
-        DockAddress(nav: widget.nav, always: true, child: _bar()),
       ],
+    );
+  }
+
+  /// Mục YouTube riêng: để trống, làm sau.
+  Widget _youtube(double inset) {
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.only(bottom: _bottomPad(inset)),
+        child: Text('YouTube riêng: sắp có',
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      ),
     );
   }
 
@@ -595,7 +619,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           _glassIcon(Icons.info_outline_rounded,
               () => showMacroInfoDialog(context)),
           const Spacer(),
-          _glassIcon(Icons.settings_rounded, _gearMenu),
         ],
       ),
     );
@@ -618,24 +641,18 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   /// Thanh kính nằm đúng chỗ thanh địa chỉ web: ba mục + tìm kiếm + sắp xếp.
   Widget _bar() {
     final shelf = _tab == _HubTab.shelf;
-    final w = 176.0 + 34 + (shelf ? 34 : 0) + 6;
-    return _JumpIn(
-      active: widget.nav.tab == AppTab.macro,
-      child: GlassBox(
-        height: _barH,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-            width: w,
-            height: 34,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              child: _searching ? _searchRow() : _tabsRow(shelf),
-            ),
-          ),
+    final w = _tabsTotal + 34 + (shelf ? 34 : 0) + 6;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        width: _searching ? 230 : w,
+        height: 34,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          child: _searching ? _searchRow() : _tabsRow(shelf),
         ),
       ),
     );
@@ -652,7 +669,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       key: const ValueKey('tabs'),
       children: [
         SizedBox(
-          width: 176,
+          width: _tabsTotal,
           height: 34,
           child: Stack(
             children: [
@@ -730,6 +747,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
               hintText: switch (_tab) {
                 _HubTab.shelf => 'Tìm trong tủ phim',
                 _HubTab.mine => 'Tìm nguồn',
+                _HubTab.youtube => 'Tìm trên YouTube',
               },
             ),
             onChanged: (_) => setState(() {}),

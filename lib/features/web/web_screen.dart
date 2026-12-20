@@ -69,9 +69,29 @@ class _WebScreenState extends State<WebScreen> {
   bool _miniRight = true;
   bool _miniCtl = true;
   Offset? _miniPos;
+  final ValueNotifier<int> _dragN = ValueNotifier(0);
   double _discY = 200;
   Size _areaSize = const Size(400, 700);
   Timer? _miniT;
+
+  /// Mỗi lần màn Web vẽ lại thì báo dock vẽ lại phần giữa (thanh địa chỉ nằm trong dock).
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    final n = widget.nav;
+    if (n.tabCount.value != _tabs.length) n.tabCount.value = _tabs.length;
+    n.bump();
+  }
+
+  void _openTabs() => showTabSwitcher(
+        context,
+        tabs: _tabs,
+        current: _current,
+        onSelect: _select,
+        onClose: _closeTab,
+        onNew: _newTab,
+        onNewPrivate: () => _newTab(incognito: true),
+      );
 
   /// Vị trí cửa sổ nổi, luôn nằm gọn trong khung hiện tại (kể cả sau khi xoay màn hình).
   Offset _miniPosFor(Size box) {
@@ -213,6 +233,10 @@ class _WebScreenState extends State<WebScreen> {
       nav.setAddressOpen(true);
     };
     nav.onMenu = _menu;
+    nav.webBar = (ctx) => _addressBar(ctx);
+    nav.onTabs = _openTabs;
+    nav.onNewTab = () => _newTab();
+    nav.onDownloads = () => showDownloads(context);
     _addressFocus.addListener(() {
       _syncAddress();
       if (_addressFocus.hasFocus) widget.nav.setVisible(true);
@@ -250,6 +274,10 @@ class _WebScreenState extends State<WebScreen> {
     widget.nav.onBookmark = null;
     widget.nav.onSearch = null;
     widget.nav.onMenu = null;
+    widget.nav.webBar = null;
+    widget.nav.onTabs = null;
+    widget.nav.onNewTab = null;
+    widget.nav.onDownloads = null;
     _suggT?.cancel();
     _address.removeListener(_onTyping);
     _address.dispose();
@@ -854,10 +882,13 @@ class _WebScreenState extends State<WebScreen> {
             child: Icon(icon, size: 19, color: color),
           ),
         );
-    return GlassBox(
-      blur: 0,
-      height: 42,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+    return Container(
+      height: 34,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: cs.onSurface.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(99),
+      ),
       child: Row(
         children: [
           tap(shieldOn ? Icons.shield_rounded : Icons.shield_outlined, _shield,
@@ -883,7 +914,6 @@ class _WebScreenState extends State<WebScreen> {
               onSubmitted: _go,
             ),
           ),
-          const NetSpeedText(compact: true), // [KOTLIN-IOS-2]
           if (!t.isStart)
             tap(t.loading ? Icons.close_rounded : Icons.refresh_rounded, () {
               if (t.loading) {
@@ -1309,28 +1339,35 @@ class _WebScreenState extends State<WebScreen> {
   }
 
   /// Một tab trong khung nội dung. Tab đang thu nhỏ nằm trên cùng, thu thành cửa sổ nổi hoặc đĩa nhạc.
+  /// Kéo cửa sổ nổi chỉ vẽ lại phần Positioned (qua [_dragN]), không dựng lại cả màn hình.
   Widget _slot(BrowserTab tab, Size box, BrowserTab? mini) {
     final isMini = identical(tab, mini);
     final visible = isMini || identical(tab, _tab);
     final body = Offstage(offstage: !visible, child: _body(tab));
-    if (!isMini) return Positioned.fill(key: ObjectKey(tab), child: body);
-    if (_miniDisc) {
-      return Positioned(
-        key: ObjectKey(tab),
-        left: _miniRight ? box.width - 24 : 0,
-        top: _discY + 17,
-        width: 24,
-        height: 14,
-        child: body,
-      );
-    }
-    return Positioned(
+    return ListenableBuilder(
       key: ObjectKey(tab),
-      left: _miniPosFor(box).dx,
-      top: _miniPosFor(box).dy,
-      width: _mw,
-      height: _mh,
+      listenable: _dragN,
       child: body,
+      builder: (context, child) {
+        if (!isMini) return Positioned.fill(child: child!);
+        if (_miniDisc) {
+          return Positioned(
+            left: _miniRight ? box.width - 24 : 0,
+            top: _discY + 17,
+            width: 24,
+            height: 14,
+            child: child!,
+          );
+        }
+        final mp = _miniPosFor(box);
+        return Positioned(
+          left: mp.dx,
+          top: mp.dy,
+          width: _mw,
+          height: _mh,
+          child: child!,
+        );
+      },
     );
   }
 
@@ -1338,7 +1375,7 @@ class _WebScreenState extends State<WebScreen> {
   Widget _miniLayer(Size box) {
     final mt = _miniTab!;
     return ListenableBuilder(
-      listenable: VideoCtl.instance,
+      listenable: Listenable.merge([VideoCtl.instance, _dragN]),
       builder: (context, _) {
         final ctl = VideoCtl.instance;
         if (_miniDisc) {
@@ -1349,12 +1386,17 @@ class _WebScreenState extends State<WebScreen> {
             right: right ? -24 : null,
             width: 48,
             height: 48,
-            child: GestureDetector(
+            child: Listener(
               behavior: HitTestBehavior.opaque,
-              onTap: _miniOpenWindow,
-              onVerticalDragUpdate: (d) => setState(() =>
-                  _discY = (_discY + d.delta.dy).clamp(0.0, box.height - 48).toDouble()),
-              child: MiniDisc(playing: ctl.playing),
+              onPointerMove: (e) {
+                _discY = (_discY + e.delta.dy).clamp(0.0, box.height - 48).toDouble();
+                _dragN.value++;
+              },
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _miniOpenWindow,
+                child: MiniDisc(playing: ctl.playing),
+              ),
             ),
           );
         }
@@ -1365,93 +1407,102 @@ class _WebScreenState extends State<WebScreen> {
           top: mp.dy,
           width: _mw,
           height: _mh,
-          child: GestureDetector(
+          child: Listener(
             behavior: HitTestBehavior.opaque,
-            onTap: () {
-              setState(() => _miniCtl = !_miniCtl);
-              if (_miniCtl) _miniArm();
-            },
-            onDoubleTap: _miniExpand,
-            onPanUpdate: (d) => setState(() {
+            // Bám ngón tay ngay từ pixel đầu tiên (không chờ vượt ngưỡng vuốt như GestureDetector).
+            onPointerMove: (e) {
+              final cur = _miniPosFor(box);
               _miniPos = Offset(
-                (mp.dx + d.delta.dx).clamp(-_mw * 0.6, box.width - _mw * 0.4).toDouble(),
-                (mp.dy + d.delta.dy).clamp(0.0, box.height - _mh).toDouble(),
+                (cur.dx + e.delta.dx).clamp(-_mw * 0.6, box.width - _mw * 0.4).toDouble(),
+                (cur.dy + e.delta.dy).clamp(0.0, box.height - _mh).toDouble(),
               );
-            }),
-            onPanEnd: (_) {
-              if (_miniPosFor(box).dx < -_mw * 0.35) {
+              if (_miniCtl) _miniCtl = false;
+              _dragN.value++;
+            },
+            onPointerUp: (_) {
+              final x = _miniPosFor(box).dx;
+              if (x < -_mw * 0.35) {
                 _miniToDisc(false);
-              } else if (_miniPosFor(box).dx > box.width - _mw * 0.65) {
+              } else if (x > box.width - _mw * 0.65) {
                 _miniToDisc(true);
               }
             },
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white30),
-                boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10)],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(9),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: LinearProgressIndicator(
-                        value: prog,
-                        minHeight: 2.5,
-                        color: AppColors.cobaltBlue,
-                        backgroundColor: Colors.white24,
-                      ),
-                    ),
-                    if (_miniCtl) ...[
-                      Positioned.fill(
-                        child: ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
-                      ),
-                      Center(
-                        child: VideoRoundButton(
-                          icon: ctl.playing
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          size: 28,
-                          pad: 8,
-                          onTap: () {
-                            VideoCtl.send(mt.controller, 'toggle');
-                            _miniArm();
-                          },
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                setState(() => _miniCtl = !_miniCtl);
+                if (_miniCtl) _miniArm();
+              },
+              onDoubleTap: _miniExpand,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white30),
+                  boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10)],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: LinearProgressIndicator(
+                          value: prog,
+                          minHeight: 2.5,
+                          color: AppColors.cobaltBlue,
+                          backgroundColor: Colors.white24,
                         ),
                       ),
-                      Positioned(
-                        top: 4,
-                        left: 4,
-                        child: VideoRoundButton(
-                            icon: Icons.open_in_full_rounded,
-                            size: 15,
-                            pad: 5,
-                            onTap: _miniExpand),
-                      ),
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: VideoRoundButton(
-                            icon: Icons.close_rounded,
-                            size: 15,
-                            pad: 5,
-                            onTap: _miniClose),
-                      ),
-                      Positioned(
-                        bottom: 8,
-                        right: 4,
-                        child: VideoRoundButton(
-                            icon: Icons.keyboard_double_arrow_right_rounded,
-                            size: 15,
-                            pad: 5,
-                            onTap: () => _miniToDisc(true)),
-                      ),
+                      if (_miniCtl) ...[
+                        // Lớp phủ rất nhẹ để nút nổi lên mà video vẫn sáng rõ.
+                        Positioned.fill(
+                          child: ColoredBox(color: Colors.black.withValues(alpha: 0.12)),
+                        ),
+                        Center(
+                          child: VideoRoundButton(
+                            icon: ctl.playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            size: 28,
+                            pad: 8,
+                            onTap: () {
+                              VideoCtl.send(mt.controller, 'toggle');
+                              _miniArm();
+                            },
+                          ),
+                        ),
+                        Positioned(
+                          top: 4,
+                          left: 4,
+                          child: VideoRoundButton(
+                              icon: Icons.open_in_full_rounded,
+                              size: 15,
+                              pad: 5,
+                              onTap: _miniExpand),
+                        ),
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: VideoRoundButton(
+                              icon: Icons.close_rounded,
+                              size: 15,
+                              pad: 5,
+                              onTap: _miniClose),
+                        ),
+                        Positioned(
+                          bottom: 8,
+                          right: 4,
+                          child: VideoRoundButton(
+                              icon: Icons.keyboard_double_arrow_right_rounded,
+                              size: 15,
+                              pad: 5,
+                              onTap: () => _miniToDisc(true)),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -1528,7 +1579,6 @@ class _WebScreenState extends State<WebScreen> {
                     : const SizedBox.shrink(),
               ),
             if (!immersive && _addrFocused && _sugg.isNotEmpty) _suggestions(context),
-            if (!immersive) DockAddress(nav: widget.nav, child: _addressBar(context)),
           ],
         ),
       ),
