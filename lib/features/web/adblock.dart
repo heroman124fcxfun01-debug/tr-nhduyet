@@ -93,6 +93,46 @@ class AdBlock {
   /// Cách 1 (gốc): cắt các trường quảng cáo khỏi dữ liệu trình phát trước khi
   /// YouTube đọc, nên quảng cáo không được tạo ra. Cách 2 (dự phòng): nếu vẫn
   /// lọt quảng cáo thì tua tới cuối, bấm bỏ qua và ẩn luôn nút/khung quảng cáo.
+  /// Chống theo dõi: báo Global Privacy Control / Do Not Track, giảm bớt dấu vân tay thiết bị.
+  static const privacyScript = r'''
+(function () {
+  if (window.__cwPriv) return;
+  window.__cwPriv = true;
+  function def(o, k, v) { try { Object.defineProperty(o, k, { get: function () { return v; }, configurable: true }); } catch (e) {} }
+  var N = Navigator.prototype;
+  def(N, 'globalPrivacyControl', true);
+  def(N, 'doNotTrack', '1');
+  def(N, 'hardwareConcurrency', 4);
+  def(N, 'deviceMemory', 4);
+  def(N, 'webdriver', false);
+})();
+''';
+
+  /// Các tham số theo dõi trên link (utm_*, fbclid, gclid...), bỏ đi cho gọn và riêng tư.
+  static final _trackKey = RegExp(
+      r'^(utm_[a-z_]+|fbclid|gclid|gclsrc|dclid|msclkid|yclid|mc_eid|mc_cid|igshid|igsh|_hsenc|_hsmi|mkt_tok|vero_id|oly_enc_id|oly_anon_id|ref_src|ref_url|wickedid|twclid|ttclid|li_fat_id|s_cid|spm|cmpid|zanpid)$',
+      caseSensitive: false);
+
+  /// Trả về link đã bỏ tham số theo dõi, hoặc null nếu không có gì để bỏ.
+  static Uri? stripTracking(Uri u) {
+    if (!u.hasQuery || u.queryParametersAll.isEmpty) return null;
+    final keep = <String, List<String>>{};
+    var removed = false;
+    u.queryParametersAll.forEach((k, v) {
+      if (_trackKey.hasMatch(k)) {
+        removed = true;
+      } else {
+        keep[k] = v;
+      }
+    });
+    if (!removed) return null;
+    if (keep.isEmpty) {
+      final base = u.toString().split('#').first.split('?').first;
+      return Uri.parse(u.hasFragment ? '$base#${u.fragment}' : base);
+    }
+    return u.replace(queryParameters: keep);
+  }
+
   static const youtubeScript = r'''
 (function () {
   if (!/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)) return;

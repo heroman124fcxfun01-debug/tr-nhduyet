@@ -117,6 +117,8 @@ class WebState extends ChangeNotifier {
   bool desktop = false;
   bool pullRefresh = true;
   bool httpsUpgrade = true;
+  /// Chống theo dõi nâng cao: bỏ tham số theo dõi trên link, báo GPC/DNT, giảm dấu vân tay.
+  bool antiTrack = true;
   bool videoCtl = true;
   int textZoom = 100;
   String engine = 'duckduckgo';
@@ -166,6 +168,7 @@ class WebState extends ChangeNotifier {
         desktop = j['desktop'] == true;
         pullRefresh = j['pullRefresh'] != false;
         httpsUpgrade = j['httpsUpgrade'] != false;
+        antiTrack = j['antiTrack'] != false;
         videoCtl = j['videoCtl'] != false;
         textZoom = (int.tryParse('${j['textZoom']}') ?? 100).clamp(50, 200);
         engine = '${j['engine'] ?? 'duckduckgo'}';
@@ -218,6 +221,7 @@ class WebState extends ChangeNotifier {
           'desktop': desktop,
           'pullRefresh': pullRefresh,
           'httpsUpgrade': httpsUpgrade,
+          'antiTrack': antiTrack,
           'videoCtl': videoCtl,
           'textZoom': textZoom,
           'engine': engine,
@@ -362,6 +366,12 @@ class WebState extends ChangeNotifier {
 
   void setVideoCtl(bool v) {
     videoCtl = v;
+    notifyListeners();
+    save();
+  }
+
+  void setAntiTrack(bool v) {
+    antiTrack = v;
     notifyListeners();
     save();
   }

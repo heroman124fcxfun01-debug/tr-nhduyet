@@ -320,6 +320,13 @@ class _WebScreenState extends State<WebScreen> {
         mediaPlaybackRequiresUserGesture: false,
         allowsInlineMediaPlayback: true,
         incognito: t.incognito,
+        // Cứng hóa: trang web không đọc được tệp trong máy; bật cảnh báo trang lừa đảo; không lưu dữ liệu biểu mẫu.
+        allowFileAccess: false,
+        allowContentAccess: false,
+        allowFileAccessFromFileURLs: false,
+        allowUniversalAccessFromFileURLs: false,
+        safeBrowsingEnabled: true,
+        saveFormData: false,
         domStorageEnabled: true,
         thirdPartyCookiesEnabled: !(web.adblock && web.blockThirdPartyCookies),
         builtInZoomControls: true,
@@ -794,6 +801,12 @@ class _WebScreenState extends State<WebScreen> {
         NeoMenuItem('Chia sẻ trang', Icons.share_outlined,
             () => Share.share(t.url, subject: t.label)),
       NeoMenuItem(
+          web.antiTrack ? 'Tắt chống theo dõi nâng cao' : 'Bật chống theo dõi nâng cao',
+          Icons.privacy_tip_outlined, () {
+        web.setAntiTrack(!web.antiTrack);
+        showToast(context, 'Mở lại trang để áp dụng.');
+      }),
+      NeoMenuItem(
           web.httpsUpgrade ? 'Tắt tự nâng lên HTTPS' : 'Bật tự nâng lên HTTPS',
           Icons.https_outlined,
           () => web.setHttpsUpgrade(!web.httpsUpgrade)),
@@ -994,6 +1007,14 @@ class _WebScreenState extends State<WebScreen> {
         return NavigationActionPolicy.CANCEL;
       }
     }
+    // Bỏ tham số theo dõi (utm_, fbclid, gclid...) rồi mở lại link sạch.
+    if (web.antiTrack && action.isForMainFrame && (scheme == 'http' || scheme == 'https')) {
+      final clean = AdBlock.stripTracking(Uri.parse(uri.toString()));
+      if (clean != null) {
+        t.controller?.loadUrl(urlRequest: URLRequest(url: WebUri(clean.toString())));
+        return NavigationActionPolicy.CANCEL;
+      }
+    }
     if (web.adblock &&
         web.blockRedirects &&
         action.isForMainFrame &&
@@ -1027,6 +1048,12 @@ class _WebScreenState extends State<WebScreen> {
       if (web.videoCtl)
         UserScript(
           source: VideoCtl.source,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: false,
+        ),
+      if (web.antiTrack)
+        UserScript(
+          source: AdBlock.privacyScript,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: false,
         ),
