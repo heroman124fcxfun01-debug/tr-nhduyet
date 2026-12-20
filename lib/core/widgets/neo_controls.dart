@@ -15,7 +15,7 @@ BoxDecoration neoRaised(BuildContext context,
   final ink =
       enabled ? neo.inkBorder : neo.inkBorder.withValues(alpha: 0.25);
   return BoxDecoration(
-    color: color?.withValues(alpha: 0.88) ?? neo.paperSurface,
+    color: color?.withValues(alpha: 0.88) ?? GlassBox.fill(neo.isDark),
     borderRadius: BorderRadius.circular(radius),
     border: Border.all(color: ink, width: 1),
     boxShadow: enabled
@@ -589,7 +589,7 @@ class _GlassMenuPage extends StatelessWidget {
             // Lớp nền đục nhẹ phía sau để chữ vẫn rõ khi menu nằm trên trang web.
             child: DecoratedBox(
             decoration: BoxDecoration(
-              color: base.withValues(alpha: 0.62),
+              color: Colors.transparent,
               borderRadius: BorderRadius.circular(26),
             ),
             child: GlassBox(
@@ -789,7 +789,7 @@ BoxDecoration neoCapsuleDecoration(BuildContext context,
     {double shadow = 2, double border = 1.4}) {
   final neo = context.neo;
   return BoxDecoration(
-    color: neo.paperSurface,
+    color: GlassBox.fill(neo.isDark),
     borderRadius: BorderRadius.circular(999),
     border: Border.all(color: neo.inkBorder, width: 1),
     boxShadow: [

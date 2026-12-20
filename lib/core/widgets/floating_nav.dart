@@ -172,11 +172,11 @@ class NavController extends ChangeNotifier {
 BoxDecoration raisedPill(ColorScheme cs, {Color? tint, double radius = 99}) {
   // Viên thuốc luôn đậm hơn nền: sáng thì xám đậm hơn trắng, tối thì đen hơn nền.
   final dark = cs.brightness == Brightness.dark;
-  var base = Color.alphaBlend(
-      Colors.black.withValues(alpha: dark ? 0.5 : 0.11), cs.surface);
+  // Cùng độ trong suốt với mọi bề mặt kính khác (chỉnh ở Cài đặt).
+  var base = GlassBox.fill(dark);
   if (tint != null) base = Color.alphaBlend(tint.withValues(alpha: 0.22), base);
   return BoxDecoration(
-    color: base.withValues(alpha: 0.97),
+    color: base,
     borderRadius: BorderRadius.circular(radius),
     border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1),
     boxShadow: [

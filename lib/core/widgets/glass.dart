@@ -37,6 +37,19 @@ class GlassBox extends StatelessWidget {
   /// true = ôm vừa nội dung (không căn giữa nên không phình ra hết chỗ trống), dùng cho menu xổ.
   final bool shrink;
 
+  /// Màu mặt kính một lớp theo đúng độ trong suốt đã chỉnh trong Cài đặt.
+  /// Mọi thẻ, nút, hộp thoại, bảng dùng chung màu này để cả app đồng nhất.
+  static Color fill(bool dark) {
+    final st = AppSettings.instance;
+    final f = st.glassOpacity * 2;
+    final top = ((dark ? 0.20 : 0.62) * f).clamp(0.0, 0.97).toDouble();
+    final bot = ((dark ? 0.07 : 0.30) * f).clamp(0.0, 0.97).toDouble();
+    final base = Colors.white.withValues(alpha: (top + bot) / 2);
+    final k = ((st.glassOpacity - 0.5) * 2).clamp(0.0, 1.0).toDouble();
+    final solid = dark ? const Color(0xFF202028) : Colors.white;
+    return k <= 0 ? base : Color.lerp(base, solid, k)!;
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(

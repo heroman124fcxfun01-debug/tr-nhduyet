@@ -1,3 +1,4 @@
+import 'glass.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
@@ -574,7 +575,7 @@ Future<T?> showNeoFloatingDialog<T>({
                 padding: const EdgeInsets.only(right: 5, bottom: 5),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: neo.solidPaper,
+                    color: GlassBox.fill(neo.isDark),
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: neo.inkBorder, width: 1),
                     boxShadow: const [

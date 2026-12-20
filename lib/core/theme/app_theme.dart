@@ -1,3 +1,4 @@
+import '../widgets/glass.dart';
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'neo_shapes.dart';
@@ -116,7 +117,7 @@ class AppTheme {
   static ThemeData _raised(ThemeData base, NeoBrutalistTokens neo) {
     final cs = base.colorScheme;
     final ink = neo.inkBorder;
-    final glass = neo.paperSurface;
+    final glass = GlassBox.fill(neo.isDark);
     final side = BorderSide(color: ink, width: 1);
     NeoRaisedBorder shape(double radius) => NeoRaisedBorder(
           shadow: neo.hardShadow,
@@ -165,12 +166,12 @@ class AppTheme {
       cardTheme: base.cardTheme.copyWith(
           color: glass, elevation: 0, shape: shape(14)),
       dialogTheme: base.dialogTheme.copyWith(
-          backgroundColor: neo.solidPaper, elevation: 0, shape: shape(18)),
+          backgroundColor: glass, elevation: 0, shape: shape(18)),
       popupMenuTheme: PopupMenuThemeData(
-          color: neo.solidPaper, elevation: 0, shape: shape(16)),
+          color: glass, elevation: 0, shape: shape(16)),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: neo.solidPaper,
-        modalBackgroundColor: neo.solidPaper,
+        backgroundColor: glass,
+        modalBackgroundColor: glass,
         elevation: 0,
         modalElevation: 0,
         shape: RoundedRectangleBorder(
