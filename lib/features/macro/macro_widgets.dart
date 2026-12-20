@@ -1213,19 +1213,71 @@ class CoverStyles {
           ),
         );
       default:
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(r),
-            boxShadow: [
-              BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.18),
-                  blurRadius: 12,
-                  offset: const Offset(0, 5)),
-            ],
-          ),
-          child: cover(r),
-        );
+        return Raised3D(radius: r, child: cover(r));
     }
+  }
+}
+
+/// Khối nổi nhẹ kiểu 3D: bóng nhiều lớp (rộng + sát), viền sáng ở mép trên trái,
+/// vệt sáng chéo và tối dần về góc dưới phải như tấm bìa dày đặt trên bàn.
+class Raised3D extends StatelessWidget {
+  const Raised3D({super.key, required this.child, this.radius = 16});
+
+  final Widget child;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = BorderRadius.circular(radius);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: r,
+        boxShadow: [
+          // Bóng rộng, mềm, đổ xuống dưới.
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.26),
+              blurRadius: 18,
+              spreadRadius: -2,
+              offset: const Offset(2, 10)),
+          // Bóng sát chân, tạo cảm giác có độ dày.
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.30),
+              blurRadius: 4,
+              offset: const Offset(1, 3)),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: r,
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            child,
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: r,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.22),
+                        Colors.white.withValues(alpha: 0.0),
+                        Colors.black.withValues(alpha: 0.0),
+                        Colors.black.withValues(alpha: 0.22),
+                      ],
+                      stops: const [0.0, 0.35, 0.6, 1.0],
+                    ),
+                    border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.28), width: 1),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

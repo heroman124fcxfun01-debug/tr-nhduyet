@@ -14,6 +14,7 @@ import '../../core/widgets/neo_controls.dart';
 import '../web/adblock.dart';
 import '../web/web_state.dart';
 import 'macro_mini.dart';
+import 'macro_widgets.dart' show Raised3D;
 import 'yt_bg.dart';
 import 'yt_sync.dart';
 
@@ -915,7 +916,9 @@ class _YouTubeViewState extends State<YouTubeView> {
     return GestureDetector(
       onTap: () => _open(it),
       onLongPress: () => _itemMenu(coll, it),
-      child: GlassBox(
+      child: Raised3D(
+        radius: 16,
+        child: GlassBox(
         blur: 0,
         radius: 16,
         child: Column(
@@ -954,6 +957,7 @@ class _YouTubeViewState extends State<YouTubeView> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
