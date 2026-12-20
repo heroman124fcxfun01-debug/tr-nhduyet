@@ -263,8 +263,6 @@ class _CatDockState extends State<CatDock> {
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Row(
         children: [
-          _selector(cs),
-          const SizedBox(width: 6),
           Expanded(
             child: switch (tab) {
               AppTab.web => nav.webBar?.call(context) ?? const SizedBox.shrink(),
@@ -291,6 +289,8 @@ class _CatDockState extends State<CatDock> {
                 (onWeb ? nav.onMenu : nav.onMacroMenu)?.call();
               },
             ),
+          const SizedBox(width: 4),
+          _selector(cs),
         ],
       ),
     );
