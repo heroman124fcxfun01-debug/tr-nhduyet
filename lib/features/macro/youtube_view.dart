@@ -602,7 +602,17 @@ class _YouTubeViewState extends State<YouTubeView> {
     // Một thanh kính duy nhất chứa các nút biểu tượng (ấn giữ để xem tên).
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: GlassBox(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.24),
+                blurRadius: 10,
+                offset: const Offset(0, 4)),
+          ],
+        ),
+        child: GlassBox(
         blur: 0,
         height: 40,
         radius: 20,
@@ -650,6 +660,7 @@ class _YouTubeViewState extends State<YouTubeView> {
                     url: WebUri(_desktop ? 'https://www.youtube.com' : 'https://m.youtube.com')));
           }),
         ],
+      ),
       ),
       ),
     );

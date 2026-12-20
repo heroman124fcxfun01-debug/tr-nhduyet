@@ -745,10 +745,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
               height: 28,
               margin: const EdgeInsets.only(left: 4),
               padding: const EdgeInsets.only(left: 8),
-              decoration: BoxDecoration(
-                color: cs.onSurface.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(14),
-              ),
+              decoration: raisedPill(cs, radius: 14),
               child: Row(
                 children: [
                   Expanded(
@@ -791,10 +788,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             width: _tabsTotal,
             height: 30,
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: cs.onSurface.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(15),
-            ),
+            decoration: raisedPill(cs, radius: 15),
             child: Row(
               children: [
                 Expanded(

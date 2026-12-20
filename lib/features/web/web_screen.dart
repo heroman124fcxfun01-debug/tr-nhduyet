@@ -939,12 +939,8 @@ class _WebScreenState extends State<WebScreen> {
     return Container(
       height: 34,
       padding: const EdgeInsets.symmetric(horizontal: 4),
-      decoration: BoxDecoration(
-        color: t.incognito
-            ? const Color(0xFF7C4DFF).withValues(alpha: 0.22)
-            : cs.onSurface.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(99),
-      ),
+      decoration: raisedPill(cs,
+          tint: t.incognito ? const Color(0xFF7C4DFF) : null),
       child: Row(
         children: [
           tap(shieldOn ? Icons.shield_rounded : Icons.shield_outlined, _shield,

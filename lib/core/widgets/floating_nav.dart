@@ -154,6 +154,28 @@ class NavController extends ChangeNotifier {
 /// - Bấm tên mục để xổ bảng chọn Web / Macro / Music.
 ///
 /// Phải đặt trực tiếp trong một [Stack].
+/// Viên thuốc nổi trên nền dock: nền đặc hơn một chút, viền sáng mảnh và bóng đổ xuống dưới,
+/// để nhìn rõ là nằm cao hơn mặt nền chứ không dính liền với nó.
+BoxDecoration raisedPill(ColorScheme cs, {Color? tint, double radius = 99}) {
+  final base = Color.alphaBlend(
+      (tint ?? cs.onSurface).withValues(alpha: tint == null ? 0.07 : 0.16), cs.surface);
+  return BoxDecoration(
+    color: base.withValues(alpha: 0.96),
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1),
+    boxShadow: [
+      BoxShadow(
+          color: Colors.black.withValues(alpha: 0.22),
+          blurRadius: 8,
+          offset: const Offset(0, 3)),
+      BoxShadow(
+          color: Colors.black.withValues(alpha: 0.12),
+          blurRadius: 2,
+          offset: const Offset(0, 1)),
+    ],
+  );
+}
+
 class CatDock extends StatefulWidget {
   const CatDock({super.key, required this.nav});
 
@@ -313,10 +335,7 @@ class _CatDockState extends State<CatDock> {
       child: Container(
         height: 32,
         padding: const EdgeInsets.only(left: 11, right: 4),
-        decoration: BoxDecoration(
-          color: cs.primary.withValues(alpha: 0.13),
-          borderRadius: BorderRadius.circular(99),
-        ),
+        decoration: raisedPill(cs, tint: cs.primary),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
