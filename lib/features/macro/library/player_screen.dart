@@ -628,6 +628,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
         javaScriptEnabled: true,
         javaScriptCanOpenWindowsAutomatically: false,
         supportMultipleWindows: false,
+        // Cứng hóa: trang phim không đọc được tệp trong máy, bật cảnh báo trang độc hại.
+        allowFileAccess: false,
+        allowContentAccess: false,
+        allowFileAccessFromFileURLs: false,
+        allowUniversalAccessFromFileURLs: false,
+        safeBrowsingEnabled: true,
+        saveFormData: false,
         mediaPlaybackRequiresUserGesture: false,
         allowsInlineMediaPlayback: true,
         contentBlockers: web.rules,

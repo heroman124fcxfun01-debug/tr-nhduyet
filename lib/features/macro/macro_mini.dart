@@ -109,6 +109,13 @@ class MacroMini extends ChangeNotifier {
         allowsInlineMediaPlayback: true,
         useShouldOverrideUrlLoading: true,
         supportMultipleWindows: false,
+        // Cứng hóa: trang phim không đọc được tệp trong máy, bật cảnh báo trang độc hại.
+        allowFileAccess: false,
+        allowContentAccess: false,
+        allowFileAccessFromFileURLs: false,
+        allowUniversalAccessFromFileURLs: false,
+        safeBrowsingEnabled: true,
+        saveFormData: false,
       ),
       onWebViewCreated: (c) {
         ctrl = c;
