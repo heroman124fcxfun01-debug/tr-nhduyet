@@ -586,8 +586,10 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     final inset = MediaQuery.paddingOf(context).bottom;
     return Stack(
       children: [
-        const Positioned.fill(child: GlassBackdrop()),
+        // Mỗi lớp có khóa cố định: bật/tắt lớp phía trên không làm dựng lại lớp khác.
+        const Positioned.fill(key: ValueKey('bg'), child: GlassBackdrop()),
         Positioned.fill(
+          key: const ValueKey('body'),
           child: SafeArea(
             bottom: false,
             child: Column(
@@ -609,6 +611,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         ),
         if (_sortOpen)
           Positioned.fill(
+            key: const ValueKey('sort-scrim'),
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onTap: () => setState(() => _sortOpen = false),
@@ -617,6 +620,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         _sortSheet(inset),
         // Thanh dock phụ của YouTube: nằm ngay trên dock chính; ẩn khi đang xem video hoặc Shorts.
         ListenableBuilder(
+          key: const ValueKey('yt-nav'),
           listenable: widget.nav,
           builder: (context, _) {
             final yt =
@@ -643,6 +647,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         ),
         if (_searching)
           SearchPopup(
+            key: const ValueKey('search'),
             controller: _search,
             focusNode: _focus,
             hint: switch (_tab) {
@@ -839,6 +844,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     }.toList();
     final open = _sortOpen;
     return Positioned(
+      key: const ValueKey('sort-sheet'),
       left: 12,
       right: 12,
       bottom: dockStackTop(inset) + 8,

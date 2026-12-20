@@ -102,18 +102,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   MovieItem get item => widget.item;
 
-  bool _riseDone = false;
-  bool? _epsAtStart;
-
   @override
   void initState() {
     super.initState();
     _ext = widget.ext ?? _store.extOf(item);
     _store.addListener(_changed);
-    // Sau đợt hiệu ứng vào màn đầu tiên, nội dung đến muộn hiện thẳng.
-    Future<void>.delayed(const Duration(milliseconds: 900), () {
-      if (mounted) setState(() => _riseDone = true);
-    });
     // Đợi màn chuyển cảnh chạy xong rồi mới nạp trang và tạo WebView, để hiệu ứng không bị giật.
     Future<void>.delayed(const Duration(milliseconds: 380), () {
       if (mounted) _load();
@@ -1399,9 +1392,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           fit: StackFit.expand,
           children: [
             // Web ẩn nằm dưới giao diện, đã mở sẵn tập đang chọn.
+            // Mọi lớp của Stack có khóa cố định: chèn/bỏ lớp web ẩn không làm dựng lại
+            // lớp giao diện (nếu không, hiệu ứng vào màn chạy lại lần hai).
             if (_embedUrl.isNotEmpty && !_leaving && !_handed)
-              Positioned.fill(child: _webView()),
+              Positioned.fill(key: const ValueKey('hidden-web'), child: _webView()),
             Positioned.fill(
+              key: const ValueKey('content'),
               child: IgnorePointer(
                 ignoring: _theater,
                 child: AnimatedOpacity(
@@ -1421,6 +1417,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             ),
             if (_theater)
               ListenableBuilder(
+                key: const ValueKey('theater-overlay'),
                 listenable: VideoCtl.instance,
                 builder: (context, _) => (((VideoCtl.instance.fullscreen || _vcWait) &&
                             WebState.instance.videoCtl) ||
@@ -1430,6 +1427,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               ),
             if (_theater && WebState.instance.videoCtl)
               ListenableBuilder(
+                key: const ValueKey('video-overlay'),
                 listenable: VideoCtl.instance,
                 builder: (context, _) => VideoCtl.instance.fullscreen && !_learn
                     ? VideoOverlay(
@@ -1477,6 +1475,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             // Màn đen chờ trình phát tự phóng to: không lộ trang phim phía sau.
             if (_theater && _learn)
               Positioned(
+                key: const ValueKey('learn-hint'),
                 top: 0,
                 left: 0,
                 right: 0,
@@ -1510,6 +1509,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               ),
             if (_theater && WebState.instance.videoCtl && _vcWait && !_learn)
               ListenableBuilder(
+                key: const ValueKey('vc-wait'),
                 listenable: VideoCtl.instance,
                 builder: (context, _) => VideoCtl.instance.fullscreen
                     ? const SizedBox.shrink()
@@ -1549,12 +1549,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   /// Bố cục từ dưới lên: ô bìa và tên phim nằm sát đáy màn hình, số tập nhảy
   /// lên ngay phía trên, cuối cùng là ô bấm phát ở trên cùng.
   Widget _content() {
-    _epsAtStart ??= _episodes.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
       child: Column(
         children: [
-          RiseIn(index: 2, child: _playBox()),
+          RiseIn(key: const ValueKey('play-box'), index: 2, child: _playBox()),
           Expanded(
             child: Align(
               alignment: Alignment.bottomCenter,
@@ -1587,9 +1586,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       ),
                     if (_episodes.isNotEmpty)
                       RiseIn(
+                        key: const ValueKey('episodes'),
                         index: 1,
-                        // Danh sách tập tải về muộn thì hiện thẳng, không nhảy lên lần hai.
-                        animate: _epsAtStart! && !_riseDone,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1605,7 +1603,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               ),
             ),
           ),
-          RiseIn(index: 0, child: _infoBox()),
+          RiseIn(key: const ValueKey('info-box'), index: 0, child: _infoBox()),
         ],
       ),
     );

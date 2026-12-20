@@ -1757,6 +1757,7 @@ class _WebScreenState extends State<WebScreen> {
         body: Stack(
           children: [
             Positioned.fill(
+              key: const ValueKey('page'),
               child: SafeArea(
                 bottom: false,
                 top: !immersive,
@@ -1807,6 +1808,7 @@ class _WebScreenState extends State<WebScreen> {
             ),
             if (immersive && web.videoCtl)
               ListenableBuilder(
+                key: const ValueKey('video-overlay'),
                 listenable: VideoCtl.instance,
                 builder: (context, _) => VideoCtl.instance.fullscreen
                     ? VideoOverlay(
@@ -1821,6 +1823,7 @@ class _WebScreenState extends State<WebScreen> {
               ),
             if (!immersive && _searchOpen)
               SearchPopup(
+                key: const ValueKey('search'),
                 controller: _address,
                 focusNode: _addressFocus,
                 hint: 'Tìm kiếm hoặc nhập địa chỉ',
@@ -1838,6 +1841,7 @@ class _WebScreenState extends State<WebScreen> {
             // Tab riêng tư: nhãn nhỏ ở đầu màn hình để biết đang bật.
             if (!immersive && t.incognito)
               Positioned(
+                key: const ValueKey('incognito'),
                 top: MediaQuery.paddingOf(context).top + 2,
                 left: 0,
                 right: 0,
