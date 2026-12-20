@@ -144,6 +144,10 @@ class _YouTubeViewState extends State<YouTubeView> {
   static bool _clean = true;
   // Nền YouTube trong suốt để thấy nền của app; khung video và chữ vẫn có nền trắng/tối mờ.
   static bool _glass = false;
+  // Khung nhìn cố định: bề ngang dựng của trang (px CSS) và có cho véo phóng hay không.
+  static double _vw = 640;
+  static bool _zoomOk = false;
+  static bool _ytDark = false;
   static PullToRefreshController? _ptr;
   static int _lastY = 0;
   static bool _prefsLoaded = false;
@@ -265,7 +269,9 @@ class _YouTubeViewState extends State<YouTubeView> {
     final p = await SharedPreferences.getInstance();
     _desktop = true; // luôn bản máy tính
     _clean = p.getBool('yt_clean') ?? true;
-    _glass = p.getBool('yt_glass') ?? false;
+    _glass = false; // YouTube luôn nền đặc
+    _vw = (p.getDouble('yt_vw') ?? 640).clamp(480, 1100).toDouble();
+    _zoomOk = p.getBool('yt_zoomok') ?? false;
     _mode = (p.getInt('yt_mode') ?? 0).clamp(0, 2);
     await YtBg.load();
     if (mounted) setState(() {});
@@ -275,7 +281,8 @@ class _YouTubeViewState extends State<YouTubeView> {
     final p = await SharedPreferences.getInstance();
     await p.setBool('yt_desktop', _desktop);
     await p.setBool('yt_clean', _clean);
-    await p.setBool('yt_glass', _glass);
+    await p.setDouble('yt_vw', _vw);
+    await p.setBool('yt_zoomok', _zoomOk);
     await p.setInt('yt_mode', _mode);
     await p.setBool('yt_auto', YtBg.auto);
   }
@@ -291,9 +298,9 @@ class _YouTubeViewState extends State<YouTubeView> {
         allowContentAccess: false,
         saveFormData: false,
         safeBrowsingEnabled: true,
-        builtInZoomControls: true,
+        builtInZoomControls: _zoomOk,
         displayZoomControls: false,
-        supportZoom: true,
+        supportZoom: _zoomOk,
         // Bản máy tính nhưng khung nhìn đúng cỡ điện thoại (không thu nhỏ cả trang như chế độ máy tính thường).
         userAgent: _desktop ? _uaDesktop : _uaMobile,
         preferredContentMode: UserPreferredContentMode.RECOMMENDED,
@@ -393,16 +400,56 @@ class _YouTubeViewState extends State<YouTubeView> {
 })();
 ''';
 
-  // Cố định chiều ngang: không cho trang tràn ra hai bên rồi kéo xê dịch.
-  static const _fixJs = r'''
+  // Khóa khung nhìn: trang dựng ở bề ngang cố định rồi thu vừa khít màn hình, không đổi mức phóng
+  // khi YouTube mở trình thu nhỏ; kèm chỉnh riêng từng vùng cho vừa điện thoại.
+  static String _fixJs(double w, bool zoom) {
+    final perRow = w >= 900 ? 3 : (w >= 560 ? 2 : 1);
+    return '''
 (function () {
-  if (window.__cwYtFix) return;
-  window.__cwYtFix = true;
-  var s = document.createElement('style');
-  s.textContent = 'html,body{overflow-x:hidden !important}';
-  (document.head || document.documentElement).appendChild(s);
+  var W = ${w.round()}, ZOOM = $zoom, ROW = $perRow;
+  function meta() {
+    var m = document.querySelector('meta[name=viewport]');
+    if (!m) {
+      m = document.createElement('meta');
+      m.name = 'viewport';
+      (document.head || document.documentElement).appendChild(m);
+    }
+    var c = 'width=' + W + (ZOOM ? ', user-scalable=yes' : ', user-scalable=no');
+    if (m.getAttribute('content') !== c) m.setAttribute('content', c);
+  }
+  window.__cwSetW = function (w) { W = w; meta(); window.dispatchEvent(new Event('resize')); };
+  meta();
+  if (!window.__cwYtFix) {
+    window.__cwYtFix = true;
+    new MutationObserver(meta).observe(document.documentElement, { childList: true, subtree: true });
+  }
+  var st = document.getElementById('__cwYtCss');
+  if (!st) {
+    st = document.createElement('style');
+    st.id = '__cwYtCss';
+    (document.head || document.documentElement).appendChild(st);
+  }
+  st.textContent = [
+    'html,body{overflow-x:hidden !important;min-width:0 !important;max-width:100vw}',
+    'ytd-app{min-width:0 !important}',
+    'ytd-masthead #container{min-width:0 !important;padding:0 6px !important}',
+    'ytd-masthead #start{min-width:0 !important;flex:0 0 auto !important}',
+    'ytd-masthead #center{min-width:0 !important;flex:1 1 auto !important;margin:0 6px !important;padding:0 !important}',
+    'ytd-masthead #end{min-width:0 !important;flex:0 0 auto !important}',
+    'ytd-masthead #voice-search-button{display:none !important}',
+    'ytd-masthead ytd-topbar-logo-renderer{margin:0 !important}',
+    'ytd-masthead #buttons{min-width:0 !important}',
+    'ytd-feed-filter-chip-bar-renderer,ytd-feed-filter-chip-bar-renderer #chips-wrapper{max-width:100vw !important}',
+    'ytd-rich-grid-renderer{--ytd-rich-grid-items-per-row:' + ROW + ' !important;--ytd-rich-grid-posts-per-row:' + ROW + ' !important}',
+    'ytd-rich-grid-renderer #contents{width:100% !important;max-width:100vw !important;padding-left:6px !important;padding-right:6px !important}',
+    'ytd-rich-item-renderer{margin-left:4px !important;margin-right:4px !important}',
+    'ytd-watch-flexy #primary,ytd-watch-flexy #secondary{min-width:0 !important;max-width:100% !important;width:100% !important}',
+    'ytd-watch-flexy #columns{max-width:100vw !important;padding:0 !important}',
+    'ytd-page-manager{margin-left:0 !important}'
+  ].join('');
 })();
 ''';
+  }
 
   // Thu nhỏ trình phát về góc (miniplayer của chính YouTube): vẫn phát tiếng để tìm video khác.
   static const _miniJs = r'''
@@ -431,6 +478,66 @@ class _YouTubeViewState extends State<YouTubeView> {
   void _setPref(void Function() f) {
     setState(f);
     _savePrefs();
+  }
+
+  /// Chỉnh cỡ trang (bề ngang dựng) và cho phép véo phóng.
+  Future<void> _viewSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: Container(
+            margin: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+            decoration: BoxDecoration(
+              color: Theme.of(ctx).colorScheme.surface,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Cỡ trang YouTube',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(
+                    'Nhỏ: chữ và nút to hơn, đầu trang dễ chật. Lớn: chữ nhỏ hơn, đủ chỗ cho mọi nút. Hiện ${_vw.round()}',
+                    style: TextStyle(
+                        fontSize: 12, color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
+                Slider(
+                  min: 480,
+                  max: 1100,
+                  divisions: 31,
+                  value: _vw,
+                  label: '${_vw.round()}',
+                  onChanged: (v) {
+                    set(() => _vw = v);
+                    _c?.evaluateJavascript(
+                        source: 'window.__cwSetW&&window.__cwSetW(${v.round()})');
+                  },
+                  onChangeEnd: (v) {
+                    _savePrefs();
+                    _applyMode();
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Cho véo phóng'),
+                  subtitle: const Text('Tắt = khóa cứng, trang không xê dịch'),
+                  value: _zoomOk,
+                  onChanged: (v) {
+                    set(() => _zoomOk = v);
+                    _savePrefs();
+                    _applyMode();
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _applyMode() async {
@@ -644,10 +751,7 @@ class _YouTubeViewState extends State<YouTubeView> {
           const SizedBox(width: 2),
           _pill(Icons.picture_in_picture_alt_rounded, 'Thu nhỏ', _minimize),
           const SizedBox(width: 2),
-          _pill(Icons.blur_on_rounded, 'Nền app', () {
-            _setPref(() => _glass = !_glass);
-            _applyMode();
-          }, on: _glass),
+          _pill(Icons.format_size_rounded, 'Cỡ trang', _viewSheet),
           const SizedBox(width: 2),
           _pill(Icons.auto_fix_high_rounded, 'Gọn', () {
             _setPref(() => _clean = !_clean);
@@ -687,7 +791,7 @@ class _YouTubeViewState extends State<YouTubeView> {
           forMainFrameOnly: false,
         ),
         UserScript(
-          source: _fixJs,
+          source: _fixJs(_vw, _zoomOk),
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: true,
         ),
@@ -749,6 +853,13 @@ class _YouTubeViewState extends State<YouTubeView> {
       },
       onLoadStop: (c, u) {
         _ptr?.endRefreshing();
+        c
+            .evaluateJavascript(
+                source: "document.documentElement.hasAttribute('dark')?'1':'0'")
+            .then((r) {
+          final d = r.toString() == '1';
+          if (d != _ytDark && mounted) setState(() => _ytDark = d);
+        });
         c.canGoBack().then((v) => _canBack = v);
         // Tự đồng bộ một lần mỗi lần mở app, khi trang YouTube đã nạp xong.
         if (YtBg.auto && !_autoDone && (u?.host ?? '').contains('youtube.com')) {
@@ -1119,9 +1230,13 @@ class _YouTubeViewState extends State<YouTubeView> {
           child: IndexedStack(
             index: _sub,
             children: [
-              Padding(
-                padding: EdgeInsets.only(bottom: widget.bottomPad - 6),
-                child: _web(),
+              // Khung YouTube (gồm cả dải dưới dock) là một khối đặc, không lộ hình nền app.
+              ColoredBox(
+                color: _ytDark ? const Color(0xFF0F0F0F) : Colors.white,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: widget.bottomPad - 6),
+                  child: _web(),
+                ),
               ),
               _library(),
             ],
