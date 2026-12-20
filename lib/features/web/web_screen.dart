@@ -1268,7 +1268,15 @@ class _WebScreenState extends State<WebScreen> {
           BgAudio.instance.onMessage(c, m.message);
         }
       },
-      onEnterFullscreen: (c) {
+      onEnterFullscreen: (c) async {
+        // Trang vào toàn màn hình gốc (hay bị trắng xóa): thoát ra và dùng toàn màn hình giả của app.
+        if (web.videoCtl) {
+          try {
+            final r = await c.evaluateJavascript(
+                source: 'window.__cwNative ? window.__cwNative() : false');
+            if ('$r' == 'true') return;
+          } catch (_) {}
+        }
         widget.nav.immersive.value = true;
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
         VideoAssist.setLandscape(true);

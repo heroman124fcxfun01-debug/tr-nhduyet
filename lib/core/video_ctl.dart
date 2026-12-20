@@ -321,6 +321,21 @@ class VideoCtl extends ChangeNotifier {
   }
   window.__cwBroadcast = function (m) { m.__cwvc = 1; bc(window, m, 0); };
 
+  // Dự phòng: nếu trang vẫn vào được toàn màn hình gốc của hệ thống (khung không chạy được mã của app),
+  // màn hình sẽ trắng xóa dù có tiếng. App gọi hàm này để thoát toàn màn hình gốc và chuyển sang giả.
+  var origExit = Document.prototype.webkitExitFullscreen || Document.prototype.exitFullscreen;
+  var fsDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'webkitFullscreenElement') ||
+               Object.getOwnPropertyDescriptor(Document.prototype, 'fullscreenElement');
+  window.__cwNative = function () {
+    try {
+      var el = fsDesc && fsDesc.get ? fsDesc.get.call(document) : null;
+      if (!el || !origExit) return false;
+      origExit.call(document);
+      setTimeout(function () { enterFake(el); }, 450);
+      return true;
+    } catch (e) { return false; }
+  };
+
   // Thay toàn màn hình của trang bằng toàn màn hình giả.
   try {
     var rf = function () { enterFake(this); return Promise.resolve(); };
