@@ -26,6 +26,16 @@ double dockStackTop(double inset) =>
 
 /// Trạng thái dùng chung của dock và các thanh nổi.
 class NavController extends ChangeNotifier {
+  NavController() {
+    current = this;
+  }
+
+  /// Bộ điều khiển đang dùng của app (để menu biết có đang nằm trên trang web nặng không).
+  static NavController? current;
+
+  /// Phía sau là một WebView (tab Web hoặc mục YouTube): hiệu ứng xổ ra làm giật nên bỏ.
+  bool get overWebView => tab == AppTab.web || heavy.value;
+
   AppTab tab = AppTab.web;
 
   /// Thanh đang hiện không (lướt lên thì ẩn, lướt xuống thì hiện).

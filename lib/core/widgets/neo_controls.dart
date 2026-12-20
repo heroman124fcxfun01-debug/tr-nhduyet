@@ -502,13 +502,17 @@ Future<void> showNeoMenu(
   List<NeoMenuItem> items, {
   Alignment origin = Alignment.bottomRight,
 }) async {
+  // Nằm trên một WebView (Web, YouTube): mỗi khung hình hiệu ứng buộc phải ghép lại cả trang nên giật mạnh.
+  // Ở đó hiện thẳng một khung, không mờ dần, không phóng, không tối nền.
+  final lite = NavController.current?.overWebView ?? false;
   final picked = await showGeneralDialog<NeoMenuItem>(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Đóng menu',
-    barrierColor: Colors.black.withValues(alpha: 0.18),
-    transitionDuration: const Duration(milliseconds: 200),
+    barrierColor: lite ? Colors.transparent : Colors.black.withValues(alpha: 0.18),
+    transitionDuration: lite ? Duration.zero : const Duration(milliseconds: 200),
     transitionBuilder: (ctx, anim, _, child) {
+      if (lite) return child;
       final curved = CurvedAnimation(
         parent: anim,
         curve: Curves.easeOutCubic,
