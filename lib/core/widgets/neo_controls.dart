@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -497,11 +498,36 @@ class NeoMenuItem {
 
 /// Menu kính nổi: bung ra mượt từ góc [origin] (mặc định góc dưới phải, chỗ
 /// nút ba chấm của thanh địa chỉ), kèm làm mờ nền nhẹ phía sau.
+Offset? _lastDown;
+bool _downHooked = false;
+
+void _hookDown() {
+  if (_downHooked) return;
+  _downHooked = true;
+  GestureBinding.instance.pointerRouter.addGlobalRoute((e) {
+    if (e is PointerDownEvent) _lastDown = e.position;
+  });
+}
+
+/// Nếu không chỉ rõ [origin], menu xổ ra từ phía nút vừa bấm (trái/giữa/phải, trên/dưới).
 Future<void> showNeoMenu(
   BuildContext context,
   List<NeoMenuItem> items, {
-  Alignment origin = Alignment.bottomRight,
+  Alignment? origin,
 }) async {
+  _hookDown();
+  if (origin == null) {
+    final sz = MediaQuery.sizeOf(context);
+    final p = _lastDown;
+    if (p == null) {
+      origin = Alignment.bottomRight;
+    } else {
+      final fx = p.dx / sz.width;
+      final fy = p.dy / sz.height;
+      origin = Alignment(fx < 0.36 ? -1 : (fx > 0.64 ? 1 : 0), fy < 0.3 ? -1 : 1);
+    }
+  }
+  final org = origin;
   // Nằm trên một WebView (Web, YouTube): mỗi khung hình hiệu ứng buộc phải ghép lại cả trang nên giật mạnh.
   // Ở đó hiện thẳng một khung, không mờ dần, không phóng, không tối nền.
   final lite = NavController.current?.overWebView ?? false;
@@ -521,13 +547,13 @@ Future<void> showNeoMenu(
       return FadeTransition(
         opacity: curved,
         child: ScaleTransition(
-          alignment: origin,
+          alignment: org,
           scale: Tween<double>(begin: 0.55, end: 1).animate(curved),
           child: child,
         ),
       );
     },
-    pageBuilder: (ctx, _, __) => _GlassMenuPage(items: items, origin: origin),
+    pageBuilder: (ctx, _, __) => _GlassMenuPage(items: items, origin: org),
   );
   picked?.onTap();
 }
