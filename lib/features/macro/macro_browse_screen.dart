@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/cat_route.dart';
+
 import '../../core/toast.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/lumia_dots.dart';
@@ -239,8 +241,8 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
           item: it,
           referer: widget.ext.site,
           onTap: () async {
-            await Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => MovieDetailScreen(item: it, ext: widget.ext)));
+            await Navigator.of(context).push(catRoute<void>(
+                (_) => MovieDetailScreen(item: it, ext: widget.ext)));
             if (mounted) setState(() {});
           },
         );

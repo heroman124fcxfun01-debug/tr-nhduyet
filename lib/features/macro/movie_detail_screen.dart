@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/cat_route.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
@@ -103,7 +105,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     super.initState();
     _ext = widget.ext ?? _store.extOf(item);
     _store.addListener(_changed);
-    _load();
+    // Đợi màn chuyển cảnh chạy xong rồi mới nạp trang và tạo WebView, để hiệu ứng không bị giật.
+    Future<void>.delayed(const Duration(milliseconds: 380), () {
+      if (mounted) _load();
+    });
   }
 
   @override
@@ -1006,8 +1011,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     setState(() => _leaving = true);
     await Future<void>.delayed(const Duration(milliseconds: 90));
     if (!mounted) return;
-    await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-        builder: (_) => MovieDetailScreen(item: it)));
+    await Navigator.of(context)
+        .pushReplacement(catRoute<void>((_) => MovieDetailScreen(item: it)));
   }
 
   /// Hiện các nút điều khiển rồi tự ẩn sau vài giây để không che phim.

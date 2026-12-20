@@ -20,6 +20,7 @@ import 'macro_models.dart';
 import 'macro_store.dart';
 import 'macro_store_screen.dart';
 import 'macro_widgets.dart';
+import '../../core/widgets/cat_route.dart';
 import '../../core/widgets/search_popup.dart';
 import 'movie_detail_screen.dart';
 import 'youtube_view.dart';
@@ -293,8 +294,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       widget.nav.select(AppTab.web);
       return;
     }
-    Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => MovieDetailScreen(item: item)));
+    Navigator.of(context)
+        .push(catRoute<void>((_) => MovieDetailScreen(item: item)));
   }
 
   void _itemMenu(MovieItem item) {
