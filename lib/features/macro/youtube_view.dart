@@ -399,16 +399,19 @@ class _YouTubeViewState extends State<YouTubeView> {
 })();
 ''';
 
-  static const _fixLiteJs = r'''
+  // Trang kéo xuống sát đáy; chừa [pad] px ở cuối để dòng cuối cuộn lên khỏi thanh dock.
+  static String _fixLite(double pad) => '''
 (function () {
-  if (window.__cwYtFix) return;
-  window.__cwYtFix = true;
-  var s = document.createElement('style');
-  // Ẩn thanh Trang chủ / Shorts / Bạn của YouTube: app đã có thanh dock riêng.
+  var s = document.getElementById('__cwYtFix');
+  if (!s) {
+    s = document.createElement('style');
+    s.id = '__cwYtFix';
+    (document.head || document.documentElement).appendChild(s);
+  }
   s.textContent = 'html,body{overflow-x:hidden !important}' +
     'ytm-pivot-bar-renderer,.pivot-bar-wrapper,ytm-pivot-bar-item-renderer{display:none !important}' +
-    'ytm-app,body{padding-bottom:0 !important;margin-bottom:0 !important}';
-  (document.head || document.documentElement).appendChild(s);
+    'ytm-app,body{margin-bottom:0 !important}' +
+    'ytm-app{padding-bottom:${pad.round()}px !important}';
 })();
 ''';
 
@@ -855,7 +858,7 @@ class _YouTubeViewState extends State<YouTubeView> {
           forMainFrameOnly: false,
         ),
         UserScript(
-          source: _desktop ? _fixJs(_vw, _zoomOk) : _fixLiteJs,
+          source: _desktop ? _fixJs(_vw, _zoomOk) : _fixLite(widget.bottomPad),
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: true,
         ),
@@ -1334,10 +1337,7 @@ class _YouTubeViewState extends State<YouTubeView> {
               // Khung YouTube (gồm cả dải dưới dock) là một khối đặc, không lộ hình nền app.
               ColoredBox(
                 color: _ytDark ? const Color(0xFF0F0F0F) : Colors.white,
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: widget.bottomPad - 6),
-                  child: _web(),
-                ),
+                child: _web(),
               ),
               _library(),
             ],
