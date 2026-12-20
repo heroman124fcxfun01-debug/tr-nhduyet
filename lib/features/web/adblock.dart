@@ -382,7 +382,8 @@ class AdBlock {
         ),
         action: ContentBlockerAction(
           type: ContentBlockerActionType.CSS_DISPLAY_NONE,
-          selector: [...cosmeticSelectors, ...extraSelectors].join(', '),
+          // Danh sách ẩn phần tử quá dài làm mọi trang tải chậm: giới hạn số bộ chọn thêm.
+          selector: [...cosmeticSelectors, ...extraSelectors.take(1200)].join(', '),
         ),
       ));
     }
