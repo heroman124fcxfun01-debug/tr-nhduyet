@@ -853,12 +853,15 @@ class _YouTubeViewState extends State<YouTubeView> {
                 )
               : _mode == 1
                   ? ListView.separated(
+                      // Mục đầu nằm sát đáy, mọc dần lên trên: dễ với tay một tay.
+                      reverse: true,
                       padding: EdgeInsets.fromLTRB(12, 6, 12, widget.bottomPad),
                       itemCount: cur.items.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 4),
                       itemBuilder: (_, i) => _row(cur, cur.items[i]),
                     )
                   : GridView.builder(
+                      reverse: true,
                       padding: EdgeInsets.fromLTRB(12, 6, 12, widget.bottomPad),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: _mode == 2 ? 3 : 2,
