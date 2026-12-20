@@ -1746,6 +1746,7 @@ class _YouTubeViewState extends State<YouTubeView> {
                   children: [
                     // Trang đẩy lên cho thanh đầu trang gốc của YouTube nằm khuất dưới thanh của app.
                     Positioned(
+                      key: const ValueKey('yt-page'),
                       left: 0,
                       right: 0,
                       bottom: 0,
@@ -1754,6 +1755,7 @@ class _YouTubeViewState extends State<YouTubeView> {
                     ),
                     if (_watchBarOn)
                       Positioned(
+                        key: const ValueKey('yt-watch'),
                         left: 0,
                         right: 0,
                         top: 0,
@@ -1762,6 +1764,7 @@ class _YouTubeViewState extends State<YouTubeView> {
                       ),
                     if (_showTop)
                       Positioned(
+                        key: const ValueKey('yt-top'),
                         left: 0,
                         right: 0,
                         top: 0,
@@ -1773,6 +1776,7 @@ class _YouTubeViewState extends State<YouTubeView> {
                       ),
                     if (_showTop && _qf.hasFocus)
                       Positioned(
+                        key: const ValueKey('yt-sug'),
                         left: 0,
                         right: 0,
                         top: kYtTopH,
