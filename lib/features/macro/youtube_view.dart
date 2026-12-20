@@ -114,19 +114,29 @@ class _YouTubeViewState extends State<YouTubeView> {
   static final InAppWebViewKeepAlive _keep = InAppWebViewKeepAlive();
   static InAppWebViewController? _c;
   static int _sub = 0; // 0 xem, 1 thư viện
-  static bool _desktop = false;
+  static bool _desktop = true;
   static bool _clean = true;
   static bool _prefsLoaded = false;
-  static String _start = 'https://m.youtube.com';
+  static String _start = 'https://www.youtube.com';
   static String _curId = '';
   static String _curTitle = '';
   static int _collIdx = 0;
 
   final lib = YtLibrary.instance;
 
+  static _YouTubeViewState? _active;
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    YtUi.i.bump();
+  }
+
   @override
   void initState() {
     super.initState();
+    _active = this;
+    YtUi.i.bump();
     lib.addListener(_r);
     lib.load();
     _loadPrefs();
@@ -134,6 +144,8 @@ class _YouTubeViewState extends State<YouTubeView> {
 
   @override
   void dispose() {
+    if (identical(_active, this)) _active = null;
+    YtUi.i.bump();
     lib.removeListener(_r);
     super.dispose();
   }
@@ -146,7 +158,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     if (_prefsLoaded) return;
     _prefsLoaded = true;
     final p = await SharedPreferences.getInstance();
-    _desktop = p.getBool('yt_desktop') ?? false;
+    _desktop = p.getBool('yt_desktop') ?? true;
     _clean = p.getBool('yt_clean') ?? true;
     if (mounted) setState(() {});
   }
@@ -170,10 +182,17 @@ class _YouTubeViewState extends State<YouTubeView> {
         builtInZoomControls: true,
         displayZoomControls: false,
         supportZoom: true,
-        preferredContentMode: _desktop
-            ? UserPreferredContentMode.DESKTOP
-            : UserPreferredContentMode.MOBILE,
+        // Bản máy tính nhưng khung nhìn đúng cỡ điện thoại (không thu nhỏ cả trang như chế độ máy tính thường).
+        userAgent: _desktop ? _uaDesktop : _uaMobile,
+        preferredContentMode: UserPreferredContentMode.RECOMMENDED,
+        useWideViewPort: false,
+        loadWithOverviewMode: false,
       );
+
+  static const _uaDesktop =
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+  static const _uaMobile =
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
 
   // Gọn giao diện: ẩn Shorts, ô quảng cáo, thanh mời dùng thử.
   static const _cleanJs = r'''
@@ -374,7 +393,7 @@ class _YouTubeViewState extends State<YouTubeView> {
 
   Widget _toolbar() {
     return SizedBox(
-      height: 42,
+      height: 44,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -616,7 +635,6 @@ class _YouTubeViewState extends State<YouTubeView> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        _toolbar(),
         Expanded(
           child: IndexedStack(
             index: _sub,
@@ -632,4 +650,28 @@ class _YouTubeViewState extends State<YouTubeView> {
       ],
     );
   }
+}
+
+
+/// Thông tin chung để thanh nút của YouTube (nằm trên dock) vẽ lại khi trạng thái đổi.
+class YtUi extends ChangeNotifier {
+  YtUi._();
+  static final YtUi i = YtUi._();
+  void bump() {
+    // Hoãn tới sau khung hình để không vẽ lại giữa lúc đang dựng giao diện.
+    WidgetsBinding.instance.addPostFrameCallback((_) => notifyListeners());
+  }
+}
+
+/// Hàng nút ngang của mục YouTube: Xem, Thư viện, Lưu, Cửa sổ nhỏ, Máy tính/Điện thoại, Gọn, Trang chủ.
+/// Hiện phía trên dock khi bấm nút xổ cạnh mục YouTube.
+class YouTubeBar extends StatelessWidget {
+  const YouTubeBar({super.key});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: YtUi.i,
+        builder: (_, __) =>
+            _YouTubeViewState._active?._toolbar() ?? const SizedBox(height: 44),
+      );
 }

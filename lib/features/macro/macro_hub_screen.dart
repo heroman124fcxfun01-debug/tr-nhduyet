@@ -48,6 +48,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   final _focus = FocusNode();
   bool _searching = false;
   bool _sortOpen = false;
+  bool _ytOpen = false;
   _HubTab _tab = _HubTab.shelf;
   _ShelfFilter _filter = _ShelfFilter.all;
   _ShelfSort _sort = _ShelfSort.recent;
@@ -534,6 +535,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     setState(() {
       _tab = t;
       _sortOpen = false;
+      _ytOpen = false;
       _searching = false;
       _search.clear();
     });
@@ -595,6 +597,26 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             ),
           ),
         _sortSheet(inset),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: dockStackTop(inset) + 8,
+          child: IgnorePointer(
+            ignoring: !(_ytOpen && _tab == _HubTab.youtube),
+            child: AnimatedSlide(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              offset: (_ytOpen && _tab == _HubTab.youtube)
+                  ? Offset.zero
+                  : const Offset(0, 0.6),
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 200),
+                opacity: (_ytOpen && _tab == _HubTab.youtube) ? 1 : 0,
+                child: const YouTubeBar(),
+              ),
+            ),
+          ),
+        ),
         if (_searching)
           SearchPopup(
             controller: _search,
@@ -719,6 +741,21 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             ),
           ),
         ),
+        if (_tab == _HubTab.youtube)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _ytOpen = !_ytOpen),
+            child: SizedBox(
+              width: 34,
+              height: 34,
+              child: AnimatedRotation(
+                turns: _ytOpen ? 0.5 : 0,
+                duration: const Duration(milliseconds: 220),
+                child: Icon(Icons.keyboard_arrow_up_rounded,
+                    size: 24, color: cs.onSurface),
+              ),
+            ),
+          ),
         if (_search.text.isEmpty)
           _barIcon(Icons.search_rounded, _openSearch, false)
         else
