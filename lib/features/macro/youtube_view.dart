@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../../core/bg_audio.dart';
 import '../../core/toast.dart';
@@ -410,6 +411,7 @@ class _YouTubeViewState extends State<YouTubeView> {
   }
   s.textContent = 'html,body{overflow-x:hidden !important}' +
     'ytm-pivot-bar-renderer,.pivot-bar-wrapper,ytm-pivot-bar-item-renderer{display:none !important}' +
+    'ytm-mobile-topbar-renderer{visibility:hidden !important}' +
     'ytm-app,body{margin-bottom:0 !important}' +
     'ytm-app{padding-bottom:${pad.round()}px !important}';
 })();
@@ -515,7 +517,7 @@ class _YouTubeViewState extends State<YouTubeView> {
       final r = await c.evaluateJavascript(
           source:
               "(function(){var v=document.querySelector('video');return v?(v.paused?'p':'y')+Math.floor(v.currentTime):'n0'})()");
-      final s = '$r';
+      final s = '$r'.replaceAll('"', '');
       if (s.length > 1) {
         playing = s.startsWith('y');
         t = int.tryParse(s.substring(1)) ?? 0;
@@ -624,6 +626,11 @@ class _YouTubeViewState extends State<YouTubeView> {
 
   Future<void> _sync(InAppWebViewController c, String url) async {
     _cur = url;
+    final qp = Uri.tryParse(url);
+    if (qp != null && qp.path == '/results' && !_qf.hasFocus && !_listening) {
+      final q = qp.queryParameters['search_query'];
+      if (q != null && q != _qc.text) _qc.text = q;
+    }
     final id = _idOf(url);
     String t = '';
     if (id.isNotEmpty) {
@@ -837,6 +844,273 @@ class _YouTubeViewState extends State<YouTubeView> {
     );
   }
 
+  // ------------------------------------------------------------------ Thanh tìm kiếm trên cùng
+
+  // Bộ lọc tìm kiếm kiểu YouTube (0 = không lọc).
+  static int _fSort = 0, _fDate = 0, _fType = 0, _fDur = 0;
+  static final TextEditingController _qc = TextEditingController();
+  static final FocusNode _qf = FocusNode();
+  final stt.SpeechToText _stt = stt.SpeechToText();
+  static bool _listening = false;
+  // Chiều cao thanh đầu trang gốc của YouTube (nằm khuất dưới thanh của app).
+  static double _hdr = 56;
+
+  bool get _showTop => _sub == 0 && !_isWatch();
+
+  /// Mã bộ lọc `sp` của YouTube (protobuf nhỏ, mã hóa base64).
+  static String? _spParam() {
+    if (_fSort == 0 && _fDate == 0 && _fType == 0 && _fDur == 0) return null;
+    final inner = <int>[
+      if (_fDate > 0) ...[0x08, _fDate],
+      if (_fType > 0) ...[0x10, _fType],
+      if (_fDur > 0) ...[0x18, _fDur],
+    ];
+    final b = <int>[
+      if (_fSort > 0) ...[0x08, _fSort],
+      if (inner.isNotEmpty) ...[0x12, inner.length, ...inner],
+    ];
+    return base64.encode(b);
+  }
+
+  void _search(String q) {
+    q = q.trim();
+    if (q.isEmpty) return;
+    _qf.unfocus();
+    final sp = _spParam();
+    _go('https://m.youtube.com/results?search_query=${Uri.encodeQueryComponent(q)}'
+        '${sp == null ? '' : '&sp=${Uri.encodeQueryComponent(sp)}'}');
+  }
+
+  Future<void> _voice() async {
+    if (_listening) {
+      await _stt.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+    bool ok = false;
+    try {
+      ok = await _stt.initialize(
+        onError: (_) {
+          if (mounted) setState(() => _listening = false);
+        },
+        onStatus: (s) {
+          if ((s == 'done' || s == 'notListening') && mounted) {
+            setState(() => _listening = false);
+          }
+        },
+      );
+    } catch (_) {}
+    if (!ok) {
+      if (mounted) {
+        showToast(context, 'Máy chưa dùng được nhận giọng nói (cần quyền micro và dịch vụ giọng nói của Google).');
+      }
+      return;
+    }
+    _qf.unfocus();
+    setState(() => _listening = true);
+    await _stt.listen(
+      localeId: 'vi_VN',
+      onResult: (r) {
+        _qc.text = r.recognizedWords;
+        _qc.selection = TextSelection.collapsed(offset: _qc.text.length);
+        if (r.finalResult) {
+          if (mounted) setState(() => _listening = false);
+          _search(r.recognizedWords);
+        }
+      },
+    );
+  }
+
+  /// Bộ lọc / sắp xếp như YouTube: sắp xếp theo, thời gian tải lên, loại, thời lượng.
+  Future<void> _filterSheet() async {
+    const sorts = ['Mức độ liên quan', 'Xếp hạng', 'Ngày tải lên', 'Lượt xem'];
+    const dates = ['Bất kỳ', 'Trong giờ qua', 'Hôm nay', 'Tuần này', 'Tháng này', 'Năm nay'];
+    const types = ['Tất cả', 'Video', 'Kênh', 'Danh sách phát', 'Phim'];
+    const durs = ['Bất kỳ', 'Dưới 4 phút', 'Trên 20 phút', '4 – 20 phút'];
+    Widget group(StateSetter set, String title, List<String> names, int cur, void Function(int) pick) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(0, 10, 0, 4),
+            child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+          ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 2,
+            children: [
+              for (var i = 0; i < names.length; i++)
+                ChoiceChip(
+                  label: Text(names[i], style: const TextStyle(fontSize: 12.5)),
+                  selected: cur == i,
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (_) => set(() => pick(i)),
+                ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: Container(
+            margin: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+            decoration: BoxDecoration(
+              color: Theme.of(ctx).colorScheme.surface,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Bộ lọc tìm kiếm',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  group(set, 'Sắp xếp theo', sorts, _fSort, (i) => _fSort = i),
+                  group(set, 'Thời gian tải lên', dates, _fDate, (i) => _fDate = i),
+                  group(set, 'Loại', types, _fType, (i) => _fType = i),
+                  group(set, 'Thời lượng', durs, _fDur, (i) => _fDur = i),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      TextButton(
+                        onPressed: () => set(() {
+                          _fSort = _fDate = _fType = _fDur = 0;
+                        }),
+                        child: const Text('Xóa lọc'),
+                      ),
+                      const Spacer(),
+                      FilledButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          var q = _qc.text.trim();
+                          if (q.isEmpty) {
+                            q = Uri.tryParse(_cur)?.queryParameters['search_query'] ?? '';
+                          }
+                          if (q.isEmpty) {
+                            showToast(context, 'Nhập từ khóa trước rồi lọc.');
+                          } else {
+                            _search(q);
+                          }
+                          setState(() {});
+                        },
+                        child: const Text('Áp dụng'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Thanh trên cùng của app thay cho thanh tìm kiếm gốc của YouTube: ô tìm, bộ lọc, giọng nói.
+  Widget _topBar() {
+    final cs = Theme.of(context).colorScheme;
+    final filtered = _fSort != 0 || _fDate != 0 || _fType != 0 || _fDur != 0;
+    const red = Color(0xFFE53935);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(23),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.24),
+                blurRadius: 10,
+                offset: const Offset(0, 4)),
+          ],
+        ),
+        child: GlassBox(
+          blur: 0,
+          height: 46,
+          radius: 23,
+          child: Row(
+            children: [
+              const SizedBox(width: 14),
+              Icon(Icons.search_rounded, size: 22, color: cs.onSurface),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _qc,
+                  focusNode: _qf,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: _search,
+                  onChanged: (_) => setState(() {}),
+                  style: TextStyle(fontSize: 15, color: cs.onSurface),
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                    hintText: _listening ? 'Đang nghe…' : 'Tìm trên YouTube',
+                    hintStyle: TextStyle(fontSize: 15, color: cs.onSurfaceVariant),
+                  ),
+                ),
+              ),
+              if (_qc.text.isNotEmpty)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    _qc.clear();
+                    setState(() {});
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Icon(Icons.close_rounded, size: 20, color: cs.onSurface),
+                  ),
+                ),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _filterSheet,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Icon(Icons.tune_rounded,
+                      size: 22, color: filtered ? red : cs.onSurface),
+                ),
+              ),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _voice,
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  margin: const EdgeInsets.only(right: 5, left: 2),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _listening ? red : null,
+                  ),
+                  child: Icon(Icons.mic_rounded,
+                      size: 22, color: _listening ? Colors.white : cs.onSurface),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Đo chiều cao thanh đầu trang gốc của YouTube để đẩy trang lên cho thanh đó nằm khuất dưới thanh của app.
+  Future<void> _measureHdr(InAppWebViewController c) async {
+    try {
+      final r = await c.evaluateJavascript(
+          source:
+              "(function(){var e=document.querySelector('ytm-mobile-topbar-renderer');if(!e)return '0';return String(Math.round(e.getBoundingClientRect().height))})()");
+      final v = double.tryParse('$r'.replaceAll('"', '')) ?? 0;
+      if (v > 20 && v < 140 && (v - _hdr).abs() > 0.5 && mounted) {
+        setState(() => _hdr = v);
+      }
+    } catch (_) {}
+  }
+
   void _go(String url) {
     setState(() => _sub = 0);
     _c?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
@@ -979,10 +1253,12 @@ class _YouTubeViewState extends State<YouTubeView> {
                 source:
                     "(function(){var h=document.documentElement;if(h.hasAttribute('dark')||(document.body&&document.body.hasAttribute('dark')))return '1';var els=[document.body,h];for(var k=0;k<els.length;k++){if(!els[k])continue;var m=getComputedStyle(els[k]).backgroundColor.match(/[\\d.]+/g);if(m&&m.length>=3&&(m.length<4||+m[3]>0.5)){return (+m[0]+ +m[1]+ +m[2])<120?'1':'0';}}return '0'})()")
             .then((r) {
-          final d = r.toString() == '1';
+          final d = r.toString().replaceAll('"', '') == '1';
           if (d != _ytDark && mounted) setState(() => _ytDark = d);
         });
         c.canGoBack().then((v) => _canBack = v);
+        _measureHdr(c);
+        Timer(const Duration(milliseconds: 900), () => _measureHdr(c));
         // Tự đồng bộ một lần mỗi lần mở app, khi trang YouTube đã nạp xong.
         if (YtBg.auto && !_autoDone && (u?.host ?? '').contains('youtube.com')) {
           _autoDone = true;
@@ -992,6 +1268,7 @@ class _YouTubeViewState extends State<YouTubeView> {
       },
       onUpdateVisitedHistory: (c, u, _) {
         c.canGoBack().then((v) => _canBack = v);
+        Timer(const Duration(milliseconds: 700), () => _measureHdr(c));
         _sync(c, u?.toString() ?? '');
       },
       onConsoleMessage: (c, m) {
@@ -1391,7 +1668,30 @@ class _YouTubeViewState extends State<YouTubeView> {
               // Khung YouTube (gồm cả dải dưới dock) là một khối đặc, không lộ hình nền app.
               ColoredBox(
                 color: _ytDark ? const Color(0xFF0F0F0F) : Colors.white,
-                child: _web(),
+                child: Stack(
+                  clipBehavior: Clip.hardEdge,
+                  children: [
+                    // Trang đẩy lên cho thanh đầu trang gốc của YouTube nằm khuất dưới thanh của app.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      top: _showTop ? kYtTopH - _hdr : 0,
+                      child: _web(),
+                    ),
+                    if (_showTop)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        height: kYtTopH,
+                        child: ColoredBox(
+                          color: _ytDark ? const Color(0xFF0F0F0F) : Colors.white,
+                          child: _topBar(),
+                        ),
+                      ),
+                  ],
+                ),
               ),
               _library(),
             ],
@@ -1415,6 +1715,9 @@ class YtUi extends ChangeNotifier {
 
 /// Hàng nút ngang của mục YouTube: Xem, Thư viện, Lưu, Cửa sổ nhỏ, Máy tính/Điện thoại, Gọn, Trang chủ.
 /// Hiện phía trên dock khi bấm nút xổ cạnh mục YouTube.
+/// Chiều cao thanh tìm kiếm trên cùng của mục YouTube (kể cả khoảng đệm).
+const double kYtTopH = 54;
+
 /// Chiều cao chỗ thanh dock phụ của YouTube chiếm (kể cả khoảng đệm).
 const double kYtNavH = 54;
 

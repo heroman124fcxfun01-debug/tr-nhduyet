@@ -112,6 +112,9 @@ jobs:
                   '        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>\n'
                   '        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="http" /></intent>\n'
                   "    </queries>\n</manifest>")
+          if "RecognitionService" not in xml:
+              xml = xml.replace("</queries>",
+                  '        <intent><action android:name="android.speech.RecognitionService" /></intent>\n    </queries>', 1)
           open(mp, "w", encoding="utf-8").write(xml)
 
           for gp in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
