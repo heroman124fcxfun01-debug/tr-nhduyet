@@ -944,13 +944,13 @@ class _YouTubeViewState extends State<YouTubeView> {
   // Màu theo YouTube điện thoại: nền đặc, chữ đen/trắng, chữ phụ xám.
   Color get _bg => _ytDark ? const Color(0xFF0F0F0F) : Colors.white;
   Color get _fg => _ytDark ? Colors.white : const Color(0xFF0F0F0F);
-  Color get _sub => _ytDark ? const Color(0xFFAAAAAA) : const Color(0xFF606060);
+  Color get _subc => _ytDark ? const Color(0xFFAAAAAA) : const Color(0xFF606060);
   Color get _chip => _ytDark ? const Color(0x26FFFFFF) : const Color(0x0D000000);
 
   /// Ảnh bìa 16:9: ưu tiên bản lớn, không có thì dùng bản thường.
   Widget _img(YtItem it, {bool hi = false}) {
     Widget ph() => ColoredBox(
-        color: _chip, child: Icon(Icons.play_circle_outline_rounded, color: _sub));
+        color: _chip, child: Icon(Icons.play_circle_outline_rounded, color: _subc));
     Widget norm() => Image.network(it.thumb,
         fit: BoxFit.cover, errorBuilder: (_, __, ___) => ph());
     if (!hi) return norm();
@@ -1029,7 +1029,7 @@ class _YouTubeViewState extends State<YouTubeView> {
                         c.items.isEmpty
                             ? ColoredBox(
                                 color: _chip,
-                                child: Icon(Icons.video_library_outlined, color: _sub))
+                                child: Icon(Icons.video_library_outlined, color: _subc))
                             : _img(c.items.first),
                         Positioned(
                           right: 0,
@@ -1072,7 +1072,7 @@ class _YouTubeViewState extends State<YouTubeView> {
                                 color: _fg)),
                         const SizedBox(height: 2),
                         Text('Danh sách phát • ${c.items.length} video',
-                            style: TextStyle(fontSize: 12, color: _sub)),
+                            style: TextStyle(fontSize: 12, color: _subc)),
                       ],
                     ),
                   ),
@@ -1127,7 +1127,7 @@ class _YouTubeViewState extends State<YouTubeView> {
                       style: TextStyle(
                           fontSize: 16, fontWeight: FontWeight.w700, color: _fg)),
                   Text('${cur.items.length} video',
-                      style: TextStyle(fontSize: 12, color: _sub)),
+                      style: TextStyle(fontSize: 12, color: _subc)),
                 ],
               ),
             ),
@@ -1152,7 +1152,7 @@ class _YouTubeViewState extends State<YouTubeView> {
                   child: Padding(
                     padding: EdgeInsets.only(bottom: widget.bottomPad),
                     child: Text('Chưa có video. Mở một video ở mục Xem rồi bấm Lưu.',
-                        textAlign: TextAlign.center, style: TextStyle(color: _sub)),
+                        textAlign: TextAlign.center, style: TextStyle(color: _subc)),
                   ),
                 )
               : _mode == 2
