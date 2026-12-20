@@ -14,7 +14,6 @@ import '../../core/widgets/neo_controls.dart';
 import '../web/adblock.dart';
 import '../web/web_state.dart';
 import 'macro_mini.dart';
-import 'macro_widgets.dart' show Raised3D;
 import 'yt_bg.dart';
 import 'yt_sync.dart';
 
@@ -942,49 +941,62 @@ class _YouTubeViewState extends State<YouTubeView> {
     );
   }
 
-  /// Vào Thư viện: hiện danh sách bộ sưu tập (từ dưới lên); chạm một bộ mới thấy video trong đó.
+  // Màu theo YouTube điện thoại: nền đặc, chữ đen/trắng, chữ phụ xám.
+  Color get _bg => _ytDark ? const Color(0xFF0F0F0F) : Colors.white;
+  Color get _fg => _ytDark ? Colors.white : const Color(0xFF0F0F0F);
+  Color get _sub => _ytDark ? const Color(0xFFAAAAAA) : const Color(0xFF606060);
+  Color get _chip => _ytDark ? const Color(0x26FFFFFF) : const Color(0x0D000000);
+
+  /// Ảnh bìa 16:9: ưu tiên bản lớn, không có thì dùng bản thường.
+  Widget _img(YtItem it, {bool hi = false}) {
+    Widget ph() => ColoredBox(
+        color: _chip, child: Icon(Icons.play_circle_outline_rounded, color: _sub));
+    Widget norm() => Image.network(it.thumb,
+        fit: BoxFit.cover, errorBuilder: (_, __, ___) => ph());
+    if (!hi) return norm();
+    return Image.network('https://i.ytimg.com/vi/${it.id}/maxresdefault.jpg',
+        fit: BoxFit.cover, errorBuilder: (_, __, ___) => norm());
+  }
+
+  /// Vào Thư viện: danh sách bộ sưu tập (từ dưới lên); chạm một bộ mới thấy video trong đó.
   Widget _library() {
     if (lib.colls.isEmpty) return const SizedBox.shrink();
     if (_collIdx >= lib.colls.length) _collIdx = 0;
-    return _inColl ? _collView() : _collList();
+    return ColoredBox(color: _bg, child: _inColl ? _collView() : _collList());
   }
 
   Widget _collList() {
-    final cs = Theme.of(context).colorScheme;
     final n = lib.colls.length;
-    return ListView.separated(
+    return ListView.builder(
       reverse: true,
       padding: EdgeInsets.fromLTRB(12, 8, 12, widget.bottomPad),
       itemCount: n + 1,
-      separatorBuilder: (_, __) => const SizedBox(height: 6),
       itemBuilder: (_, k) {
         // Mục dưới cùng: thêm bộ sưu tập mới.
         if (k == 0) {
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () async {
-              final name = await _askName('Bộ sưu tập mới');
-              if (name != null && name.isNotEmpty) {
-                lib.add(name);
-                setState(() => _collIdx = lib.colls.length - 1);
-              }
-            },
-            child: Raised3D(
-              radius: 14,
-              child: GlassBox(
-                blur: 0,
-                radius: 14,
-                height: 46,
+          return Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () async {
+                final name = await _askName('Bộ sưu tập mới');
+                if (name != null && name.isNotEmpty) {
+                  lib.add(name);
+                  setState(() => _collIdx = lib.colls.length - 1);
+                }
+              },
+              child: Container(
+                height: 40,
+                decoration:
+                    BoxDecoration(color: _chip, borderRadius: BorderRadius.circular(20)),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.add_rounded, size: 20, color: cs.onSurface),
+                    Icon(Icons.add_rounded, size: 20, color: _fg),
                     const SizedBox(width: 6),
                     Text('Bộ sưu tập mới',
                         style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: cs.onSurface)),
+                            fontSize: 14, fontWeight: FontWeight.w600, color: _fg)),
                   ],
                 ),
               ),
@@ -1000,61 +1012,80 @@ class _YouTubeViewState extends State<YouTubeView> {
             _inColl = true;
           }),
           onLongPress: () => _collMenu(c),
-          child: Raised3D(
-            radius: 14,
-            child: GlassBox(
-              blur: 0,
-              radius: 14,
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 84,
-                    height: 56,
-                    child: c.items.isEmpty
-                        ? ColoredBox(
-                            color: Colors.black12,
-                            child: Icon(Icons.video_library_outlined,
-                                color: cs.onSurface))
-                        : Image.network(
-                            c.items.first.thumb,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => ColoredBox(
-                                color: Colors.black26,
-                                child: Icon(Icons.play_circle_outline_rounded,
-                                    color: cs.onSurface)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Ảnh bìa 16:9 kiểu danh sách phát, có nhãn số video ở góc dưới phải.
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: SizedBox(
+                    width: 150,
+                    height: 84,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        c.items.isEmpty
+                            ? ColoredBox(
+                                color: _chip,
+                                child: Icon(Icons.video_library_outlined, color: _sub))
+                            : _img(c.items.first),
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          top: 0,
+                          width: 48,
+                          child: ColoredBox(
+                            color: Colors.black54,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text('${c.items.length}',
+                                    style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600)),
+                                const Icon(Icons.playlist_play_rounded,
+                                    size: 20, color: Colors.white),
+                              ],
+                            ),
                           ),
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(c.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                  color: cs.onSurface)),
-                          Text('${c.items.length} video',
-                              style: TextStyle(
-                                  fontSize: 11.5, color: cs.onSurfaceVariant)),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _collMenu(c),
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Icon(Icons.more_vert_rounded, size: 20, color: cs.onSurface),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 0, 0, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(c.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 14.5,
+                                height: 1.25,
+                                fontWeight: FontWeight.w600,
+                                color: _fg)),
+                        const SizedBox(height: 2),
+                        Text('Danh sách phát • ${c.items.length} video',
+                            style: TextStyle(fontSize: 12, color: _sub)),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                ),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _collMenu(c),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 0, 0, 6),
+                    child: Icon(Icons.more_vert_rounded, size: 22, color: _fg),
+                  ),
+                ),
+              ],
             ),
           ),
         );
@@ -1064,14 +1095,13 @@ class _YouTubeViewState extends State<YouTubeView> {
 
   /// Video trong một bộ sưu tập.
   Widget _collView() {
-    final cs = Theme.of(context).colorScheme;
     final cur = lib.colls[_collIdx];
     const modeIcons = [
-      Icons.grid_view_rounded,
+      Icons.view_agenda_outlined,
       Icons.view_list_rounded,
-      Icons.view_column_rounded,
+      Icons.grid_view_rounded,
     ];
-    const modeNames = ['Bìa', 'Danh sách', 'Cột'];
+    const modeNames = ['Thẻ lớn', 'Danh sách', 'Lưới'];
     return Column(
       children: [
         // Đầu bộ sưu tập: quay lại danh sách, tên, đổi kiểu hiện.
@@ -1080,22 +1110,29 @@ class _YouTubeViewState extends State<YouTubeView> {
             behavior: HitTestBehavior.opaque,
             onTap: () => setState(() => _inColl = false),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-              child: Icon(Icons.arrow_back_rounded, size: 22, color: cs.onSurface),
+              padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+              child: Icon(Icons.arrow_back_rounded, size: 24, color: _fg),
             ),
           ),
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onLongPress: () => _collMenu(cur),
-              child: Text('${cur.name} (${cur.items.length})',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w800, color: cs.onSurface)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(cur.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w700, color: _fg)),
+                  Text('${cur.items.length} video',
+                      style: TextStyle(fontSize: 12, color: _sub)),
+                ],
+              ),
             ),
           ),
-          // Đổi kiểu hiện: bìa, danh sách, cột.
+          // Đổi kiểu hiện: thẻ lớn, danh sách, lưới.
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () {
@@ -1104,8 +1141,8 @@ class _YouTubeViewState extends State<YouTubeView> {
               showToast(context, 'Kiểu hiện: ${modeNames[_mode]}');
             },
             child: Padding(
-              padding: const EdgeInsets.only(right: 14, left: 6),
-              child: Icon(modeIcons[_mode], size: 22, color: cs.onSurface),
+              padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
+              child: Icon(modeIcons[_mode], size: 24, color: _fg),
             ),
           ),
         ]),
@@ -1114,78 +1151,69 @@ class _YouTubeViewState extends State<YouTubeView> {
               ? Center(
                   child: Padding(
                     padding: EdgeInsets.only(bottom: widget.bottomPad),
-                    child: Text(
-                        'Chưa có video. Mở một video ở mục Xem rồi bấm Lưu.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: cs.onSurfaceVariant)),
+                    child: Text('Chưa có video. Mở một video ở mục Xem rồi bấm Lưu.',
+                        textAlign: TextAlign.center, style: TextStyle(color: _sub)),
                   ),
                 )
-              : _mode == 1
-                  ? ListView.separated(
-                      // Mục đầu nằm sát đáy, mọc dần lên trên: dễ với tay một tay.
+              : _mode == 2
+                  ? GridView.builder(
+                      // Mục đầu nằm sát đáy, mọc dần lên trên: dễ dùng một tay.
                       reverse: true,
                       padding: EdgeInsets.fromLTRB(12, 6, 12, widget.bottomPad),
-                      itemCount: cur.items.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 4),
-                      itemBuilder: (_, i) => _row(cur, cur.items[i]),
-                    )
-                  : GridView.builder(
-                      reverse: true,
-                      padding: EdgeInsets.fromLTRB(12, 6, 12, widget.bottomPad),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: _mode == 2 ? 3 : 2,
-                        mainAxisSpacing: _mode == 2 ? 8 : 10,
-                        crossAxisSpacing: _mode == 2 ? 8 : 10,
-                        childAspectRatio: _mode == 2 ? 0.78 : 1.18,
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: 10,
+                        crossAxisSpacing: 10,
+                        childAspectRatio: 1.08,
                       ),
                       itemCount: cur.items.length,
-                      itemBuilder: (_, i) => _card(cur, cur.items[i], small: _mode == 2),
+                      itemBuilder: (_, i) => _card(cur, cur.items[i], small: true),
+                    )
+                  : ListView.builder(
+                      reverse: true,
+                      padding: EdgeInsets.fromLTRB(_mode == 0 ? 0 : 12, 6,
+                          _mode == 0 ? 0 : 12, widget.bottomPad),
+                      itemCount: cur.items.length,
+                      itemBuilder: (_, i) => _mode == 0
+                          ? _card(cur, cur.items[i])
+                          : _row(cur, cur.items[i]),
                     ),
         ),
       ],
     );
   }
 
-  /// Kiểu danh sách: ảnh bên trái, tên bên phải.
+  /// Kiểu danh sách của YouTube: ảnh 16:9 bên trái, tên bên phải, dấu ba chấm.
   Widget _row(YtColl coll, YtItem it) {
-    final cs = Theme.of(context).colorScheme;
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () => _open(it),
       onLongPress: () => _itemMenu(coll, it),
-      child: GlassBox(
-        blur: 0,
-        radius: 10,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Hàng thấp gọn như danh sách đọc sách: ảnh nhỏ, chữ một đến hai dòng.
-            SizedBox(
-              width: 68,
-              height: 40,
-              child: Image.network(
-                it.thumb,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => ColoredBox(
-                  color: Colors.black26,
-                  child: Icon(Icons.play_circle_outline_rounded, color: cs.onSurface),
-                ),
-              ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(width: 150, height: 84, child: _img(it)),
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.fromLTRB(10, 0, 0, 0),
                 child: Text(it.title.isEmpty ? it.id : it.title,
-                    maxLines: 2,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 12, height: 1.2, fontWeight: FontWeight.w600, color: cs.onSurface)),
+                        fontSize: 13.5, height: 1.25, fontWeight: FontWeight.w500, color: _fg)),
               ),
             ),
             GestureDetector(
               onTap: () => _itemMenu(coll, it),
               behavior: HitTestBehavior.opaque,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Icon(Icons.more_vert_rounded, size: 18, color: cs.onSurface),
+                padding: const EdgeInsets.fromLTRB(6, 0, 0, 6),
+                child: Icon(Icons.more_vert_rounded, size: 22, color: _fg),
               ),
             ),
           ],
@@ -1194,54 +1222,61 @@ class _YouTubeViewState extends State<YouTubeView> {
     );
   }
 
+  /// Thẻ video: lớn (tràn ngang như trang chủ YouTube điện thoại) hoặc nhỏ trong lưới.
   Widget _card(YtColl coll, YtItem it, {bool small = false}) {
-    final cs = Theme.of(context).colorScheme;
+    final title = Text(it.title.isEmpty ? it.id : it.title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+            fontSize: small ? 12.5 : 14.5,
+            height: 1.25,
+            fontWeight: FontWeight.w500,
+            color: _fg));
+    final more = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _itemMenu(coll, it),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(6, 0, 0, 0),
+        child: Icon(Icons.more_vert_rounded, size: small ? 20 : 22, color: _fg),
+      ),
+    );
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () => _open(it),
       onLongPress: () => _itemMenu(coll, it),
-      child: Raised3D(
-        radius: 16,
-        child: GlassBox(
-        blur: 0,
-        radius: 16,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Image.network(
-                it.thumb,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => ColoredBox(
-                  color: Colors.black26,
-                  child: Icon(Icons.play_circle_outline_rounded, color: cs.onSurface),
+      child: small
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: AspectRatio(aspectRatio: 16 / 9, child: _img(it)),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(it.title.isEmpty ? it.id : it.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: small ? 10 : 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: cs.onSurface)),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [Expanded(child: title), more],
                   ),
-                  if (!small)
-                    GestureDetector(
-                      onTap: () => _itemMenu(coll, it),
-                      child: Icon(Icons.more_vert_rounded, size: 18, color: cs.onSurface),
+                ),
+              ],
+            )
+          : Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AspectRatio(aspectRatio: 16 / 9, child: _img(it, hi: true)),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 8, 0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [Expanded(child: title), more],
                     ),
+                  ),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
-      ),
     );
   }
 
