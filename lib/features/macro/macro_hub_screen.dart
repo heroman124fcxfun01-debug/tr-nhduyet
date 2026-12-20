@@ -48,7 +48,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   final _focus = FocusNode();
   bool _searching = false;
   bool _sortOpen = false;
-  bool _ytOpen = false;
   _HubTab _tab = _HubTab.shelf;
   _ShelfFilter _filter = _ShelfFilter.all;
   _ShelfSort _sort = _ShelfSort.recent;
@@ -537,7 +536,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     setState(() {
       _tab = t;
       _sortOpen = false;
-      _ytOpen = false;
       _searching = false;
       _search.clear();
     });
@@ -568,10 +566,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     }
     if (_sortOpen) {
       setState(() => _sortOpen = false);
-      return true;
-    }
-    if (_ytOpen) {
-      setState(() => _ytOpen = false);
       return true;
     }
     if (_tab == _HubTab.youtube && YouTubeView.handleBack()) return true;
@@ -621,51 +615,29 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             ),
           ),
         _sortSheet(inset),
-        // Thanh dock phụ của YouTube: luôn nằm ngay trên dock chính; ▴ xổ thêm thanh công cụ nằm lên trên nó.
+        // Thanh dock phụ của YouTube: nằm ngay trên dock chính; ẩn khi đang xem video hoặc Shorts.
         ListenableBuilder(
-          listenable: Listenable.merge([widget.nav, YtUi.i]),
+          listenable: widget.nav,
           builder: (context, _) {
-            final yt = _tab == _HubTab.youtube && widget.nav.visible && !YtUi.shorts;
-            final open = yt && _ytOpen;
-            return Stack(
-              children: [
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: dockStackTop(inset) + 8,
-                  child: IgnorePointer(
-                    ignoring: !yt,
-                    child: AnimatedSlide(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                      offset: yt ? Offset.zero : const Offset(0, 0.6),
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 180),
-                        opacity: yt ? 1 : 0,
-                        child: const YouTubeNavBar(),
-                      ),
-                    ),
+            final yt =
+                _tab == _HubTab.youtube && widget.nav.visible && !widget.nav.watching;
+            return Positioned(
+              left: 0,
+              right: 0,
+              bottom: dockStackTop(inset) + 8,
+              child: IgnorePointer(
+                ignoring: !yt,
+                child: AnimatedSlide(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  offset: yt ? Offset.zero : const Offset(0, 0.6),
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 180),
+                    opacity: yt ? 1 : 0,
+                    child: const YouTubeNavBar(),
                   ),
                 ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: dockStackTop(inset) + 8 + kYtNavH,
-                  child: IgnorePointer(
-                    ignoring: !open,
-                    child: AnimatedSlide(
-                      duration: const Duration(milliseconds: 240),
-                      curve: Curves.easeOutCubic,
-                      offset: open ? Offset.zero : const Offset(0, 0.6),
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 200),
-                        opacity: open ? 1 : 0,
-                        child: const YouTubeBar(),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             );
           },
         ),
@@ -765,16 +737,11 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         if (_tab == _HubTab.youtube)
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() => _ytOpen = !_ytOpen),
+            onTap: YouTubeView.openMenu,
             child: SizedBox(
               width: 34,
               height: 34,
-              child: AnimatedRotation(
-                turns: _ytOpen ? 0.5 : 0,
-                duration: const Duration(milliseconds: 220),
-                child: Icon(Icons.keyboard_arrow_up_rounded,
-                    size: 24, color: cs.onSurface),
-              ),
+              child: Icon(Icons.more_horiz_rounded, size: 22, color: cs.onSurface),
             ),
           ),
         GestureDetector(

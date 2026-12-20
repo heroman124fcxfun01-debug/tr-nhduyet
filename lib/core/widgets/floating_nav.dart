@@ -41,6 +41,16 @@ class NavController extends ChangeNotifier {
   /// Thanh đang hiện không (lướt lên thì ẩn, lướt xuống thì hiện).
   bool visible = true;
 
+  /// Đang xem video YouTube / Shorts ở mục Macro: dock và thanh phụ ẩn hẳn để video
+  /// và bảng cài đặt của YouTube không bị che.
+  bool watching = false;
+
+  void setWatching(bool v) {
+    if (watching == v) return;
+    watching = v;
+    notifyListeners();
+  }
+
   /// Bàn phím đang mở: dock nhường chỗ, thanh địa chỉ sát bàn phím.
   bool keyboard = false;
 
@@ -223,7 +233,9 @@ class _CatDockState extends State<CatDock> {
         // Có bàn phím thì dock nhích lên sát bàn phím (để gõ địa chỉ / tìm kiếm).
         // Gõ chữ: thanh lên đầu màn hình. Bàn phím mở vì ô nhập của trang thì dock tạm ẩn.
         // Dock đứng yên ở đáy; tìm kiếm mở thanh nổi riêng ở đầu màn hình.
-        final show = nav.visible && !nav.keyboard;
+        final show = nav.visible &&
+            !nav.keyboard &&
+            !(nav.watching && nav.tab == AppTab.macro);
         return Positioned.fill(
           child: Padding(
             padding: EdgeInsets.fromLTRB(12, 0, 12, inset + kDockBottom),

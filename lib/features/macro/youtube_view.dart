@@ -163,6 +163,8 @@ class _YouTubeViewState extends State<YouTubeView> {
   static int _mode = 0;
   static bool _syncing = false;
   static bool _autoDone = false;
+  // Đang xem video hoặc Shorts: dock và thanh phụ ẩn hẳn, trang dùng hết chiều cao.
+  static bool _focusMode = false;
   Timer? _autoT;
 
   /// Lùi một bước trong mục YouTube: về từ Thư viện, rồi lùi trang. true nếu đã lùi.
@@ -200,7 +202,19 @@ class _YouTubeViewState extends State<YouTubeView> {
 
   static String _cur = '';
 
-  double get _pad => widget.bottomPad - (YtUi.shorts ? kYtNavH : 0);
+  double get _pad => _focusMode ? 8 : widget.bottomPad;
+
+  /// Bật/tắt chế độ xem tập trung theo trang đang mở; báo cho dock ẩn hoặc hiện lại.
+  void _applyFocus(InAppWebViewController? c) {
+    final on = _sub == 0 && (_isWatch() || YtUi.shorts);
+    if (on == _focusMode) return;
+    _focusMode = on;
+    widget.nav?.setWatching(on);
+    c?.evaluateJavascript(source: _fixLite(_pad));
+  }
+
+  /// Menu công cụ YouTube (gọi từ nút ⋯ trên dock).
+  static void openMenu() => _active?._moreMenu();
   static bool _atHome() {
     final u = Uri.tryParse(_cur);
     if (u == null) return false;
@@ -215,6 +229,10 @@ class _YouTubeViewState extends State<YouTubeView> {
   void setState(VoidCallback fn) {
     super.setState(fn);
     YtUi.i.bump();
+    // Đổi giữa Xem và Thư viện thì cập nhật chế độ tập trung sau khung hình.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _applyFocus(_c);
+    });
   }
 
   @override
@@ -223,6 +241,12 @@ class _YouTubeViewState extends State<YouTubeView> {
     _active = this;
     YtUi.i.bump();
     _qf.addListener(_onFocus);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _focusMode = false;
+        _applyFocus(_c);
+      }
+    });
     lib.addListener(_r);
     lib.load();
     _loadPrefs();
@@ -231,6 +255,11 @@ class _YouTubeViewState extends State<YouTubeView> {
   @override
   void dispose() {
     if (identical(_active, this)) _active = null;
+    if (_focusMode) {
+      _focusMode = false;
+      final nav = widget.nav;
+      WidgetsBinding.instance.addPostFrameCallback((_) => nav?.setWatching(false));
+    }
     YtUi.i.bump();
     _autoT?.cancel();
     _sugT?.cancel();
@@ -520,6 +549,11 @@ class _YouTubeViewState extends State<YouTubeView> {
     if (c == null || st == null) return;
     var playing = false;
     var t = 0;
+    var id = _curId;
+    try {
+      final i = st._idOf((await c.getUrl())?.toString() ?? '');
+      if (i.isNotEmpty) id = i;
+    } catch (_) {}
     try {
       final r = await c.evaluateJavascript(
           source:
@@ -530,8 +564,8 @@ class _YouTubeViewState extends State<YouTubeView> {
         t = int.tryParse(s.substring(1)) ?? 0;
       }
     } catch (_) {}
-    if (_curId.isNotEmpty && (playing || force)) {
-      await st._popup(_curId, _curTitle, start: t);
+    if (id.isNotEmpty && (playing || force)) {
+      await st._popup(id, _curTitle, start: t);
     }
     try {
       if (await c.canGoBack()) {
@@ -635,11 +669,8 @@ class _YouTubeViewState extends State<YouTubeView> {
     _cur = url;
     final qp = Uri.tryParse(url);
     final nowShorts = qp != null && qp.host.endsWith('youtube.com') && qp.path.startsWith('/shorts');
-    if (nowShorts != YtUi.shorts) {
-      YtUi.shorts = nowShorts;
-      // Shorts chiếm cả màn hình: bỏ chỗ chừa cho thanh dock phụ ở cuối trang.
-      c.evaluateJavascript(source: _fixLite(_pad));
-    }
+    YtUi.shorts = nowShorts;
+    _applyFocus(c);
     if (qp != null && qp.path == '/results' && !_qf.hasFocus && !_listening) {
       final q = qp.queryParameters['search_query'];
       if (q != null && q != _qc.text) _qc.text = q;
@@ -765,33 +796,6 @@ class _YouTubeViewState extends State<YouTubeView> {
     );
   }
 
-  /// Nút biểu tượng trong thanh YouTube: chỉ hiện icon, ấn giữ mới hiện tên.
-  Widget _pill(IconData icon, String label, VoidCallback onTap,
-      {bool on = false}) {
-    final cs = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: label,
-      triggerMode: TooltipTriggerMode.longPress,
-      preferBelow: false,
-      waitDuration: Duration.zero,
-      showDuration: const Duration(seconds: 2),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          width: 38,
-          height: 34,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: on ? const Color(0xFFFF4D4D).withValues(alpha: 0.9) : null,
-          ),
-          child: Icon(icon, size: 20, color: on ? Colors.white : cs.onSurface),
-        ),
-      ),
-    );
-  }
-
   /// Thanh dock phụ của YouTube: Trang chủ, Shorts, Kênh đăng ký, Bạn. Luôn nằm ngay trên dock chính.
   Widget _navBar() {
     final cs = Theme.of(context).colorScheme;
@@ -848,6 +852,7 @@ class _YouTubeViewState extends State<YouTubeView> {
   static double _hdr = 56;
 
   bool get _showTop => _sub == 0 && !_isWatch() && !YtUi.shorts;
+  bool get _watchBarOn => _sub == 0 && _isWatch();
 
   /// Mã bộ lọc `sp` của YouTube (protobuf nhỏ, mã hóa base64).
   static String? _spParam() {
@@ -1186,64 +1191,72 @@ class _YouTubeViewState extends State<YouTubeView> {
     _c?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
   }
 
-  Widget _toolbar() {
-    // Một thanh kính duy nhất chứa các nút biểu tượng (ấn giữ để xem tên).
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: 0.24),
-                blurRadius: 10,
-                offset: const Offset(0, 4)),
-          ],
+  /// Thanh mỏng phía trên khi xem video: thu nhỏ, tên video, lưu, menu. Không phủ lên video.
+  Widget _watchBar() {
+    Widget btn(IconData ic, String tip, VoidCallback f) => Tooltip(
+          message: tip,
+          triggerMode: TooltipTriggerMode.longPress,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: f,
+            child: SizedBox(
+              width: 44,
+              height: kWatchBarH,
+              child: Icon(ic, size: 24, color: _fg),
+            ),
+          ),
+        );
+    return Row(
+      children: [
+        btn(Icons.keyboard_arrow_down_rounded, 'Thu nhỏ', _minimize),
+        Expanded(
+          child: Text(
+            _curTitle.isEmpty ? 'YouTube' : _curTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _fg),
+          ),
         ),
-        child: GlassBox(
-        blur: 0,
-        height: 40,
-        radius: 20,
-        child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-        children: [
-          _pill(Icons.play_circle_outline_rounded, 'Xem', () => setState(() => _sub = 0),
-              on: _sub == 0),
-          const SizedBox(width: 2),
-          _pill(Icons.video_library_outlined, 'Thư viện', () => setState(() {
+        btn(Icons.bookmark_add_outlined, 'Lưu', () => _saveSheet(_curId, _curTitle)),
+        btn(Icons.more_vert_rounded, 'Thêm', _moreMenu),
+      ],
+    );
+  }
+
+  /// Mọi công cụ YouTube gom vào một menu (thay cho hàng nút xổ trên dock).
+  void _moreMenu() {
+    const blue = Color(0xFF1D5CD6);
+    final watch = _sub == 0 && _isWatch();
+    showNeoMenu(context, [
+      NeoMenuItem('Xem YouTube', Icons.play_circle_outline_rounded,
+          () => setState(() => _sub = 0),
+          color: _sub == 0 ? blue : null, tintText: _sub == 0),
+      NeoMenuItem('Thư viện', Icons.video_library_outlined, () => setState(() {
             _sub = 1;
             _inColl = false;
           }),
-              on: _sub == 1),
-          const SizedBox(width: 10),
-          _pill(Icons.bookmark_add_outlined, 'Lưu', () => _saveSheet(_curId, _curTitle)),
-          const SizedBox(width: 2),
-          _pill(Icons.picture_in_picture_alt_rounded, 'Cửa sổ nhỏ',
-              () => _popup(_curId, _curTitle)),
-          const SizedBox(width: 2),
-          _pill(Icons.picture_in_picture_alt_rounded, 'Thu nhỏ', _minimize),
-          const SizedBox(width: 2),
-          const SizedBox(width: 2),
-          _pill(Icons.auto_fix_high_rounded, 'Gọn', () {
-            _setPref(() => _clean = !_clean);
-            _applyMode();
-          }, on: _clean),
-          const SizedBox(width: 2),
-          _pill(_syncing ? Icons.sync_rounded : Icons.sync_alt_rounded, _syncing ? 'Đang đồng bộ' : 'Đồng bộ',
-              () => _runSync()),
-          const SizedBox(width: 2),
-          _pill(Icons.autorenew_rounded, 'Tự động', () {
-            YtBg.setAuto(!YtBg.auto).then((_) {
-              if (mounted) setState(() {});
-              if (YtBg.auto) _runSync(silent: true);
-            });
-          }, on: YtBg.auto),
-        ],
-      ),
-      ),
-      ),
-    );
+          color: _sub == 1 ? blue : null, tintText: _sub == 1),
+      NeoMenuItem('Lưu vào bộ sưu tập', Icons.bookmark_add_outlined,
+          () => _saveSheet(_curId, _curTitle)),
+      if (watch) ...[
+        NeoMenuItem('Cửa sổ nhỏ (giữ video)', Icons.picture_in_picture_alt_rounded,
+            () => _popup(_curId, _curTitle)),
+        NeoMenuItem('Thu nhỏ và tìm video khác', Icons.keyboard_arrow_down_rounded,
+            _minimize),
+      ],
+      NeoMenuItem('Giao diện gọn', Icons.auto_fix_high_rounded, () {
+        _setPref(() => _clean = !_clean);
+        _applyMode();
+      }, color: _clean ? blue : null, tintText: _clean),
+      NeoMenuItem(_syncing ? 'Đang đồng bộ…' : 'Đồng bộ với YouTube',
+          _syncing ? Icons.sync_rounded : Icons.sync_alt_rounded, () => _runSync()),
+      NeoMenuItem('Tự động đồng bộ', Icons.autorenew_rounded, () {
+        YtBg.setAuto(!YtBg.auto).then((_) {
+          if (mounted) setState(() {});
+          if (YtBg.auto) _runSync(silent: true);
+        });
+      }, color: YtBg.auto ? blue : null, tintText: YtBg.auto),
+    ]);
   }
 
   List<UserScript> _scripts() {
@@ -1298,7 +1311,7 @@ class _YouTubeViewState extends State<YouTubeView> {
         final nav = widget.nav;
         final d = y - _lastY;
         _lastY = y;
-        if (nav == null) return;
+        if (nav == null || _focusMode) return;
         // Lướt lên (nội dung cuộn xuống) thì ẩn dock; lướt xuống thì hiện lại. Gần đầu trang luôn hiện.
         if (d > 8 && y > 60) {
           nav.setVisible(false);
@@ -1736,9 +1749,17 @@ class _YouTubeViewState extends State<YouTubeView> {
                       left: 0,
                       right: 0,
                       bottom: 0,
-                      top: _showTop ? kYtTopH - _hdr : 0,
+                      top: _showTop ? kYtTopH - _hdr : (_watchBarOn ? kWatchBarH : 0),
                       child: _web(),
                     ),
+                    if (_watchBarOn)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        height: kWatchBarH,
+                        child: ColoredBox(color: _bg, child: _watchBar()),
+                      ),
                     if (_showTop)
                       Positioned(
                         left: 0,
@@ -1792,6 +1813,9 @@ const double kYtTopH = 46;
 /// Chiều cao chỗ thanh dock phụ của YouTube chiếm (kể cả khoảng đệm).
 const double kYtNavH = 46;
 
+/// Chiều cao thanh mỏng phía trên khi xem video.
+const double kWatchBarH = 40;
+
 /// Thanh dock phụ của YouTube (Trang chủ, Shorts, Đăng ký, Bạn).
 class YouTubeNavBar extends StatelessWidget {
   const YouTubeNavBar({super.key});
@@ -1801,16 +1825,5 @@ class YouTubeNavBar extends StatelessWidget {
         listenable: YtUi.i,
         builder: (_, __) =>
             _YouTubeViewState._active?._navBar() ?? const SizedBox(height: kYtNavH),
-      );
-}
-
-class YouTubeBar extends StatelessWidget {
-  const YouTubeBar({super.key});
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: YtUi.i,
-        builder: (_, __) =>
-            _YouTubeViewState._active?._toolbar() ?? const SizedBox(height: 44),
       );
 }
