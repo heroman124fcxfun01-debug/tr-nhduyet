@@ -35,12 +35,13 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _t,
-      child: widget.child,
-      builder: (_, child) => Opacity(
-        opacity: _c.value.clamp(0.0, 1.0),
-        child: Transform.translate(
+    // Nội dung vẽ một lần vào RepaintBoundary rồi chỉ dịch/mờ như tấm ảnh: không vẽ lại thẻ phim mỗi khung hình.
+    return FadeTransition(
+      opacity: _c,
+      child: AnimatedBuilder(
+        animation: _t,
+        child: RepaintBoundary(child: widget.child),
+        builder: (_, child) => Transform.translate(
           offset: Offset(0, (1 - _t.value) * 70),
           child: child,
         ),

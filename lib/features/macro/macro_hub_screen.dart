@@ -262,9 +262,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   }
 
   void _openStore({String? repoKey, bool refresh = false}) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) =>
-            MacroStoreScreen(initialRepoKey: repoKey, refresh: refresh)));
+    Navigator.of(context).push(lumiaRoute<void>((_) =>
+        MacroStoreScreen(initialRepoKey: repoKey, refresh: refresh)));
   }
 
   void _gearMenu() {
@@ -273,8 +272,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           () => showMacroInfoDialog(context)),
       NeoMenuItem('Kho tiện ích', Icons.inventory_2_outlined, _openStore),
       NeoMenuItem('Cài đặt giao diện chung', Icons.tune_rounded, () {
-        Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => const AppSettingsScreen()));
+        Navigator.of(context).push(lumiaRoute<void>((_) => const AppSettingsScreen()));
       }),
       NeoMenuItem('Kiểm tra nguồn', Icons.health_and_safety_outlined, _checkSources),
       NeoMenuItem('Nhập macro (.zip)', Icons.file_open_outlined, _importZip),
@@ -1217,8 +1215,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     final broken = _store.broken[e.id];
     final pinned = _store.pinned.contains(e.id);
     return _tile(
-      onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => MacroBrowseScreen(ext: e))),
+      onTap: () => Navigator.of(context)
+          .push(lumiaRoute<void>((_) => MacroBrowseScreen(ext: e))),
       Row(
         children: [
           CoverImage(e.icon, width: 36, height: 36, radius: 10),
@@ -1388,7 +1386,7 @@ class _RiseIn extends StatelessWidget {
         opacity: v.clamp(0.0, 1.0),
         child: Transform.translate(offset: Offset(0, (1 - v) * 42), child: c),
       ),
-      child: child,
+      child: RepaintBoundary(child: child),
     );
   }
 }

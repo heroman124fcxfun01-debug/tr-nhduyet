@@ -14,6 +14,7 @@ import '../../core/bg_audio.dart';
 import '../../core/net_speed.dart';
 import '../../core/video_assist.dart';
 import '../../core/widgets/lumia_dots.dart';
+import '../../core/widgets/cat_route.dart';
 import '../../core/widgets/search_popup.dart';
 import '../../core/video_ctl.dart';
 import '../../core/widgets/video_overlay.dart';
@@ -851,8 +852,7 @@ class _WebScreenState extends State<WebScreen> {
           () => web.setPullRefresh(!web.pullRefresh)),
       NeoMenuItem('Chặn quảng cáo', Icons.shield_outlined, _shield),
       NeoMenuItem('Cài đặt giao diện chung', Icons.tune_rounded, () {
-        Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => const AppSettingsScreen()));
+        Navigator.of(context).push(lumiaRoute<void>((_) => const AppSettingsScreen()));
       }),
       if (!t.isStart)
         NeoMenuItem('Sao chép địa chỉ', Icons.copy_rounded, () {

@@ -33,13 +33,13 @@ class _LumiaDotsState extends State<LumiaDots>
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: widget.width,
-      height: widget.dot,
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (_, __) => CustomPaint(
-          painter: _DotsPainter(_c.value, widget.color, widget.dot),
+    // RepaintBoundary + vẽ theo bộ đếm: chỉ vẽ lại bốn chấm, không kéo cả trang vẽ lại theo mỗi khung hình.
+    return RepaintBoundary(
+      child: SizedBox(
+        width: widget.width,
+        height: widget.dot,
+        child: CustomPaint(
+          painter: _DotsPainter(_c, widget.color, widget.dot),
         ),
       ),
     );
@@ -47,9 +47,10 @@ class _LumiaDotsState extends State<LumiaDots>
 }
 
 class _DotsPainter extends CustomPainter {
-  _DotsPainter(this.t, this.color, this.dot);
+  _DotsPainter(this.anim, this.color, this.dot) : super(repaint: anim);
 
-  final double t;
+  final Animation<double> anim;
+  double get t => anim.value;
   final Color color;
   final double dot;
 
@@ -75,5 +76,5 @@ class _DotsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DotsPainter old) => old.t != t || old.color != color;
+  bool shouldRepaint(_DotsPainter old) => old.color != color || old.dot != dot;
 }
