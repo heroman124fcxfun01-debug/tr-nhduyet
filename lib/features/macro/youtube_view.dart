@@ -445,8 +445,26 @@ class _YouTubeViewState extends State<YouTubeView> {
     'ytd-rich-item-renderer{margin-left:4px !important;margin-right:4px !important}',
     'ytd-watch-flexy #primary,ytd-watch-flexy #secondary{min-width:0 !important;max-width:100% !important;width:100% !important}',
     'ytd-watch-flexy #columns{max-width:100vw !important;padding:0 !important}',
-    'ytd-page-manager{margin-left:0 !important}'
+    'ytd-page-manager{margin-left:0 !important}',
+    'ytd-rich-item-renderer:has(ytd-ad-slot-renderer),ytd-rich-item-renderer:has(ytd-display-ad-renderer),ytd-rich-item-renderer:has(ytd-in-feed-ad-layout-renderer),ytd-rich-item-renderer:has(ytd-statement-banner-renderer),ytd-rich-item-renderer:has(ytd-banner-promo-renderer){display:none !important}',
+    'ytd-rich-section-renderer:not(:has(ytd-rich-item-renderer)):not(:has(ytd-rich-shelf-renderer)){display:none !important}'
   ].join('');
+  // Đầu trang: bỏ nút kính lúp thừa nằm ngoài ô tìm kiếm và biểu tượng bàn phím.
+  function tidy() {
+    var mh = document.querySelector('ytd-masthead');
+    if (!mh) return;
+    var box = mh.querySelector('ytd-searchbox');
+    var re = /t[iì]m|search|bàn phím|keyboard/i;
+    mh.querySelectorAll('button,yt-icon-button,ytd-button-renderer').forEach(function (e) {
+      var l = (e.getAttribute('aria-label') || e.getAttribute('title') || '');
+      if (!l || !re.test(l)) return;
+      var inBox = box && box.contains(e);
+      if (/bàn phím|keyboard/i.test(l)) { e.style.display = 'none'; return; }
+      if (!inBox && box) e.style.display = 'none';
+    });
+  }
+  tidy();
+  if (!window.__cwTidy) { window.__cwTidy = setInterval(tidy, 1500); }
 })();
 ''';
   }
