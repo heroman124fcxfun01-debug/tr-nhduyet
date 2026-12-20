@@ -1279,11 +1279,8 @@ class _WebScreenState extends State<WebScreen> {
       },
       onProgressChanged: (c, p) {
         if (!mounted) return;
-        // Mỗi lần setState dựng lại cả màn Web và dock; chỉ cập nhật khi thanh tiến độ nhích đáng kể.
-        final np = p / 100;
-        if (p >= 100 || (np - t.progress).abs() >= 0.15) {
-          setState(() => t.progress = np);
-        }
+        // Tiến độ không hiện ở đâu trên màn hình nên chỉ ghi nhận, không dựng lại giao diện.
+        t.progress = p / 100;
       },
       onTitleChanged: (c, title) {
         if (!mounted) return;
