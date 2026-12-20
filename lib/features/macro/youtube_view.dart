@@ -769,6 +769,11 @@ class _YouTubeViewState extends State<YouTubeView> {
     );
   }
 
+  void _go(String url) {
+    setState(() => _sub = 0);
+    _c?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+  }
+
   Widget _toolbar() {
     // Một thanh kính duy nhất chứa các nút biểu tượng (ấn giữ để xem tên).
     return Padding(
@@ -800,6 +805,17 @@ class _YouTubeViewState extends State<YouTubeView> {
           }),
               on: _sub == 1),
           const SizedBox(width: 10),
+          // Các mục của YouTube (thanh Trang chủ/Shorts/Bạn gốc đã ẩn, chuyển lên đây).
+          _pill(Icons.home_outlined, 'Trang chủ', () => _go('https://m.youtube.com')),
+          const SizedBox(width: 2),
+          _pill(Icons.slow_motion_video_rounded, 'Shorts', () => _go('https://m.youtube.com/shorts')),
+          const SizedBox(width: 2),
+          _pill(Icons.subscriptions_outlined, 'Kênh đăng ký',
+              () => _go('https://m.youtube.com/feed/subscriptions')),
+          const SizedBox(width: 2),
+          _pill(Icons.account_circle_outlined, 'Bạn / Đăng nhập',
+              () => _go('https://m.youtube.com/feed/account')),
+          const SizedBox(width: 10),
           _pill(Icons.bookmark_add_outlined, 'Lưu', () => _saveSheet(_curId, _curTitle)),
           const SizedBox(width: 2),
           _pill(Icons.picture_in_picture_alt_rounded, 'Cửa sổ nhỏ',
@@ -822,19 +838,6 @@ class _YouTubeViewState extends State<YouTubeView> {
               if (YtBg.auto) _runSync(silent: true);
             });
           }, on: YtBg.auto),
-          const SizedBox(width: 2),
-          _pill(Icons.account_circle_outlined, 'Tài khoản / Đăng nhập', () {
-            setState(() => _sub = 0);
-            _c?.loadUrl(
-                urlRequest: URLRequest(url: WebUri('https://m.youtube.com/feed/account')));
-          }),
-          const SizedBox(width: 2),
-          _pill(Icons.home_outlined, 'Trang chủ', () {
-            setState(() => _sub = 0);
-            _c?.loadUrl(
-                urlRequest: URLRequest(
-                    url: WebUri('https://m.youtube.com')));
-          }),
         ],
       ),
       ),
