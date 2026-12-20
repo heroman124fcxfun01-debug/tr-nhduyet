@@ -249,7 +249,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     if (_prefsLoaded) return;
     _prefsLoaded = true;
     final p = await SharedPreferences.getInstance();
-    _desktop = p.getBool('yt_desktop') ?? true;
+    _desktop = true; // luôn bản máy tính
     _clean = p.getBool('yt_clean') ?? true;
     _glass = p.getBool('yt_glass') ?? false;
     _mode = (p.getInt('yt_mode') ?? 0).clamp(0, 2);
