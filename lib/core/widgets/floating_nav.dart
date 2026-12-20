@@ -160,10 +160,13 @@ class NavController extends ChangeNotifier {
 /// Viên thuốc nổi trên nền dock: nền đặc hơn một chút, viền sáng mảnh và bóng đổ xuống dưới,
 /// để nhìn rõ là nằm cao hơn mặt nền chứ không dính liền với nó.
 BoxDecoration raisedPill(ColorScheme cs, {Color? tint, double radius = 99}) {
-  final base = Color.alphaBlend(
-      (tint ?? cs.onSurface).withValues(alpha: tint == null ? 0.07 : 0.16), cs.surface);
+  // Viên thuốc luôn đậm hơn nền: sáng thì xám đậm hơn trắng, tối thì đen hơn nền.
+  final dark = cs.brightness == Brightness.dark;
+  var base = Color.alphaBlend(
+      Colors.black.withValues(alpha: dark ? 0.5 : 0.11), cs.surface);
+  if (tint != null) base = Color.alphaBlend(tint.withValues(alpha: 0.22), base);
   return BoxDecoration(
-    color: base.withValues(alpha: 0.96),
+    color: base.withValues(alpha: 0.97),
     borderRadius: BorderRadius.circular(radius),
     border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1),
     boxShadow: [

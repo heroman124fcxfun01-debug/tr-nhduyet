@@ -219,8 +219,9 @@ class GlassBackdrop extends StatelessWidget {
               errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
             ColoredBox(
-              color: (dark ? Colors.black : Colors.white)
-                  .withValues(alpha: dark ? st.bgDim + 0.2 : st.bgDim),
+              // Nền luôn nhạt hơn viên thuốc, thẻ và chữ nằm trên nó: sáng thì phủ trắng dày hơn.
+              color: (dark ? Colors.black : Colors.white).withValues(
+                  alpha: dark ? st.bgDim + 0.2 : (0.3 + st.bgDim * 0.6).clamp(0.0, 0.85)),
             ),
           ],
         ),
