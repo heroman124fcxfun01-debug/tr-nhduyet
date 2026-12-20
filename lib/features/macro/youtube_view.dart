@@ -145,7 +145,7 @@ class _YouTubeViewState extends State<YouTubeView> {
   // Nền YouTube trong suốt để thấy nền của app; khung video và chữ vẫn có nền trắng/tối mờ.
   static bool _glass = false;
   // Khung nhìn cố định: bề ngang dựng của trang (px CSS) và có cho véo phóng hay không.
-  static double _vw = 640;
+  static double _vw = 480;
   static bool _zoomOk = false;
   static bool _ytDark = false;
   static PullToRefreshController? _ptr;
@@ -270,7 +270,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     _desktop = true; // luôn bản máy tính
     _clean = p.getBool('yt_clean') ?? true;
     _glass = false; // YouTube luôn nền đặc
-    _vw = (p.getDouble('yt_vw') ?? 640).clamp(480, 1100).toDouble();
+    _vw = (p.getDouble('yt_vw2') ?? 480).clamp(380, 1100).toDouble();
     _zoomOk = p.getBool('yt_zoomok') ?? false;
     _mode = (p.getInt('yt_mode') ?? 0).clamp(0, 2);
     await YtBg.load();
@@ -281,7 +281,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     final p = await SharedPreferences.getInstance();
     await p.setBool('yt_desktop', _desktop);
     await p.setBool('yt_clean', _clean);
-    await p.setDouble('yt_vw', _vw);
+    await p.setDouble('yt_vw2', _vw);
     await p.setBool('yt_zoomok', _zoomOk);
     await p.setInt('yt_mode', _mode);
     await p.setBool('yt_auto', YtBg.auto);
@@ -524,9 +524,9 @@ class _YouTubeViewState extends State<YouTubeView> {
                     style: TextStyle(
                         fontSize: 12, color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
                 Slider(
-                  min: 480,
+                  min: 380,
                   max: 1100,
-                  divisions: 31,
+                  divisions: 36,
                   value: _vw,
                   label: '${_vw.round()}',
                   onChanged: (v) {
