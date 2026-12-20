@@ -132,6 +132,9 @@ class YouTubeView extends StatefulWidget {
   /// Lùi một bước trong mục YouTube (true nếu đã lùi).
   static bool handleBack() => _YouTubeViewState.handleBack();
 
+  /// Mở menu công cụ YouTube (nút ⋯ trên dock).
+  static void openMenu() => _YouTubeViewState.openMenu();
+
   @override
   State<YouTubeView> createState() => _YouTubeViewState();
 }
