@@ -623,9 +623,9 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         _sortSheet(inset),
         // Thanh dock phụ của YouTube: luôn nằm ngay trên dock chính; ▴ xổ thêm thanh công cụ nằm lên trên nó.
         ListenableBuilder(
-          listenable: widget.nav,
+          listenable: Listenable.merge([widget.nav, YtUi.i]),
           builder: (context, _) {
-            final yt = _tab == _HubTab.youtube && widget.nav.visible;
+            final yt = _tab == _HubTab.youtube && widget.nav.visible && !YtUi.shorts;
             final open = yt && _ytOpen;
             return Stack(
               children: [

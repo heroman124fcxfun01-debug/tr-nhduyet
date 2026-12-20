@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:io' show HttpClient;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -198,6 +199,8 @@ class _YouTubeViewState extends State<YouTubeView> {
   }
 
   static String _cur = '';
+
+  double get _pad => widget.bottomPad - (YtUi.shorts ? kYtNavH : 0);
   static bool _atHome() {
     final u = Uri.tryParse(_cur);
     if (u == null) return false;
@@ -219,6 +222,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     super.initState();
     _active = this;
     YtUi.i.bump();
+    _qf.addListener(_onFocus);
     lib.addListener(_r);
     lib.load();
     _loadPrefs();
@@ -229,6 +233,8 @@ class _YouTubeViewState extends State<YouTubeView> {
     if (identical(_active, this)) _active = null;
     YtUi.i.bump();
     _autoT?.cancel();
+    _sugT?.cancel();
+    _qf.removeListener(_onFocus);
     lib.removeListener(_r);
     super.dispose();
   }
@@ -627,6 +633,12 @@ class _YouTubeViewState extends State<YouTubeView> {
   Future<void> _sync(InAppWebViewController c, String url) async {
     _cur = url;
     final qp = Uri.tryParse(url);
+    final nowShorts = qp != null && qp.host.endsWith('youtube.com') && qp.path.startsWith('/shorts');
+    if (nowShorts != YtUi.shorts) {
+      YtUi.shorts = nowShorts;
+      // Shorts chiếm cả màn hình: bỏ chỗ chừa cho thanh dock phụ ở cuối trang.
+      c.evaluateJavascript(source: _fixLite(_pad));
+    }
     if (qp != null && qp.path == '/results' && !_qf.hasFocus && !_listening) {
       final q = qp.queryParameters['search_query'];
       if (q != null && q != _qc.text) _qc.text = q;
@@ -799,46 +811,25 @@ class _YouTubeViewState extends State<YouTubeView> {
       (Icons.account_circle_outlined, 'Bạn', 'https://m.youtube.com/feed/account'),
     ];
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(23),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: 0.24),
-                blurRadius: 10,
-                offset: const Offset(0, 4)),
-          ],
-        ),
-        child: GlassBox(
-          blur: 0,
-          height: 46,
-          radius: 23,
-          child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _go(items[i].$3),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(items[i].$1,
-                            size: 20,
-                            color: i == cur ? const Color(0xFFE53935) : cs.onSurface),
-                        Text(items[i].$2,
-                            maxLines: 1,
-                            style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: i == cur ? FontWeight.w800 : FontWeight.w500,
-                                color: i == cur ? const Color(0xFFE53935) : cs.onSurface)),
-                      ],
-                    ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      child: GlassBox(
+        blur: 0,
+        height: 42,
+        child: Row(
+          children: [
+            for (var i = 0; i < items.length; i++)
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _go(items[i].$3),
+                  child: Center(
+                    child: Icon(items[i].$1,
+                        size: 22,
+                        color: i == cur ? const Color(0xFFE53935) : cs.onSurface),
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
@@ -855,7 +846,7 @@ class _YouTubeViewState extends State<YouTubeView> {
   // Chiều cao thanh đầu trang gốc của YouTube (nằm khuất dưới thanh của app).
   static double _hdr = 56;
 
-  bool get _showTop => _sub == 0 && !_isWatch();
+  bool get _showTop => _sub == 0 && !_isWatch() && !YtUi.shorts;
 
   /// Mã bộ lọc `sp` của YouTube (protobuf nhỏ, mã hóa base64).
   static String? _spParam() {
@@ -872,10 +863,99 @@ class _YouTubeViewState extends State<YouTubeView> {
     return base64.encode(b);
   }
 
+  // ---- Gợi ý tìm kiếm
+  static List<String> _sugs = const [];
+  Timer? _sugT;
+
+  void _onFocus() {
+    if (mounted) setState(() {});
+  }
+
+  void _suggest(String q) {
+    setState(() {});
+    _sugT?.cancel();
+    q = q.trim();
+    if (q.isEmpty) {
+      setState(() => _sugs = const []);
+      return;
+    }
+    _sugT = Timer(const Duration(milliseconds: 180), () async {
+      try {
+        final hc = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+        final rq = await hc.getUrl(Uri.parse(
+            'https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=vi&q=${Uri.encodeQueryComponent(q)}'));
+        final rs = await rq.close();
+        final body = await utf8.decodeStream(rs);
+        hc.close();
+        final j = jsonDecode(body);
+        if (j is List && j.length > 1 && j[1] is List && mounted && _qc.text.trim() == q) {
+          setState(() => _sugs = [for (final e in j[1] as List) '$e'].take(10).toList());
+        }
+      } catch (_) {}
+    });
+  }
+
+  /// Danh sách gợi ý phủ lên trang khi ô tìm đang được chọn.
+  Widget _sugPanel() {
+    final cs = Theme.of(context).colorScheme;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _qf.unfocus(),
+      child: ColoredBox(
+        color: _bg,
+        child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.only(top: 4, bottom: widget.bottomPad),
+          children: [
+            for (final t in _sugs)
+              InkWell(
+                onTap: () {
+                  _qc.text = t;
+                  _search(t);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 6, 0),
+                  child: SizedBox(
+                    height: 46,
+                    child: Row(
+                      children: [
+                        Icon(Icons.search_rounded, size: 20, color: cs.onSurfaceVariant),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(t,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 15, color: _fg)),
+                        ),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            _qc.text = t;
+                            _qc.selection = TextSelection.collapsed(offset: t.length);
+                            _suggest(t);
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Icon(Icons.north_west_rounded,
+                                size: 18, color: cs.onSurfaceVariant),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _search(String q) {
     q = q.trim();
     if (q.isEmpty) return;
     _qf.unfocus();
+    _sugs = const [];
     final sp = _spParam();
     _go('https://m.youtube.com/results?search_query=${Uri.encodeQueryComponent(q)}'
         '${sp == null ? '' : '&sp=${Uri.encodeQueryComponent(sp)}'}');
@@ -1019,21 +1099,10 @@ class _YouTubeViewState extends State<YouTubeView> {
     final filtered = _fSort != 0 || _fDate != 0 || _fType != 0 || _fDur != 0;
     const red = Color(0xFFE53935);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(23),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: 0.24),
-                blurRadius: 10,
-                offset: const Offset(0, 4)),
-          ],
-        ),
-        child: GlassBox(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      child: GlassBox(
           blur: 0,
-          height: 46,
-          radius: 23,
+          height: 42,
           child: Row(
             children: [
               const SizedBox(width: 14),
@@ -1045,7 +1114,8 @@ class _YouTubeViewState extends State<YouTubeView> {
                   focusNode: _qf,
                   textInputAction: TextInputAction.search,
                   onSubmitted: _search,
-                  onChanged: (_) => setState(() {}),
+                  onChanged: _suggest,
+                  onTap: () => setState(() {}),
                   style: TextStyle(fontSize: 15, color: cs.onSurface),
                   decoration: InputDecoration(
                     isCollapsed: true,
@@ -1094,7 +1164,6 @@ class _YouTubeViewState extends State<YouTubeView> {
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -1186,7 +1255,7 @@ class _YouTubeViewState extends State<YouTubeView> {
           forMainFrameOnly: false,
         ),
         UserScript(
-          source: _desktop ? _fixJs(_vw, _zoomOk) : _fixLite(widget.bottomPad),
+          source: _desktop ? _fixJs(_vw, _zoomOk) : _fixLite(_pad),
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: true,
         ),
@@ -1690,6 +1759,14 @@ class _YouTubeViewState extends State<YouTubeView> {
                           child: _topBar(),
                         ),
                       ),
+                    if (_showTop && _qf.hasFocus)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: kYtTopH,
+                        bottom: 0,
+                        child: _sugPanel(),
+                      ),
                   ],
                 ),
               ),
@@ -1707,6 +1784,9 @@ class _YouTubeViewState extends State<YouTubeView> {
 class YtUi extends ChangeNotifier {
   YtUi._();
   static final YtUi i = YtUi._();
+
+  /// Đang ở Shorts: ẩn các thanh phụ để video chiếm cả màn hình.
+  static bool shorts = false;
   void bump() {
     // Hoãn tới sau khung hình để không vẽ lại giữa lúc đang dựng giao diện.
     WidgetsBinding.instance.addPostFrameCallback((_) => notifyListeners());
@@ -1716,10 +1796,10 @@ class YtUi extends ChangeNotifier {
 /// Hàng nút ngang của mục YouTube: Xem, Thư viện, Lưu, Cửa sổ nhỏ, Máy tính/Điện thoại, Gọn, Trang chủ.
 /// Hiện phía trên dock khi bấm nút xổ cạnh mục YouTube.
 /// Chiều cao thanh tìm kiếm trên cùng của mục YouTube (kể cả khoảng đệm).
-const double kYtTopH = 54;
+const double kYtTopH = 46;
 
 /// Chiều cao chỗ thanh dock phụ của YouTube chiếm (kể cả khoảng đệm).
-const double kYtNavH = 54;
+const double kYtNavH = 46;
 
 /// Thanh dock phụ của YouTube (Trang chủ, Shorts, Đăng ký, Bạn).
 class YouTubeNavBar extends StatelessWidget {
