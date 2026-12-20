@@ -465,6 +465,28 @@ class MovieCard extends StatelessWidget {
 }
 
 /// Ô áp phích trong lưới duyệt nguồn.
+/// Nền mờ đặt sau chữ dưới bìa: đổi hình nền nào chữ vẫn đọc được.
+class TextPlate extends StatelessWidget {
+  const TextPlate({super.key, required this.child, this.radius = 10});
+
+  final Widget child;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(
+        color: cs.surface.withValues(alpha: 0.86),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: child,
+    );
+  }
+}
+
 class PosterTile extends StatelessWidget {
   const PosterTile({
     super.key,
@@ -523,20 +545,27 @@ class PosterTile extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           // Chừa đúng hai dòng cho tên để mọi bìa cao bằng nhau.
-          SizedBox(
-            height: 12.5 * 1.2 * 2 + 2,
-            child: Text(item.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 12.5, fontWeight: FontWeight.w800, height: 1.2)),
-          ),
-          SizedBox(
-            height: 15,
-            child: Text(item.info,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+          TextPlate(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: 12.5 * 1.2 * 2 + 2,
+                  child: Text(item.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 12.5, fontWeight: FontWeight.w800, height: 1.2)),
+                ),
+                SizedBox(
+                  height: 15,
+                  child: Text(item.info,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -1303,25 +1332,31 @@ class ShelfPoster extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 4),
-          SizedBox(
-            height: titleSize * 1.2 * 2 + 2,
-            child: Text(item.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: big ? TextAlign.center : TextAlign.start,
-                style: TextStyle(
-                    fontSize: titleSize,
-                    fontWeight: FontWeight.w800,
-                    height: 1.2)),
-          ),
-          if (big && item.watching)
-            Center(
-              child: Text('Đang xem tập ${item.episodeIndex + 1}',
-                  style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: cs.onSurfaceVariant)),
+          TextPlate(
+            child: Column(
+              crossAxisAlignment:
+                  big ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: titleSize * 1.2 * 2 + 2,
+                  child: Text(item.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: big ? TextAlign.center : TextAlign.start,
+                      style: TextStyle(
+                          fontSize: titleSize,
+                          fontWeight: FontWeight.w800,
+                          height: 1.2)),
+                ),
+                if (big && item.watching)
+                  Text('Đang xem tập ${item.episodeIndex + 1}',
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: cs.onSurfaceVariant)),
+              ],
             ),
+          ),
         ],
       ),
     );
