@@ -345,6 +345,38 @@ class _YouTubeViewState extends State<YouTubeView> {
   var s = document.createElement('style');
   s.textContent = css;
   (document.head || document.documentElement).appendChild(s);
+
+  // Mảng nền đặc lớn nào còn sót (trắng / đen của YouTube, tên thẻ đổi liên tục) thì cho trong suốt.
+  var SKIP = /^(YTD-POPUP-CONTAINER|TP-YT-IRON-DROPDOWN|TP-YT-PAPER-DIALOG|YTD-MASTHEAD|YT-SHEET-VIEW-MODEL|YTD-MINIPLAYER|YTD-PLAYER|VIDEO|IMG|SCRIPT|STYLE|YT-IMG-SHADOW|YT-IMAGE)$/;
+  function solid(c) {
+    var m = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(c);
+    if (!m) return false;
+    if (m[4] !== undefined && parseFloat(m[4]) < 0.95) return false;
+    var r = +m[1], g = +m[2], b = +m[3];
+    var hi = r > 235 && g > 235 && b > 235;
+    var lo = r < 45 && g < 45 && b < 45 && r > 0;
+    return hi || lo;
+  }
+  function pass() {
+    var w = window.innerWidth * 0.6;
+    var walk = function (el, d) {
+      if (d > 9 || SKIP.test(el.tagName)) return;
+      if (el.id === 'movie_player' || el.classList.contains('html5-video-player')) return;
+      var r = el.getBoundingClientRect();
+      if (r.width >= w && r.height > 90) {
+        var c = getComputedStyle(el).backgroundColor;
+        if (solid(c)) el.style.setProperty('background-color', 'transparent', 'important');
+      }
+      var k = el.children;
+      for (var i = 0; i < k.length; i++) walk(k[i], d + 1);
+    };
+    if (document.body) walk(document.body, 0);
+  }
+  var t = null;
+  function later() { if (t) return; t = setTimeout(function () { t = null; try { pass(); } catch (e) {} }, 700); }
+  new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('load', later);
+  setInterval(function () { try { pass(); } catch (e) {} }, 3000);
 })();
 ''';
 
