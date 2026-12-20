@@ -571,87 +571,86 @@ class _YouTubeViewState extends State<YouTubeView> {
     );
   }
 
+  /// Nút biểu tượng trong thanh YouTube: chỉ hiện icon, ấn giữ mới hiện tên.
   Widget _pill(IconData icon, String label, VoidCallback onTap,
       {bool on = false}) {
     final cs = Theme.of(context).colorScheme;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: GlassBox(
-        blur: 0,
-        height: 34,
-        radius: 17,
-        tint: on ? const Color(0xFFFF4D4D) : null,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: cs.onSurface),
-            if (label.isNotEmpty) ...[
-              const SizedBox(width: 5),
-              Text(label,
-                  style: TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurface)),
-            ],
-          ],
+    return Tooltip(
+      message: label,
+      triggerMode: TooltipTriggerMode.longPress,
+      preferBelow: false,
+      waitDuration: Duration.zero,
+      showDuration: const Duration(seconds: 2),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          width: 38,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: on ? const Color(0xFFFF4D4D).withValues(alpha: 0.9) : null,
+          ),
+          child: Icon(icon, size: 20, color: on ? Colors.white : cs.onSurface),
         ),
       ),
     );
   }
 
   Widget _toolbar() {
-    return SizedBox(
-      height: 44,
-      child: ListView(
+    // Một thanh kính duy nhất chứa các nút biểu tượng (ấn giữ để xem tên).
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: GlassBox(
+        blur: 0,
+        height: 40,
+        radius: 20,
+        child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         children: [
           _pill(Icons.play_circle_outline_rounded, 'Xem', () => setState(() => _sub = 0),
               on: _sub == 0),
-          const SizedBox(width: 6),
+          const SizedBox(width: 2),
           _pill(Icons.video_library_outlined, 'Thư viện', () => setState(() => _sub = 1),
               on: _sub == 1),
-          const SizedBox(width: 14),
+          const SizedBox(width: 10),
           _pill(Icons.bookmark_add_outlined, 'Lưu', () => _saveSheet(_curId, _curTitle)),
-          const SizedBox(width: 6),
+          const SizedBox(width: 2),
           _pill(Icons.picture_in_picture_alt_rounded, 'Cửa sổ nhỏ',
               () => _popup(_curId, _curTitle)),
-          const SizedBox(width: 6),
-          _pill(_desktop ? Icons.desktop_windows_outlined : Icons.smartphone_rounded,
-              _desktop ? 'Máy tính' : 'Điện thoại', () {
-            _setPref(() => _desktop = !_desktop);
-            _applyMode();
-          }, on: _desktop),
-          const SizedBox(width: 6),
+          const SizedBox(width: 2),
           _pill(Icons.picture_in_picture_alt_rounded, 'Thu nhỏ', _minimize),
-          const SizedBox(width: 6),
+          const SizedBox(width: 2),
           _pill(Icons.blur_on_rounded, 'Nền app', () {
             _setPref(() => _glass = !_glass);
             _applyMode();
           }, on: _glass),
-          const SizedBox(width: 6),
+          const SizedBox(width: 2),
           _pill(Icons.auto_fix_high_rounded, 'Gọn', () {
             _setPref(() => _clean = !_clean);
             _applyMode();
           }, on: _clean),
-          const SizedBox(width: 6),
+          const SizedBox(width: 2),
           _pill(_syncing ? Icons.sync_rounded : Icons.sync_alt_rounded, _syncing ? 'Đang đồng bộ' : 'Đồng bộ',
               () => _runSync()),
-          const SizedBox(width: 6),
+          const SizedBox(width: 2),
           _pill(Icons.autorenew_rounded, 'Tự động', () {
             YtBg.setAuto(!YtBg.auto).then((_) {
               if (mounted) setState(() {});
               if (YtBg.auto) _runSync(silent: true);
             });
           }, on: YtBg.auto),
-          const SizedBox(width: 6),
-          _pill(Icons.home_outlined, '', () {
+          const SizedBox(width: 2),
+          _pill(Icons.home_outlined, 'Trang chủ', () {
             setState(() => _sub = 0);
             _c?.loadUrl(
                 urlRequest: URLRequest(
                     url: WebUri(_desktop ? 'https://www.youtube.com' : 'https://m.youtube.com')));
           }),
         ],
+      ),
       ),
     );
   }
