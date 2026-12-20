@@ -75,7 +75,13 @@ class MacroMini extends ChangeNotifier {
     return InAppWebView(
       key: ValueKey(keep),
       keepAlive: keep,
-      initialUrlRequest: URLRequest(url: WebUri(embedUrl)),
+      // Trình phát nhúng của YouTube cần Referer, thiếu thì báo "Lỗi 153".
+      initialUrlRequest: URLRequest(
+        url: WebUri(embedUrl),
+        headers: embedUrl.contains('youtube.com/embed')
+            ? {'Referer': 'https://www.youtube.com/'}
+            : null,
+      ),
       initialSettings: InAppWebViewSettings(
         javaScriptEnabled: true,
         allowBackgroundAudioPlaying: true,
