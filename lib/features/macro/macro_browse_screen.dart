@@ -6,6 +6,7 @@ import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/lumia_dots.dart';
+import '../../core/widgets/neo_droplet_segmented.dart';
 import '../../core/widgets/rise_in.dart';
 import 'macro_models.dart';
 import 'macro_store.dart';
@@ -157,7 +158,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
     final inset = MediaQuery.paddingOf(context).bottom;
     final showTabs = _tabs.length > 1 && _query.isEmpty && !_searchMode;
     // Chừa chỗ cho thanh viên thuốc ở đáy (và hàng mục phía trên nó).
-    final bottomPad = inset + kDockBottom + kDockHeight + 14 + (showTabs ? 48 : 0);
+    final bottomPad = inset + kDockBottom + kDockHeight + 14 + (showTabs ? 52 : 0);
     return Scaffold(
       body: Stack(
         children: [
@@ -178,23 +179,31 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
               children: [
                 // Các mục: mới cập nhật, xem nhiều... nằm ngay trên thanh viên thuốc.
                 if (showTabs)
-                  SizedBox(
-                    height: 44,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.only(bottom: 6),
-                      itemCount: _tabs.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 8),
-                      itemBuilder: (_, i) => MacroPill(
-                        label: _tabs[i].title,
-                        selected: i == _tabIndex,
-                        onTap: () {
-                          if (i == _tabIndex) return;
-                          _tabIndex = i;
-                          _loadFirst();
-                        },
-                      ),
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: LayoutBuilder(builder: (context, box) {
+                      // Ít mục thì chia đều; nhiều mục thì mỗi mục rộng tối thiểu và vuốt ngang.
+                      final w = (_tabs.length * 92.0) > box.maxWidth
+                          ? _tabs.length * 92.0
+                          : box.maxWidth;
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(
+                          width: w,
+                          child: NeoDropletSegmented<int>(
+                            height: 42,
+                            values: [for (var i = 0; i < _tabs.length; i++) i],
+                            selected: _tabIndex,
+                            labelOf: (i) => _tabs[i].title,
+                            onChanged: (i) {
+                              if (i == _tabIndex) return;
+                              _tabIndex = i;
+                              _loadFirst();
+                            },
+                          ),
+                        ),
+                      );
+                    }),
                   ),
                 Container(
                   height: kDockHeight,
@@ -214,24 +223,6 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
   Widget _nameRow(ColorScheme cs, bool canSearch) {
     return Row(
       children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => Navigator.of(context).maybePop(),
-          child: SizedBox(
-            width: 40,
-            height: kDockHeight,
-            child: Icon(Icons.arrow_back_rounded, size: 22, color: cs.onSurface),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            _query.isEmpty ? widget.ext.name : '${widget.ext.name}: $_query',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w800, color: cs.onSurface),
-          ),
-        ),
         if (canSearch)
           GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -248,6 +239,25 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
                   color: _query.isNotEmpty ? const Color(0xFF1D5CD6) : cs.onSurface),
             ),
           ),
+        Expanded(
+          child: Text(
+            _query.isEmpty ? widget.ext.name : '${widget.ext.name}: $_query',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+                fontSize: 14, fontWeight: FontWeight.w800, color: cs.onSurface),
+          ),
+        ),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.of(context).maybePop(),
+          child: SizedBox(
+            width: 40,
+            height: kDockHeight,
+            child: Icon(Icons.arrow_back_rounded, size: 22, color: cs.onSurface),
+          ),
+        ),
       ],
     );
   }
