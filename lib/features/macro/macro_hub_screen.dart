@@ -55,6 +55,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     super.initState();
     widget.nav.addListener(_navChanged);
     widget.nav.macroBar = (ctx) => _bar();
+    _focus.addListener(() => widget.nav.setTyping(_focus.hasFocus));
     widget.nav.onMacroMenu = _gearMenu;
     _store.addListener(_changed);
     _store.load().then((_) {
@@ -66,6 +67,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   void dispose() {
     widget.nav.macroBar = null;
     widget.nav.onMacroMenu = null;
+    widget.nav.typing = false;
     widget.nav.removeListener(_navChanged);
     _store.removeListener(_changed);
     _focus.dispose();
@@ -571,6 +573,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             bottom: false,
             child: Column(
               children: [
+                // Gõ tìm kiếm: thanh nằm ở đầu màn hình, chừa chỗ cho nó.
+                if (widget.nav.typing) const SizedBox(height: 54),
                 _topRow(),
                 if (_store.checking) _checkBanner(),
                 Expanded(

@@ -108,6 +108,17 @@ class VideoCtl extends ChangeNotifier {
     if (!msg.startsWith(vcPrefix)) return false;
     try {
       final j = jsonDecode(msg.substring(vcPrefix.length)) as Map<String, dynamic>;
+      final id = '${j['i'] ?? ''}';
+      final score = (j['s'] as num?)?.toInt() ?? 0;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final isOwner = id == _owner;
+      if (!isOwner) {
+        if (j['has'] != 1) return true; // khung không có video thì không được xóa trạng thái
+        if (_owner != null && now - _ownerAt < 1500 && score <= _ownerScore) return true;
+        _owner = id;
+      }
+      _ownerAt = now;
+      _ownerScore = j['has'] == 1 ? score : -1;
       has = j['has'] == 1;
       if (has) {
         pos = (j['t'] as num?)?.toDouble() ?? 0;
@@ -120,7 +131,15 @@ class VideoCtl extends ChangeNotifier {
     return true;
   }
 
+  // Trang có nhiều khung/nhiều video cùng báo về: chỉ nghe một khung (khung đang toàn màn hình, hoặc đang phát),
+  // không thì thanh điều khiển nhấp nháy vì hai nguồn giành nhau.
+  String? _owner;
+  int _ownerAt = 0;
+  int _ownerScore = -1;
+
   void _clear() {
+    _owner = null;
+    _ownerScore = -1;
     has = false;
     playing = false;
     pos = 0;
@@ -418,14 +437,17 @@ class VideoCtl extends ChangeNotifier {
   }, true);
 
   var was = false;
+  var fid = Math.random().toString(36).slice(2);
   setInterval(function () {
     var v = mainVideo();
     if (!v) {
-      if (was) { was = false; log('__cw:vc:' + JSON.stringify({ has: 0 })); }
+      if (was) { was = false; log('__cw:vc:' + JSON.stringify({ has: 0, i: fid })); }
       return;
     }
     was = true;
     log('__cw:vc:' + JSON.stringify({
+      i: fid,
+      s: (fsEl ? 2 : 0) + (v.paused ? 0 : 1),
       has: 1,
       t: v.currentTime || 0,
       d: isFinite(v.duration) ? v.duration : 0,

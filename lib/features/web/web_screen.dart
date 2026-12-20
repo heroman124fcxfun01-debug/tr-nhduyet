@@ -239,6 +239,7 @@ class _WebScreenState extends State<WebScreen> {
     nav.onDownloads = () => showDownloads(context);
     _addressFocus.addListener(() {
       _syncAddress();
+      widget.nav.setTyping(_addressFocus.hasFocus);
       if (_addressFocus.hasFocus) widget.nav.setVisible(true);
       // Thanh địa chỉ chỉ hiện khi đang nhập; xong là thu về nút tìm kiếm.
       widget.nav.setAddressOpen(_addressFocus.hasFocus);
@@ -525,19 +526,23 @@ class _WebScreenState extends State<WebScreen> {
 
   Widget _suggestions(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final inset = MediaQuery.paddingOf(context).bottom;
-    final kb = MediaQuery.viewInsetsOf(context).bottom;
-    final base = widget.nav.keyboard ? kb + 6.0 : inset + kDockBottom + kDockHeight + kDockGap;
+    final mq = MediaQuery.of(context);
+    // Thanh địa chỉ ở đầu màn hình khi gõ; gợi ý xổ ngay bên dưới, trên bàn phím chứ không bị che.
+    final top = mq.padding.top + 6 + kDockHeight + 8;
+    final maxH = (mq.size.height - mq.viewInsets.bottom - top - 8).clamp(80.0, 2000.0).toDouble();
     return Positioned(
       left: 12,
       right: 12,
-      bottom: base + kAddressHeight + 6,
+      top: top,
       child: Material(
         elevation: 6,
         color: cs.surface,
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
-        child: Column(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxH),
+          child: SingleChildScrollView(
+            child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final s in _sugg.take(8))
@@ -561,6 +566,8 @@ class _WebScreenState extends State<WebScreen> {
                 ),
               ),
           ],
+        ),
+          ),
         ),
       ),
     );

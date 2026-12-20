@@ -63,6 +63,19 @@ class NavController extends ChangeNotifier {
   final ValueNotifier<int> tabCount = ValueNotifier(1);
   void bump() => barTick.value++;
 
+  /// Đang gõ vào thanh địa chỉ / tìm kiếm: dock lên đầu màn hình, gợi ý hiện bên dưới.
+  bool typing = false;
+
+  void setTyping(bool v) {
+    if (typing == v) return;
+    typing = v;
+    if (v) {
+      toolsOpen = false;
+      pickerOpen = false;
+    }
+    notifyListeners();
+  }
+
   /// Thanh công cụ web đang bung ra phía trên dock.
   bool toolsOpen = false;
 
@@ -145,7 +158,6 @@ class _CatDockState extends State<CatDock> {
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.paddingOf(context).bottom;
-    final kb = MediaQuery.viewInsetsOf(context).bottom;
     return AnimatedBuilder(
       animation: Listenable.merge([
         nav,
@@ -159,14 +171,15 @@ class _CatDockState extends State<CatDock> {
       builder: (context, _) {
         if (nav.immersive.value) return const SizedBox.shrink();
         // Có bàn phím thì dock nhích lên sát bàn phím (để gõ địa chỉ / tìm kiếm).
-        final show = nav.visible || nav.keyboard;
-        final bottom = nav.keyboard ? kb + 6.0 : inset + kDockBottom;
-        return AnimatedPositioned(
-          duration: nav.keyboard ? Duration.zero : const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
+        // Gõ chữ: thanh lên đầu màn hình. Bàn phím mở vì ô nhập của trang thì dock tạm ẩn.
+        final typing = nav.typing;
+        final show = typing || (nav.visible && !nav.keyboard);
+        final top = MediaQuery.paddingOf(context).top + 6;
+        return Positioned(
           left: 12,
           right: 12,
-          bottom: bottom,
+          top: typing ? top : null,
+          bottom: typing ? null : inset + kDockBottom,
           child: IgnorePointer(
             ignoring: !show,
             child: AnimatedSlide(
