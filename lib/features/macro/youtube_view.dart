@@ -137,6 +137,8 @@ class _YouTubeViewState extends State<YouTubeView> {
   static int _sub = 0; // 0 xem, 1 thư viện
   static bool _desktop = true;
   static bool _clean = true;
+  // Nền YouTube trong suốt để thấy nền của app; khung video và chữ vẫn có nền trắng/tối mờ.
+  static bool _glass = true;
   static bool _prefsLoaded = false;
   static String _start = 'https://www.youtube.com';
   static String _curId = '';
@@ -243,6 +245,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     final p = await SharedPreferences.getInstance();
     _desktop = p.getBool('yt_desktop') ?? true;
     _clean = p.getBool('yt_clean') ?? true;
+    _glass = p.getBool('yt_glass') ?? true;
     _mode = (p.getInt('yt_mode') ?? 0).clamp(0, 2);
     await YtBg.load();
     if (mounted) setState(() {});
@@ -252,11 +255,13 @@ class _YouTubeViewState extends State<YouTubeView> {
     final p = await SharedPreferences.getInstance();
     await p.setBool('yt_desktop', _desktop);
     await p.setBool('yt_clean', _clean);
+    await p.setBool('yt_glass', _glass);
     await p.setInt('yt_mode', _mode);
     await p.setBool('yt_auto', YtBg.auto);
   }
 
   InAppWebViewSettings _settings() => InAppWebViewSettings(
+        transparentBackground: _glass,
         javaScriptEnabled: true,
         allowBackgroundAudioPlaying: true,
         mediaPlaybackRequiresUserGesture: false,
@@ -302,6 +307,39 @@ class _YouTubeViewState extends State<YouTubeView> {
 })();
 ''';
 
+  // Nền trong suốt: bỏ nền trắng của trang, chỉ giữ nền mờ sau chữ và thẻ video để vẫn dễ đọc.
+  static const _glassJs = r'''
+(function () {
+  if (window.__cwYtGlass) return;
+  window.__cwYtGlass = true;
+  var css = [
+    'html,body,ytd-app,ytm-app,#content,ytd-page-manager,ytd-browse,ytd-watch-flexy,ytd-two-column-browse-results-renderer,',
+    'ytm-browse,ytm-single-column-browse-results-renderer,ytm-watch,.page-container,#page-manager,#columns,#primary,#secondary,',
+    'ytd-rich-grid-renderer,ytd-search,ytd-two-column-search-results-renderer,ytm-search,ytm-mobile-topbar-renderer-background',
+    '{background:transparent !important;background-color:transparent !important}',
+    'html{--yt-spec-base-background:transparent !important;--yt-spec-general-background-a:transparent !important;',
+    '--yt-spec-general-background-b:transparent !important;--yt-spec-general-background-c:transparent !important}',
+    'ytd-rich-item-renderer #content,ytd-video-renderer,ytd-compact-video-renderer,ytd-grid-video-renderer,ytd-playlist-renderer,',
+    'ytd-watch-metadata,ytd-comments,ytd-comments-header-renderer,ytd-rich-section-renderer #content,ytd-guide-renderer,',
+    'ytm-rich-item-renderer,ytm-video-with-context-renderer,ytm-compact-video-renderer,ytm-slim-video-metadata-section-renderer,',
+    'ytm-comment-section-renderer,#related ytd-item-section-renderer,ytd-mini-guide-renderer',
+    '{background:rgba(255,255,255,.88) !important;border-radius:12px;box-sizing:border-box}',
+    'html[dark] ytd-rich-item-renderer #content,html[dark] ytd-video-renderer,html[dark] ytd-compact-video-renderer,',
+    'html[dark] ytd-grid-video-renderer,html[dark] ytd-playlist-renderer,html[dark] ytd-watch-metadata,html[dark] ytd-comments,',
+    'html[dark] ytd-comments-header-renderer,html[dark] ytd-guide-renderer,html[dark] ytd-mini-guide-renderer,',
+    'html[dark] ytm-rich-item-renderer,html[dark] ytm-video-with-context-renderer,html[dark] ytm-compact-video-renderer,',
+    'html[dark] ytm-slim-video-metadata-section-renderer,html[dark] ytm-comment-section-renderer',
+    '{background:rgba(15,15,15,.82) !important}',
+    '#masthead-container,ytd-masthead,#background.ytd-masthead{background:rgba(255,255,255,.9) !important}',
+    'html[dark] #masthead-container,html[dark] ytd-masthead,html[dark] #background.ytd-masthead{background:rgba(15,15,15,.88) !important}',
+    '#player,#movie_player,.html5-video-player,ytd-player{background:#000 !important}'
+  ].join('');
+  var s = document.createElement('style');
+  s.textContent = css;
+  (document.head || document.documentElement).appendChild(s);
+})();
+''';
+
   void _setPref(void Function() f) {
     setState(f);
     _savePrefs();
@@ -312,6 +350,8 @@ class _YouTubeViewState extends State<YouTubeView> {
     if (c == null) return;
     try {
       await c.setSettings(settings: _settings());
+      await c.removeAllUserScripts();
+      await c.addUserScripts(userScripts: _scripts());
       await c.reload();
     } catch (_) {}
   }
@@ -503,6 +543,11 @@ class _YouTubeViewState extends State<YouTubeView> {
             _applyMode();
           }, on: _desktop),
           const SizedBox(width: 6),
+          _pill(Icons.blur_on_rounded, 'Nền app', () {
+            _setPref(() => _glass = !_glass);
+            _applyMode();
+          }, on: _glass),
+          const SizedBox(width: 6),
           _pill(Icons.auto_fix_high_rounded, 'Gọn', () {
             _setPref(() => _clean = !_clean);
             _applyMode();
@@ -529,19 +574,21 @@ class _YouTubeViewState extends State<YouTubeView> {
     );
   }
 
-  Widget _web() {
+  List<UserScript> _scripts() {
     final web = WebState.instance;
-    return InAppWebView(
-      key: const ValueKey('yt-web'),
-      keepAlive: _keep,
-      initialUrlRequest: URLRequest(url: WebUri(_start)),
-      initialSettings: _settings(),
-      initialUserScripts: UnmodifiableListView([
+    return [
+
         UserScript(
           source: BgAudio.js,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: false,
         ),
+        if (_glass)
+          UserScript(
+            source: _glassJs,
+            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+            forMainFrameOnly: true,
+          ),
         if (_clean)
           UserScript(
             source: _cleanJs,
@@ -554,7 +601,17 @@ class _YouTubeViewState extends State<YouTubeView> {
             injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
             forMainFrameOnly: true,
           ),
-      ]),
+          ];
+  }
+
+  Widget _web() {
+    final web = WebState.instance;
+    return InAppWebView(
+      key: const ValueKey('yt-web'),
+      keepAlive: _keep,
+      initialUrlRequest: URLRequest(url: WebUri(_start)),
+      initialSettings: _settings(),
+      initialUserScripts: UnmodifiableListView(_scripts()),
       onWebViewCreated: (c) {
         _c = c;
         YtBg.ctrl = c;
