@@ -81,13 +81,23 @@ class VideoCtl extends ChangeNotifier {
       try {
         final j = jsonDecode(msg.substring(learnPrefix.length)) as Map<String, dynamic>;
         final host = '${j['host']}', sel = '${j['sel']}';
-        if (host.isNotEmpty && sel.isNotEmpty) {
-          profiles[host] = sel;
-          _saveProfiles();
-          // Tắt chế độ dạy ở mọi khung và báo các khung biết nút mới.
-          send(controller, 'learn', 0);
-          sendMap(controller, {'op': 'prof', 'host': host, 'sel': sel});
-          onLearned?.call(host, sel);
+        // Chống trang giả tin nhắn: chỉ nhận khi đúng host của trang đang mở, gọn và không quá nhiều mục.
+        final valid = host.isNotEmpty &&
+            sel.isNotEmpty &&
+            sel.length <= 300 &&
+            host.length <= 120 &&
+            (profiles.length < 300 || profiles.containsKey(host));
+        if (valid && controller != null) {
+          controller.getUrl().then((u) {
+            final h = u?.host ?? '';
+            if (h != host && h != 'www.$host' && 'www.$h' != host) return;
+            profiles[host] = sel;
+            _saveProfiles();
+            // Tắt chế độ dạy ở mọi khung và báo các khung biết nút mới.
+            send(controller, 'learn', 0);
+            sendMap(controller, {'op': 'prof', 'host': host, 'sel': sel});
+            onLearned?.call(host, sel);
+          });
         }
       } catch (_) {}
       return true;

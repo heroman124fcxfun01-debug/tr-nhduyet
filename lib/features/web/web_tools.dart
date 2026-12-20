@@ -333,6 +333,12 @@ String _permKind(String k) => switch (k) {
       _ => k,
     };
 
+/// Trang tự bắt tải tệp: hỏi trước, tránh tải ngầm.
+Future<bool> confirmDownload(BuildContext context, String name, String host) =>
+    _askYesNo(context,
+        title: 'Tải tệp về máy?',
+        body: '${host.isEmpty ? 'Trang này' : host} muốn tải "${name.isEmpty ? 'một tệp' : name}". Chỉ tải nếu bạn tin trang này.');
+
 /// Danh sách quyền đã cho phép hoặc chặn theo từng trang; bấm xóa để trang hỏi lại lần sau.
 Future<void> showSitePermissions(BuildContext context) async {
   await PermissionMemory.load();

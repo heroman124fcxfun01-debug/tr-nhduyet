@@ -60,6 +60,8 @@ class _WebScreenState extends State<WebScreen> {
   // Ô địa chỉ trong dock chỉ để xem; bấm vào thì mở thanh tìm kiếm nổi.
   final _dockFocus = FocusNode();
   bool _searchOpen = false;
+  bool _dlAsking = false;
+  DateTime _dlLast = DateTime.fromMillisecondsSinceEpoch(0);
   final stt.SpeechToText _stt = stt.SpeechToText();
   bool _listening = false;
 
@@ -1343,6 +1345,15 @@ class _WebScreenState extends State<WebScreen> {
         if (i >= 0 && mounted) _closeTab(i);
       },
       onDownloadStartRequest: (c, req) async {
+        // Chống tải ngầm: hỏi trước, và bỏ qua yêu cầu lặp liên tiếp.
+        final now = DateTime.now();
+        if (_dlAsking || now.difference(_dlLast).inSeconds < 3) return;
+        _dlAsking = true;
+        final ok = await confirmDownload(
+            context, req.suggestedFilename ?? '', t.host);
+        _dlAsking = false;
+        _dlLast = DateTime.now();
+        if (!ok || !mounted) return;
         _download(req.url.toString(),
             name: req.suggestedFilename, ua: req.userAgent ?? '', referer: t.url);
       },
