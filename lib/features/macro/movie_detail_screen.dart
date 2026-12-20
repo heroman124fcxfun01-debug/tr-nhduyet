@@ -63,6 +63,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   bool _theater = false;
   // Đang chờ trình phát tự phóng to: che bằng màn đen để không lộ trang web phía sau.
   bool _vcWait = false;
+  // Đang dạy nút phóng to: gỡ màn đen và lớp điều khiển để chạm được vào trình phát của trang.
+  bool _learn = false;
+  Timer? _learnT;
   // WebView được giữ sống (keepAlive) để chuyển thành trình phát nổi khi thoát ra.
   InAppWebViewKeepAlive _keep = InAppWebViewKeepAlive();
   bool _handed = false;
@@ -108,6 +111,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _stop = true;
     _playTimer?.cancel();
     _vcWaitT?.cancel();
+    _learnT?.cancel();
     _hideTimer?.cancel();
     _hintTimer?.cancel();
     _delTimer?.cancel();
@@ -1059,7 +1063,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           }
           if (_theater) _setLandscape(on);
         }, controller: c, onLearned: (host, sel) {
-          if (mounted) showToast(context, 'Đã nhớ nút phóng to của $host. Lần sau tự bấm.');
+          _learnT?.cancel();
+          if (mounted) {
+            if (_learn) setState(() => _learn = false);
+            showToast(context, 'Đã nhớ nút phóng to của $host. Lần sau tự bấm.');
+          }
         })) {
           return;
         }
@@ -1141,6 +1149,23 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 
   /// Hàng nút công cụ của chế độ xem: thoát, dạy nút, xoay, đổi tập, chọn tập/server.
+  void _startLearn() {
+    VideoCtl.startLearn(_wc);
+    _vcWaitT?.cancel();
+    _learnT?.cancel();
+    _learnT = Timer(const Duration(seconds: 30), _stopLearn);
+    setState(() {
+      _learn = true;
+      _vcWait = false;
+    });
+  }
+
+  void _stopLearn() {
+    _learnT?.cancel();
+    VideoCtl.send(_wc, 'learn', 0);
+    if (mounted && _learn) setState(() => _learn = false);
+  }
+
   Widget _toolBar() {
     return Padding(
                     padding: const EdgeInsets.all(8),
@@ -1150,11 +1175,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       children: [
                         _theaterBtn(Icons.close_rounded, _exitTheater),
                         const SizedBox(width: 8),
-                        _theaterBtn(Icons.ads_click_rounded, () {
-                          VideoCtl.startLearn(_wc);
-                          showToast(context,
-                              'Bấm vào nút phóng to của trình phát. App sẽ nhớ cho lần sau.');
-                        }),
+                        _theaterBtn(Icons.ads_click_rounded, _startLearn),
                         const SizedBox(width: 8),
                         _theaterBtn(
                             _landscape
@@ -1349,15 +1370,16 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             if (_theater)
               ListenableBuilder(
                 listenable: VideoCtl.instance,
-                builder: (context, _) => ((VideoCtl.instance.fullscreen || _vcWait) &&
-                        WebState.instance.videoCtl)
+                builder: (context, _) => (((VideoCtl.instance.fullscreen || _vcWait) &&
+                            WebState.instance.videoCtl) ||
+                        _learn)
                     ? const SizedBox.shrink()
                     : _theaterOverlay(),
               ),
             if (_theater && WebState.instance.videoCtl)
               ListenableBuilder(
                 listenable: VideoCtl.instance,
-                builder: (context, _) => VideoCtl.instance.fullscreen
+                builder: (context, _) => VideoCtl.instance.fullscreen && !_learn
                     ? VideoOverlay(
                         ctl: VideoCtl.instance,
                         onCommand: (op, [v]) => VideoCtl.send(_wc, op, v),
@@ -1401,7 +1423,40 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     : const SizedBox.shrink(),
               ),
             // Màn đen chờ trình phát tự phóng to: không lộ trang phim phía sau.
-            if (_theater && WebState.instance.videoCtl && _vcWait)
+            if (_theater && _learn)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  child: Center(
+                    child: Container(
+                      margin: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 6, 8),
+                      decoration: BoxDecoration(
+                          color: Colors.black87,
+                          borderRadius: BorderRadius.circular(22)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('Bấm vào nút phóng to của trình phát',
+                              style: TextStyle(color: Colors.white, fontSize: 13)),
+                          const SizedBox(width: 6),
+                          GestureDetector(
+                            onTap: _stopLearn,
+                            child: const Padding(
+                              padding: EdgeInsets.all(6),
+                              child: Icon(Icons.close_rounded,
+                                  color: Colors.white70, size: 18),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (_theater && WebState.instance.videoCtl && _vcWait && !_learn)
               ListenableBuilder(
                 listenable: VideoCtl.instance,
                 builder: (context, _) => VideoCtl.instance.fullscreen
