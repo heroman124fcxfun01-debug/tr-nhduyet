@@ -14,6 +14,7 @@ import '../../core/bg_audio.dart';
 import '../../core/net_speed.dart';
 import '../../core/video_assist.dart';
 import '../../core/widgets/lumia_dots.dart';
+import '../../core/widgets/search_popup.dart';
 import '../../core/video_ctl.dart';
 import '../../core/widgets/video_overlay.dart';
 import '../../core/widgets/mini_disc.dart';
@@ -52,6 +53,9 @@ class _WebScreenState extends State<WebScreen> {
   int _appliedVersion = -1;
   final _address = TextEditingController();
   final _addressFocus = FocusNode();
+  // Ô địa chỉ trong dock chỉ để xem; bấm vào thì mở thanh tìm kiếm nổi.
+  final _dockFocus = FocusNode();
+  bool _searchOpen = false;
   bool _addrFocused = false;
   final _find = TextEditingController();
   bool _finding = false;
@@ -222,17 +226,7 @@ class _WebScreenState extends State<WebScreen> {
     };
     nav.onHome = _goHome;
     nav.onBookmark = _toggleBookmark;
-    nav.onSearch = () {
-      // Bấm nút lần nữa khi thanh đang hiện thì thu lại.
-      if (nav.addressOpen) {
-        _addressFocus.unfocus();
-        nav.setAddressOpen(false);
-        return;
-      }
-      // Chỉ sổ thanh ra; chạm vào chữ trong thanh mới bắt đầu sửa.
-      nav.setVisible(true);
-      nav.setAddressOpen(true);
-    };
+    nav.onSearch = _openSearch;
     nav.onMenu = _menu;
     nav.webBar = (ctx) => _addressBar(ctx);
     nav.onTabs = _openTabs;
@@ -304,6 +298,7 @@ class _WebScreenState extends State<WebScreen> {
     _address.removeListener(_onTyping);
     _address.dispose();
     _addressFocus.dispose();
+    _dockFocus.dispose();
     _find.dispose();
     super.dispose();
   }
@@ -365,7 +360,7 @@ class _WebScreenState extends State<WebScreen> {
     });
     _syncAddress();
     widget.nav.setVisible(true);
-    if (url.isEmpty) _addressFocus.requestFocus();
+    if (url.isEmpty) _openSearch();
   }
 
   /// Mở link của một bìa trong Tủ phim: tab đó nhớ bìa, đổi tập thì cập nhật link bìa.
@@ -492,6 +487,14 @@ class _WebScreenState extends State<WebScreen> {
     showToast(context, was ? 'Đã bỏ đánh dấu trang.' : 'Đã đánh dấu trang.');
   }
 
+  void _openSearch() {
+    if (!mounted || _searchOpen) return;
+    widget.nav.setVisible(true);
+    _address.selection =
+        TextSelection(baseOffset: 0, extentOffset: _address.text.length);
+    setState(() => _searchOpen = true);
+  }
+
   void _syncAddress() {
     _syncNav();
     if (_tabs.isEmpty) return;
@@ -556,7 +559,7 @@ class _WebScreenState extends State<WebScreen> {
     final cs = Theme.of(context).colorScheme;
     final mq = MediaQuery.of(context);
     // Thanh địa chỉ ở đầu màn hình khi gõ; gợi ý xổ ngay bên dưới, trên bàn phím chứ không bị che.
-    final top = mq.padding.top + 6 + kDockHeight + 8;
+    final top = mq.padding.top + 8 + kSearchPopupHeight + 8;
     final maxH = (mq.size.height - mq.viewInsets.bottom - top - 8).clamp(80.0, 2000.0).toDouble();
     return Positioned(
       left: 12,
@@ -946,9 +949,11 @@ class _WebScreenState extends State<WebScreen> {
           Expanded(
             child: TextField(
               controller: _address,
-              focusNode: _addressFocus,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.go,
+              focusNode: _dockFocus,
+              readOnly: true,
+              showCursor: false,
+              enableInteractiveSelection: false,
+              onTap: _openSearch,
               autocorrect: false,
               enableSuggestions: false,
               style: const TextStyle(fontSize: 13.5),
@@ -961,7 +966,6 @@ class _WebScreenState extends State<WebScreen> {
                 contentPadding: EdgeInsets.zero,
                 hintText: 'Tìm kiếm hoặc nhập địa chỉ',
               ),
-              onSubmitted: _go,
             ),
           ),
           if (!t.isStart)
@@ -1285,7 +1289,7 @@ class _WebScreenState extends State<WebScreen> {
           const GlassBackdrop(),
           StartPage(
             onOpen: (url) => _openInCurrent(url),
-            onFocusAddress: () => _addressFocus.requestFocus(),
+            onFocusAddress: _openSearch,
             onSubmit: _go,
           ),
         ],
@@ -1649,7 +1653,20 @@ class _WebScreenState extends State<WebScreen> {
                       )
                     : const SizedBox.shrink(),
               ),
-            if (!immersive && _addrFocused && _sugg.isNotEmpty) _suggestions(context),
+            if (!immersive && _searchOpen)
+              SearchPopup(
+                controller: _address,
+                focusNode: _addressFocus,
+                hint: 'Tìm kiếm hoặc nhập địa chỉ',
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.go,
+                onSubmit: _go,
+                onClose: () {
+                  if (mounted) setState(() => _searchOpen = false);
+                },
+              ),
+            if (!immersive && _searchOpen && _addrFocused && _sugg.isNotEmpty)
+              _suggestions(context),
           ],
         ),
       ),

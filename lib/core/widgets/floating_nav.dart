@@ -177,17 +177,16 @@ class _CatDockState extends State<CatDock> {
         if (nav.immersive.value) return const SizedBox.shrink();
         // Có bàn phím thì dock nhích lên sát bàn phím (để gõ địa chỉ / tìm kiếm).
         // Gõ chữ: thanh lên đầu màn hình. Bàn phím mở vì ô nhập của trang thì dock tạm ẩn.
-        final typing = nav.typing;
-        final show = typing || (nav.visible && !nav.keyboard);
-        final top = MediaQuery.paddingOf(context).top + 6;
+        // Dock đứng yên ở đáy; tìm kiếm mở thanh nổi riêng ở đầu màn hình.
+        final show = nav.visible && !nav.keyboard;
         return Positioned.fill(
           child: Padding(
-            padding: EdgeInsets.fromLTRB(12, top, 12, inset + kDockBottom),
+            padding: EdgeInsets.fromLTRB(12, 0, 12, inset + kDockBottom),
             // Lên đầu / về đáy trượt mượt, không nhảy cóc.
             child: AnimatedAlign(
               duration: const Duration(milliseconds: 280),
               curve: Curves.easeOutCubic,
-              alignment: typing ? Alignment.topCenter : Alignment.bottomCenter,
+              alignment: Alignment.bottomCenter,
               child: IgnorePointer(
             ignoring: !show,
             child: AnimatedSlide(

@@ -20,6 +20,7 @@ import 'macro_models.dart';
 import 'macro_store.dart';
 import 'macro_store_screen.dart';
 import 'macro_widgets.dart';
+import '../../core/widgets/search_popup.dart';
 import 'movie_detail_screen.dart';
 import 'youtube_view.dart';
 
@@ -56,7 +57,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     super.initState();
     widget.nav.addListener(_navChanged);
     widget.nav.macroBar = (ctx) => _bar();
-    _focus.addListener(() => widget.nav.setTyping(_focus.hasFocus));
     widget.nav.onMacroMenu = _gearMenu;
     _store.addListener(_changed);
     _store.load().then((_) {
@@ -545,9 +545,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       _searching = true;
       _sortOpen = false;
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focus.requestFocus();
-    });
   }
 
   void _closeSearch() {
@@ -574,8 +571,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             bottom: false,
             child: Column(
               children: [
-                // Gõ tìm kiếm: thanh nằm ở đầu màn hình, chừa chỗ cho nó.
-                if (widget.nav.typing) const SizedBox(height: 54),
                 _topRow(),
                 if (_store.checking) _checkBanner(),
                 Expanded(
@@ -600,6 +595,20 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             ),
           ),
         _sortSheet(inset),
+        if (_searching)
+          SearchPopup(
+            controller: _search,
+            focusNode: _focus,
+            hint: switch (_tab) {
+              _HubTab.shelf => 'Tìm trong tủ phim',
+              _HubTab.mine => 'Tìm nguồn',
+              _HubTab.youtube => 'Tìm trên YouTube',
+            },
+            onChanged: (_) => setState(() {}),
+            onClose: () {
+              if (mounted) setState(() => _searching = false);
+            },
+          ),
       ],
     );
   }
@@ -638,18 +647,18 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   /// Thanh kính nằm đúng chỗ thanh địa chỉ web: ba mục + tìm kiếm + sắp xếp.
   Widget _bar() {
     final shelf = _tab == _HubTab.shelf;
-    final w = _tabsTotal + 34 + (shelf ? 34 : 0) + 6;
+    final w = _tabsTotal + 34 + (shelf ? 34 : 0) + 6 + (_search.text.isNotEmpty ? 100 : 0);
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
-        width: _searching ? 230 : w,
+        width: w,
         height: 34,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 220),
-          child: _searching ? _searchRow() : _tabsRow(shelf),
+          child: _tabsRow(shelf),
         ),
       ),
     );
@@ -698,7 +707,42 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             ],
           ),
         ),
-        _barIcon(Icons.search_rounded, _openSearch, false),
+        if (_search.text.isEmpty)
+          _barIcon(Icons.search_rounded, _openSearch, false)
+        else
+          // Đang lọc: chữ tìm hiện ở thanh dưới; bấm để sửa, bấm × để xóa.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _openSearch,
+            child: Container(
+              width: 96,
+              height: 28,
+              margin: const EdgeInsets.only(left: 4),
+              padding: const EdgeInsets.only(left: 8),
+              decoration: BoxDecoration(
+                color: cs.onSurface.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(_search.text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                  ),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _closeSearch,
+                    child: const Padding(
+                      padding: EdgeInsets.all(5),
+                      child: Icon(Icons.close_rounded, size: 15),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         if (shelf) _barIcon(Icons.sort_rounded, _toggleSort, _sortOpen),
       ],
     );
