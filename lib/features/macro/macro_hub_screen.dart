@@ -298,7 +298,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       return;
     }
     Navigator.of(context)
-        .push(catRoute<void>((_) => MovieDetailScreen(item: item)));
+        .push(lumiaRoute<void>((_) => MovieDetailScreen(item: item)));
   }
 
   void _itemMenu(MovieItem item) {

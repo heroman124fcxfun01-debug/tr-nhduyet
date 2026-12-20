@@ -1021,7 +1021,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     await Future<void>.delayed(const Duration(milliseconds: 90));
     if (!mounted) return;
     await Navigator.of(context)
-        .pushReplacement(catRoute<void>((_) => MovieDetailScreen(item: it)));
+        .pushReplacement(lumiaRoute<void>((_) => MovieDetailScreen(item: it)));
   }
 
   /// Hiện các nút điều khiển rồi tự ẩn sau vài giây để không che phim.
