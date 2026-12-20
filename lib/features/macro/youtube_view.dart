@@ -140,7 +140,7 @@ class _YouTubeViewState extends State<YouTubeView> {
   static final InAppWebViewKeepAlive _keep = InAppWebViewKeepAlive();
   static InAppWebViewController? _c;
   static int _sub = 0; // 0 xem, 1 thư viện
-  static bool _desktop = true;
+  static bool _desktop = false; // YouTube điện thoại (m.youtube.com); tính năng máy tính do app làm
   static bool _clean = true;
   // Nền YouTube trong suốt để thấy nền của app; khung video và chữ vẫn có nền trắng/tối mờ.
   static bool _glass = false;
@@ -151,7 +151,7 @@ class _YouTubeViewState extends State<YouTubeView> {
   static PullToRefreshController? _ptr;
   static int _lastY = 0;
   static bool _prefsLoaded = false;
-  static String _start = 'https://www.youtube.com';
+  static String _start = 'https://m.youtube.com';
   static String _curId = '';
   static String _curTitle = '';
   static int _collIdx = 0;
@@ -180,9 +180,9 @@ class _YouTubeViewState extends State<YouTubeView> {
     }
     final c = _c;
     if (c == null) return false;
-    // Đang xem video (bản máy tính): lùi = thu nhỏ vào góc, vẫn phát tiếng.
-    if (_desktop && _isWatch()) {
-      _minimize();
+    // Đang xem video: nếu đang phát thì lùi = thu thành cửa sổ nhỏ (vẫn phát tiếng) rồi về trang trước.
+    if (_isWatch()) {
+      _backFromWatch();
       return true;
     }
     // Đang ở trang chủ YouTube thì hết bước lùi; ở trang khác (đăng nhập Google, video...) luôn lùi trong mục này.
@@ -191,7 +191,7 @@ class _YouTubeViewState extends State<YouTubeView> {
       if (ok) {
         c.goBack();
       } else {
-        c.loadUrl(urlRequest: URLRequest(url: WebUri('https://www.youtube.com')));
+        c.loadUrl(urlRequest: URLRequest(url: WebUri('https://m.youtube.com')));
       }
     });
     return true;
@@ -267,7 +267,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     if (_prefsLoaded) return;
     _prefsLoaded = true;
     final p = await SharedPreferences.getInstance();
-    _desktop = true; // luôn bản máy tính
+    _desktop = false; // luôn bản điện thoại
     _clean = p.getBool('yt_clean') ?? true;
     _glass = false; // YouTube luôn nền đặc
     _vw = (p.getDouble('yt_vw2') ?? 480).clamp(380, 1100).toDouble();
@@ -306,7 +306,7 @@ class _YouTubeViewState extends State<YouTubeView> {
         preferredContentMode: UserPreferredContentMode.RECOMMENDED,
         // Như "Trang web cho máy tính" của Chrome: bố cục rộng ~980 px thu vừa khít chiều ngang màn hình, không bị cắt mép.
         useWideViewPort: true,
-        loadWithOverviewMode: true,
+        loadWithOverviewMode: false,
       );
 
   static const _uaDesktop =
@@ -400,6 +400,16 @@ class _YouTubeViewState extends State<YouTubeView> {
 })();
 ''';
 
+  static const _fixLiteJs = r'''
+(function () {
+  if (window.__cwYtFix) return;
+  window.__cwYtFix = true;
+  var s = document.createElement('style');
+  s.textContent = 'html,body{overflow-x:hidden !important}';
+  (document.head || document.documentElement).appendChild(s);
+})();
+''';
+
   // Khóa khung nhìn: trang dựng ở bề ngang cố định rồi thu vừa khít màn hình, không đổi mức phóng
   // khi YouTube mở trình thu nhỏ; kèm chỉnh riêng từng vùng cho vừa điện thoại.
   static String _fixJs(double w, bool zoom) {
@@ -487,9 +497,34 @@ class _YouTubeViewState extends State<YouTubeView> {
     return u != null && u.host.endsWith('youtube.com') && u.path == '/watch';
   }
 
-  static Future<void> _minimize() async {
+  /// Thu nhỏ: mở cửa sổ nhỏ nổi ở đúng giây đang xem rồi lùi trang chính để tìm video khác.
+  static Future<void> _minimize() => _backFromWatch(force: true);
+
+  static Future<void> _backFromWatch({bool force = false}) async {
+    final c = _c;
+    final st = _active;
+    if (c == null || st == null) return;
+    var playing = false;
+    var t = 0;
     try {
-      await _c?.evaluateJavascript(source: _miniJs);
+      final r = await c.evaluateJavascript(
+          source:
+              "(function(){var v=document.querySelector('video');return v?(v.paused?'p':'y')+Math.floor(v.currentTime):'n0'})()");
+      final s = '$r';
+      if (s.length > 1) {
+        playing = s.startsWith('y');
+        t = int.tryParse(s.substring(1)) ?? 0;
+      }
+    } catch (_) {}
+    if (_curId.isNotEmpty && (playing || force)) {
+      await st._popup(_curId, _curTitle, start: t);
+    }
+    try {
+      if (await c.canGoBack()) {
+        await c.goBack();
+      } else {
+        await c.loadUrl(urlRequest: URLRequest(url: WebUri('https://m.youtube.com')));
+      }
     } catch (_) {}
   }
 
@@ -610,7 +645,7 @@ class _YouTubeViewState extends State<YouTubeView> {
   }
 
   /// Phát trong cửa sổ nhỏ nổi trên mọi màn hình; trang đang xem được tạm dừng.
-  Future<void> _popup(String id, String title) async {
+  Future<void> _popup(String id, String title, {int start = 0}) async {
     if (id.isEmpty) return;
     try {
       await _c?.evaluateJavascript(
@@ -619,7 +654,8 @@ class _YouTubeViewState extends State<YouTubeView> {
     MacroMini.instance.start(
       keepAlive: InAppWebViewKeepAlive(),
       title: title.isEmpty ? 'YouTube' : title,
-      url: 'https://www.youtube.com/embed/$id?autoplay=1&playsinline=1&rel=0',
+      url:
+          'https://www.youtube.com/embed/$id?autoplay=1&playsinline=1&rel=0${start > 0 ? '&start=$start' : ''}',
     );
   }
 
@@ -769,7 +805,6 @@ class _YouTubeViewState extends State<YouTubeView> {
           const SizedBox(width: 2),
           _pill(Icons.picture_in_picture_alt_rounded, 'Thu nhỏ', _minimize),
           const SizedBox(width: 2),
-          _pill(Icons.format_size_rounded, 'Cỡ trang', _viewSheet),
           const SizedBox(width: 2),
           _pill(Icons.auto_fix_high_rounded, 'Gọn', () {
             _setPref(() => _clean = !_clean);
@@ -790,7 +825,7 @@ class _YouTubeViewState extends State<YouTubeView> {
             setState(() => _sub = 0);
             _c?.loadUrl(
                 urlRequest: URLRequest(
-                    url: WebUri(_desktop ? 'https://www.youtube.com' : 'https://m.youtube.com')));
+                    url: WebUri('https://m.youtube.com')));
           }),
         ],
       ),
@@ -809,7 +844,7 @@ class _YouTubeViewState extends State<YouTubeView> {
           forMainFrameOnly: false,
         ),
         UserScript(
-          source: _fixJs(_vw, _zoomOk),
+          source: _desktop ? _fixJs(_vw, _zoomOk) : _fixLiteJs,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: true,
         ),
@@ -873,7 +908,8 @@ class _YouTubeViewState extends State<YouTubeView> {
         _ptr?.endRefreshing();
         c
             .evaluateJavascript(
-                source: "document.documentElement.hasAttribute('dark')?'1':'0'")
+                source:
+                    "(function(){if(document.documentElement.hasAttribute('dark')||(document.body&&document.body.hasAttribute('dark')))return '1';var m=document.body?getComputedStyle(document.body).backgroundColor.match(/\\d+/g):null;return m&&m.length>=3&&(+m[0]+ +m[1]+ +m[2])<120?'1':'0'})()")
             .then((r) {
           final d = r.toString() == '1';
           if (d != _ytDark && mounted) setState(() => _ytDark = d);

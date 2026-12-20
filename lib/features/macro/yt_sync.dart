@@ -14,8 +14,18 @@ try {
   const cfg = (window.ytcfg && window.ytcfg.get) ? window.ytcfg : null;
   if (!cfg) return { ok: false, error: 'no-ytcfg' };
   const key = cfg.get('INNERTUBE_API_KEY');
-  const ctx = cfg.get('INNERTUBE_CONTEXT');
-  if (!key || !ctx) return { ok: false, error: 'no-ctx' };
+  const ctx0 = cfg.get('INNERTUBE_CONTEXT');
+  if (!key || !ctx0) return { ok: false, error: 'no-ctx' };
+  // Trang điện thoại trả dữ liệu khác; luôn hỏi bằng ngữ cảnh "WEB" để đọc được như bản máy tính.
+  const ctx = JSON.parse(JSON.stringify(ctx0));
+  const d = new Date();
+  const ver = '2.' + d.getUTCFullYear() + String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0') + '.00.00';
+  ctx.client.clientName = 'WEB';
+  ctx.client.clientVersion = ver;
+  ctx.client.platform = 'DESKTOP';
+  ctx.client.clientFormFactor = 'UNKNOWN_FORM_FACTOR';
+  delete ctx.client.userAgent;
+  delete ctx.client.mainAppWebInfo;
   function cookie(n) { const m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? m[1] : ''; }
   const sid = cookie('SAPISID') || cookie('__Secure-3PAPISID');
   if (!sid) return { ok: false, error: 'not-logged' };
@@ -35,8 +45,8 @@ try {
         'Authorization': 'SAPISIDHASH ' + ts + '_' + hash,
         'X-Origin': origin,
         'X-Goog-AuthUser': '0',
-        'X-Youtube-Client-Name': String(cfg.get('INNERTUBE_CONTEXT_CLIENT_NAME') || 1),
-        'X-Youtube-Client-Version': String(cfg.get('INNERTUBE_CONTEXT_CLIENT_VERSION') || '')
+        'X-Youtube-Client-Name': '1',
+        'X-Youtube-Client-Version': ver
       },
       body: JSON.stringify(Object.assign({ context: ctx }, body))
     });
