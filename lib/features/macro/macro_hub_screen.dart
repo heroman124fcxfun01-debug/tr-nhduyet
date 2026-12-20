@@ -280,7 +280,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         _store.showAdult = !_store.showAdult;
         _store.saveShelf();
       }),
-    ], origin: Alignment.topRight);
+    ]);
   }
 
   void _openItem(MovieItem item) {
