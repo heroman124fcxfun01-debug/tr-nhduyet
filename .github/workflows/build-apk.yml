@@ -137,6 +137,46 @@ jobs:
               open(rg, "w", encoding="utf-8").write('apply(from = "compile-sdk.gradle")\n' + g)
           PY
 
+      # Ký APK bằng khóa cố định (lấy từ GitHub Secrets CW_KS_B64 và CW_KS_PASS) để bản mới cài đè lên bản cũ.
+      # Chưa đặt secrets thì giữ cách ký mặc định như trước.
+      - name: Ký APK bằng khóa cố định
+        env:
+          CW_KS_B64: ${{ secrets.CW_KS_B64 }}
+          CW_KS_PASS: ${{ secrets.CW_KS_PASS }}
+        run: |
+          if [ -z "$CW_KS_B64" ] || [ -z "$CW_KS_PASS" ]; then
+            echo "Chưa có khóa ký trong Secrets, dùng cách ký mặc định."
+            exit 0
+          fi
+          echo "$CW_KS_B64" | base64 -d > android/app/catweb.jks
+          python3 - <<'PY'
+          import os, re
+          for gp in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
+              if not os.path.isfile(gp):
+                  continue
+              g = open(gp, encoding="utf-8").read()
+              if "catweb.jks" in g:
+                  continue
+              if gp.endswith(".kts"):
+                  cfg = ('    signingConfigs {\n        create("catweb") {\n'
+                         '            storeFile = file("catweb.jks")\n'
+                         '            storePassword = System.getenv("CW_KS_PASS")\n            keyAlias = "catweb"\n'
+                         '            keyPassword = System.getenv("CW_KS_PASS")\n        }\n    }\n')
+                  g = g.replace("    buildTypes {", cfg + "    buildTypes {", 1)
+                  g = re.sub(r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
+                             'signingConfig = signingConfigs.getByName("catweb")', g)
+              else:
+                  cfg = ('    signingConfigs {\n        catweb {\n'
+                         '            storeFile file("catweb.jks")\n'
+                         '            storePassword System.getenv("CW_KS_PASS")\n            keyAlias "catweb"\n'
+                         '            keyPassword System.getenv("CW_KS_PASS")\n        }\n    }\n')
+                  g = g.replace("    buildTypes {", cfg + "    buildTypes {", 1)
+                  g = re.sub(r'signingConfig\s+signingConfigs\.debug',
+                             'signingConfig signingConfigs.catweb', g)
+              assert "catweb" in g
+              open(gp, "w", encoding="utf-8").write(g)
+          PY
+
       - name: Tải gói phụ thuộc
         run: |
           flutter pub get
@@ -149,6 +189,7 @@ jobs:
 
       - name: Build APK Release
         env:
+          CW_KS_PASS: ${{ secrets.CW_KS_PASS }}
           ABI: ${{ inputs.abi || 'arm64-v8a' }}
         run: |
           case "$ABI" in
