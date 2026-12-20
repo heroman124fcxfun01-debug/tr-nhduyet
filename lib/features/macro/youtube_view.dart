@@ -404,7 +404,10 @@ class _YouTubeViewState extends State<YouTubeView> {
   if (window.__cwYtFix) return;
   window.__cwYtFix = true;
   var s = document.createElement('style');
-  s.textContent = 'html,body{overflow-x:hidden !important}';
+  // Ẩn thanh Trang chủ / Shorts / Bạn của YouTube: app đã có thanh dock riêng.
+  s.textContent = 'html,body{overflow-x:hidden !important}' +
+    'ytm-pivot-bar-renderer,.pivot-bar-wrapper,ytm-pivot-bar-item-renderer{display:none !important}' +
+    'ytm-app,body{padding-bottom:0 !important;margin-bottom:0 !important}';
   (document.head || document.documentElement).appendChild(s);
 })();
 ''';
