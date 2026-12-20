@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/bg_audio.dart';
+import '../../core/frame_meter.dart';
 import '../../core/net_speed.dart';
 import '../../core/video_assist.dart';
 import '../../core/widgets/lumia_dots.dart';
@@ -976,6 +977,8 @@ class _WebScreenState extends State<WebScreen> {
           () => showBackup(context)),
       NeoMenuItem('Tải xuống', Icons.download_rounded,
           () => showDownloads(context)),
+      NeoMenuItem(FrameMeter.on.value ? 'Tắt đo khung hình' : 'Bật đo khung hình', Icons.speed_rounded,
+          FrameMeter.toggle),
       NeoMenuItem('Cỡ chữ: ${web.textZoom}%', Icons.text_fields_rounded, () {
         const steps = [80, 100, 120, 150, 180];
         final i = steps.indexWhere((v) => v > web.textZoom);

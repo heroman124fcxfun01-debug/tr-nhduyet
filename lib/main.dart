@@ -1,3 +1,4 @@
+import 'core/frame_meter.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
 
@@ -72,7 +73,7 @@ class CubixApp extends StatelessWidget {
             data: data,
             child: Stack(
               fit: StackFit.expand,
-              children: [w, const MacroMiniHost()],
+              children: [w, const MacroMiniHost(), const FrameMeterOverlay()],
             ),
           );
         },
