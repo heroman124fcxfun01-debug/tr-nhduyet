@@ -208,7 +208,7 @@ class _CatDockState extends State<CatDock> {
                     ),
                     _pop(
                       open: nav.pickerOpen,
-                      alignment: Alignment.bottomLeft,
+                      alignment: Alignment.bottomRight,
                       child: _picker(context),
                     ),
                     RepaintBoundary(child: _bar(context)),
@@ -334,7 +334,7 @@ class _CatDockState extends State<CatDock> {
   Widget _picker(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Align(
-      alignment: Alignment.centerLeft,
+      alignment: Alignment.centerRight,
       child: GlassBox(
         radius: 20,
         blur: 0,
