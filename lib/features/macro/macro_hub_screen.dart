@@ -623,25 +623,53 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             ),
           ),
         _sortSheet(inset),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: dockStackTop(inset) + 8,
-          child: IgnorePointer(
-            ignoring: !(_ytOpen && _tab == _HubTab.youtube),
-            child: AnimatedSlide(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
-              offset: (_ytOpen && _tab == _HubTab.youtube)
-                  ? Offset.zero
-                  : const Offset(0, 0.6),
-              child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 200),
-                opacity: (_ytOpen && _tab == _HubTab.youtube) ? 1 : 0,
-                child: const YouTubeBar(),
-              ),
-            ),
-          ),
+        // Thanh dock phụ của YouTube: luôn nằm ngay trên dock chính; ▴ xổ thêm thanh công cụ nằm lên trên nó.
+        ListenableBuilder(
+          listenable: widget.nav,
+          builder: (context, _) {
+            final yt = _tab == _HubTab.youtube && widget.nav.visible;
+            final open = yt && _ytOpen;
+            return Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: dockStackTop(inset) + 8,
+                  child: IgnorePointer(
+                    ignoring: !yt,
+                    child: AnimatedSlide(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      offset: yt ? Offset.zero : const Offset(0, 0.6),
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 180),
+                        opacity: yt ? 1 : 0,
+                        child: const YouTubeNavBar(),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: dockStackTop(inset) + 8 + kYtNavH,
+                  child: IgnorePointer(
+                    ignoring: !open,
+                    child: AnimatedSlide(
+                      duration: const Duration(milliseconds: 240),
+                      curve: Curves.easeOutCubic,
+                      offset: open ? Offset.zero : const Offset(0, 0.6),
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 200),
+                        opacity: open ? 1 : 0,
+                        child: const YouTubeBar(),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
         if (_searching)
           SearchPopup(
@@ -662,7 +690,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   }
 
   /// Mục YouTube: xem như trình duyệt, thư viện riêng theo bộ sưu tập, cửa sổ phát nhỏ.
-  Widget _youtube(double inset) => YouTubeView(bottomPad: _bottomPad(inset), nav: widget.nav);
+  Widget _youtube(double inset) =>
+      YouTubeView(bottomPad: _bottomPad(inset) + kYtNavH, nav: widget.nav);
 
   Widget _glassIcon(IconData icon, VoidCallback onTap) {
     return GestureDetector(

@@ -772,6 +772,71 @@ class _YouTubeViewState extends State<YouTubeView> {
     );
   }
 
+  /// Thanh dock phụ của YouTube: Trang chủ, Shorts, Kênh đăng ký, Bạn. Luôn nằm ngay trên dock chính.
+  Widget _navBar() {
+    final cs = Theme.of(context).colorScheme;
+    final path = Uri.tryParse(_cur)?.path ?? '/';
+    final cur = (path == '/' || path.isEmpty)
+        ? 0
+        : path.startsWith('/shorts')
+            ? 1
+            : path.startsWith('/feed/subscriptions')
+                ? 2
+                : path.startsWith('/feed/')
+                    ? 3
+                    : -1;
+    const items = [
+      (Icons.home_outlined, 'Trang chủ', 'https://m.youtube.com'),
+      (Icons.slow_motion_video_rounded, 'Shorts', 'https://m.youtube.com/shorts'),
+      (Icons.subscriptions_outlined, 'Đăng ký', 'https://m.youtube.com/feed/subscriptions'),
+      (Icons.account_circle_outlined, 'Bạn', 'https://m.youtube.com/feed/account'),
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(23),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.24),
+                blurRadius: 10,
+                offset: const Offset(0, 4)),
+          ],
+        ),
+        child: GlassBox(
+          blur: 0,
+          height: 46,
+          radius: 23,
+          child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _go(items[i].$3),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(items[i].$1,
+                            size: 20,
+                            color: i == cur ? const Color(0xFFE53935) : cs.onSurface),
+                        Text(items[i].$2,
+                            maxLines: 1,
+                            style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: i == cur ? FontWeight.w800 : FontWeight.w500,
+                                color: i == cur ? const Color(0xFFE53935) : cs.onSurface)),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _go(String url) {
     setState(() => _sub = 0);
     _c?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
@@ -807,17 +872,6 @@ class _YouTubeViewState extends State<YouTubeView> {
             _inColl = false;
           }),
               on: _sub == 1),
-          const SizedBox(width: 10),
-          // Các mục của YouTube (thanh Trang chủ/Shorts/Bạn gốc đã ẩn, chuyển lên đây).
-          _pill(Icons.home_outlined, 'Trang chủ', () => _go('https://m.youtube.com')),
-          const SizedBox(width: 2),
-          _pill(Icons.slow_motion_video_rounded, 'Shorts', () => _go('https://m.youtube.com/shorts')),
-          const SizedBox(width: 2),
-          _pill(Icons.subscriptions_outlined, 'Kênh đăng ký',
-              () => _go('https://m.youtube.com/feed/subscriptions')),
-          const SizedBox(width: 2),
-          _pill(Icons.account_circle_outlined, 'Bạn / Đăng nhập',
-              () => _go('https://m.youtube.com/feed/account')),
           const SizedBox(width: 10),
           _pill(Icons.bookmark_add_outlined, 'Lưu', () => _saveSheet(_curId, _curTitle)),
           const SizedBox(width: 2),
@@ -1361,6 +1415,21 @@ class YtUi extends ChangeNotifier {
 
 /// Hàng nút ngang của mục YouTube: Xem, Thư viện, Lưu, Cửa sổ nhỏ, Máy tính/Điện thoại, Gọn, Trang chủ.
 /// Hiện phía trên dock khi bấm nút xổ cạnh mục YouTube.
+/// Chiều cao chỗ thanh dock phụ của YouTube chiếm (kể cả khoảng đệm).
+const double kYtNavH = 54;
+
+/// Thanh dock phụ của YouTube (Trang chủ, Shorts, Đăng ký, Bạn).
+class YouTubeNavBar extends StatelessWidget {
+  const YouTubeNavBar({super.key});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: YtUi.i,
+        builder: (_, __) =>
+            _YouTubeViewState._active?._navBar() ?? const SizedBox(height: kYtNavH),
+      );
+}
+
 class YouTubeBar extends StatelessWidget {
   const YouTubeBar({super.key});
 
