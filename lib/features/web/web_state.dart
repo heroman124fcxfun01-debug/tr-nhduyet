@@ -115,6 +115,8 @@ class WebState extends ChangeNotifier {
   bool youtubeAds = true;
   bool bgAudio = true;
   bool desktop = false;
+  /// Chế độ tối cho trang web (đảo màu trang, giữ nguyên ảnh và video).
+  bool darkWeb = false;
   bool pullRefresh = true;
   bool httpsUpgrade = true;
   /// Chống theo dõi nâng cao: bỏ tham số theo dõi trên link, báo GPC/DNT, giảm dấu vân tay.
@@ -166,6 +168,7 @@ class WebState extends ChangeNotifier {
         youtubeAds = j['youtubeAds'] != false;
         bgAudio = j['bgAudio'] != false;
         desktop = j['desktop'] == true;
+        darkWeb = j['darkWeb'] == true;
         pullRefresh = j['pullRefresh'] != false;
         httpsUpgrade = j['httpsUpgrade'] != false;
         antiTrack = j['antiTrack'] != false;
@@ -219,6 +222,7 @@ class WebState extends ChangeNotifier {
           'youtubeAds': youtubeAds,
           'bgAudio': bgAudio,
           'desktop': desktop,
+          'darkWeb': darkWeb,
           'pullRefresh': pullRefresh,
           'httpsUpgrade': httpsUpgrade,
           'antiTrack': antiTrack,
@@ -403,6 +407,12 @@ class WebState extends ChangeNotifier {
 
   void setEngine(String key) {
     engine = key;
+    notifyListeners();
+    save();
+  }
+
+  void setDarkWeb(bool v) {
+    darkWeb = v;
     notifyListeners();
     save();
   }

@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
@@ -281,8 +283,156 @@ Future<void> showDownloads(BuildContext context) {
 /// Nhớ lựa chọn cho từng trang trong phiên này, để không hỏi lại.
 class PermissionMemory {
   static final Map<String, bool> _m = {};
+  static bool _loaded = false;
+  static const _k = 'web_site_perms_v1';
+
+  static Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(_k);
+      if (raw != null) {
+        final j = jsonDecode(raw) as Map<String, dynamic>;
+        j.forEach((k, v) => _m.putIfAbsent(k, () => v == true));
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> _save() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(_k, jsonEncode(_m));
+    } catch (_) {}
+  }
+
   static bool? get(String host, String kind) => _m['$host|$kind'];
-  static void set(String host, String kind, bool v) => _m['$host|$kind'] = v;
+  static void set(String host, String kind, bool v) {
+    _m['$host|$kind'] = v;
+    _save();
+  }
+
+  static void remove(String key) {
+    _m.remove(key);
+    _save();
+  }
+
+  static void clear() {
+    _m.clear();
+    _save();
+  }
+
+  static Map<String, bool> get all => Map.unmodifiable(_m);
+}
+
+String _permKind(String k) => switch (k) {
+      'cam' => 'Camera',
+      'mic' => 'Micro',
+      'cammic' => 'Camera và micro',
+      'geo' => 'Vị trí',
+      _ => k,
+    };
+
+/// Danh sách quyền đã cho phép hoặc chặn theo từng trang; bấm xóa để trang hỏi lại lần sau.
+Future<void> showSitePermissions(BuildContext context) async {
+  await PermissionMemory.load();
+  if (!context.mounted) return;
+  await showNeoFloatingDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) {
+        final e = PermissionMemory.all.entries.toList()
+          ..sort((a, b) => a.key.compareTo(b.key));
+        return Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Quyền của trang',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 10),
+              if (e.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text('Chưa có trang nào được cho phép hoặc chặn. Khi trang xin camera, micro hay vị trí, lựa chọn của bạn sẽ hiện ở đây.',
+                      style: TextStyle(fontSize: 13.5, height: 1.4)),
+                )
+              else
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(ctx).height * 0.5),
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final it in e)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(it.key.split('|').first,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            fontSize: 14, fontWeight: FontWeight.w700)),
+                                    Text(
+                                        '${_permKind(it.key.split('|').last)}: ${it.value ? 'Cho phép' : 'Chặn'}',
+                                        style: TextStyle(
+                                            fontSize: 12.5,
+                                            color: it.value
+                                                ? AppColors.emeraldGreen
+                                                : AppColors.coralRed)),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () {
+                                  PermissionMemory.remove(it.key);
+                                  setS(() {});
+                                },
+                                icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (e.isNotEmpty)
+                    Expanded(
+                      child: NeoBlockButton(
+                        text: 'Xóa hết',
+                        onTap: () {
+                          PermissionMemory.clear();
+                          setS(() {});
+                        },
+                      ),
+                    ),
+                  if (e.isNotEmpty) const SizedBox(width: 10),
+                  Expanded(
+                    child: NeoBlockButton(
+                      text: 'Xong',
+                      fill: AppColors.emeraldGreen,
+                      foreground: Colors.white,
+                      onTap: () => Navigator.of(ctx).pop(),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
 }
 
 Future<bool> _askYesNo(BuildContext context,
@@ -557,3 +707,20 @@ String friendlyWebError(String raw) {
   }
   return raw;
 }
+
+/// Đảo màu trang cho chế độ tối; ảnh, video, khung nhúng đảo lại để giữ nguyên.
+const String darkWebOnJs = r'''
+(function () {
+  var s = document.getElementById('__cwDark');
+  if (!s) {
+    s = document.createElement('style');
+    s.id = '__cwDark';
+    (document.head || document.documentElement).appendChild(s);
+  }
+  s.textContent = 'html{filter:invert(1) hue-rotate(180deg) !important;background:#fff !important}' +
+    'img,video,canvas,picture,iframe,svg image,[style*="background-image"]{filter:invert(1) hue-rotate(180deg) !important}';
+})();
+''';
+
+const String darkWebOffJs =
+    "(function(){var s=document.getElementById('__cwDark');if(s)s.remove();})();";

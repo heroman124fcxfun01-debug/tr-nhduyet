@@ -18,6 +18,8 @@ class SearchPopup extends StatefulWidget {
     this.onChanged,
     this.keyboardType,
     this.textInputAction = TextInputAction.search,
+    this.onVoice,
+    this.listening = false,
   });
 
   final TextEditingController controller;
@@ -30,6 +32,10 @@ class SearchPopup extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final TextInputType? keyboardType;
   final TextInputAction textInputAction;
+
+  /// Nút micro tìm bằng giọng nói (null = không hiện).
+  final VoidCallback? onVoice;
+  final bool listening;
 
   @override
   State<SearchPopup> createState() => _SearchPopupState();
@@ -156,6 +162,22 @@ class _SearchPopupState extends State<SearchPopup>
                               ),
                             ),
                     ),
+                    if (widget.onVoice != null)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: widget.onVoice,
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: widget.listening ? const Color(0xFFE53935) : null,
+                          ),
+                          child: Icon(Icons.mic_rounded,
+                              size: 20,
+                              color: widget.listening ? Colors.white : cs.onSurfaceVariant),
+                        ),
+                      ),
                   ],
                 ),
               ),

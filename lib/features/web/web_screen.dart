@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -57,6 +58,11 @@ class _WebScreenState extends State<WebScreen> {
   // Ô địa chỉ trong dock chỉ để xem; bấm vào thì mở thanh tìm kiếm nổi.
   final _dockFocus = FocusNode();
   bool _searchOpen = false;
+  final stt.SpeechToText _stt = stt.SpeechToText();
+  bool _listening = false;
+
+  /// Tab vừa đóng (mới nhất ở cuối) để mở lại được.
+  final List<String> _closedTabs = [];
   bool _addrFocused = false;
   final _find = TextEditingController();
   bool _finding = false;
@@ -247,6 +253,7 @@ class _WebScreenState extends State<WebScreen> {
       }
     });
     UserScriptStore.instance.load();
+    PermissionMemory.load();
     _address.addListener(_onTyping);
     web.load().then((_) {
       if (!mounted) return;
@@ -426,6 +433,11 @@ class _WebScreenState extends State<WebScreen> {
   }
 
   void _closeTab(int index) {
+    final ct = _tabs[index];
+    if (!ct.incognito && ct.url.startsWith('http')) {
+      _closedTabs.add(ct.url);
+      if (_closedTabs.length > 12) _closedTabs.removeAt(0);
+    }
     if (identical(_tabs[index], _miniTab)) {
       VideoCtl.instance.reset();
       _miniT?.cancel();
@@ -495,6 +507,47 @@ class _WebScreenState extends State<WebScreen> {
     _address.selection =
         TextSelection(baseOffset: 0, extentOffset: _address.text.length);
     setState(() => _searchOpen = true);
+  }
+
+  Future<void> _voice() async {
+    if (_listening) {
+      await _stt.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+    var ok = false;
+    try {
+      ok = await _stt.initialize(
+        onError: (_) {
+          if (mounted) setState(() => _listening = false);
+        },
+        onStatus: (s) {
+          if ((s == 'done' || s == 'notListening') && mounted) {
+            setState(() => _listening = false);
+          }
+        },
+      );
+    } catch (_) {}
+    if (!ok) {
+      if (mounted) {
+        showToast(context, 'Máy chưa dùng được nhận giọng nói (cần quyền micro và dịch vụ giọng nói của Google).');
+      }
+      return;
+    }
+    _addressFocus.unfocus();
+    setState(() => _listening = true);
+    await _stt.listen(
+      localeId: 'vi_VN',
+      onResult: (r) {
+        _address.text = r.recognizedWords;
+        _address.selection = TextSelection.collapsed(offset: _address.text.length);
+        if (r.finalResult && r.recognizedWords.trim().isNotEmpty) {
+          if (mounted) setState(() => _listening = false);
+          _go(r.recognizedWords);
+          if (mounted) setState(() => _searchOpen = false);
+        }
+      },
+    );
   }
 
   void _syncAddress() {
@@ -767,6 +820,11 @@ class _WebScreenState extends State<WebScreen> {
                 : 'Lưu vào Tủ phim',
             Icons.video_library_outlined,
             () => _saveToShelf(t)),
+      if (_closedTabs.isNotEmpty)
+        NeoMenuItem('Mở lại tab vừa đóng (${_closedTabs.length})', Icons.restore_page_outlined, () {
+          final u = _closedTabs.removeLast();
+          _newTab(url: u);
+        }),
       NeoMenuItem('Yêu thích và lịch sử', Icons.bookmarks_outlined, () {
         showBookmarksAndHistory(context, onOpen: _openInCurrent);
       }),
@@ -781,6 +839,17 @@ class _WebScreenState extends State<WebScreen> {
           tab.controller?.reload();
         }
       }),
+      NeoMenuItem(
+          web.darkWeb ? 'Tắt chế độ tối cho trang web' : 'Bật chế độ tối cho trang web',
+          web.darkWeb ? Icons.light_mode_outlined : Icons.dark_mode_outlined, () {
+        web.setDarkWeb(!web.darkWeb);
+        for (final tab in _tabs) {
+          tab.controller?.evaluateJavascript(
+              source: web.darkWeb ? darkWebOnJs : darkWebOffJs);
+        }
+      }),
+      NeoMenuItem('Quyền của trang', Icons.lock_person_outlined,
+          () => showSitePermissions(context)),
       NeoMenuItem(
           web.bgAudio ? 'Tắt nghe nền' : 'Bật nghe nền',
           web.bgAudio
@@ -1038,6 +1107,12 @@ class _WebScreenState extends State<WebScreen> {
 
   Widget _webView(BrowserTab t) {
     final scripts = UnmodifiableListView<UserScript>([
+      if (web.darkWeb)
+        UserScript(
+          source: darkWebOnJs,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: true,
+        ),
       UserScript(
         source: _tapScript,
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
@@ -1154,6 +1229,7 @@ class _WebScreenState extends State<WebScreen> {
       },
       onLoadStop: (c, url) async {
         t.ptr?.endRefreshing();
+        if (web.darkWeb) c.evaluateJavascript(source: darkWebOnJs);
         final back = await c.canGoBack();
         final fwd = await c.canGoForward();
         if (!mounted) return;
@@ -1672,6 +1748,8 @@ class _WebScreenState extends State<WebScreen> {
                 hint: 'Tìm kiếm hoặc nhập địa chỉ',
                 keyboardType: TextInputType.url,
                 textInputAction: TextInputAction.go,
+                onVoice: _voice,
+                listening: _listening,
                 onSubmit: _go,
                 onClose: () {
                   if (mounted) setState(() => _searchOpen = false);
