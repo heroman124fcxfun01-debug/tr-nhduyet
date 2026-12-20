@@ -151,6 +151,8 @@ class _YouTubeViewState extends State<YouTubeView> {
   static String _curId = '';
   static String _curTitle = '';
   static int _collIdx = 0;
+  // Thư viện: false = danh sách bộ sưu tập, true = đang xem video trong một bộ.
+  static bool _inColl = false;
   static bool _canBack = false;
   // Kiểu hiện thư viện: 0 bìa (2 cột), 1 danh sách, 2 nhiều cột nhỏ.
   static int _mode = 0;
@@ -163,7 +165,13 @@ class _YouTubeViewState extends State<YouTubeView> {
     final st = _active;
     if (st == null) return false;
     if (_sub == 1) {
-      st.setState(() => _sub = 0);
+      st.setState(() {
+        if (_inColl) {
+          _inColl = false;
+        } else {
+          _sub = 0;
+        }
+      });
       return true;
     }
     final c = _c;
@@ -623,7 +631,10 @@ class _YouTubeViewState extends State<YouTubeView> {
           _pill(Icons.play_circle_outline_rounded, 'Xem', () => setState(() => _sub = 0),
               on: _sub == 0),
           const SizedBox(width: 2),
-          _pill(Icons.video_library_outlined, 'Thư viện', () => setState(() => _sub = 1),
+          _pill(Icons.video_library_outlined, 'Thư viện', () => setState(() {
+            _sub = 1;
+            _inColl = false;
+          }),
               on: _sub == 1),
           const SizedBox(width: 10),
           _pill(Icons.bookmark_add_outlined, 'Lưu', () => _saveSheet(_curId, _curTitle)),
@@ -766,10 +777,129 @@ class _YouTubeViewState extends State<YouTubeView> {
     );
   }
 
+  /// Vào Thư viện: hiện danh sách bộ sưu tập (từ dưới lên); chạm một bộ mới thấy video trong đó.
   Widget _library() {
-    final cs = Theme.of(context).colorScheme;
     if (lib.colls.isEmpty) return const SizedBox.shrink();
     if (_collIdx >= lib.colls.length) _collIdx = 0;
+    return _inColl ? _collView() : _collList();
+  }
+
+  Widget _collList() {
+    final cs = Theme.of(context).colorScheme;
+    final n = lib.colls.length;
+    return ListView.separated(
+      reverse: true,
+      padding: EdgeInsets.fromLTRB(12, 8, 12, widget.bottomPad),
+      itemCount: n + 1,
+      separatorBuilder: (_, __) => const SizedBox(height: 6),
+      itemBuilder: (_, k) {
+        // Mục dưới cùng: thêm bộ sưu tập mới.
+        if (k == 0) {
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () async {
+              final name = await _askName('Bộ sưu tập mới');
+              if (name != null && name.isNotEmpty) {
+                lib.add(name);
+                setState(() => _collIdx = lib.colls.length - 1);
+              }
+            },
+            child: Raised3D(
+              radius: 14,
+              child: GlassBox(
+                blur: 0,
+                radius: 14,
+                height: 46,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.add_rounded, size: 20, color: cs.onSurface),
+                    const SizedBox(width: 6),
+                    Text('Bộ sưu tập mới',
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: cs.onSurface)),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+        final i = k - 1;
+        final c = lib.colls[i];
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() {
+            _collIdx = i;
+            _inColl = true;
+          }),
+          onLongPress: () => _collMenu(c),
+          child: Raised3D(
+            radius: 14,
+            child: GlassBox(
+              blur: 0,
+              radius: 14,
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 84,
+                    height: 56,
+                    child: c.items.isEmpty
+                        ? ColoredBox(
+                            color: Colors.black12,
+                            child: Icon(Icons.video_library_outlined,
+                                color: cs.onSurface))
+                        : Image.network(
+                            c.items.first.thumb,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => ColoredBox(
+                                color: Colors.black26,
+                                child: Icon(Icons.play_circle_outline_rounded,
+                                    color: cs.onSurface)),
+                          ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(c.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: cs.onSurface)),
+                          Text('${c.items.length} video',
+                              style: TextStyle(
+                                  fontSize: 11.5, color: cs.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _collMenu(c),
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Icon(Icons.more_vert_rounded, size: 20, color: cs.onSurface),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Video trong một bộ sưu tập.
+  Widget _collView() {
+    final cs = Theme.of(context).colorScheme;
     final cur = lib.colls[_collIdx];
     const modeIcons = [
       Icons.grid_view_rounded,
@@ -779,66 +909,40 @@ class _YouTubeViewState extends State<YouTubeView> {
     const modeNames = ['Bìa', 'Danh sách', 'Cột'];
     return Column(
       children: [
+        // Đầu bộ sưu tập: quay lại danh sách, tên, đổi kiểu hiện.
         Row(children: [
-        Expanded(
-          child: SizedBox(
-          height: 40,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-            children: [
-              for (var i = 0; i < lib.colls.length; i++) ...[
-                GestureDetector(
-                  onTap: () => setState(() => _collIdx = i),
-                  onLongPress: () => _collMenu(lib.colls[i]),
-                  child: GlassBox(
-                    blur: 0,
-                    height: 32,
-                    radius: 16,
-                    tint: i == _collIdx ? const Color(0xFFFF4D4D) : null,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text('${lib.colls[i].name} (${lib.colls[i].items.length})',
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: cs.onSurface)),
-                  ),
-                ),
-                const SizedBox(width: 6),
-              ],
-              GestureDetector(
-                onTap: () async {
-                  final n = await _askName('Bộ sưu tập mới');
-                  if (n != null && n.isNotEmpty) {
-                    lib.add(n);
-                    setState(() => _collIdx = lib.colls.length - 1);
-                  }
-                },
-                child: GlassBox(
-                  blur: 0,
-                  height: 32,
-                  width: 32,
-                  radius: 16,
-                  child: Icon(Icons.add_rounded, size: 18, color: cs.onSurface),
-                ),
-              ),
-            ],
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _inColl = false),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+              child: Icon(Icons.arrow_back_rounded, size: 22, color: cs.onSurface),
+            ),
           ),
-        ),
-        ),
-        // Đổi kiểu hiện: bìa, danh sách, cột.
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            setState(() => _mode = (_mode + 1) % 3);
-            _savePrefs();
-            showToast(context, 'Kiểu hiện: ${modeNames[_mode]}');
-          },
-          child: Padding(
-            padding: const EdgeInsets.only(right: 14, left: 6),
-            child: Icon(modeIcons[_mode], size: 22, color: cs.onSurface),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onLongPress: () => _collMenu(cur),
+              child: Text('${cur.name} (${cur.items.length})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w800, color: cs.onSurface)),
+            ),
           ),
-        ),
+          // Đổi kiểu hiện: bìa, danh sách, cột.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              setState(() => _mode = (_mode + 1) % 3);
+              _savePrefs();
+              showToast(context, 'Kiểu hiện: ${modeNames[_mode]}');
+            },
+            child: Padding(
+              padding: const EdgeInsets.only(right: 14, left: 6),
+              child: Icon(modeIcons[_mode], size: 22, color: cs.onSurface),
+            ),
+          ),
         ]),
         Expanded(
           child: cur.items.isEmpty
@@ -1001,6 +1105,7 @@ class _YouTubeViewState extends State<YouTubeView> {
         NeoMenuItem('Xóa bộ sưu tập', Icons.delete_outline_rounded, () {
           lib.colls.remove(c);
           _collIdx = 0;
+          _inColl = false;
           lib.changed();
         }, color: Colors.redAccent),
     ]);
