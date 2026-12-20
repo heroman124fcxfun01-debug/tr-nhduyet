@@ -13,6 +13,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/bg_audio.dart';
 import '../../core/net_speed.dart';
 import '../../core/video_assist.dart';
+import '../../core/widgets/lumia_dots.dart';
 import '../../core/video_ctl.dart';
 import '../../core/widgets/video_overlay.dart';
 import '../../core/widgets/mini_disc.dart';
@@ -554,7 +555,15 @@ class _WebScreenState extends State<WebScreen> {
       left: 12,
       right: 12,
       top: top,
-      child: Material(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        builder: (_, v, ch) => Opacity(
+          opacity: v,
+          child: Transform.translate(offset: Offset(0, (1 - v) * -10), child: ch),
+        ),
+        child: Material(
         elevation: 6,
         color: cs.surface,
         borderRadius: BorderRadius.circular(18),
@@ -589,6 +598,7 @@ class _WebScreenState extends State<WebScreen> {
         ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -1559,16 +1569,22 @@ class _WebScreenState extends State<WebScreen> {
                   children: [
                     if (!immersive && _finding) _findBar(context),
                     if (!immersive)
+                      // Đang tải trang: bốn chấm chạy kiểu Lumia.
                       SizedBox(
-                        height: 3,
-                        child: t.loading
-                            ? LinearProgressIndicator(
-                                value: t.progress <= 0 ? null : t.progress,
-                                minHeight: 3,
-                                color: AppColors.cobaltBlue,
-                                backgroundColor: Colors.transparent,
-                              )
-                            : null,
+                        height: 6,
+                        child: Center(
+                          child: AnimatedOpacity(
+                            duration: const Duration(milliseconds: 200),
+                            opacity: t.loading ? 1 : 0,
+                            child: t.loading
+                                ? LumiaDots(
+                                    color: AppColors.cobaltBlue,
+                                    dot: 5,
+                                    width: MediaQuery.sizeOf(context).width * 0.7,
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ),
                       ),
                     Expanded(
                       child: LayoutBuilder(builder: (context, box) {

@@ -180,12 +180,15 @@ class _CatDockState extends State<CatDock> {
         final typing = nav.typing;
         final show = typing || (nav.visible && !nav.keyboard);
         final top = MediaQuery.paddingOf(context).top + 6;
-        return Positioned(
-          left: 12,
-          right: 12,
-          top: typing ? top : null,
-          bottom: typing ? null : inset + kDockBottom,
-          child: IgnorePointer(
+        return Positioned.fill(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(12, top, 12, inset + kDockBottom),
+            // Lên đầu / về đáy trượt mượt, không nhảy cóc.
+            child: AnimatedAlign(
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              alignment: typing ? Alignment.topCenter : Alignment.bottomCenter,
+              child: IgnorePointer(
             ignoring: !show,
             child: AnimatedSlide(
               duration: const Duration(milliseconds: 260),
@@ -214,6 +217,8 @@ class _CatDockState extends State<CatDock> {
               ),
             ),
           ),
+            ),
+          ),
         );
       },
     );
@@ -227,11 +232,15 @@ class _CatDockState extends State<CatDock> {
       alignment: Alignment.bottomCenter,
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 220),
-        switchInCurve: Curves.easeOutBack,
-        switchOutCurve: Curves.easeIn,
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
         transitionBuilder: (c, a) => FadeTransition(
           opacity: a,
-          child: ScaleTransition(scale: a, alignment: alignment, child: c),
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.86, end: 1).animate(a),
+            alignment: alignment,
+            child: c,
+          ),
         ),
         child: open
             ? Padding(
