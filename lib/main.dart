@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'core/app_settings.dart';
 import 'core/bg_audio.dart';
+import 'features/macro/yt_bg.dart';
 import 'core/toast.dart';
 import 'core/video_ctl.dart';
 import 'core/theme/app_theme.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await AppSettings.instance.load();
   BgAudio.instance.init();
+  YtBg.i.init();
   await VideoCtl.loadProfiles();
   await WebState.instance.load();
   MacroStore.instance.load();

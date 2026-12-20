@@ -13,6 +13,7 @@ import '../../core/widgets/neo_controls.dart';
 import '../web/adblock.dart';
 import '../web/web_state.dart';
 import 'macro_mini.dart';
+import 'yt_bg.dart';
 import 'yt_sync.dart';
 
 /// Một video YouTube đã lưu vào thư viện riêng.
@@ -144,7 +145,6 @@ class _YouTubeViewState extends State<YouTubeView> {
   static bool _canBack = false;
   // Kiểu hiện thư viện: 0 bìa (2 cột), 1 danh sách, 2 nhiều cột nhỏ.
   static int _mode = 0;
-  static bool _auto = true;
   static bool _syncing = false;
   static bool _autoDone = false;
   Timer? _autoT;
@@ -196,7 +196,7 @@ class _YouTubeViewState extends State<YouTubeView> {
   void _r() {
     if (mounted) setState(() {});
     // Tự đồng bộ: thư viện đổi (lưu, xóa...) thì chờ vài giây rồi đẩy lên YouTube.
-    if (_auto && !YtSync.busy) {
+    if (YtBg.auto && !YtSync.busy) {
       _autoT?.cancel();
       _autoT = Timer(const Duration(seconds: 4), () => _runSync(silent: true));
     }
@@ -210,7 +210,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     }
     if (mounted) setState(() => _syncing = true);
     _syncing = true;
-    final msg = await YtSync.run(c, lib);
+    final msg = await YtBg.runOnce();
     _syncing = false;
     if (!mounted) return;
     setState(() {});
@@ -218,7 +218,8 @@ class _YouTubeViewState extends State<YouTubeView> {
     final quiet = msg.contains('đã khớp') ||
         msg.contains('Chưa đăng nhập') ||
         msg.contains('Mở YouTube') ||
-        msg.contains('chưa sẵn sàng');
+        msg.contains('chưa sẵn sàng') ||
+        msg.contains('Đang đồng bộ');
     if (!silent || !quiet) showToast(context, msg);
   }
 
@@ -229,7 +230,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     _desktop = p.getBool('yt_desktop') ?? true;
     _clean = p.getBool('yt_clean') ?? true;
     _mode = (p.getInt('yt_mode') ?? 0).clamp(0, 2);
-    _auto = p.getBool('yt_auto') ?? true;
+    await YtBg.load();
     if (mounted) setState(() {});
   }
 
@@ -238,7 +239,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     await p.setBool('yt_desktop', _desktop);
     await p.setBool('yt_clean', _clean);
     await p.setInt('yt_mode', _mode);
-    await p.setBool('yt_auto', _auto);
+    await p.setBool('yt_auto', YtBg.auto);
   }
 
   InAppWebViewSettings _settings() => InAppWebViewSettings(
@@ -496,9 +497,11 @@ class _YouTubeViewState extends State<YouTubeView> {
               () => _runSync()),
           const SizedBox(width: 6),
           _pill(Icons.autorenew_rounded, 'Tự động', () {
-            _setPref(() => _auto = !_auto);
-            if (_auto) _runSync(silent: true);
-          }, on: _auto),
+            YtBg.setAuto(!YtBg.auto).then((_) {
+              if (mounted) setState(() {});
+              if (YtBg.auto) _runSync(silent: true);
+            });
+          }, on: YtBg.auto),
           const SizedBox(width: 6),
           _pill(Icons.home_outlined, '', () {
             setState(() => _sub = 0);
@@ -537,11 +540,14 @@ class _YouTubeViewState extends State<YouTubeView> {
             forMainFrameOnly: true,
           ),
       ]),
-      onWebViewCreated: (c) => _c = c,
+      onWebViewCreated: (c) {
+        _c = c;
+        YtBg.ctrl = c;
+      },
       onLoadStop: (c, u) {
         c.canGoBack().then((v) => _canBack = v);
         // Tự đồng bộ một lần mỗi lần mở app, khi trang YouTube đã nạp xong.
-        if (_auto && !_autoDone && (u?.host ?? '').contains('youtube.com')) {
+        if (YtBg.auto && !_autoDone && (u?.host ?? '').contains('youtube.com')) {
           _autoDone = true;
           Timer(const Duration(seconds: 3), () => _runSync(silent: true));
         }

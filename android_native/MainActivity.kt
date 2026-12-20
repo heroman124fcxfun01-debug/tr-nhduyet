@@ -48,5 +48,6 @@ class MainActivity : FlutterActivity() {
         //endregion [KOTLIN-IOS-1]
         NetSpeed.register(flutterEngine.dartExecutor.binaryMessenger) // [KOTLIN-IOS-2]
         BgAudio.register(this, flutterEngine.dartExecutor.binaryMessenger) // [KOTLIN-IOS-3]
+        SyncBg.register(this, flutterEngine.dartExecutor.binaryMessenger) // [KOTLIN-IOS-5]
     }
 }

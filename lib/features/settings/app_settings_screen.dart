@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_settings.dart';
+import '../macro/yt_bg.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/rise_in.dart';
@@ -63,6 +64,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     RiseIn(index: n++, child: _zoomCard()),
                     const SizedBox(height: 12),
                     RiseIn(index: n++, child: _play()),
+                    RiseIn(index: n++, child: _ytSync()),
                     const SizedBox(height: 16),
                     Center(
                       child: GestureDetector(
@@ -427,6 +429,28 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         divisions: 10,
       ),
       Text('Phóng to hoặc thu nhỏ toàn bộ giao diện.',
+          style: TextStyle(
+              fontSize: 11.5,
+              color: Theme.of(context).colorScheme.onSurfaceVariant)),
+    ]);
+  }
+
+  Widget _ytSync() {
+    return _card('Đồng bộ YouTube', [
+      ValueListenableBuilder<int>(
+        valueListenable: YtBg.tick,
+        builder: (_, __, ___) => Row(
+          children: [
+            const Expanded(
+              child: Text('Đồng bộ tự động và chạy nền',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            ),
+            Switch(value: YtBg.auto, onChanged: (v) => YtBg.setAuto(v)),
+          ],
+        ),
+      ),
+      Text(
+          'Bật: khi đã đăng nhập Google trong mục YouTube, thư viện tự khớp với danh sách phát của bạn. Thoát ra màn hình chính (chưa tắt hẳn app) thì app vẫn đồng bộ nền, có thông báo. Vuốt tắt app thì dừng; mở lại có mạng là tự đồng bộ.',
           style: TextStyle(
               fontSize: 11.5,
               color: Theme.of(context).colorScheme.onSurfaceVariant)),
