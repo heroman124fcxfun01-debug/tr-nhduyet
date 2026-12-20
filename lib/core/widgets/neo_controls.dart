@@ -506,7 +506,7 @@ Future<void> showNeoMenu(
     barrierDismissible: true,
     barrierLabel: 'Đóng menu',
     barrierColor: Colors.black.withValues(alpha: 0.18),
-    transitionDuration: const Duration(milliseconds: 280),
+    transitionDuration: const Duration(milliseconds: 200),
     transitionBuilder: (ctx, anim, _, child) {
       final curved = CurvedAnimation(
         parent: anim,
@@ -552,7 +552,9 @@ class _GlassMenuPage extends StatelessWidget {
         alignment: origin,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 310),
-          child: DecoratedBox(
+          // Vẽ một lần rồi phóng to/cuộn như tấm ảnh, đỡ giật khi nằm trên trang web.
+          child: RepaintBoundary(
+            child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(26),
               gradient: LinearGradient(
@@ -568,8 +570,8 @@ class _GlassMenuPage extends StatelessWidget {
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: dark ? 0.4 : 0.2),
-                  blurRadius: 26,
-                  offset: const Offset(0, 8),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
                 ),
               ],
             ),
@@ -579,6 +581,7 @@ class _GlassMenuPage extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: ListView.separated(
                 shrinkWrap: true,
+                physics: const ClampingScrollPhysics(),
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 itemCount: items.length,
                 separatorBuilder: (_, __) => Divider(
@@ -609,6 +612,7 @@ class _GlassMenuPage extends StatelessWidget {
                 },
               ),
             ),
+          ),
           ),
         ),
       ),
