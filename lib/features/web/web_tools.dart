@@ -333,6 +333,11 @@ String _permKind(String k) => switch (k) {
       _ => k,
     };
 
+/// Trang không có https: hỏi trước khi mở bằng http (dữ liệu không được mã hóa, dễ bị nghe lén).
+Future<bool> confirmHttp(BuildContext context, String host) => _askYesNo(context,
+    title: 'Trang không được mã hóa',
+    body: '$host không hỗ trợ https nên mọi dữ liệu gửi đi (kể cả mật khẩu) đều có thể bị người khác đọc. Vẫn mở bằng http?');
+
 /// Trang tự bắt tải tệp: hỏi trước, tránh tải ngầm.
 Future<bool> confirmDownload(BuildContext context, String name, String host) =>
     _askYesNo(context,

@@ -1360,19 +1360,26 @@ class _WebScreenState extends State<WebScreen> {
       onPermissionRequest: (c, req) => handleWebPermission(context, t.host, req),
       onGeolocationPermissionsShowPrompt: (c, origin) =>
           handleWebGeolocation(context, origin),
-      onReceivedError: (c, request, error) {
+      onReceivedError: (c, request, error) async {
         t.ptr?.endRefreshing();
         if (request.isForMainFrame != true) return;
         final raw = '${error.description}';
         if (raw.toUpperCase().contains('ERR_ABORTED')) return;
         final failHost = request.url.host;
         if (t.upgradedHost.isNotEmpty && failHost == t.upgradedHost) {
-          // Trang không có https: quay lại http cho host này.
-          web.httpFallback.add(failHost);
+          // Trang không có https: hỏi trước khi quay lại http cho host này.
           t.upgradedHost = '';
-          t.controller?.loadUrl(
-              urlRequest: URLRequest(
-                  url: WebUri(request.url.toString().replaceFirst('https://', 'http://'))));
+          final httpUrl = request.url.toString().replaceFirst('https://', 'http://');
+          final ok = mounted && await confirmHttp(context, failHost);
+          if (ok) {
+            web.httpFallback.add(failHost);
+            t.controller?.loadUrl(urlRequest: URLRequest(url: WebUri(httpUrl)));
+          } else if (mounted) {
+            setState(() {
+              t.loading = false;
+              t.error = '$failHost không hỗ trợ https nên mình không mở để bảo vệ dữ liệu của bạn.';
+            });
+          }
           return;
         }
         if (!mounted) return;
