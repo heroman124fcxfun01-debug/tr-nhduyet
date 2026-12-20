@@ -10,6 +10,7 @@ Toàn bộ mã Kotlin của app nằm trong thư mục này. Tìm mọi chỗ (c
 | KOTLIN-IOS-2 | Đọc tổng byte đã tải để hiện tốc độ mạng | NetSpeed.kt (đăng ký trong MainActivity.kt) | `cubix/net`: `rx` | lib/core/net_speed.dart | Không hiện tốc độ (chấm tốc độ tự ẩn), có thể viết Swift đọc `getifaddrs` |
 | KOTLIN-IOS-5 | Đồng bộ YouTube chạy nền: dịch vụ hiện thông báo, giữ app sống khi xuống nền | SyncBg.kt | `cubix/syncbg`: show(text), stop | không có | iOS không có dịch vụ nền tương đương: chỉ đồng bộ khi mở app (hoặc BGAppRefreshTask) |
 | KOTLIN-IOS-4 | Xin tần số quét cao nhất của màn hình (90/120Hz) | MainActivity.kt | không có kênh | không có (tự chạy khi mở app) | Bật bằng `CADisableMinimumFrameDurationOnPhone` trong Info.plist, không cần Swift |
+| KOTLIN-IOS-6 | Hình trong hình: thu cả cửa sổ app thành khung nhỏ nổi | MainActivity.kt | `cubix/pip`: enter | lib/features/web/web_screen.dart (_pip) | Dùng `allowsPictureInPictureMediaPlayback` của WKWebView, không cần Swift |
 
 Ghi chú: script nguồn gọi `fetch` đồng bộ. Android làm được nhờ cầu
 `JavascriptInterface` của WebView. Trên WKWebView không có cầu đồng bộ tương

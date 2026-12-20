@@ -104,6 +104,8 @@ jobs:
               xml = xml.replace("</application>",
                   '    <service android:name="com.cubix.cubix.SyncBgService" android:exported="false" '
                   'android:foregroundServiceType="dataSync" />\n    </application>', 1)
+          if "supportsPictureInPicture" not in xml:
+              xml = xml.replace("<activity", '<activity android:supportsPictureInPicture="true"', 1)
           if "usesCleartextTraffic" not in xml:
               xml = xml.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
           if "<queries>" not in xml:

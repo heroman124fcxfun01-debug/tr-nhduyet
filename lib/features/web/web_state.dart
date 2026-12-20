@@ -69,6 +69,9 @@ class BrowserTab {
   bool canForward = false;
   final bool incognito;
 
+  /// Tab đã ghim: không đóng nhầm được, phải bỏ ghim trước.
+  bool pinned = false;
+
   /// Tab do một trang mở ra (target=_blank): WebView phải gắn vào cửa sổ này.
   final int? windowId;
 

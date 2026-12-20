@@ -4,10 +4,13 @@ package com.cubix.cubix
 // Chỉ làm một việc: đăng ký ExtRuntime (chạy nguồn phim) vào Flutter.
 // Khi làm iOS phải viết lại phần chạy nguồn bằng Swift, xem GHI_CHU_IOS.md.
 
+import android.app.PictureInPictureParams
 import android.os.Build
+import android.util.Rational
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     //region [KOTLIN-IOS-4] Tốc độ làm mới cao (90/120Hz)
@@ -49,5 +52,28 @@ class MainActivity : FlutterActivity() {
         NetSpeed.register(flutterEngine.dartExecutor.binaryMessenger) // [KOTLIN-IOS-2]
         BgAudio.register(this, flutterEngine.dartExecutor.binaryMessenger) // [KOTLIN-IOS-3]
         SyncBg.register(this, flutterEngine.dartExecutor.binaryMessenger) // [KOTLIN-IOS-5]
+        //region [KOTLIN-IOS-6] Hình trong hình (PiP)
+        // Thu cả cửa sổ app thành khung nhỏ nổi (Android 8+). iOS: WKWebView bật allowsPictureInPictureMediaPlayback,
+        // không cần Swift riêng.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cubix/pip")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "enter") {
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        try {
+                            enterPictureInPictureMode(
+                                PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
+                            )
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    } else {
+                        result.success(false)
+                    }
+                } else {
+                    result.notImplemented()
+                }
+            }
+        //endregion [KOTLIN-IOS-6]
     }
 }

@@ -15,6 +15,7 @@ Future<void> showTabSwitcher(
   required ValueChanged<int> onClose,
   required VoidCallback onNew,
   required VoidCallback onNewPrivate,
+  void Function(int)? onPin,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -49,16 +50,32 @@ Future<void> showTabSwitcher(
                             t.isStart ? 'Trang bắt đầu' : t.host,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () {
-                            onClose(i);
-                            if (tabs.isEmpty) {
-                              Navigator.of(ctx).pop();
-                            } else {
-                              refresh(() {});
-                            }
-                          },
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (onPin != null)
+                              IconButton(
+                                icon: Icon(
+                                    t.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                                    size: 20),
+                                onPressed: () {
+                                  onPin(i);
+                                  refresh(() {});
+                                },
+                              ),
+                            if (!t.pinned)
+                              IconButton(
+                                icon: const Icon(Icons.close_rounded),
+                                onPressed: () {
+                                  onClose(i);
+                                  if (tabs.isEmpty) {
+                                    Navigator.of(ctx).pop();
+                                  } else {
+                                    refresh(() {});
+                                  }
+                                },
+                              ),
+                          ],
                         ),
                         onTap: () {
                           Navigator.of(ctx).pop();

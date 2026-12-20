@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -103,6 +105,7 @@ class _WebScreenState extends State<WebScreen> {
         onClose: _closeTab,
         onNew: _newTab,
         onNewPrivate: () => _newTab(incognito: true),
+        onPin: _pinTab,
       );
 
   /// Vị trí cửa sổ nổi, luôn nằm gọn trong khung hiện tại (kể cả sau khi xoay màn hình).
@@ -429,6 +432,55 @@ class _WebScreenState extends State<WebScreen> {
       showToast(context, had
           ? 'Đã cập nhật link trong Tủ phim.'
           : 'Đã lưu vào Tủ phim. Mở lại từ bìa là vào thẳng link này.');
+    }
+  }
+
+  void _pinTab(int i) {
+    if (i < 0 || i >= _tabs.length) return;
+    setState(() => _tabs[i].pinned = !_tabs[i].pinned);
+  }
+
+  /// Lưu trang: mở hộp in của máy, chọn "Lưu thành PDF".
+  Future<void> _savePdf() async {
+    try {
+      await _tab.controller?.printCurrentPage();
+    } catch (_) {
+      if (mounted) showToast(context, 'Không mở được hộp in của máy.');
+    }
+  }
+
+  /// Chụp phần đang hiện của trang, rồi chia sẻ/lưu ảnh.
+  Future<void> _shot() async {
+    try {
+      final b = await _tab.controller?.takeScreenshot();
+      if (b == null) {
+        if (mounted) showToast(context, 'Không chụp được trang này.');
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final f = File('${dir.path}/catweb_${DateTime.now().millisecondsSinceEpoch}.png');
+      await f.writeAsBytes(b);
+      await Share.shareXFiles([XFile(f.path)]);
+    } catch (_) {
+      if (mounted) showToast(context, 'Không chụp được trang này.');
+    }
+  }
+
+  void _translate() {
+    final u = _tab.url;
+    if (!u.startsWith('http')) return;
+    _tab.controller?.loadUrl(
+        urlRequest: URLRequest(
+            url: WebUri(
+                'https://translate.google.com/translate?sl=auto&tl=vi&u=${Uri.encodeQueryComponent(u)}')));
+  }
+
+  Future<void> _pip() async {
+    try {
+      final ok = await const MethodChannel('cubix/pip').invokeMethod<bool>('enter');
+      if (ok != true && mounted) showToast(context, 'Máy chưa hỗ trợ hình trong hình.');
+    } catch (_) {
+      if (mounted) showToast(context, 'Máy chưa hỗ trợ hình trong hình.');
     }
   }
 
@@ -800,6 +852,7 @@ class _WebScreenState extends State<WebScreen> {
                 onClose: _closeTab,
                 onNew: _newTab,
                 onNewPrivate: () => _newTab(incognito: true),
+                onPin: _pinTab,
               )),
       if (t.canForward)
         NeoMenuItem('Trang sau', Icons.arrow_forward_rounded,
@@ -848,6 +901,15 @@ class _WebScreenState extends State<WebScreen> {
               source: web.darkWeb ? darkWebOnJs : darkWebOffJs);
         }
       }),
+      if (!t.isStart && t.url.startsWith('http')) ...[
+        NeoMenuItem(t.pinned ? 'Bỏ ghim tab' : 'Ghim tab',
+            t.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+            () => _pinTab(_current)),
+        NeoMenuItem('Dịch trang sang tiếng Việt', Icons.translate_rounded, _translate),
+        NeoMenuItem('Lưu trang thành PDF', Icons.picture_as_pdf_outlined, _savePdf),
+        NeoMenuItem('Chụp màn hình trang', Icons.screenshot_outlined, _shot),
+      ],
+      NeoMenuItem('Hình trong hình', Icons.picture_in_picture_alt_rounded, _pip),
       NeoMenuItem('Quyền của trang', Icons.lock_person_outlined,
           () => showSitePermissions(context)),
       NeoMenuItem(
