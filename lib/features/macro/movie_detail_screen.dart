@@ -74,6 +74,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   Timer? _vcWaitT;
   bool _landscape = false;
   bool _ready = false;
+  // Trang trình phát đang tải (đổi tập, đổi server, video đang nạp).
+  bool _pageBusy = false;
   // Mở thẳng trang phát (iframe) toàn màn hình thay vì ghim khung trong trang tập:
   // trình phát tự co giãn đúng khung và hiện đủ thanh điều khiển gốc.
   bool _playerMode = false;
@@ -1095,7 +1097,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         }
       },
       onWebViewCreated: (c) => _wc = c,
+      onProgressChanged: (c, p) {
+        if (p >= 100 && _pageBusy && mounted) setState(() => _pageBusy = false);
+      },
       onLoadStart: (c, url) {
+        if (url?.toString() != 'about:blank' && mounted) setState(() => _pageBusy = true);
         // Trang vừa nạp lại (đổi tập, đổi server): che bằng màn đen tới khi trình phát tự phóng to.
         if (!_theater || !WebState.instance.videoCtl) return;
         if (url?.toString() == 'about:blank') return;
@@ -1107,6 +1113,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         if (mounted) setState(() => _vcWait = true);
       },
       onLoadStop: (c, url) async {
+        if (mounted && _pageBusy) setState(() => _pageBusy = false);
         if (url == null || url.toString() == 'about:blank') return;
         if (_playerMode) return; // trang phát mở thẳng: không ghim/ẩn gì thêm
         try {
@@ -1241,6 +1248,36 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   );
   }
 
+  /// Chấm chạy khi trang đang tải + tốc độ mạng, luôn thấy được trong trình phát.
+  Widget _loadChip() {
+    return Positioned(
+      top: MediaQuery.paddingOf(context).top + 8,
+      left: 12,
+      child: IgnorePointer(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.55),
+              borderRadius: BorderRadius.circular(14)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_pageBusy) ...[
+                const LumiaDots(dot: 4, width: 44),
+                const SizedBox(width: 8),
+              ],
+              const NetSpeedText(
+                  style: TextStyle(
+                      color: Color(0xFF7CFFB2),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _theaterOverlay() {
     final size = MediaQuery.sizeOf(context);
     return Positioned.fill(
@@ -1311,6 +1348,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 ),
               ),
             ),
+          // Đã vào được trang mà đang tải lại / đổi tập: vẫn thấy chấm chạy và tốc độ mạng.
+          if (_ready && (_pageBusy || !_controls)) _loadChip(),
           Positioned(
             top: 0,
             left: 0,

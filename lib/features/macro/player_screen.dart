@@ -10,6 +10,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/text_utils.dart';
+import '../../core/net_speed.dart';
 import '../../core/widgets/lumia_dots.dart';
 import '../web/web_state.dart';
 import 'embed_resolver.dart';
@@ -540,11 +541,40 @@ class _PlayerScreenState extends State<PlayerScreen> {
           _togglePlay();
         }
       },
-      child: Center(
-        child: AspectRatio(
-          aspectRatio: v.value.aspectRatio == 0 ? 16 / 9 : v.value.aspectRatio,
-          child: VideoPlayer(v),
-        ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(
+            child: AspectRatio(
+              aspectRatio: v.value.aspectRatio == 0 ? 16 / 9 : v.value.aspectRatio,
+              child: VideoPlayer(v),
+            ),
+          ),
+          // Đang đệm / chưa phát: chấm chạy giữa màn hình để biết app không đứng.
+          ValueListenableBuilder<VideoPlayerValue>(
+            valueListenable: v,
+            builder: (_, val, __) => (val.isBuffering || !val.isInitialized)
+                ? const IgnorePointer(child: Center(child: LumiaDots()))
+                : const SizedBox.shrink(),
+          ),
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + 8,
+            left: 12,
+            child: IgnorePointer(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.55),
+                    borderRadius: BorderRadius.circular(14)),
+                child: const NetSpeedText(
+                    style: TextStyle(
+                        color: Color(0xFF7CFFB2),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
