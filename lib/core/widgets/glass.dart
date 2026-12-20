@@ -219,6 +219,9 @@ class GlassBackdrop extends StatelessWidget {
             Image.file(
               File(st.bgPath),
               key: ValueKey(st.bgPath),
+              // Ảnh nền chụp lớn (hàng chục MB khi giải mã) bị vẽ lại ở mọi màn: thu về cỡ màn hình khi giải mã.
+              cacheWidth: 1280,
+              gaplessPlayback: true,
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
