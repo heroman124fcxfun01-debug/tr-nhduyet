@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 /// Nội dung nhảy dần lên từ phía dưới, lần lượt theo [index] (không đổ đầy từ
 /// trên xuống).
 class RiseIn extends StatefulWidget {
-  const RiseIn({super.key, required this.index, required this.child});
+  const RiseIn({super.key, required this.index, required this.child, this.animate = true});
 
   final int index;
+
+  /// false = hiện thẳng, không hiệu ứng (nội dung đến muộn sau khi trang đã dựng xong).
+  final bool animate;
   final Widget child;
 
   @override
@@ -21,6 +24,10 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    if (!widget.animate) {
+      _c.value = 1;
+      return;
+    }
     final delay = Duration(milliseconds: (widget.index.clamp(0, 12)) * 85);
     Future<void>.delayed(delay, () {
       if (mounted) _c.forward();

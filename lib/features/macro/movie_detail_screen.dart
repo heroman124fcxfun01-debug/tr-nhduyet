@@ -102,11 +102,18 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   MovieItem get item => widget.item;
 
+  bool _riseDone = false;
+  bool? _epsAtStart;
+
   @override
   void initState() {
     super.initState();
     _ext = widget.ext ?? _store.extOf(item);
     _store.addListener(_changed);
+    // Sau đợt hiệu ứng vào màn đầu tiên, nội dung đến muộn hiện thẳng.
+    Future<void>.delayed(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _riseDone = true);
+    });
     // Đợi màn chuyển cảnh chạy xong rồi mới nạp trang và tạo WebView, để hiệu ứng không bị giật.
     Future<void>.delayed(const Duration(milliseconds: 380), () {
       if (mounted) _load();
@@ -1541,6 +1548,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   /// Bố cục từ dưới lên: ô bìa và tên phim nằm sát đáy màn hình, số tập nhảy
   /// lên ngay phía trên, cuối cùng là ô bấm phát ở trên cùng.
   Widget _content() {
+    _epsAtStart ??= _episodes.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
       child: Column(
@@ -1579,6 +1587,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     if (_episodes.isNotEmpty)
                       RiseIn(
                         index: 1,
+                        // Danh sách tập tải về muộn thì hiện thẳng, không nhảy lên lần hai.
+                        animate: _epsAtStart! && !_riseDone,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1831,7 +1841,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             ),
           ],
           AnimatedSize(
-            duration: const Duration(milliseconds: 260),
+            duration: Duration.zero,
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
             child: (_options.isEmpty && !_optionsLoading)
