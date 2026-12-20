@@ -269,6 +269,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   void _gearMenu() {
     showNeoMenu(context, [
+      NeoMenuItem('Thông tin về Macro', Icons.info_outline_rounded,
+          () => showMacroInfoDialog(context)),
       NeoMenuItem('Kho tiện ích', Icons.inventory_2_outlined, _openStore),
       NeoMenuItem('Cài đặt giao diện chung', Icons.tune_rounded, () {
         Navigator.of(context).push(MaterialPageRoute<void>(
@@ -597,7 +599,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             bottom: false,
             child: Column(
               children: [
-                _topRow(),
                 if (_store.checking) _checkBanner(),
                 Expanded(
                   child: KeyedSubtree(
@@ -661,20 +662,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   /// Mục YouTube: xem như trình duyệt, thư viện riêng theo bộ sưu tập, cửa sổ phát nhỏ.
   Widget _youtube(double inset) => YouTubeView(bottomPad: _bottomPad(inset));
-
-  /// Hàng trên cùng: chấm than (mô tả) bên trái, cài đặt bên phải, không tiêu đề.
-  Widget _topRow() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-      child: Row(
-        children: [
-          _glassIcon(Icons.info_outline_rounded,
-              () => showMacroInfoDialog(context)),
-          const Spacer(),
-        ],
-      ),
-    );
-  }
 
   Widget _glassIcon(IconData icon, VoidCallback onTap) {
     return GestureDetector(
