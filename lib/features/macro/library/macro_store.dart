@@ -10,7 +10,7 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
-import '../../core/text_utils.dart';
+import '../../../core/text_utils.dart';
 import 'macro_health.dart';
 import 'macro_models.dart';
 

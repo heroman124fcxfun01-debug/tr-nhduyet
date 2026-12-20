@@ -28,7 +28,7 @@ import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
-import '../macro/macro_store.dart';
+import '../macro/library/macro_store.dart';
 import '../settings/app_settings_screen.dart';
 import 'adblock.dart';
 import 'start_page.dart';

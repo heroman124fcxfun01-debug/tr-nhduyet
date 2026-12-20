@@ -8,11 +8,11 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import '../../core/app_settings.dart';
-import '../../core/text_utils.dart';
-import '../../core/net_speed.dart';
-import '../../core/widgets/lumia_dots.dart';
-import '../web/web_state.dart';
+import '../../../core/app_settings.dart';
+import '../../../core/text_utils.dart';
+import '../../../core/net_speed.dart';
+import '../../../core/widgets/lumia_dots.dart';
+import '../../web/web_state.dart';
 import 'embed_resolver.dart';
 import 'macro_models.dart';
 import 'macro_store.dart';

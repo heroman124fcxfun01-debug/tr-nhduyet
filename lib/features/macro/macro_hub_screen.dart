@@ -14,16 +14,16 @@ import '../../core/widgets/neo_controls.dart';
 import '../../core/widgets/neo_liquid_droplet.dart';
 import '../settings/app_settings_screen.dart';
 import '../web/web_state.dart';
-import 'macro_browse_screen.dart';
-import 'macro_info_dialog.dart';
-import 'macro_models.dart';
-import 'macro_store.dart';
-import 'macro_store_screen.dart';
-import 'macro_widgets.dart';
+import 'library/macro_browse_screen.dart';
+import 'library/macro_info_dialog.dart';
+import 'library/macro_models.dart';
+import 'library/macro_store.dart';
+import 'library/macro_store_screen.dart';
+import 'library/macro_widgets.dart';
 import '../../core/widgets/cat_route.dart';
 import '../../core/widgets/search_popup.dart';
-import 'movie_detail_screen.dart';
-import 'youtube_view.dart';
+import 'library/movie_detail_screen.dart';
+import 'youtube/youtube_view.dart';
 
 enum _HubTab { shelf, mine, youtube }
 

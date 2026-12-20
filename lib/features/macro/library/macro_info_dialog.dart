@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/widgets/neo_components.dart';
+import '../../../core/widgets/neo_components.dart';
 
 /// Hộp "!" giải thích định dạng nguồn phim (macro).
 Future<void> showMacroInfoDialog(BuildContext context) {

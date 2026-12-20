@@ -7,14 +7,14 @@ import 'package:flutter/services.dart';
 
 import 'core/app_settings.dart';
 import 'core/bg_audio.dart';
-import 'features/macro/yt_bg.dart';
+import 'features/macro/youtube/yt_bg.dart';
 import 'core/toast.dart';
 import 'core/video_ctl.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/floating_nav.dart';
 import 'features/macro/macro_hub_screen.dart';
 import 'features/macro/macro_mini.dart';
-import 'features/macro/macro_store.dart';
+import 'features/macro/library/macro_store.dart';
 import 'features/music/music_screen.dart';
 import 'features/web/web_screen.dart';
 import 'features/web/web_state.dart';

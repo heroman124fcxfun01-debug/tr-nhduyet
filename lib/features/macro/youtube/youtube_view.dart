@@ -8,14 +8,14 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
-import '../../core/bg_audio.dart';
-import '../../core/toast.dart';
-import '../../core/widgets/floating_nav.dart';
-import '../../core/widgets/glass.dart';
-import '../../core/widgets/neo_controls.dart';
-import '../web/adblock.dart';
-import '../web/web_state.dart';
-import 'macro_mini.dart';
+import '../../../core/bg_audio.dart';
+import '../../../core/toast.dart';
+import '../../../core/widgets/floating_nav.dart';
+import '../../../core/widgets/glass.dart';
+import '../../../core/widgets/neo_controls.dart';
+import '../../web/adblock.dart';
+import '../../web/web_state.dart';
+import '../macro_mini.dart';
 import 'yt_bg.dart';
 import 'yt_sync.dart';
 

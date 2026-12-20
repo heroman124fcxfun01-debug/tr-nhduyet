@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_settings.dart';
-import '../macro/yt_bg.dart';
+import '../macro/youtube/yt_bg.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/rise_in.dart';

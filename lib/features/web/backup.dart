@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
-import '../macro/macro_store.dart';
+import '../macro/library/macro_store.dart';
 import 'userscripts.dart';
 import 'web_state.dart';
 

@@ -6,7 +6,7 @@ import 'dart:io';
 import 'dart:ui' show Size;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
-import '../web/web_state.dart';
+import '../../web/web_state.dart';
 import 'macro_models.dart';
 
 /// Luồng phát lấy được từ một trang nhúng.
