@@ -70,6 +70,25 @@ class MacroMini extends ChangeNotifier {
     } catch (_) {}
   }
 
+  static const String _ytOnly = '''
+(function () {
+  if (window.__cwOnly) return;
+  window.__cwOnly = true;
+  var s = document.createElement('style');
+  s.textContent = 'html,body{overflow:hidden !important;background:#000 !important}' +
+    'body::before{content:"";position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:2147483646}' +
+    'video{position:fixed !important;left:0 !important;top:0 !important;width:100vw !important;height:100vh !important;' +
+    'max-width:none !important;max-height:none !important;z-index:2147483647 !important;background:#000 !important;object-fit:contain !important;transform:none !important}';
+  (document.head || document.documentElement).appendChild(s);
+  var n = 0;
+  var t = setInterval(function () {
+    var v = document.querySelector('video');
+    if (v && v.paused && !v.ended && n < 6) { try { v.play(); } catch (e) {} }
+    if (++n > 40) clearInterval(t);
+  }, 500);
+})();
+''';
+
   /// WebView dùng chung cho cửa sổ nổi và trang xem lớn.
   Widget webView() {
     return InAppWebView(
@@ -93,6 +112,12 @@ class MacroMini extends ChangeNotifier {
       onWebViewCreated: (c) {
         ctrl = c;
         BgAudio.instance.adopt(c);
+      },
+      onLoadStop: (c, u) {
+        // Trang xem YouTube: chỉ giữ lại khung video, phủ kín cửa sổ nhỏ.
+        if ((u?.host ?? '').endsWith('youtube.com') && (u?.path ?? '') == '/watch') {
+          c.evaluateJavascript(source: _ytOnly);
+        }
       },
       onConsoleMessage: (c, m) {
         ctrl = c;
