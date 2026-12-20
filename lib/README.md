@@ -1,7 +1,7 @@
 # Cấu trúc mã nguồn
 
-Ba mục chính của app, mỗi mục một thư mục riêng, không import chéo ruột vào nhau
-(chỉ dùng chung qua `core/`):
+Ba mục chính của app, mỗi mục một thư mục riêng. Còn vài chỗ dùng chung giữa Web và Macro
+(`web/web_state.dart`, `web/adblock.dart` được Macro dùng; `macro/library/macro_store.dart` được Web dùng để sao lưu):
 
 - `features/web/` — **Web**: trình duyệt (tab, thanh địa chỉ, chặn quảng cáo, tải xuống, quyền theo trang).
 - `features/macro/` — **Macro**:
