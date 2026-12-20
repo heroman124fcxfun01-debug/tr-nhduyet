@@ -543,6 +543,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       _searching = false;
       _search.clear();
     });
+    widget.nav.heavy.value = t == _HubTab.youtube;
     _focus.unfocus();
   }
 

@@ -1229,7 +1229,9 @@ class Raised3D extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = BorderRadius.circular(radius);
-    return DecoratedBox(
+    // Vẽ sẵn thành một lớp riêng: cuộn lưới và mở menu không phải vẽ lại bóng nhiều lớp.
+    return RepaintBoundary(
+      child: DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: r,
         boxShadow: [
@@ -1276,6 +1278,7 @@ class Raised3D extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

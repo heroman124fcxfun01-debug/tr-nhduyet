@@ -40,6 +40,9 @@ class NavController extends ChangeNotifier {
   /// Tab Web đang mở là tab riêng tư: cả app chuyển giao diện tối.
   final ValueNotifier<bool> private = ValueNotifier(false);
 
+  /// Phía sau dock là một WebView (YouTube): bỏ làm mờ nền kính cho đỡ giật.
+  final ValueNotifier<bool> heavy = ValueNotifier(false);
+
   /// Trạng thái của tab web đang mở, để vẽ các nút của dock.
   final ValueNotifier<bool> canBack = ValueNotifier(false);
   final ValueNotifier<bool> canForward = ValueNotifier(false);
@@ -195,6 +198,7 @@ class _CatDockState extends State<CatDock> {
       animation: Listenable.merge([
         nav,
         nav.immersive,
+        nav.heavy,
         nav.canBack,
         nav.canForward,
         nav.bookmarked,
@@ -286,7 +290,7 @@ class _CatDockState extends State<CatDock> {
     final onWeb = tab == AppTab.web;
     return GlassBox(
       height: kDockHeight,
-      blur: onWeb ? 0 : 22,
+      blur: (onWeb || nav.heavy.value) ? 0 : 22,
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Row(
         children: [
