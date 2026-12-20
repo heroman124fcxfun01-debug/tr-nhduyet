@@ -661,7 +661,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   }
 
   /// Mục YouTube: xem như trình duyệt, thư viện riêng theo bộ sưu tập, cửa sổ phát nhỏ.
-  Widget _youtube(double inset) => YouTubeView(bottomPad: _bottomPad(inset));
+  Widget _youtube(double inset) => YouTubeView(bottomPad: _bottomPad(inset), nav: widget.nav);
 
   Widget _glassIcon(IconData icon, VoidCallback onTap) {
     return GestureDetector(

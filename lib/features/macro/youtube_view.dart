@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/bg_audio.dart';
 import '../../core/toast.dart';
+import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_controls.dart';
 import '../web/adblock.dart';
@@ -120,8 +121,11 @@ class YtLibrary extends ChangeNotifier {
 /// Mục YouTube: xem như trình duyệt (bản điện thoại hoặc máy tính), gọn giao diện,
 /// lưu video vào thư viện riêng theo bộ sưu tập, mở cửa sổ phát nhỏ.
 class YouTubeView extends StatefulWidget {
-  const YouTubeView({super.key, required this.bottomPad});
+  const YouTubeView({super.key, required this.bottomPad, this.nav});
   final double bottomPad;
+
+  /// Để ẩn / hiện thanh dock khi lướt trang như mục Web.
+  final NavController? nav;
 
   /// Lùi một bước trong mục YouTube (true nếu đã lùi).
   static bool handleBack() => _YouTubeViewState.handleBack();
@@ -140,6 +144,7 @@ class _YouTubeViewState extends State<YouTubeView> {
   // Nền YouTube trong suốt để thấy nền của app; khung video và chữ vẫn có nền trắng/tối mờ.
   static bool _glass = false;
   static PullToRefreshController? _ptr;
+  static int _lastY = 0;
   static bool _prefsLoaded = false;
   static String _start = 'https://www.youtube.com';
   static String _curId = '';
@@ -708,6 +713,18 @@ class _YouTubeViewState extends State<YouTubeView> {
         YtBg.ctrl = c;
       },
       onReceivedError: (c, req, err) => _ptr?.endRefreshing(),
+      onScrollChanged: (c, x, y) {
+        final nav = widget.nav;
+        final d = y - _lastY;
+        _lastY = y;
+        if (nav == null) return;
+        // Lướt lên (nội dung cuộn xuống) thì ẩn dock; lướt xuống thì hiện lại. Gần đầu trang luôn hiện.
+        if (d > 8 && y > 60) {
+          nav.setVisible(false);
+        } else if (d < -8 || y <= 60) {
+          nav.setVisible(true);
+        }
+      },
       onLoadStop: (c, u) {
         _ptr?.endRefreshing();
         c.canGoBack().then((v) => _canBack = v);
