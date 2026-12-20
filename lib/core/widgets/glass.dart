@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -73,19 +74,13 @@ class GlassBox extends StatelessWidget {
     final top = ((dark ? 0.20 : 0.62) * f).clamp(0.0, 0.97).toDouble();
     final bot = ((dark ? 0.07 : 0.30) * f).clamp(0.0, 0.97).toDouble();
     final mix = st.glassTint == 0 ? null : Color(st.glassTint);
-    final base = mix == null
-        ? [Colors.white.withValues(alpha: top), Colors.white.withValues(alpha: bot)]
-        : [
-            mix.withValues(
-                alpha: (top * (dark ? 1.6 : 0.9)).clamp(0.0, 0.97).toDouble()),
-            mix.withValues(
-                alpha: (bot * (dark ? 1.6 : 0.9)).clamp(0.0, 0.97).toDouble()),
-          ];
+    // Pha màu kiểu nhỏ mực vào nước: kính vẫn trong như cũ, màu chỉ loang nhẹ thành mảng và sóng.
+    final base = [Colors.white.withValues(alpha: top), Colors.white.withValues(alpha: bot)];
     final t = tint;
     // Quá nửa thanh: đẩy dần tới đặc hoàn toàn (trắng ở nền sáng, xám đen ở
     // nền tối, hoặc đúng màu đã pha) để chọn được kính đục hết mức.
     final k = ((st.glassOpacity - 0.5) * 2).clamp(0.0, 1.0).toDouble();
-    final solid = mix ?? (dark ? const Color(0xFF202028) : Colors.white);
+    final solid = dark ? const Color(0xFF202028) : Colors.white;
     final shown = k <= 0 || t != null
         ? base
         : [
@@ -95,8 +90,6 @@ class GlassBox extends StatelessWidget {
     return Container(
       height: height,
       width: width,
-      padding: padding,
-      alignment: Alignment.center,
       decoration: BoxDecoration(
         borderRadius: r,
         gradient: LinearGradient(
@@ -111,9 +104,91 @@ class GlassBox extends StatelessWidget {
           width: 1,
         ),
       ),
-      child: child,
+      child: CustomPaint(
+        painter: mix == null || t != null
+            ? null
+            : _InkPainter(mix, dark ? 1.25 : 1.0, st.glassOpacity),
+        child: Container(
+          padding: padding,
+          alignment: Alignment.center,
+          child: child,
+        ),
+      ),
     );
   }
+}
+
+/// Màu loang trong kính: vài mảng mềm, to nhỏ lệch nhau, và một dải lượn sóng mỏng.
+/// Chỗ đậm chỗ nhạt, có chỗ gần như trong nước, không phủ đều một màu.
+class _InkPainter extends CustomPainter {
+  _InkPainter(this.c, this.gain, this.opacity);
+  final Color c;
+  final double gain;
+  final double opacity;
+
+  // cx, cy (0..1), rộng, cao (theo tỉ lệ cạnh), góc xoay, độ đậm
+  static const _blobs = <List<double>>[
+    [0.12, 0.30, 0.55, 0.9, 0.4, 0.42],
+    [0.46, 0.85, 0.50, 0.7, -0.5, 0.26],
+    [0.80, 0.20, 0.62, 1.0, 0.9, 0.38],
+    [0.95, 0.90, 0.40, 0.8, 0.2, 0.30],
+    [0.30, 0.05, 0.28, 0.5, -0.8, 0.20],
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final w = size.width, h = size.height;
+    // Thanh dài thì mảng dài ra theo, thẻ vuông thì tròn hơn.
+    final m = (w > h ? w : h);
+    final strength = (0.55 + opacity * 0.9).clamp(0.4, 1.3).toDouble();
+    for (final b in _blobs) {
+      final cx = b[0] * w, cy = b[1] * h;
+      final rx = b[2] * m * 0.5, ry = b[3] * (h > m * 0.4 ? h : m * 0.4) * 0.5;
+      final a = (b[5] * gain * strength).clamp(0.0, 0.75).toDouble();
+      canvas.save();
+      canvas.translate(cx, cy);
+      canvas.rotate(b[4]);
+      canvas.scale(1, ry / rx);
+      final shader = RadialGradient(colors: [
+        c.withValues(alpha: a),
+        c.withValues(alpha: a * 0.45),
+        c.withValues(alpha: 0),
+      ], stops: const [0, 0.5, 1])
+          .createShader(Rect.fromCircle(center: Offset.zero, radius: rx));
+      canvas.drawCircle(Offset.zero, rx, Paint()..shader = shader);
+      canvas.restore();
+    }
+    // Dải sóng mỏng, màu nhạt dần ở hai đầu.
+    final path = Path()..moveTo(0, h * 0.55);
+    for (double x = 0; x <= w; x += 4) {
+      final t = x / w;
+      path.lineTo(x, h * (0.5 + 0.18 * _sin(t * 6.2 + 0.6) + 0.07 * _sin(t * 15 + 1.7)));
+    }
+    for (double x = w; x >= 0; x -= 4) {
+      final t = x / w;
+      path.lineTo(x, h * (0.74 + 0.16 * _sin(t * 5.1 + 2.4) + 0.06 * _sin(t * 13)));
+    }
+    path.close();
+    final ga = (0.20 * gain * strength).clamp(0.0, 0.5).toDouble();
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = LinearGradient(colors: [
+          c.withValues(alpha: 0),
+          c.withValues(alpha: ga),
+          c.withValues(alpha: ga * 0.4),
+          c.withValues(alpha: 0),
+        ], stops: const [0, 0.3, 0.7, 1])
+            .createShader(Offset.zero & size),
+    );
+  }
+
+  static double _sin(double x) => math.sin(x);
+
+  @override
+  bool shouldRepaint(_InkPainter o) =>
+      o.c != c || o.gain != gain || o.opacity != opacity;
 }
 
 /// Nền phía sau giao diện: hình nền người dùng chọn (nếu có), không thì vài

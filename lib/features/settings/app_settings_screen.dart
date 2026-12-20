@@ -240,7 +240,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                    st.glassTint == 0 ? 'Không pha màu' : 'Đã chọn màu',
+                    st.glassTint == 0 ? 'Không pha màu' : 'Loang màu nhẹ',
                     style: const TextStyle(
                         fontSize: 13, fontWeight: FontWeight.w700)),
               ),
