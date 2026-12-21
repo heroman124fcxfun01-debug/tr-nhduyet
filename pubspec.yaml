@@ -47,3 +47,13 @@ flutter:
           weight: 600
         - asset: assets/fonts/be_vietnam_pro_bold.ttf
           weight: 700
+    - family: CrimsonPro
+      fonts:
+        - asset: assets/fonts/crimson_pro.ttf
+          weight: 400
+        - asset: assets/fonts/crimson_pro_medium.ttf
+          weight: 500
+        - asset: assets/fonts/crimson_pro_semibold.ttf
+          weight: 600
+        - asset: assets/fonts/crimson_pro_bold.ttf
+          weight: 700

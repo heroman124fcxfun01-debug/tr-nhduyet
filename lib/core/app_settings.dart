@@ -14,6 +14,7 @@ class AppSettings extends ChangeNotifier {
   /// Phông chữ có sẵn trên Android, không cần tải thêm. Khóa -> tên hiển thị.
   static const fonts = <String, String>{
     'default': 'Mặc định',
+    'CrimsonPro': 'Crimson Pro',
     'sans-serif': 'Hệ thống',
     'serif': 'Có chân',
     'monospace': 'Đơn cách',
