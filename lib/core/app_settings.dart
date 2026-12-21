@@ -13,8 +13,8 @@ class AppSettings extends ChangeNotifier {
 
   /// Phông chữ có sẵn trên Android, không cần tải thêm. Khóa -> tên hiển thị.
   static const fonts = <String, String>{
-    'default': 'Mặc định',
-    'CrimsonPro': 'Crimson Pro',
+    'CrimsonPro': 'Crimson Pro (mặc định)',
+    'default': 'Be Vietnam Pro',
     'sans-serif': 'Hệ thống',
     'serif': 'Có chân',
     'monospace': 'Đơn cách',
@@ -40,7 +40,7 @@ class AppSettings extends ChangeNotifier {
   int glassTint = 0;
   String bgPath = '';
   double bgDim = 0.25;
-  String font = 'default';
+  String font = 'CrimsonPro';
   double fontScale = 1.0;
   double zoom = 1.15;
   bool autoRotate = true;
@@ -67,8 +67,8 @@ class AppSettings extends ChangeNotifier {
     glassTint = p.getInt('as_tint') ?? 0;
     bgPath = p.getString('as_bg') ?? '';
     bgDim = (p.getDouble('as_bgdim') ?? 0.25).clamp(0.0, 0.8).toDouble();
-    font = p.getString('as_font') ?? 'default';
-    if (!fonts.containsKey(font)) font = 'default';
+    font = p.getString('as_font') ?? 'CrimsonPro';
+    if (!fonts.containsKey(font)) font = 'CrimsonPro';
     fontScale = (p.getDouble('as_fscale') ?? 1.0).clamp(0.8, 1.5).toDouble();
     zoom = (p.getDouble('as_zoom') ?? 1.15).clamp(0.8, 1.3).toDouble();
     // Một lần: nâng chữ và icon toàn app lên 1,15 lần (chỉnh lại được trong Cài đặt).
@@ -112,7 +112,7 @@ class AppSettings extends ChangeNotifier {
     glassOpacity = 0.5;
     glassTint = 0;
     bgDim = 0.25;
-    font = 'default';
+    font = 'CrimsonPro';
     fontScale = 1.0;
     zoom = 1.15;
     autoRotate = true;
