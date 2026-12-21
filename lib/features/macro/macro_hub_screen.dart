@@ -605,6 +605,19 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             ),
           ),
         ),
+        // Mục YouTube: dải trạng thái cùng màu nền YouTube, không lộ hình nền app.
+        if (_tab == _HubTab.youtube)
+          Positioned(
+            key: const ValueKey('yt-status'),
+            left: 0,
+            right: 0,
+            top: 0,
+            height: MediaQuery.paddingOf(context).top,
+            child: ListenableBuilder(
+              listenable: YtUi.i,
+              builder: (_, __) => ColoredBox(color: YouTubeView.bgColor),
+            ),
+          ),
         if (_sortOpen)
           Positioned.fill(
             key: const ValueKey('sort-scrim'),

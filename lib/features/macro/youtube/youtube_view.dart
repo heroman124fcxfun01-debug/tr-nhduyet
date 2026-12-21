@@ -140,6 +140,7 @@ class YouTubeView extends StatefulWidget {
   /// Mở menu công cụ YouTube (nút ⋯ trên dock).
   static void openMenu() => _YouTubeViewState.openMenu();
   static void goTab(int i) => _YouTubeViewState.goTab(i);
+  static Color get bgColor => _YouTubeViewState.bgColor;
 
   @override
   State<YouTubeView> createState() => _YouTubeViewState();
@@ -157,7 +158,12 @@ class _YouTubeViewState extends State<YouTubeView> {
   // Khung nhìn cố định: bề ngang dựng của trang (px CSS) và có cho véo phóng hay không.
   static double _vw = 480;
   static bool _zoomOk = false;
-  static bool _ytDark = false;
+  static bool _ytDark = true;
+  // Nền riêng của mục YouTube: 0 tối (mặc định), 1 sáng.
+  static int _ytTheme = 0;
+
+  /// Màu nền YouTube hiện tại, để các màn bao quanh (dải trạng thái) cùng màu.
+  static Color get bgColor => _ytDark ? const Color(0xFF0F0F0F) : Colors.white;
   static PullToRefreshController? _ptr;
   static int _lastY = 0;
   static bool _prefsLoaded = false;
@@ -320,10 +326,13 @@ class _YouTubeViewState extends State<YouTubeView> {
     _glass = false; // YouTube luôn nền đặc
     _vw = (p.getDouble('yt_vw2') ?? 480).clamp(380, 1100).toDouble();
     _zoomOk = p.getBool('yt_zoomok') ?? false;
+    _ytTheme = (p.getInt('yt_theme') ?? 0).clamp(0, 1);
     _mode = (p.getInt('yt_vmode') ?? 0).clamp(0, 2);
     _cols = (p.getInt('yt_cols') ?? 2).clamp(2, 5);
     _csort = (p.getInt('yt_csort') ?? 0).clamp(0, 1);
     await YtBg.load();
+    _ytDark = _ytTheme == 0;
+    if (await _writeThemeCookie()) _c?.reload();
     if (mounted) setState(() {});
   }
 
@@ -333,6 +342,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     await p.setBool('yt_clean', _clean);
     await p.setDouble('yt_vw2', _vw);
     await p.setBool('yt_zoomok', _zoomOk);
+    await p.setInt('yt_theme', _ytTheme);
     await p.setInt('yt_vmode', _mode);
     await p.setInt('yt_cols', _cols);
     await p.setInt('yt_csort', _csort);
@@ -685,6 +695,46 @@ class _YouTubeViewState extends State<YouTubeView> {
         ),
       ),
     );
+  }
+
+  /// Ghi cookie PREF của YouTube (f6=400 tối, 80000 sáng) để trang tự theo nền đã chọn.
+  /// Trả về true nếu giá trị vừa đổi (cần nạp lại trang).
+  static Future<bool> _writeThemeCookie() async {
+    try {
+      final cm = CookieManager.instance();
+      final url = WebUri('https://m.youtube.com');
+      final old = await cm.getCookie(url: url, name: 'PREF');
+      final m = <String, String>{};
+      for (final kv in (old?.value?.toString() ?? '').split('&')) {
+        final i = kv.indexOf('=');
+        if (i > 0) m[kv.substring(0, i)] = kv.substring(i + 1);
+      }
+      final want = _ytTheme == 0 ? '400' : '80000';
+      if (m['f6'] == want) return false;
+      m['f6'] = want;
+      await cm.setCookie(
+        url: url,
+        name: 'PREF',
+        value: m.entries.map((e) => '${e.key}=${e.value}').join('&'),
+        domain: '.youtube.com',
+        path: '/',
+        isSecure: true,
+        expiresDate: DateTime.now().add(const Duration(days: 365)).millisecondsSinceEpoch,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _toggleYtTheme() async {
+    setState(() {
+      _ytTheme = _ytTheme == 0 ? 1 : 0;
+      _ytDark = _ytTheme == 0;
+    });
+    _savePrefs();
+    await _writeThemeCookie();
+    _c?.reload();
   }
 
   Future<void> _applyMode() async {
@@ -1404,6 +1454,9 @@ class _YouTubeViewState extends State<YouTubeView> {
         NeoMenuItem('Thu nhỏ và tìm video khác', Icons.keyboard_arrow_down_rounded,
             _minimize),
       ],
+      NeoMenuItem(_ytTheme == 0 ? 'Nền YouTube: Tối (bấm để đổi sáng)' : 'Nền YouTube: Sáng (bấm để đổi tối)',
+          _ytTheme == 0 ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+          _toggleYtTheme),
       NeoMenuItem('Giao diện gọn', Icons.auto_fix_high_rounded, () {
         _setPref(() => _clean = !_clean);
         _applyMode();
