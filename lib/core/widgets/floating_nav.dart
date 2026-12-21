@@ -422,20 +422,30 @@ class _CatDockState extends State<CatDock> {
   Widget _subBar(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     if (nav.tab == AppTab.web) {
-      return GlassBox(
-        height: kDockHeight,
-        blur: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Row(
-          children: [
-            Expanded(child: nav.webBar?.call(context) ?? const SizedBox.shrink()),
-            // Nút công cụ web: một nút nhỏ ở góc phải, bấm thì xổ thanh công cụ lên.
-            _btn(
-              Icon(Icons.apps_rounded,
-                  size: 22, color: nav.toolsOpen ? cs.primary : cs.onSurface),
-              () => nav.setTools(!nav.toolsOpen),
+      // Không có thanh địa chỉ: chỉ hai nút nhỏ ở góc phải, trên dock chính (tìm kiếm và công cụ).
+      Widget small(IconData i, Color c, VoidCallback f) => GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: f,
+            child: SizedBox(
+              width: 38,
+              height: kSubBarH,
+              child: Icon(i, size: 21, color: c),
             ),
-          ],
+          );
+      return Align(
+        alignment: Alignment.centerRight,
+        child: GlassBox(
+          height: kSubBarH,
+          width: 38.0 * 2 + 12,
+          blur: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            children: [
+              small(Icons.search_rounded, cs.onSurface, () => nav.onSearch?.call()),
+              small(Icons.apps_rounded, nav.toolsOpen ? cs.primary : cs.onSurface,
+                  () => nav.setTools(!nav.toolsOpen)),
+            ],
+          ),
         ),
       );
     }

@@ -1189,78 +1189,84 @@ class _YouTubeViewState extends State<YouTubeView> {
 
   /// Thanh trên cùng của app thay cho thanh tìm kiếm gốc của YouTube: ô tìm, bộ lọc, giọng nói.
   Widget _topBar() {
-    final cs = Theme.of(context).colorScheme;
+    // Màu theo trang YouTube (sáng/tối), không theo giao diện app, để chữ luôn đọc được.
+    final fg = _ytDark ? Colors.white : const Color(0xFF111111);
+    final sub = _ytDark ? const Color(0xFFAAAAAA) : const Color(0xFF666666);
+    final fill = _ytDark ? const Color(0xFF2A2A2A) : const Color(0xFFEDEDED);
     final filtered = _fSort != 0 || _fDate != 0 || _fType != 0 || _fDur != 0;
     const red = Color(0xFFE53935);
+    Widget ic(IconData i, VoidCallback f, {Color? c}) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: f,
+          child: SizedBox(
+            width: 30,
+            height: 30,
+            child: Icon(i, size: 18, color: c ?? fg),
+          ),
+        );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Center(
         child: FractionallySizedBox(
           widthFactor: 5 / 6,
-          child: GlassBox(
-          blur: 0,
-          height: 24,
-          child: Row(
-            children: [
-              const SizedBox(width: 10),
-              Icon(Icons.search_rounded, size: 16, color: cs.onSurface),
-              const SizedBox(width: 6),
-              Expanded(
-                child: TextField(
-                  controller: _qc,
-                  focusNode: _qf,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: _search,
-                  onChanged: _suggest,
-                  onTap: () => setState(() {}),
-                  style: TextStyle(fontSize: 13, color: cs.onSurface),
-                  decoration: InputDecoration(
-                    isCollapsed: true,
-                    border: InputBorder.none,
-                    hintText: _listening ? 'Đang nghe…' : 'Tìm trên YouTube',
-                    hintStyle: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+          child: Container(
+            height: 30,
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Row(
+              children: [
+                const SizedBox(width: 10),
+                Icon(Icons.search_rounded, size: 18, color: fg),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: TextField(
+                    controller: _qc,
+                    focusNode: _qf,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: _search,
+                    onChanged: _suggest,
+                    onTap: () => setState(() {}),
+                    textAlignVertical: TextAlignVertical.center,
+                    cursorColor: red,
+                    style: TextStyle(fontSize: 13.5, color: fg),
+                    decoration: InputDecoration(
+                      isCollapsed: true,
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                      hintText: _listening ? 'Đang nghe…' : 'Tìm trên YouTube',
+                      hintStyle: TextStyle(fontSize: 13.5, color: sub),
+                    ),
                   ),
                 ),
-              ),
-              if (_qc.text.isNotEmpty)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
+                if (_qc.text.isNotEmpty)
+                  ic(Icons.close_rounded, () {
                     _qc.clear();
                     setState(() {});
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(Icons.close_rounded, size: 16, color: cs.onSurface),
-                  ),
-                ),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _filterSheet,
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(Icons.tune_rounded,
-                      size: 16, color: filtered ? red : cs.onSurface),
-                ),
-              ),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _voice,
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  margin: const EdgeInsets.only(right: 3, left: 2),
+                  }),
+                ic(Icons.tune_rounded, _filterSheet, c: filtered ? red : null),
+                Container(
+                  width: 26,
+                  height: 26,
+                  margin: const EdgeInsets.only(right: 3, left: 1),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: _listening ? red : null,
                   ),
-                  child: Icon(Icons.mic_rounded,
-                      size: 16, color: _listening ? Colors.white : cs.onSurface),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _voice,
+                    child: Icon(Icons.mic_rounded,
+                        size: 18, color: _listening ? Colors.white : fg),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );
@@ -1961,7 +1967,7 @@ class YtUi extends ChangeNotifier {
 /// Hàng nút ngang của mục YouTube: Xem, Thư viện, Lưu, Cửa sổ nhỏ, Máy tính/Điện thoại, Gọn, Trang chủ.
 /// Hiện phía trên dock khi bấm nút xổ cạnh mục YouTube.
 /// Chiều cao thanh tìm kiếm trên cùng của mục YouTube (kể cả khoảng đệm).
-const double kYtTopH = 28;
+const double kYtTopH = 34;
 
 /// Chiều cao chỗ thanh dock phụ của YouTube chiếm (kể cả khoảng đệm).
 const double kYtNavH = 46;
