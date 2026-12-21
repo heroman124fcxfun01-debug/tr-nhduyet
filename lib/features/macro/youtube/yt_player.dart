@@ -253,10 +253,13 @@ class _YtStage extends StatefulWidget {
   State<_YtStage> createState() => _YtStageState();
 }
 
-class _YtStageState extends State<_YtStage> with SingleTickerProviderStateMixin {
+class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
   static const double _mw = 200, _mh = 113, _bar = 48;
   final YtPlayer _p = YtPlayer.instance;
   late final AnimationController _a;
+  // Cất vào cạnh màn hình: 0 = đang hiện, 1 = đã cất, chỉ còn mũi tên.
+  late final AnimationController _d;
+  int _dockSide = 0;
   Offset _mini = Offset.zero;
   bool _init = false;
   // Kéo xuống để thu nhỏ (khi đang mở lớn).
@@ -271,6 +274,13 @@ class _YtStageState extends State<_YtStage> with SingleTickerProviderStateMixin 
     _a = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 260), value: 1.0);
     _a.addListener(_cssCheck);
+    _d = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 220));
+    _d.addStatusListener((st) {
+      if (st == AnimationStatus.dismissed && _dockSide != 0 && mounted) {
+        setState(() => _dockSide = 0);
+      }
+    });
     _p.full.addListener(_onFull);
   }
 
@@ -278,6 +288,7 @@ class _YtStageState extends State<_YtStage> with SingleTickerProviderStateMixin 
   void dispose() {
     _p.full.removeListener(_onFull);
     _a.dispose();
+    _d.dispose();
     super.dispose();
   }
 
@@ -287,6 +298,11 @@ class _YtStageState extends State<_YtStage> with SingleTickerProviderStateMixin 
   }
 
   void _onFull() {
+    if (_p.full.value && _dockSide != 0) {
+      // Mở lớn (bấm video khác, v.v.) thì đưa cửa sổ ra khỏi cạnh ngay.
+      _d.value = 0;
+      _dockSide = 0;
+    }
     if (_dragging) return;
     _a.animateTo(_p.full.value ? 1.0 : 0.0, curve: Curves.easeOutCubic);
   }
@@ -333,10 +349,38 @@ class _YtStageState extends State<_YtStage> with SingleTickerProviderStateMixin 
     if (_a.value > 0.05) return;
     setState(() {
       _mini = Offset(
-        (_mini.dx + e.delta.dx).clamp(0.0, size.width - _mw).toDouble(),
+        (_mini.dx + e.delta.dx)
+            .clamp(-_mw * 0.7, size.width - _mw * 0.3)
+            .toDouble(),
         (_mini.dy + e.delta.dy).clamp(pad.top, size.height - _mh - 8).toDouble(),
       );
     });
+  }
+
+  // Thả tay: kéo ra quá nửa cạnh trái/phải thì cất lại, chỉ còn mũi tên; không thì nằm gọn trong màn hình.
+  void _endMini(Size size) {
+    if (_a.value > 0.05 || _dockSide != 0) return;
+    if (_mini.dx < -_mw * 0.4) {
+      setState(() => _dockSide = -1);
+      _d.forward();
+    } else if (_mini.dx > size.width - _mw * 0.6) {
+      setState(() => _dockSide = 1);
+      _d.forward();
+    } else {
+      setState(() {
+        _mini = Offset(
+            _mini.dx.clamp(0.0, size.width - _mw).toDouble(), _mini.dy);
+      });
+    }
+  }
+
+  void _undock(Size size) {
+    if (_dockSide == 0) return;
+    setState(() {
+      _mini = Offset(
+          _dockSide < 0 ? 12.0 : size.width - _mw - 12.0, _mini.dy);
+    });
+    _d.reverse();
   }
 
   Future<void> _download() async {
@@ -508,6 +552,8 @@ class _YtStageState extends State<_YtStage> with SingleTickerProviderStateMixin 
   Widget _miniUi(Size size, EdgeInsets pad) {
     return Listener(
       onPointerMove: (e) => _moveMini(e, size, pad),
+      onPointerUp: (_) => _endMini(size),
+      onPointerCancel: (_) => _endMini(size),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _settle(true),
@@ -566,10 +612,13 @@ class _YtStageState extends State<_YtStage> with SingleTickerProviderStateMixin 
         _mini = Offset(size.width - _mw - 12, size.height - _mh - 112 - pad.bottom);
       }
       return AnimatedBuilder(
-        animation: _a,
+        animation: Listenable.merge([_a, _d]),
         builder: (context, _) {
           final e = _a.value;
-          final miniR = Rect.fromLTWH(_mini.dx, _mini.dy, _mw, _mh);
+          final dk = _d.value;
+          final hiddenX = _dockSide < 0 ? -_mw + 2 : size.width - 2;
+          final mx = _dockSide == 0 ? _mini.dx : _mini.dx + (hiddenX - _mini.dx) * dk;
+          final miniR = Rect.fromLTWH(mx, _mini.dy, _mw, _mh);
           final fullR = Rect.fromLTWH(0, 0, size.width, size.height);
           final r = Rect.lerp(miniR, fullR, e)!;
           final fullTop = pad.top + _bar;
@@ -696,6 +745,39 @@ class _YtStageState extends State<_YtStage> with SingleTickerProviderStateMixin 
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                key: const ValueKey('ytp-tab'),
+                left: _dockSide < 0 ? 0 : null,
+                right: _dockSide > 0 ? 0 : null,
+                top: _mini.dy + _mh / 2 - 36,
+                width: (_dockSide != 0 && e < 0.05) ? 32 : 0,
+                height: (_dockSide != 0 && e < 0.05) ? 72 : 0,
+                child: Opacity(
+                  opacity: dk.clamp(0.0, 1.0).toDouble(),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _undock(size),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xE6202020),
+                        borderRadius: BorderRadius.horizontal(
+                          left: Radius.circular(_dockSide > 0 ? 16 : 0),
+                          right: Radius.circular(_dockSide < 0 ? 16 : 0),
+                        ),
+                      ),
+                      child: Center(
+                        child: Icon(
+                          _dockSide < 0
+                              ? Icons.chevron_right_rounded
+                              : Icons.chevron_left_rounded,
+                          color: Colors.white,
+                          size: 30,
+                        ),
+                      ),
                     ),
                   ),
                 ),
