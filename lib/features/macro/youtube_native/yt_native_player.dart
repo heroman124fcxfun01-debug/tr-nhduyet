@@ -31,6 +31,8 @@ class _YtNativePlayerState extends State<YtNativePlayer> {
   bool _wantHls = false;
   bool _loading = true;
   String? _error;
+  String _status = '';
+  final List<String> _diag = [];
   bool _controls = true;
   bool _full = false;
   Timer? _hide;
@@ -59,15 +61,17 @@ class _YtNativePlayerState extends State<YtNativePlayer> {
     super.dispose();
   }
 
-  Future<VideoPlayerController?> _tryPlay(YtSource s) async {
+  Future<VideoPlayerController?> _tryPlay(YtSource s, String client) async {
     final c = VideoPlayerController.networkUrl(
       s.url,
       formatHint: s.hls ? VideoFormat.hls : null,
+      httpHeaders: s.headers,
     );
     try {
       await c.initialize().timeout(const Duration(seconds: 15));
       return c;
-    } catch (_) {
+    } catch (e) {
+      _diag.add('$client / ${s.label}: không phát được ($e)');
       await c.dispose();
       return null;
     }
@@ -78,18 +82,32 @@ class _YtNativePlayerState extends State<YtNativePlayer> {
     final gen = ++_gen;
     final resume = _vc?.value.position ?? Duration.zero;
     final old = _vc;
+    _diag.clear();
     setState(() {
       _vc = null;
       _loading = true;
       _error = null;
+      _status = 'Đang lấy luồng video…';
     });
     // Đợi khung hình tiếp theo để giao diện bỏ trình phát cũ rồi mới giải phóng nó.
     await WidgetsBinding.instance.endOfFrame;
     await old?.dispose();
     if (gen != _gen || !mounted) return;
     try {
-      await for (final list in YtNativeService.i.sources(widget.video.id)) {
+      for (var ci = 0; ci < YtNativeService.clientCount; ci++) {
         if (gen != _gen || !mounted) return;
+        final name = YtNativeService.clientName(ci);
+        setState(() => _status = 'Đang thử cách ${ci + 1}/${YtNativeService.clientCount} ($name)…');
+        YtManifest info;
+        try {
+          info = await YtNativeService.i.manifest(widget.video.id, ci);
+        } catch (e) {
+          _diag.add('$name: không lấy được danh sách luồng ($e)');
+          continue;
+        }
+        if (gen != _gen || !mounted) return;
+        _diag.add(info.summary);
+        final list = info.sources;
         // Nguồn người dùng muốn (mượt/nét) thử trước, nguồn còn lại dự phòng.
         final order = <int>[
           for (var i = 0; i < list.length; i++)
@@ -98,7 +116,7 @@ class _YtNativePlayerState extends State<YtNativePlayer> {
             if (list[i].hls != _wantHls) i,
         ];
         for (final i in order) {
-          final c = await _tryPlay(list[i]);
+          final c = await _tryPlay(list[i], name);
           if (gen != _gen || !mounted) {
             await c?.dispose();
             return;
@@ -124,7 +142,7 @@ class _YtNativePlayerState extends State<YtNativePlayer> {
       if (gen == _gen && mounted) {
         setState(() {
           _loading = false;
-          _error = 'Không lấy được luồng video này (có thể bị chặn hoặc YouTube vừa đổi cách trả dữ liệu).';
+          _error = 'Không phát được video này bằng cách nào.';
         });
       }
     } catch (e) {
@@ -316,19 +334,40 @@ class _YtNativePlayerState extends State<YtNativePlayer> {
       key: const ValueKey('stage-wait'),
       child: _error != null
           ? Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(_error!,
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.white, fontSize: 14)),
-                  const SizedBox(height: 12),
-                  FilledButton(onPressed: _start, child: const Text('Thử lại')),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      FilledButton(onPressed: _start, child: const Text('Thử lại')),
+                      OutlinedButton(
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: _diag.join('\n')));
+                          showToast(context, 'Đã sao chép chi tiết lỗi.');
+                        },
+                        child: const Text('Sao chép lỗi'),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             )
-          : const CircularProgressIndicator(color: Colors.white),
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(color: Colors.white),
+                const SizedBox(height: 12),
+                Text(_status,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Color(0xFFAAAAAA), fontSize: 12)),
+              ],
+            ),
     );
   }
 
@@ -372,6 +411,14 @@ class _YtNativePlayerState extends State<YtNativePlayer> {
           const SizedBox(height: 10),
           Text('Đang phát: ${_srcs[_srcIdx].label}',
               style: const TextStyle(color: Color(0xFF888888), fontSize: 12)),
+        ],
+        if (_error != null && _diag.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          const Text('Chi tiết (gửi cho mình để sửa):',
+              style: TextStyle(color: Color(0xFFAAAAAA), fontSize: 12)),
+          const SizedBox(height: 4),
+          SelectableText(_diag.join('\n'),
+              style: const TextStyle(color: Color(0xFFCCCCCC), fontSize: 11)),
         ],
         const SizedBox(height: 10),
         const Text('Bản thử: phát bằng trình phát gốc, không qua trang web YouTube.',
