@@ -17,7 +17,7 @@ import '../../../core/widgets/neo_controls.dart';
 import '../../web/adblock.dart';
 import '../../web/web_state.dart';
 import '../macro_mini.dart';
-import '../youtube_native/yt_native_screen.dart';
+import '../youtube_kara/kara_screen.dart';
 import 'yt_bg.dart';
 import 'yt_sync.dart';
 
@@ -1241,9 +1241,9 @@ class _YouTubeViewState extends State<YouTubeView> {
             _inColl = false;
           }),
           color: _sub == 1 ? blue : null, tintText: _sub == 1),
-      NeoMenuItem('YouTube bản thử (mới)', Icons.rocket_launch_outlined,
+      NeoMenuItem('YouTube + lời bài hát (mới)', Icons.lyrics_outlined,
           () => Navigator.of(context)
-              .push(lumiaRoute<void>((_) => const YtNativeScreen()))),
+              .push(lumiaRoute<void>((_) => const KaraScreen()))),
       NeoMenuItem('Lưu vào bộ sưu tập', Icons.bookmark_add_outlined,
           () => _saveSheet(_curId, _curTitle)),
       if (watch) ...[

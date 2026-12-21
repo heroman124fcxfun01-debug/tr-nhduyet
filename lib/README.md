@@ -16,8 +16,8 @@ Ba mục chính của app, mỗi mục một thư mục riêng. Còn vài chỗ 
 Quy tắc khi sửa: lớp chồng nhau trong `Stack` phải có `key` cố định (thêm/bớt lớp mà không có khóa
 sẽ làm dựng lại cả màn và hiệu ứng chạy hai lần).
 
-## macro/youtube_native (bản thử)
-YouTube không qua WebView: `yt_native_service.dart` lấy dữ liệu bằng gói `youtube_explode_dart`
-(tìm kiếm, gợi ý, luồng phát), `yt_native_screen.dart` là danh sách tìm kiếm, `yt_native_player.dart`
-phát bằng `video_player`. Vào từ menu ⋯ của mục YouTube → "YouTube bản thử (mới)". Chạy song song với
-mục YouTube cũ, chưa thay thế. Không có Kotlin.
+## macro/youtube_kara (YouTube + lời bài hát)
+Giao diện tìm kiếm/trang chủ tự vẽ bằng Flutter: `kara_feed.dart` mở một WebView ẩn tới m.youtube.com và gọi
+lệnh nội bộ của trang để lấy danh sách; `kara_screen.dart` vẽ danh sách; `kara_player.dart` phát bằng trang xem
+YouTube thật (chỉ giữ khung video), điều khiển và lời do Flutter vẽ; `kara_lyrics.dart` lấy lời ở lrclib.net.
+Vào từ menu ⋯ của mục YouTube. Không có Kotlin, không cần đăng nhập.

@@ -120,6 +120,9 @@ class MacroMini extends ChangeNotifier {
         : NavigationActionPolicy.CANCEL;
   }
 
+  static const String _ytUa =
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
+
   /// Dòng báo tình trạng, đặt chồng lên khung video.
   Widget noteLayer() {
     return ValueListenableBuilder<String>(
@@ -168,6 +171,8 @@ class MacroMini extends ChangeNotifier {
         allowsInlineMediaPlayback: true,
         useShouldOverrideUrlLoading: true,
         supportMultipleWindows: false,
+        // YouTube hạn chế phát trong WebView nhúng; giả làm Chrome điện thoại như mục YouTube chính.
+        userAgent: embedUrl.contains('youtube.com') ? _ytUa : null,
         // Cứng hóa: trang phim không đọc được tệp trong máy, bật cảnh báo trang độc hại.
         allowFileAccess: false,
         allowContentAccess: false,
