@@ -153,16 +153,18 @@ class _DlSheetState extends State<_DlSheet> {
     final yt = yx.YoutubeExplode();
     final info = o.info;
     final name = '${YtTools.safeName(widget.title)}${o.tag}.${o.ext}';
-    DownloadCenter.instance.startStream(
+    DownloadCenter.instance.startMulti(
       name,
-      () async* {
+      info.url,
+      o.bytes,
+      // Nếu tải nhiều luồng bị từ chối thì quay về cách tải một luồng của thư viện.
+      fallback: () async* {
         try {
           yield* yt.videos.streams.get(info);
         } finally {
           yt.close();
         }
       },
-      total: o.bytes,
     );
     Navigator.of(context).pop(true);
   }

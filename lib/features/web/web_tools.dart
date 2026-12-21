@@ -109,16 +109,17 @@ class DownloadCenter extends ChangeNotifier {
       if (uri.scheme != 'http' && uri.scheme != 'https') {
         throw 'Chưa hỗ trợ tải kiểu link ${uri.scheme}:';
       }
-      final req = await client.getUrl(uri);
-      if (userAgent.isNotEmpty) req.headers.set('User-Agent', userAgent);
-      if (referer.isNotEmpty) req.headers.set('Referer', referer);
+      final hdr = <String, String>{};
+      if (userAgent.isNotEmpty) hdr['User-Agent'] = userAgent;
+      if (referer.isNotEmpty) hdr['Referer'] = referer;
       try {
         final cookies = await CookieManager.instance().getCookies(url: WebUri(uri.toString()));
         if (cookies.isNotEmpty) {
-          req.headers.set(
-              'Cookie', cookies.map((c) => '${c.name}=${c.value}').join('; '));
+          hdr['Cookie'] = cookies.map((c) => '${c.name}=${c.value}').join('; ');
         }
       } catch (_) {}
+      final req = await client.getUrl(uri);
+      hdr.forEach(req.headers.set);
       final res = await req.close();
       if (res.statusCode >= 400) throw 'Máy chủ trả lỗi ${res.statusCode}';
       // Tên tệp từ tiêu đề Content-Disposition nếu có.
@@ -134,6 +135,45 @@ class DownloadCenter extends ChangeNotifier {
       final f = _unique(dir, item.name);
       item.path = f.path;
       item.name = f.uri.pathSegments.last;
+      // Máy chủ cho tải từng đoạn và tệp đủ lớn: bỏ luồng này, tải song song nhiều luồng.
+      final ranges = (res.headers.value('accept-ranges') ?? '').toLowerCase() == 'bytes' &&
+          (res.headers.value('content-encoding') ?? '').isEmpty &&
+          item.total >= 3 * 1024 * 1024 &&
+          threads > 1;
+      if (ranges) {
+        client.close(force: true);
+        try {
+          await _fetchParallel(item, uri, hdr, item.total, f);
+          item.state = DlState.done;
+          return;
+        } catch (e) {
+          if (item.cancelled) rethrow;
+          // Song song lỗi (máy chủ từ chối Range...): tải lại một luồng từ đầu.
+          item.received = 0;
+          final c2 = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+          try {
+            final r2 = await c2.getUrl(uri);
+            hdr.forEach(r2.headers.set);
+            final s2 = await r2.close();
+            if (s2.statusCode >= 400) throw 'Máy chủ trả lỗi ${s2.statusCode}';
+            final w = f.openWrite();
+            try {
+              await for (final chunk in s2) {
+                if (item.cancelled) throw 'Đã hủy';
+                w.add(chunk);
+                item.received += chunk.length;
+              }
+              await w.flush();
+            } finally {
+              await w.close();
+            }
+            item.state = DlState.done;
+            return;
+          } finally {
+            c2.close(force: true);
+          }
+        }
+      }
       sink = f.openWrite();
       var tick = 0;
       await for (final chunk in res) {
@@ -157,6 +197,143 @@ class DownloadCenter extends ChangeNotifier {
       client.close(force: true);
       notifyListeners();
     }
+  }
+
+  /// Số luồng tải song song cho mỗi tệp (1 đến 16), nhớ trong máy.
+  static int threads = 8;
+
+  static Future<void> loadThreads() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      threads = (p.getInt('dl_threads') ?? 8).clamp(1, 16);
+    } catch (_) {}
+  }
+
+  Future<void> setThreads(int n) async {
+    threads = n.clamp(1, 16);
+    notifyListeners();
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setInt('dl_threads', threads);
+    } catch (_) {}
+  }
+
+  /// Tải một tệp bằng nhiều kết nối cùng lúc: chia thành đoạn 2 MB, mỗi luồng lấy đoạn kế tiếp
+  /// ngay khi xong đoạn trước (không nghỉ giữa các đoạn), ghi thẳng vào đúng vị trí trong tệp.
+  Future<void> _fetchParallel(DownloadItem item, Uri uri, Map<String, String> headers,
+      int total, File f) async {
+    final raf = await f.open(mode: FileMode.write);
+    var lock = Future<void>.value();
+    Future<void> write(int pos, List<int> data) {
+      lock = lock.then((_) async {
+        await raf.setPosition(pos);
+        await raf.writeFrom(data);
+      });
+      return lock;
+    }
+
+    const seg = 2 * 1024 * 1024;
+    final count = (total / seg).ceil();
+    var next = 0;
+    Object? fail;
+    Future<void> worker() async {
+      final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+      try {
+        while (fail == null) {
+          if (item.cancelled) throw 'Đã hủy';
+          final k = next++;
+          if (k >= count) break;
+          final start = k * seg;
+          final end = (start + seg < total ? start + seg : total) - 1;
+          for (var attempt = 0;; attempt++) {
+            var got = 0;
+            try {
+              final req = await client.getUrl(uri);
+              headers.forEach(req.headers.set);
+              req.headers.set('Range', 'bytes=$start-$end');
+              final res = await req.close();
+              if (res.statusCode != 206) {
+                await res.drain<void>();
+                throw 'HTTP ${res.statusCode}';
+              }
+              var pos = start;
+              await for (final chunk in res) {
+                if (item.cancelled) throw 'Đã hủy';
+                await write(pos, chunk);
+                pos += chunk.length;
+                got += chunk.length;
+                item.received += chunk.length;
+              }
+              if (pos != end + 1) throw 'Thiếu dữ liệu';
+              break;
+            } catch (e) {
+              item.received -= got;
+              if (item.cancelled || attempt >= 3) rethrow;
+            }
+          }
+          notifyListeners();
+        }
+      } catch (e) {
+        fail ??= e;
+      } finally {
+        client.close(force: true);
+      }
+    }
+
+    try {
+      final n = threads.clamp(1, 16);
+      await Future.wait([for (var i = 0; i < n && i < count; i++) worker()]);
+      await lock;
+      if (fail != null) throw fail!;
+    } finally {
+      await raf.close();
+    }
+  }
+
+  /// Tải [uri] bằng nhiều luồng (video YouTube...). Lỗi thì quay về tải một luồng bằng [fallback].
+  Future<DownloadItem> startMulti(String name, Uri uri, int total,
+      {Stream<List<int>> Function()? fallback}) async {
+    final item = DownloadItem('', _clean(name));
+    item.total = total;
+    items.insert(0, item);
+    notifyListeners();
+    unawaited(() async {
+      try {
+        final dir = await _dir();
+        final f = _unique(dir, item.name);
+        item.path = f.path;
+        item.name = f.uri.pathSegments.last;
+        try {
+          if (total < 1) throw 'Không biết dung lượng';
+          await _fetchParallel(item, uri, const {}, total, f);
+        } catch (e) {
+          if (item.cancelled || fallback == null) rethrow;
+          item.received = 0;
+          final sink = f.openWrite();
+          try {
+            await for (final chunk in fallback()) {
+              if (item.cancelled) throw 'Đã hủy';
+              sink.add(chunk);
+              item.received += chunk.length;
+              notifyListeners();
+            }
+            await sink.flush();
+          } finally {
+            await sink.close();
+          }
+        }
+        item.state = DlState.done;
+      } catch (e) {
+        item.state = DlState.failed;
+        item.error = '$e';
+        try {
+          if (item.path.isNotEmpty) File(item.path).deleteSync();
+        } catch (_) {}
+      } finally {
+        notifyListeners();
+      }
+    }());
+    return item;
   }
 
   /// Tải từ một luồng byte có sẵn (ví dụ video YouTube). [open] trả luồng, [total] là dung lượng nếu biết.
@@ -236,6 +413,25 @@ Future<void> showDownloads(BuildContext context) {
               mainAxisSize: MainAxisSize.min,
               children: [
                 NeoSheetHeader(title: 'Tải xuống'),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Row(
+                    children: [
+                      const Text('Số luồng tải', style: TextStyle(fontSize: 13)),
+                      const Spacer(),
+                      for (final n in const [1, 4, 8, 12, 16])
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: ChoiceChip(
+                            label: Text('$n', style: const TextStyle(fontSize: 12.5)),
+                            selected: DownloadCenter.threads == n,
+                            visualDensity: VisualDensity.compact,
+                            onSelected: (_) => center.setThreads(n),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
                 if (center.items.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(28),

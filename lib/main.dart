@@ -22,6 +22,7 @@ import 'features/macro/library/macro_store.dart';
 import 'features/music/music_screen.dart';
 import 'features/web/web_screen.dart';
 import 'features/web/web_state.dart';
+import 'features/web/web_tools.dart' show DownloadCenter;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,6 +31,7 @@ Future<void> main() async {
   BgAudio.instance.init();
   YtBg.i.init();
   await YtLast.load();
+  await DownloadCenter.loadThreads();
   await VideoCtl.loadProfiles();
   await WebState.instance.load();
   MacroStore.instance.load();
