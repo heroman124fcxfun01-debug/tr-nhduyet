@@ -15,3 +15,9 @@ Ba mục chính của app, mỗi mục một thư mục riêng. Còn vài chỗ 
 
 Quy tắc khi sửa: lớp chồng nhau trong `Stack` phải có `key` cố định (thêm/bớt lớp mà không có khóa
 sẽ làm dựng lại cả màn và hiệu ứng chạy hai lần).
+
+## macro/youtube_native (bản thử)
+YouTube không qua WebView: `yt_native_service.dart` lấy dữ liệu bằng gói `youtube_explode_dart`
+(tìm kiếm, gợi ý, luồng phát), `yt_native_screen.dart` là danh sách tìm kiếm, `yt_native_player.dart`
+phát bằng `video_player`. Vào từ menu ⋯ của mục YouTube → "YouTube bản thử (mới)". Chạy song song với
+mục YouTube cũ, chưa thay thế. Không có Kotlin.
