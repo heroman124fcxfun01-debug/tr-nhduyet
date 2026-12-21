@@ -363,11 +363,6 @@ class _CatDockState extends State<CatDock> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _pop(
-                      open: nav.toolsOpen && nav.tab == AppTab.web,
-                      alignment: Alignment.bottomRight,
-                      child: _tools(context),
-                    ),
-                    _pop(
                       open: _hasSubBar,
                       alignment: Alignment.bottomCenter,
                       child: _subBar(context),
@@ -422,29 +417,34 @@ class _CatDockState extends State<CatDock> {
   Widget _subBar(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     if (nav.tab == AppTab.web) {
-      // Không có thanh địa chỉ: chỉ hai nút nhỏ ở góc phải, trên dock chính (tìm kiếm và công cụ).
-      Widget small(IconData i, Color c, VoidCallback f) => GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: f,
-            child: SizedBox(
-              width: 38,
-              height: kSubBarH,
-              child: Icon(i, size: 21, color: c),
-            ),
-          );
+      // Chỉ một nút công cụ nhỏ ở góc phải; bấm thì các công cụ xổ ngang sang trái.
+      final open = nav.toolsOpen;
       return Align(
         alignment: Alignment.centerRight,
         child: GlassBox(
           height: kSubBarH,
-          width: 38.0 * 2 + 12,
           blur: 0,
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Row(
-            children: [
-              small(Icons.search_rounded, cs.onSurface, () => nav.onSearch?.call()),
-              small(Icons.apps_rounded, nav.toolsOpen ? cs.primary : cs.onSurface,
-                  () => nav.setTools(!nav.toolsOpen)),
-            ],
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.centerRight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (open) ..._toolItems(context),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => nav.setTools(!open),
+                  child: SizedBox(
+                    width: 38,
+                    height: kSubBarH,
+                    child: Icon(open ? Icons.chevron_right_rounded : Icons.apps_rounded,
+                        size: 22, color: open ? cs.primary : cs.onSurface),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -600,24 +600,16 @@ class _CatDockState extends State<CatDock> {
   }
 
   /// Thanh công cụ web: lùi, tiến, đánh dấu, trang chủ, các tab, tab mới, tải xuống.
-  Widget _tools(BuildContext context) {
+  List<Widget> _toolItems(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     Color c(bool on) => cs.onSurface.withValues(alpha: on ? 1 : 0.35);
     Widget item(Widget icon, VoidCallback? onTap) => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: SizedBox(width: 40, height: kDockHeight, child: Center(child: icon)),
+          child: SizedBox(width: 40, height: kSubBarH, child: Center(child: icon)),
         );
     final marked = nav.bookmarked.value;
-    return Align(
-      alignment: Alignment.centerRight,
-      child: GlassBox(
-        blur: 0,
-        height: kDockHeight,
-        width: 40.0 * 7 + 12,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Row(
-          children: [
+    return [
             item(Icon(Icons.arrow_back_rounded, size: 20, color: c(nav.canBack.value)),
                 nav.canBack.value ? nav.onBack : null),
             item(Icon(Icons.arrow_forward_rounded, size: 20, color: c(nav.canForward.value)),
@@ -644,10 +636,7 @@ class _CatDockState extends State<CatDock> {
             item(Icon(Icons.add_box_outlined, size: 21, color: cs.onSurface), nav.onNewTab),
             item(Icon(Icons.download_rounded, size: 21, color: cs.onSurface),
                 nav.onDownloads),
-          ],
-        ),
-      ),
-    );
+    ];
   }
 }
 
