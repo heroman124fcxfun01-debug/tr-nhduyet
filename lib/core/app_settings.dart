@@ -34,7 +34,7 @@ class AppSettings extends ChangeNotifier {
     0xFF101418: 'Đen',
   };
 
-  int themeMode = 0; // 0 hệ thống, 1 sáng, 2 tối
+  int themeMode = 2; // 0 hệ thống, 1 sáng, 2 tối (mặc định: tối)
   double glassOpacity = 0.5; // 0 trong suốt hẳn .. 1 đặc
   int glassTint = 0;
   String bgPath = '';
@@ -61,7 +61,7 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
-    themeMode = (p.getInt('as_theme') ?? 0).clamp(0, 2).toInt();
+    themeMode = (p.getInt('as_theme') ?? 2).clamp(0, 2).toInt();
     glassOpacity = (p.getDouble('as_glass') ?? 0.5).clamp(0.0, 1.0).toDouble();
     glassTint = p.getInt('as_tint') ?? 0;
     bgPath = p.getString('as_bg') ?? '';
@@ -107,7 +107,7 @@ class AppSettings extends ChangeNotifier {
   }
 
   Future<void> reset() async {
-    themeMode = 0;
+    themeMode = 2;
     glassOpacity = 0.5;
     glassTint = 0;
     bgDim = 0.25;
