@@ -1,0 +1,631 @@
+import 'dart:async';
+import 'dart:collection';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
+import '../../../core/bg_audio.dart';
+import '../../../core/widgets/mini_disc.dart';
+import '../../web/adblock.dart';
+import '../../web/web_state.dart';
+import '../macro_mini.dart';
+import 'yt_tools.dart';
+
+/// Tình trạng video báo về từ trang (khoảng 3 lần mỗi giây).
+class YtSt {
+  const YtSt(this.t, this.d, this.paused, this.ad);
+  final double t;
+  final double d;
+  final bool paused;
+  final bool ad;
+}
+
+/// Trình phát YouTube riêng: trang xem video nằm trong một WebView riêng, nổi trên cả app.
+/// Mở lớn thì xem như YouTube thường; kéo xuống thì thu nhỏ đi theo ngón tay, video vẫn phát liền,
+/// còn trang YouTube phía sau tiếp tục lướt được.
+class YtPlayer extends ChangeNotifier {
+  YtPlayer._();
+  static final YtPlayer instance = YtPlayer._();
+
+  static const String ua =
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
+
+  bool active = false;
+  String id = '';
+  String startUrl = '';
+  InAppWebViewController? ctrl;
+  bool miniCss = false;
+  final ValueNotifier<String> title = ValueNotifier<String>('');
+  final ValueNotifier<bool> full = ValueNotifier<bool>(true);
+  final ValueNotifier<YtSt> st = ValueNotifier<YtSt>(const YtSt(0, 0, true, false));
+  final ValueNotifier<String> note = ValueNotifier<String>('');
+  Timer? _noteT;
+
+  /// Mở video [vid]. Đang có video nào đó thì đổi sang video mới và mở lớn.
+  void open(String vid, String t) {
+    if (vid.isEmpty) return;
+    if (MacroMini.instance.active) MacroMini.instance.close();
+    final url = 'https://m.youtube.com/watch?v=$vid';
+    if (active) {
+      if (vid != id) {
+        id = vid;
+        if (t.isNotEmpty) title.value = t;
+        YtDub.i.stop();
+        ctrl?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+      }
+      full.value = true;
+      return;
+    }
+    id = vid;
+    title.value = t;
+    startUrl = url;
+    miniCss = false;
+    full.value = true;
+    st.value = const YtSt(0, 0, true, false);
+    active = true;
+    notifyListeners();
+  }
+
+  void collapse() {
+    if (active) full.value = false;
+  }
+
+  /// Nút Back của máy: đang mở lớn thì thu nhỏ. true nếu đã xử lý.
+  bool onBack() {
+    if (active && full.value) {
+      full.value = false;
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> close() async {
+    if (!active) return;
+    final c = ctrl;
+    active = false;
+    ctrl = null;
+    id = '';
+    full.value = true;
+    miniCss = false;
+    await YtDub.i.stop();
+    BgAudio.instance.release(c);
+    try {
+      await c?.evaluateJavascript(
+          source:
+              "document.querySelectorAll('video,audio').forEach(function(v){try{v.pause();}catch(e){}})");
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  void cmd(String op) {
+    ctrl?.evaluateJavascript(source: "window.__ytp&&window.__ytp.cmd('$op')");
+  }
+
+  void setMiniCss(bool on) {
+    miniCss = on;
+    ctrl?.evaluateJavascript(source: 'window.__ytp&&window.__ytp.mini($on)');
+  }
+
+  /// Dòng báo ngắn hiện ngay trong khung trình phát (thanh thông báo của app nằm dưới khung này).
+  void say(String m) {
+    note.value = m;
+    _noteT?.cancel();
+    _noteT = Timer(const Duration(seconds: 4), () => note.value = '');
+  }
+
+  // Cô lập khung video khi thu nhỏ; báo tình trạng về app; chặn trang cuộn khi kéo xuống trên video.
+  static const String js = r'''
+(function () {
+  if (window.__ytp) return;
+  var st = document.createElement('style');
+  st.textContent = 'html.cw-mini,html.cw-mini body{overflow:hidden !important;background:#000 !important}' +
+    'html.cw-mini body::before{content:"";position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:2147483646}' +
+    'html.cw-mini video{position:fixed !important;left:0 !important;top:0 !important;width:100vw !important;height:100vh !important;' +
+    'max-width:none !important;max-height:none !important;z-index:2147483647 !important;background:#000 !important;object-fit:contain !important;transform:none !important}';
+  (document.head || document.documentElement).appendChild(st);
+  function vid() { return document.querySelector('video'); }
+  var tries = 0;
+  var starter = setInterval(function () {
+    var v = vid();
+    if (v && v.paused && !v.ended && tries < 8) { try { v.play(); } catch (e) {} }
+    if (++tries > 40) clearInterval(starter);
+  }, 500);
+  setInterval(function () {
+    var v = vid();
+    var h = window.flutter_inappwebview;
+    if (!v || !h || !h.callHandler) return;
+    var ad = !!document.querySelector('.ad-showing,.ad-interrupting');
+    h.callHandler('yts', { t: v.currentTime || 0, d: isFinite(v.duration) ? v.duration : 0, p: v.paused, a: ad });
+  }, 300);
+  var zone = false, dec = 0, sx = 0, sy = 0;
+  document.addEventListener('touchstart', function (e) {
+    zone = false; dec = 0;
+    if (document.documentElement.classList.contains('cw-mini') || e.touches.length !== 1) return;
+    var v = vid();
+    if (!v) return;
+    var r = v.getBoundingClientRect(), t = e.touches[0];
+    if (t.clientY >= r.top && t.clientY <= r.bottom) { zone = true; sx = t.clientX; sy = t.clientY; }
+  }, { passive: true, capture: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!zone) return;
+    var t = e.touches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (!dec) {
+      if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
+      dec = (dy > 0 && dy > Math.abs(dx) * 1.2) ? 1 : 2;
+    }
+    if (dec === 1 && e.cancelable) e.preventDefault();
+  }, { passive: false, capture: true });
+  window.__ytp = {
+    cmd: function (op) {
+      var v = vid();
+      if (!v) return;
+      if (op === 'toggle') { if (v.paused) { try { v.play(); } catch (e) {} } else v.pause(); }
+    },
+    mini: function (on) { document.documentElement.classList.toggle('cw-mini', !!on); }
+  };
+})();
+''';
+
+  // Trang YouTube (danh sách): bấm vào video thì mở trình phát riêng thay vì mở ngay trong trang.
+  static const String openJs = r'''
+(function () {
+  if (window.__ytOpen) return;
+  window.__ytOpen = 1;
+  function idOf(h) {
+    try {
+      var u = new URL(h, location.href);
+      if (u.pathname === '/watch') return u.searchParams.get('v') || '';
+      if (u.hostname === 'youtu.be') return u.pathname.slice(1);
+    } catch (e) {}
+    return '';
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    var id = idOf(a.href);
+    if (!id) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    var t = (a.getAttribute('aria-label') || a.title || '').trim().slice(0, 150);
+    var h = window.flutter_inappwebview;
+    if (h && h.callHandler) h.callHandler('ytOpen', id, t);
+  }, true);
+})();
+''';
+}
+
+/// Đặt trong builder của MaterialApp, trên mọi màn hình.
+class YtPlayerHost extends StatelessWidget {
+  const YtPlayerHost({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: YtPlayer.instance,
+      builder: (context, _) =>
+          YtPlayer.instance.active ? const _YtStage() : const SizedBox.shrink(),
+    );
+  }
+}
+
+class _YtStage extends StatefulWidget {
+  const _YtStage();
+
+  @override
+  State<_YtStage> createState() => _YtStageState();
+}
+
+class _YtStageState extends State<_YtStage> with SingleTickerProviderStateMixin {
+  static const double _mw = 200, _mh = 113, _bar = 48;
+  final YtPlayer _p = YtPlayer.instance;
+  late final AnimationController _a;
+  Offset _mini = Offset.zero;
+  bool _init = false;
+  // Kéo xuống để thu nhỏ (khi đang mở lớn).
+  int? _pid;
+  Offset _sum = Offset.zero;
+  bool _dragging = false;
+  double _lastDy = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _a = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 260), value: 1.0);
+    _a.addListener(_cssCheck);
+    _p.full.addListener(_onFull);
+  }
+
+  @override
+  void dispose() {
+    _p.full.removeListener(_onFull);
+    _a.dispose();
+    super.dispose();
+  }
+
+  void _cssCheck() {
+    final mini = _a.value < 0.999;
+    if (mini != _p.miniCss) _p.setMiniCss(mini);
+  }
+
+  void _onFull() {
+    if (_dragging) return;
+    _a.animateTo(_p.full.value ? 1.0 : 0.0, curve: Curves.easeOutCubic);
+  }
+
+  void _settle(bool full) {
+    _p.full.value = full;
+    _a.animateTo(full ? 1.0 : 0.0, curve: Curves.easeOutCubic);
+  }
+
+  void _down(PointerDownEvent e) {
+    _pid = e.pointer;
+    _sum = Offset.zero;
+    _dragging = false;
+    _lastDy = 0;
+  }
+
+  void _moveFull(PointerMoveEvent e, double h) {
+    if (e.pointer != _pid) return;
+    _sum += e.delta;
+    _lastDy = e.delta.dy;
+    if (!_dragging) {
+      if (_sum.dy > 14 && _sum.dy > _sum.dx.abs() * 1.2) {
+        _dragging = true;
+        _a.stop();
+      } else if (_sum.dx.abs() > 18 || _sum.dy < -14) {
+        _pid = null;
+        return;
+      } else {
+        return;
+      }
+    }
+    _a.value = (1 - _sum.dy / (h * 0.5)).clamp(0.0, 1.0).toDouble();
+  }
+
+  void _upFull() {
+    final was = _dragging;
+    _dragging = false;
+    _pid = null;
+    if (!was) return;
+    _settle(!(_a.value < 0.72 || _lastDy > 8));
+  }
+
+  void _moveMini(PointerMoveEvent e, Size size, EdgeInsets pad) {
+    if (_a.value > 0.05) return;
+    setState(() {
+      _mini = Offset(
+        (_mini.dx + e.delta.dx).clamp(0.0, size.width - _mw).toDouble(),
+        (_mini.dy + e.delta.dy).clamp(pad.top, size.height - _mh - 8).toDouble(),
+      );
+    });
+  }
+
+  Future<void> _download() async {
+    final ctx = appNavKey.currentContext;
+    if (ctx == null) return;
+    // Bảng chọn nằm dưới khung trình phát nên thu nhỏ trước, video vẫn phát.
+    _settle(false);
+    await Future<void>.delayed(const Duration(milliseconds: 320));
+    if (!ctx.mounted) return;
+    await YtTools.download(ctx, _p.id, _p.title.value);
+  }
+
+  Widget _web() {
+    final web = WebState.instance;
+    return InAppWebView(
+      key: const ValueKey('ytp-webview'),
+      initialUrlRequest: URLRequest(url: WebUri(_p.startUrl)),
+      initialSettings: InAppWebViewSettings(
+        javaScriptEnabled: true,
+        useHybridComposition: false,
+        userAgent: YtPlayer.ua,
+        allowBackgroundAudioPlaying: true,
+        mediaPlaybackRequiresUserGesture: false,
+        allowsInlineMediaPlayback: true,
+        useShouldOverrideUrlLoading: true,
+        supportMultipleWindows: false,
+        supportZoom: false,
+        builtInZoomControls: false,
+        displayZoomControls: false,
+        allowFileAccess: false,
+        allowContentAccess: false,
+        allowFileAccessFromFileURLs: false,
+        allowUniversalAccessFromFileURLs: false,
+        safeBrowsingEnabled: true,
+        saveFormData: false,
+      ),
+      initialUserScripts: UnmodifiableListView([
+        UserScript(
+          source: BgAudio.js,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: false,
+        ),
+        if (web.adblock && web.youtubeAds)
+          UserScript(
+            source: AdBlock.youtubeScript,
+            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+            forMainFrameOnly: true,
+          ),
+        UserScript(
+          source: YtPlayer.js,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: true,
+        ),
+      ]),
+      onWebViewCreated: (c) {
+        _p.ctrl = c;
+        BgAudio.instance.adopt(c);
+        c.addJavaScriptHandler(
+          handlerName: 'yts',
+          callback: (args) {
+            if (args.isNotEmpty && args.first is Map) {
+              final m = args.first as Map;
+              final n = YtSt(
+                (m['t'] as num?)?.toDouble() ?? 0,
+                (m['d'] as num?)?.toDouble() ?? 0,
+                m['p'] != false,
+                m['a'] == true,
+              );
+              final o = _p.st.value;
+              if ((n.t - o.t).abs() >= 0.25 ||
+                  n.paused != o.paused ||
+                  n.d != o.d ||
+                  n.ad != o.ad) {
+                _p.st.value = n;
+              }
+            }
+            return null;
+          },
+        );
+      },
+      onLoadStop: (c, u) async {
+        _p.setMiniCss(_p.miniCss);
+        try {
+          final t = (await c.getTitle() ?? '')
+              .replaceAll(RegExp(r'\s*-\s*YouTube\s*$'), '')
+              .trim();
+          if (t.isNotEmpty && t != 'YouTube') _p.title.value = t;
+        } catch (_) {}
+      },
+      onUpdateVisitedHistory: (c, url, _) {
+        final u = Uri.tryParse('${url ?? ''}');
+        final v = u?.queryParameters['v'];
+        if (u != null && u.path == '/watch' && v != null && v != _p.id) {
+          _p.id = v;
+          if (YtDub.i.on && v != YtDub.i.videoId) YtDub.i.stop();
+        }
+      },
+      onConsoleMessage: (c, m) {
+        if (m.message.startsWith(BgAudio.prefix)) {
+          BgAudio.instance.onMessage(c, m.message);
+        }
+      },
+      shouldOverrideUrlLoading: (c, a) async {
+        final u = a.request.url;
+        final h = u?.host ?? '';
+        final ok = (u?.scheme == 'https' || u?.scheme == 'http' || u?.scheme == 'about') &&
+            (h.endsWith('youtube.com') ||
+                h.endsWith('google.com') ||
+                h.endsWith('gstatic.com') ||
+                h.endsWith('googlevideo.com') ||
+                h.isEmpty);
+        return ok ? NavigationActionPolicy.ALLOW : NavigationActionPolicy.CANCEL;
+      },
+      onCreateWindow: (c, a) async => false,
+      onPermissionRequest: (c, r) async =>
+          PermissionResponse(resources: r.resources, action: PermissionResponseAction.DENY),
+    );
+  }
+
+  Widget _topBar() {
+    Widget ib(IconData ic, VoidCallback f, {Color? color}) => IconButton(
+          color: color ?? Colors.white,
+          visualDensity: VisualDensity.compact,
+          onPressed: f,
+          icon: Icon(ic),
+        );
+    return Row(
+      children: [
+        ib(Icons.keyboard_arrow_down_rounded, () => _settle(false)),
+        Expanded(
+          child: ValueListenableBuilder<String>(
+            valueListenable: _p.title,
+            builder: (context, t, _) => Text(
+              t.isEmpty ? 'YouTube' : t,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+            ),
+          ),
+        ),
+        ListenableBuilder(
+          listenable: YtDub.i,
+          builder: (context, _) => YtDub.i.busy
+              ? const SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Padding(
+                    padding: EdgeInsets.all(11),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  ),
+                )
+              : ib(Icons.record_voice_over_rounded,
+                  () => YtTools.toggleDub(context, _p.ctrl, _p.id, say: _p.say),
+                  color: YtDub.i.on ? const Color(0xFF6EA8FF) : null),
+        ),
+        ib(Icons.download_rounded, _download),
+        ib(Icons.close_rounded, () => _p.close()),
+      ],
+    );
+  }
+
+  Widget _miniUi(Size size, EdgeInsets pad) {
+    return Listener(
+      onPointerMove: (e) => _moveMini(e, size, pad),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _settle(true),
+        child: Stack(
+          children: [
+            Positioned(
+              left: 4,
+              top: 4,
+              child: ValueListenableBuilder<YtSt>(
+                valueListenable: _p.st,
+                builder: (context, s, _) => VideoRoundButton(
+                  icon: s.paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                  size: 18,
+                  pad: 6,
+                  onTap: () => _p.cmd('toggle'),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 4,
+              right: 4,
+              child: VideoRoundButton(
+                icon: Icons.close_rounded,
+                size: 18,
+                pad: 6,
+                onTap: () => _p.close(),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: ValueListenableBuilder<YtSt>(
+                valueListenable: _p.st,
+                builder: (context, s, _) => LinearProgressIndicator(
+                  value: s.d > 0 ? (s.t / s.d).clamp(0.0, 1.0).toDouble() : 0.0,
+                  minHeight: 2.5,
+                  color: const Color(0xFFFF3B30),
+                  backgroundColor: Colors.white24,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = MediaQuery.paddingOf(context);
+    return LayoutBuilder(builder: (context, cs) {
+      final size = Size(cs.maxWidth, cs.maxHeight);
+      if (!_init) {
+        _init = true;
+        _mini = Offset(size.width - _mw - 12, size.height - _mh - 112 - pad.bottom);
+      }
+      return AnimatedBuilder(
+        animation: _a,
+        builder: (context, _) {
+          final e = _a.value;
+          final fullR = Rect.fromLTWH(0, 0, size.width, size.height);
+          final miniR = Rect.fromLTWH(_mini.dx, _mini.dy, _mw, _mh);
+          final r = Rect.lerp(miniR, fullR, e)!;
+          final topInset = (pad.top + _bar) * e;
+          final zoneH = (pad.top + _bar) + size.width * 9 / 16;
+          return Stack(
+            children: [
+              Positioned.fromRect(
+                rect: r,
+                child: Material(
+                  color: Colors.black,
+                  elevation: 10 * (1 - e),
+                  borderRadius: BorderRadius.circular(12 * (1 - e)),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        key: const ValueKey('ytp-web'),
+                        left: 0,
+                        right: 0,
+                        top: topInset,
+                        bottom: 0,
+                        child: _web(),
+                      ),
+                      Positioned(
+                        key: const ValueKey('ytp-bar'),
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        height: topInset,
+                        child: IgnorePointer(
+                          ignoring: e < 0.95,
+                          child: Opacity(
+                            opacity: e.clamp(0.0, 1.0).toDouble(),
+                            child: ColoredBox(
+                              color: Colors.black,
+                              child: Padding(
+                                padding: EdgeInsets.only(top: pad.top),
+                                child: _topBar(),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        key: const ValueKey('ytp-note'),
+                        left: 8,
+                        right: 8,
+                        top: topInset + 6,
+                        child: IgnorePointer(
+                          child: ValueListenableBuilder<String>(
+                            valueListenable: _p.note,
+                            builder: (context, t, _) => t.isEmpty || e < 0.95
+                                ? const SizedBox.shrink()
+                                : Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xDD000000),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(t,
+                                        style: const TextStyle(
+                                            color: Colors.white, fontSize: 12)),
+                                  ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        key: const ValueKey('ytp-zone'),
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        height: zoneH,
+                        child: IgnorePointer(
+                          ignoring: e < 0.95,
+                          child: Listener(
+                            behavior: HitTestBehavior.translucent,
+                            onPointerDown: _down,
+                            onPointerMove: (ev) => _moveFull(ev, size.height),
+                            onPointerUp: (_) => _upFull(),
+                            onPointerCancel: (_) => _upFull(),
+                          ),
+                        ),
+                      ),
+                      Positioned.fill(
+                        key: const ValueKey('ytp-mini'),
+                        child: IgnorePointer(
+                          ignoring: e > 0.05,
+                          child: Opacity(
+                            opacity: (1 - e * 4).clamp(0.0, 1.0).toDouble(),
+                            child: _miniUi(size, pad),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+    });
+  }
+}

@@ -26,3 +26,9 @@ Vào từ menu ⋯ của mục YouTube. Không có Kotlin, không cần đăng n
 - Vuốt xuống trên khung video (trang xem) → thu nhỏ thành cửa sổ nổi (`_swipeJs` trong youtube_view.dart gọi `ytMin`).
 - Tải video: lấy link bằng youtube_explode_dart (kiểu androidVr/ios), tải vào mục Tải xuống chung (`DownloadCenter.startStream`).
 - Lồng tiếng: lấy phụ đề (tự dịch sang tiếng Việt nếu cần), đọc bằng giọng TTS của máy theo giây của video, tiếng gốc nhỏ lại.
+
+## macro/youtube/yt_player.dart (trình phát YouTube nổi)
+Bấm video trong trang YouTube → mở `YtPlayer` (WebView riêng, trang xem YouTube thật) nổi trên cả app.
+Kéo xuống trên khung video → cửa sổ thu nhỏ đi theo ngón tay (video phát liền, không tải lại), trang YouTube phía sau lướt tiếp.
+Bấm cửa sổ nhỏ → mở lớn lại. Nút Back khi đang mở lớn = thu nhỏ (`YtPlayer.onBack`, gọi từ `Shell._onBack`).
+Thanh trên có lồng tiếng, tải video, đóng. Đặt trong `main.dart` cạnh `MacroMiniHost`.

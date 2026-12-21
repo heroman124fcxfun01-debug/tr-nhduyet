@@ -47,26 +47,32 @@ class YtTools {
     }
   }
 
-  /// Bật/tắt lồng tiếng cho video đang xem ở trang chính.
+  /// Bật/tắt lồng tiếng cho video đang xem. [say] nhận lời báo (mặc định hiện thanh thông báo).
   static Future<void> toggleDub(
-      BuildContext context, InAppWebViewController? c, String id) async {
+      BuildContext context, InAppWebViewController? c, String id,
+      {void Function(String)? say}) async {
+    void tell(String m) {
+      if (say != null) {
+        say(m);
+      } else if (context.mounted) {
+        showToast(context, m);
+      }
+    }
+
     final d = YtDub.i;
     if (d.on) {
       await d.stop();
-      if (context.mounted) showToast(context, 'Đã tắt lồng tiếng.');
+      tell('Đã tắt lồng tiếng.');
       return;
     }
     if (c == null || id.isEmpty) {
-      showToast(context, 'Mở một video rồi hãy bật lồng tiếng.');
+      tell('Mở một video rồi hãy bật lồng tiếng.');
       return;
     }
-    showToast(context, 'Đang lấy phụ đề…');
+    tell('Đang lấy phụ đề…');
     final err = await d.start(c, id);
-    if (!context.mounted) return;
-    showToast(
-        context,
-        err ??
-            'Đã bật lồng tiếng: giọng đọc theo phụ đề tiếng Việt, tiếng gốc nhỏ lại. Phát video ở trang chính.');
+    tell(err ??
+        'Đã bật lồng tiếng: giọng đọc theo phụ đề tiếng Việt, tiếng gốc nhỏ lại.');
   }
 }
 

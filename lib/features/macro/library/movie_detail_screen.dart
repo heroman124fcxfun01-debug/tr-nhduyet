@@ -11,6 +11,7 @@ import '../../../core/app_settings.dart';
 import '../../../core/bg_audio.dart';
 import '../../../core/widgets/mini_disc.dart';
 import '../macro_mini.dart';
+import '../youtube/yt_player.dart';
 import '../../../core/net_speed.dart';
 import '../../../core/video_assist.dart';
 import '../../../core/video_ctl.dart';
@@ -350,6 +351,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _store.beginEpisode(item, index, _episodes.length);
     // Xem phim mới: tắt trình phát nổi của phim trước.
     if (MacroMini.instance.active) MacroMini.instance.close();
+    YtPlayer.instance.close();
     final recreate = _handed;
     if (recreate) {
       _handed = false;

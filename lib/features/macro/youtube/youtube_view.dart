@@ -19,6 +19,7 @@ import '../../web/web_state.dart';
 import '../macro_mini.dart';
 import '../youtube_kara/kara_screen.dart';
 import 'yt_bg.dart';
+import 'yt_player.dart';
 import 'yt_sync.dart';
 import 'yt_tools.dart';
 
@@ -711,6 +712,23 @@ class _YouTubeViewState extends State<YouTubeView> {
       if (q != null && q != _qc.text) _qc.text = q;
     }
     final id = _idOf(url);
+    // Lỡ vào trang xem ngay trong trang lướt (link ngoài, bấm không bắt được): chuyển sang trình phát riêng rồi lùi về.
+    if (qp != null &&
+        qp.host.endsWith('youtube.com') &&
+        qp.path == '/watch' &&
+        id.isNotEmpty) {
+      YtPlayer.instance.open(id, '');
+      try {
+        await c.evaluateJavascript(
+            source: "document.querySelectorAll('video').forEach(function(v){v.pause();})");
+        if (await c.canGoBack()) {
+          await c.goBack();
+        } else {
+          await c.loadUrl(urlRequest: URLRequest(url: WebUri('https://m.youtube.com')));
+        }
+      } catch (_) {}
+      return;
+    }
     String t = '';
     if (id.isNotEmpty) {
       try {
@@ -728,6 +746,14 @@ class _YouTubeViewState extends State<YouTubeView> {
   void _open(YtItem it) {
     final u = it.url;
     setState(() => _sub = 0);
+    final uu = Uri.tryParse(u);
+    if (uu != null && uu.host.endsWith('youtube.com') && uu.path == '/watch') {
+      final vid = uu.queryParameters['v'] ?? '';
+      if (vid.isNotEmpty) {
+        YtPlayer.instance.open(vid, it.title);
+        return;
+      }
+    }
     final c = _c;
     if (c != null) {
       c.loadUrl(urlRequest: URLRequest(url: WebUri(u)));
@@ -1338,7 +1364,7 @@ class _YouTubeViewState extends State<YouTubeView> {
           forMainFrameOnly: false,
         ),
         UserScript(
-          source: _swipeJs,
+          source: YtPlayer.openJs,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: true,
         ),
@@ -1380,9 +1406,11 @@ class _YouTubeViewState extends State<YouTubeView> {
         _c = c;
         YtBg.ctrl = c;
         c.addJavaScriptHandler(
-          handlerName: 'ytMin',
+          handlerName: 'ytOpen',
           callback: (args) {
-            if (_isWatch()) _minimize();
+            final vid = args.isNotEmpty ? '${args[0]}' : '';
+            final t = args.length > 1 ? '${args[1]}' : '';
+            YtPlayer.instance.open(vid, t);
             return null;
           },
         );

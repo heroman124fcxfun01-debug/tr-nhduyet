@@ -14,6 +14,7 @@ import 'core/theme/app_theme.dart';
 import 'core/widgets/floating_nav.dart';
 import 'features/macro/macro_hub_screen.dart';
 import 'features/macro/macro_mini.dart';
+import 'features/macro/youtube/yt_player.dart';
 import 'features/macro/library/macro_store.dart';
 import 'features/music/music_screen.dart';
 import 'features/web/web_screen.dart';
@@ -73,7 +74,12 @@ class CubixApp extends StatelessWidget {
             data: data,
             child: Stack(
               fit: StackFit.expand,
-              children: [w, const MacroMiniHost(), const FrameMeterOverlay()],
+              children: [
+                w,
+                const MacroMiniHost(),
+                const YtPlayerHost(),
+                const FrameMeterOverlay()
+              ],
             ),
           );
         },
@@ -155,6 +161,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   DateTime? _lastBack;
 
   void _onBack() {
+    // Trình phát YouTube đang mở lớn: Back = thu nhỏ.
+    if (YtPlayer.instance.onBack()) return;
     if (_nav.tab == AppTab.web &&
         (WebState.instance.backHandler?.call() ?? false)) {
       return;
