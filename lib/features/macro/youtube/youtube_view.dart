@@ -139,6 +139,7 @@ class YouTubeView extends StatefulWidget {
 
   /// Mở menu công cụ YouTube (nút ⋯ trên dock).
   static void openMenu() => _YouTubeViewState.openMenu();
+  static void goTab(int i) => _YouTubeViewState.goTab(i);
 
   @override
   State<YouTubeView> createState() => _YouTubeViewState();
@@ -868,6 +869,33 @@ class _YouTubeViewState extends State<YouTubeView> {
   }
 
   /// Thanh dock phụ của YouTube: Trang chủ, Shorts, Kênh đăng ký, Bạn. Luôn nằm ngay trên dock chính.
+  /// Chuyển mục YouTube theo thứ tự thanh dock: 0 Trang chủ, 1 Shorts, 2 Đăng ký, 3 Bạn, 4 Thư viện.
+  void _navTo(int i) {
+    const urls = [
+      'https://m.youtube.com',
+      'https://m.youtube.com/shorts',
+      'https://m.youtube.com/feed/subscriptions',
+      'https://m.youtube.com/feed/account',
+      '',
+    ];
+    if (urls[i].isEmpty) {
+      setState(() {
+        _sub = 1;
+        _inColl = false;
+      });
+    } else {
+      _go(urls[i]);
+    }
+  }
+
+  /// Gọi từ cửa sổ phát lớn: đưa mục YouTube về trang được chọn.
+  static void goTab(int i) {
+    final a = _active;
+    if (a == null) return;
+    a.widget.nav?.goDock(DockId.youtube);
+    a._navTo(i);
+  }
+
   Widget _navBar() {
     final cs = Theme.of(context).colorScheme;
     final path = Uri.tryParse(_cur)?.path ?? '/';
@@ -901,16 +929,7 @@ class _YouTubeViewState extends State<YouTubeView> {
               Expanded(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    if (items[i].$3.isEmpty) {
-                      setState(() {
-                        _sub = 1;
-                        _inColl = false;
-                      });
-                    } else {
-                      _go(items[i].$3);
-                    }
-                  },
+                  onTap: () => _navTo(i),
                   child: Center(
                     child: Icon(items[i].$1,
                         size: 22,
