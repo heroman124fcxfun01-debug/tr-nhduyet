@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'glass.dart';
@@ -25,14 +27,14 @@ enum DockId {
   final IconData icon;
   final String label;
 
-  /// Mục có thanh công cụ riêng (dock phụ).
-  bool get hasSub => this == youtube || this == web || this == movie;
 }
 
 /// Kích thước dock dẹt dưới cùng (dùng chung để đặt thanh nằm ngay phía trên).
 const double kDockHeight = 44;
 const double kDockGap = 8;
 const double kDockBottom = 10;
+/// Thanh nhỏ của mục (tủ phim: tìm kiếm, cài đặt, sắp xếp) nổi ngay phía trên dock chính.
+const double kSubBarH = 38;
 /// Thanh địa chỉ đã gộp vào dock nên không còn thanh riêng phía trên.
 const double kAddressHeight = 0;
 
@@ -66,8 +68,20 @@ class NavController extends ChangeNotifier {
   /// Chiều chuyển trang: 1 = trang mới đi vào từ dưới lên, -1 = từ trên xuống.
   int slideDir = 1;
 
-  /// Dock phụ (thanh công cụ của mục) đang mở thay cho dock chính.
-  bool subOpen = false;
+  /// Ở mục YouTube dock chính thu thành một nút: đang xổ ra hay không (tự thu lại sau vài giây).
+  bool ytDockOpen = false;
+  Timer? _ytT;
+
+  void setYtDock(bool v) {
+    _ytT?.cancel();
+    _ytT = null;
+    if (v) {
+      _ytT = Timer(const Duration(seconds: 4), () => setYtDock(false));
+    }
+    if (ytDockOpen == v) return;
+    ytDockOpen = v;
+    notifyListeners();
+  }
 
   DockId get dockId => switch (tab) {
         AppTab.web => DockId.web,
@@ -86,13 +100,6 @@ class NavController extends ChangeNotifier {
   void setHubTab(int i) {
     if (hubTab == i) return;
     hubTab = i;
-    notifyListeners();
-  }
-
-  void setSub(bool v) {
-    if (subOpen == v) return;
-    subOpen = v;
-    if (!v) toolsOpen = false;
     notifyListeners();
   }
 
@@ -116,7 +123,8 @@ class NavController extends ChangeNotifier {
     visible = true;
     toolsOpen = false;
     pickerOpen = false;
-    subOpen = id.hasSub;
+    ytDockOpen = false;
+    _ytT?.cancel();
     notifyListeners();
   }
 
@@ -237,6 +245,10 @@ class NavController extends ChangeNotifier {
   void setVisible(bool v) {
     if (visible == v) return;
     visible = v;
+    if (!v) {
+      ytDockOpen = false;
+      _ytT?.cancel();
+    }
     notifyListeners();
   }
 
@@ -253,6 +265,7 @@ class NavController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _ytT?.cancel();
     immersive.dispose();
     canBack.dispose();
     canForward.dispose();
@@ -350,16 +363,16 @@ class _CatDockState extends State<CatDock> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _pop(
-                      open: nav.toolsOpen && nav.tab == AppTab.web && nav.subOpen,
+                      open: nav.toolsOpen && nav.tab == AppTab.web,
                       alignment: Alignment.bottomRight,
                       child: _tools(context),
                     ),
                     _pop(
-                      open: nav.pickerOpen,
-                      alignment: Alignment.bottomRight,
-                      child: _picker(context),
+                      open: _hasSubBar,
+                      alignment: Alignment.bottomCenter,
+                      child: _subBar(context),
                     ),
-                    RepaintBoundary(child: _bar(context)),
+                    RepaintBoundary(child: _bottom(context)),
                   ],
                 ),
               ),
@@ -401,52 +414,101 @@ class _CatDockState extends State<CatDock> {
     );
   }
 
-  Widget _bar(BuildContext context) {
+  bool get _hasSubBar =>
+      nav.tab == AppTab.web ||
+      (nav.tab == AppTab.macro && nav.hubTab != 2 && nav.macroBar != null);
+
+  /// Thanh nhỏ phía trên dock chính: web (thanh địa chỉ, công cụ) hoặc tủ phim (tìm kiếm, cài đặt, sắp xếp).
+  Widget _subBar(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final onWeb = nav.tab == AppTab.web;
-    final sub = nav.subOpen && nav.dockId.hasSub;
-    return GlassBox(
-      height: kDockHeight,
-      blur: (onWeb || nav.heavy.value) ? 0 : 22,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 260),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (c, a) => FadeTransition(
-          opacity: a,
-          child: ScaleTransition(
-              scale: Tween<double>(begin: 0.92, end: 1).animate(a), child: c),
+    if (nav.tab == AppTab.web) {
+      return GlassBox(
+        height: kDockHeight,
+        blur: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Row(
+          children: [
+            Expanded(child: nav.webBar?.call(context) ?? const SizedBox.shrink()),
+            _btn(
+              Icon(Icons.settings_outlined, size: 21, color: cs.onSurface),
+              () {
+                nav.setTools(false);
+                nav.onMenu?.call();
+              },
+            ),
+            _btn(
+              Icon(Icons.apps_rounded,
+                  size: 22, color: nav.toolsOpen ? cs.primary : cs.onSurface),
+              () => nav.setTools(!nav.toolsOpen),
+            ),
+          ],
         ),
-        child: sub ? _subRow(cs, onWeb) : _mainRow(cs),
+      );
+    }
+    return Center(
+      child: IntrinsicWidth(
+        child: GlassBox(
+          height: kSubBarH,
+          blur: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: nav.macroBar?.call(context) ?? const SizedBox.shrink(),
+        ),
       ),
     );
   }
 
-  /// Dock chính: YouTube, Nhạc, Duyệt web (giữa), Tủ phim, Cài đặt. Bên trái có nút nhỏ mở dock phụ của mục đang xem.
-  Widget _mainRow(ColorScheme cs) {
+  /// Phần dưới cùng: dock chính luôn đứng yên. Riêng ở YouTube dock chính thu thành nút YouTube,
+  /// bấm thì xổ ra (bấm lần nữa hoặc để yên vài giây thì thu vào).
+  Widget _bottom(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    if (nav.dockId != DockId.youtube) return _mainBar(cs);
+    final open = nav.ytDockOpen;
     return Row(
-      key: const ValueKey('dock-main'),
       children: [
-        if (nav.dockId.hasSub)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => nav.setSub(true),
-            child: Container(
-              width: 32,
-              height: 32,
-              margin: const EdgeInsets.only(right: 2),
-              decoration: raisedPill(cs, tint: cs.primary),
-              child: Icon(Icons.tune_rounded, size: 18, color: cs.onSurface),
-            ),
-          ),
         Expanded(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [for (final d in DockId.values) _dockItem(cs, d)],
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 240),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (c, a) => FadeTransition(
+              opacity: a,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.9, end: 1).animate(a),
+                alignment: Alignment.centerRight,
+                child: c,
+              ),
+            ),
+            child: open
+                ? _mainBar(cs)
+                : const SizedBox(key: ValueKey('yt-shut'), height: kDockHeight),
+          ),
+        ),
+        const SizedBox(width: 8),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => nav.setYtDock(!open),
+          child: Container(
+            width: kDockHeight,
+            height: kDockHeight,
+            decoration: raisedPill(cs, tint: const Color(0xFFE53935)),
+            child: const Icon(Icons.smart_display_rounded,
+                size: 28, color: Color(0xFFE53935)),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _mainBar(ColorScheme cs) {
+    return GlassBox(
+      key: const ValueKey('dock-main'),
+      height: kDockHeight,
+      blur: (nav.tab == AppTab.web || nav.heavy.value) ? 0 : 22,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [for (final d in DockId.values) _dockItem(cs, d)],
+      ),
     );
   }
 
@@ -455,7 +517,14 @@ class _CatDockState extends State<CatDock> {
     final big = d == DockId.web;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => nav.goDock(d),
+      onTap: () {
+        if (d == DockId.youtube && nav.dockId == DockId.youtube) {
+          nav.setYtDock(false);
+        } else {
+          nav.goDock(d);
+          if (d == DockId.youtube) nav.setYtDock(false);
+        }
+      },
       child: SizedBox(
         width: 46,
         height: kDockHeight,
@@ -472,48 +541,6 @@ class _CatDockState extends State<CatDock> {
           ),
         ),
       ),
-    );
-  }
-
-  /// Dock phụ: công cụ của mục đang mở, dock chính thu thành một nút ở bên phải.
-  Widget _subRow(ColorScheme cs, bool onWeb) {
-    return Row(
-      key: const ValueKey('dock-sub'),
-      children: [
-        Expanded(
-          child: switch (nav.tab) {
-            AppTab.web => nav.webBar?.call(context) ?? const SizedBox.shrink(),
-            AppTab.macro => nav.macroBar?.call(context) ?? const SizedBox.shrink(),
-            AppTab.music => const SizedBox.shrink(),
-          },
-        ),
-        if (onWeb)
-          _btn(
-            Icon(Icons.settings_outlined, size: 21, color: cs.onSurface),
-            () {
-              nav.setTools(false);
-              nav.setPicker(false);
-              nav.onMenu?.call();
-            },
-          ),
-        if (onWeb)
-          _btn(
-            Icon(Icons.apps_rounded,
-                size: 22, color: nav.toolsOpen ? cs.primary : cs.onSurface),
-            () => nav.setTools(!nav.toolsOpen),
-          ),
-        const SizedBox(width: 4),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => nav.setSub(false),
-          child: Container(
-            width: 38,
-            height: 32,
-            decoration: raisedPill(cs, tint: cs.primary),
-            child: Icon(nav.dockId.icon, size: 21, color: cs.primary),
-          ),
-        ),
-      ],
     );
   }
 

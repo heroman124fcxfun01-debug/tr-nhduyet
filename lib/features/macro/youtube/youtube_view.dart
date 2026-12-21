@@ -896,6 +896,16 @@ class _YouTubeViewState extends State<YouTubeView> {
                   ),
                 ),
               ),
+            // Menu của mục YouTube (thư viện, tải về, cài đặt...), trước đây nằm ở thanh của Macro.
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _moreMenu,
+                child: Center(
+                  child: Icon(Icons.more_horiz_rounded, size: 24, color: cs.onSurface),
+                ),
+              ),
+            ),
           ],
         ),
       ),

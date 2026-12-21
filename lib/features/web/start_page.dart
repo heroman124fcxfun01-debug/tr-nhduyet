@@ -165,101 +165,126 @@ class _StartPageState extends State<StartPage> {
         final shown = web.bookmarks.take(12).toList();
         final movie = _lastMovie();
         final yt = YtLast.v.value;
-        // Từ trên xuống: video YouTube, nhạc (chưa có thì ẩn), tủ phim, ô tìm kiếm, yêu thích. Sát dock ở dưới.
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: SingleChildScrollView(
+        // Từ trên xuống: video YouTube, nhạc (chưa có thì ẩn), tủ phim, rồi khung Duyệt web (tìm kiếm + yêu thích). Sát dock ở dưới.
+        return LayoutBuilder(
+          builder: (context, cons) => SingleChildScrollView(
             reverse: true,
             padding: const EdgeInsets.fromLTRB(16, 24, 16, 96),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (yt != null)
-                  _card(
-                    head: 'YouTube',
-                    icon: Icons.smart_display_rounded,
-                    thumb: _thumb('https://i.ytimg.com/vi/${yt.id}/mqdefault.jpg',
-                        96, 54, Icons.smart_display_rounded),
-                    title: yt.title.isEmpty ? 'Video xem gần đây' : yt.title,
-                    sub: 'Xem gần đây',
-                    action: 'Mở',
-                    onTap: () => YtPlayer.instance.open(yt.id, yt.title),
-                  ),
-                if (movie != null)
-                  _card(
-                    head: 'Tủ phim',
-                    icon: Icons.movie_filter_rounded,
-                    thumb: _thumb(movie.cover, 54, 76, Icons.movie_rounded),
-                    title: movie.customTitle.isNotEmpty
-                        ? movie.customTitle
-                        : movie.title,
-                    sub: movie.episodeCount > 1
-                        ? 'Tập ${movie.episodeIndex + 1}/${movie.episodeCount}'
-                        : movie.info,
-                    action: 'Xem tiếp',
-                    onTap: () => _openMovie(movie),
-                  ),
-                GestureDetector(
-                  onTap: widget.onFocusAddress,
-                  child: Container(
-                    height: 46,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: neoCapsuleDecoration(context),
-                    child: Row(
-                      children: [
-                        Icon(Icons.search_rounded, color: cs.onSurfaceVariant),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text('Tìm kiếm hoặc nhập địa chỉ',
-                              style: TextStyle(
-                                  fontSize: 15, color: cs.onSurfaceVariant)),
-                        ),
-                      ],
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: cons.maxHeight - 120),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (yt != null)
+                    _card(
+                      head: 'YouTube',
+                      icon: Icons.smart_display_rounded,
+                      thumb: _thumb('https://i.ytimg.com/vi/${yt.id}/mqdefault.jpg',
+                          96, 54, Icons.smart_display_rounded),
+                      title: yt.title.isEmpty ? 'Video xem gần đây' : yt.title,
+                      sub: 'Xem gần đây',
+                      action: 'Mở',
+                      onTap: () => YtPlayer.instance.open(yt.id, yt.title),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (shown.isNotEmpty)
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    children: [
-                      for (final b in shown)
-                        SizedBox(
-                          width: 44,
-                          child: GestureDetector(
-                            onTap: () => onOpen(b.url),
-                            child: Column(
+                  if (movie != null)
+                    _card(
+                      head: 'Tủ phim',
+                      icon: Icons.movie_filter_rounded,
+                      thumb: _thumb(movie.cover, 54, 76, Icons.movie_rounded),
+                      title: movie.customTitle.isNotEmpty
+                          ? movie.customTitle
+                          : movie.title,
+                      sub: movie.episodeCount > 1
+                          ? 'Tập ${movie.episodeIndex + 1}/${movie.episodeCount}'
+                          : movie.info,
+                      action: 'Xem tiếp',
+                      onTap: () => _openMovie(movie),
+                    ),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: neoRaised(context, radius: 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          Icon(Icons.public_rounded, size: 18, color: cs.primary),
+                          const SizedBox(width: 6),
+                          const Text('Duyệt web',
+                              style: TextStyle(
+                                  fontSize: 13.5, fontWeight: FontWeight.w900)),
+                        ]),
+                        const SizedBox(height: 10),
+                        GestureDetector(
+                          onTap: widget.onFocusAddress,
+                          child: Container(
+                            height: 44,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: neoCapsuleDecoration(context),
+                            child: Row(
                               children: [
-                                Container(
-                                  width: 28,
-                                  height: 28,
-                                  alignment: Alignment.center,
-                                  decoration: neoRaised(context, radius: 9),
-                                  child: Text(
-                                    b.title.isEmpty
-                                        ? '?'
-                                        : String.fromCharCode(
-                                                b.title.runes.first)
-                                            .toUpperCase(),
-                                    style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w900),
-                                  ),
+                                Icon(Icons.search_rounded,
+                                    color: cs.onSurfaceVariant),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text('Tìm kiếm hoặc nhập địa chỉ',
+                                      style: TextStyle(
+                                          fontSize: 15,
+                                          color: cs.onSurfaceVariant)),
                                 ),
-                                const SizedBox(height: 3),
-                                Text(b.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 9.5)),
                               ],
                             ),
                           ),
                         ),
-                    ],
+                        if (shown.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 8,
+                            children: [
+                              for (final b in shown)
+                                SizedBox(
+                                  width: 44,
+                                  child: GestureDetector(
+                                    onTap: () => onOpen(b.url),
+                                    child: Column(
+                                      children: [
+                                        Container(
+                                          width: 28,
+                                          height: 28,
+                                          alignment: Alignment.center,
+                                          decoration:
+                                              neoRaised(context, radius: 9),
+                                          child: Text(
+                                            b.title.isEmpty
+                                                ? '?'
+                                                : String.fromCharCode(
+                                                        b.title.runes.first)
+                                                    .toUpperCase(),
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w900),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(b.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style:
+                                                const TextStyle(fontSize: 9.5)),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-              ],
+                ],
+              ),
             ),
           ),
         );

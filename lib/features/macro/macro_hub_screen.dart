@@ -269,6 +269,11 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   void _gearMenu() {
     showNeoMenu(context, [
+      _tab == _HubTab.mine
+          ? NeoMenuItem('Về Tủ phim', Icons.video_library_outlined,
+              () => _selectTab(_HubTab.shelf))
+          : NeoMenuItem('Nguồn trang', Icons.extension_outlined,
+              () => _selectTab(_HubTab.mine)),
       NeoMenuItem('Thông tin về Macro', Icons.info_outline_rounded,
           () => showMacroInfoDialog(context)),
       NeoMenuItem('Kho tiện ích', Icons.inventory_2_outlined, _openStore),
@@ -628,10 +633,14 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           builder: (context, _) {
             final yt =
                 _tab == _HubTab.youtube && widget.nav.visible && !widget.nav.watching;
-            return Positioned(
+            // Dock chính thu thành nút YouTube: thanh YouTube xuống đúng chỗ dock, chừa chỗ cho nút bên phải.
+            final open = widget.nav.ytDockOpen;
+            return AnimatedPositioned(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
               left: 0,
-              right: 0,
-              bottom: dockStackTop(inset) + 8,
+              right: open ? 0 : kDockHeight + 20,
+              bottom: open ? dockStackTop(inset) + 8 : inset + kDockBottom,
               child: IgnorePointer(
                 ignoring: !yt,
                 child: AnimatedSlide(
@@ -669,7 +678,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   /// Mục YouTube: xem như trình duyệt, thư viện riêng theo bộ sưu tập, cửa sổ phát nhỏ.
   Widget _youtube(double inset) =>
-      YouTubeView(bottomPad: _bottomPad(inset) + kYtNavH, nav: widget.nav);
+      YouTubeView(bottomPad: dockStackTop(inset) + 14 + kYtNavH, nav: widget.nav);
 
   Widget _glassIcon(IconData icon, VoidCallback onTap) {
     return GestureDetector(
@@ -685,28 +694,16 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     );
   }
 
-  /// Thanh kính nằm đúng chỗ thanh địa chỉ web: ba mục + tìm kiếm + sắp xếp.
+  /// Thanh nhỏ nổi phía trên dock chính: tìm kiếm, cài đặt, sắp xếp (sắp xếp chỉ có ở Tủ phim).
   Widget _bar() {
     final shelf = _tab == _HubTab.shelf;
-    final w = _tabsTotal +
-        34 + // cài đặt
-        34 + // tìm kiếm
-        (shelf ? 34 : 0) + // sắp xếp
-        (_tab == _HubTab.youtube ? 34 : 0) + // nút xổ hàng YouTube
-        6;
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerRight,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
-        width: w,
-        height: 34,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          child: _tabsRow(shelf),
-        ),
-      ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _barIcon(Icons.search_rounded, _openSearch, _search.text.isNotEmpty),
+        _barIcon(Icons.settings_outlined, _gearMenu, false),
+        if (shelf) _barIcon(Icons.sort_rounded, _toggleSort, _sortOpen),
+      ],
     );
   }
 
@@ -850,7 +847,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       key: const ValueKey('sort-sheet'),
       left: 12,
       right: 12,
-      bottom: dockStackTop(inset) + 8,
+      bottom: dockStackTop(inset) + kSubBarH + 16,
       child: IgnorePointer(
         ignoring: !open,
         child: AnimatedSlide(
@@ -1039,7 +1036,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   }
 
   // Khoảng trống dưới cùng để danh sách không bị nút nổi che.
-  double _bottomPad(double inset) => dockStackTop(inset) + 14;
+  double _bottomPad(double inset) => dockStackTop(inset) + 14 + kSubBarH + 8;
 
   // -------------------------------------------------------------------- Tủ phim
 
