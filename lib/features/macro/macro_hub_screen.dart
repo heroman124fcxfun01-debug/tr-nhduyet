@@ -269,11 +269,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   void _gearMenu() {
     showNeoMenu(context, [
-      _tab == _HubTab.mine
-          ? NeoMenuItem('Về Tủ phim', Icons.video_library_outlined,
-              () => _selectTab(_HubTab.shelf))
-          : NeoMenuItem('Nguồn trang', Icons.extension_outlined,
-              () => _selectTab(_HubTab.mine)),
       NeoMenuItem('Thông tin về Macro', Icons.info_outline_rounded,
           () => showMacroInfoDialog(context)),
       NeoMenuItem('Kho tiện ích', Icons.inventory_2_outlined, _openStore),
@@ -528,15 +523,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   // ------------------------------------------------------------------- giao diện
 
   static const double _barH = 42;
-  static const double _tabsTotal = 116;
 
   String get _q => foldVietnamese(_search.text.trim());
-
-  String _tabLabel(_HubTab t) => switch (t) {
-        _HubTab.shelf => 'Tủ phim',
-        _HubTab.mine => 'Nguồn trang',
-        _HubTab.youtube => 'YouTube',
-      };
 
   void _selectTab(_HubTab t) {
     if (t == _tab) return;
@@ -703,76 +691,11 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         _barIcon(Icons.search_rounded, _openSearch, _search.text.isNotEmpty),
         _barIcon(Icons.settings_outlined, _gearMenu, false),
         if (shelf) _barIcon(Icons.sort_rounded, _toggleSort, _sortOpen),
-      ],
-    );
-  }
-
-  /// Ba mục (Tủ phim, Nguồn trang, YouTube) gom vào một nút; bấm thì xổ lên chọn.
-  void _pickTab() {
-    const icons = {
-      _HubTab.shelf: Icons.video_library_outlined,
-      _HubTab.mine: Icons.extension_outlined,
-      _HubTab.youtube: Icons.smart_display_outlined,
-    };
-    showNeoMenu(
-      context,
-      [
-        for (final t in _HubTab.values)
-          NeoMenuItem(
-            _tabLabel(t),
-            t == _tab ? Icons.check_rounded : icons[t]!,
-            () => _selectTab(t),
-            color: t == _tab ? const Color(0xFF1D5CD6) : null,
-            tintText: t == _tab,
-          ),
-      ],
-      origin: Alignment.bottomRight,
-    );
-  }
-
-  Widget _tabsRow(bool shelf) {
-    final cs = Theme.of(context).colorScheme;
-    return Row(
-      key: const ValueKey('tabs'),
-      children: [
-        _barIcon(Icons.settings_outlined, _gearMenu, false),
-        if (shelf) _barIcon(Icons.sort_rounded, _toggleSort, _sortOpen),
-        // Đang có kết quả tìm: biểu tượng đổi màu (không còn ô chữ thừa). Lùi hoặc bấm lại để xóa.
-        _barIcon(Icons.search_rounded, _openSearch, _search.text.isNotEmpty),
-        if (_tab == _HubTab.youtube)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: YouTubeView.openMenu,
-            child: SizedBox(
-              width: 34,
-              height: 34,
-              child: Icon(Icons.more_horiz_rounded, size: 22, color: cs.onSurface),
-            ),
-          ),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _pickTab,
-          child: Container(
-            width: _tabsTotal,
-            height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: raisedPill(cs, radius: 15),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _tabLabel(_tab),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w800, color: cs.onSurface),
-                  ),
-                ),
-                Icon(Icons.keyboard_arrow_up_rounded, size: 20, color: cs.onSurface),
-              ],
-            ),
-          ),
-        ),
+        // Nguồn trang: bấm để sang, bấm lần nữa để về Tủ phim.
+        _barIcon(
+            Icons.extension_outlined,
+            () => _selectTab(shelf ? _HubTab.mine : _HubTab.shelf),
+            !shelf),
       ],
     );
   }
