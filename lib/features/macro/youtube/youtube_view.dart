@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../../../core/bg_audio.dart';
+import '../../../core/text_utils.dart';
 import '../../../core/toast.dart';
 import '../../../core/widgets/cat_route.dart';
 import '../../../core/widgets/floating_nav.dart';
@@ -166,8 +167,11 @@ class _YouTubeViewState extends State<YouTubeView> {
   // Thư viện: false = danh sách bộ sưu tập, true = đang xem video trong một bộ.
   static bool _inColl = false;
   static bool _canBack = false;
-  // Kiểu hiện thư viện: 0 bìa (2 cột), 1 danh sách, 2 nhiều cột nhỏ.
+  // Kiểu hiện thư viện (giống Tủ phim): 0 danh sách gọn, 1 bìa vuốt ngang, 2 lưới bìa.
   static int _mode = 0;
+  static int _cols = 2; // số cột của lưới bìa: 2 đến 5
+  static int _csort = 0; // 0 thứ tự đã lưu, 1 tên A-Z
+  final PageController _cpage = PageController(viewportFraction: 0.74);
   static bool _syncing = false;
   static bool _autoDone = false;
   // Đang xem video hoặc Shorts: dock và thanh phụ ẩn hẳn, trang dùng hết chiều cao.
@@ -269,6 +273,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     }
     YtUi.i.bump();
     _autoT?.cancel();
+    _cpage.dispose();
     _sugT?.cancel();
     _qf.removeListener(_onFocus);
     lib.removeListener(_r);
@@ -314,7 +319,9 @@ class _YouTubeViewState extends State<YouTubeView> {
     _glass = false; // YouTube luôn nền đặc
     _vw = (p.getDouble('yt_vw2') ?? 480).clamp(380, 1100).toDouble();
     _zoomOk = p.getBool('yt_zoomok') ?? false;
-    _mode = (p.getInt('yt_mode') ?? 0).clamp(0, 2);
+    _mode = (p.getInt('yt_vmode') ?? 0).clamp(0, 2);
+    _cols = (p.getInt('yt_cols') ?? 2).clamp(2, 5);
+    _csort = (p.getInt('yt_csort') ?? 0).clamp(0, 1);
     await YtBg.load();
     if (mounted) setState(() {});
   }
@@ -325,7 +332,9 @@ class _YouTubeViewState extends State<YouTubeView> {
     await p.setBool('yt_clean', _clean);
     await p.setDouble('yt_vw2', _vw);
     await p.setBool('yt_zoomok', _zoomOk);
-    await p.setInt('yt_mode', _mode);
+    await p.setInt('yt_vmode', _mode);
+    await p.setInt('yt_cols', _cols);
+    await p.setInt('yt_csort', _csort);
     await p.setBool('yt_auto', YtBg.auto);
   }
 
@@ -1661,18 +1670,174 @@ class _YouTubeViewState extends State<YouTubeView> {
     );
   }
 
+  /// Video trong một bộ sưu tập, theo cách xem và thứ tự đã chọn.
+  List<YtItem> _collItems(YtColl c) {
+    final l = List<YtItem>.of(c.items);
+    if (_csort == 1) {
+      l.sort((a, b) =>
+          foldVietnamese(a.title).compareTo(foldVietnamese(b.title)));
+    }
+    return l;
+  }
+
+  /// Bảng cách xem và sắp xếp của Thư viện (giống nút sắp xếp bên Tủ phim).
+  Future<void> _viewSheet() async {
+    Widget chip(StateSetter set, String label, bool on, VoidCallback f) =>
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            set(f);
+            setState(() {});
+            _savePrefs();
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(99),
+              color: on ? const Color(0xFFFFD66B) : _chip,
+              border: Border.all(
+                  color: on ? const Color(0xFFFFD66B) : _subc.withValues(alpha: 0.45)),
+            ),
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: on ? const Color(0xFF17130F) : _fg)),
+          ),
+        );
+    Widget group(String title, List<Widget> chips) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  style: TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w800, color: _subc)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 8, children: chips),
+            ],
+          ),
+        );
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: Container(
+            margin: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+            decoration: BoxDecoration(
+              color: _ytDark ? const Color(0xFF212121) : Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 18)],
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  group('Cách xem', [
+                    for (final m in const [0, 1, 2])
+                      chip(
+                          set,
+                          const ['Danh sách', 'Bìa vuốt ngang', 'Lưới bìa'][m],
+                          _mode == m,
+                          () => _mode = m),
+                  ]),
+                  if (_mode == 2)
+                    group('Số cột', [
+                      for (final c in const [2, 3, 4, 5])
+                        chip(set, '$c cột', _cols == c, () => _cols = c),
+                    ]),
+                  group('Sắp xếp', [
+                    chip(set, 'Mới thêm', _csort == 0, () => _csort = 0),
+                    chip(set, 'Tên A-Z', _csort == 1, () => _csort = 1),
+                  ]),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Bìa vuốt ngang: mỗi video một ảnh lớn, ảnh ở giữa to nhất.
+  Widget _carousel(YtColl cur, List<YtItem> items) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: widget.bottomPad - 6, top: 8),
+      child: PageView.builder(
+        key: ValueKey('ycar$_collIdx${items.length}'),
+        controller: _cpage,
+        itemCount: items.length,
+        itemBuilder: (_, i) {
+          final it = items[i];
+          return AnimatedBuilder(
+            animation: _cpage,
+            builder: (_, child) {
+              var d = i.toDouble();
+              if (_cpage.hasClients && _cpage.position.haveDimensions) {
+                d = ((_cpage.page ?? 0) - i).abs();
+              }
+              final t = (1 - d * 0.18).clamp(0.74, 1.0).toDouble();
+              return Center(
+                child: Transform.scale(
+                  scale: t,
+                  child: Opacity(
+                      opacity: (1 - d * 0.4).clamp(0.45, 1.0).toDouble(),
+                      child: child),
+                ),
+              );
+            },
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _open(it),
+              onLongPress: () => _itemMenu(cur, it),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black38, blurRadius: 14, offset: Offset(0, 6)),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: AspectRatio(aspectRatio: 16 / 9, child: _img(it, hi: true)),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(it.title.isEmpty ? it.id : it.title,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 14,
+                            height: 1.25,
+                            fontWeight: FontWeight.w600,
+                            color: _fg)),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   /// Video trong một bộ sưu tập.
   Widget _collView() {
     final cur = lib.colls[_collIdx];
-    const modeIcons = [
-      Icons.view_agenda_outlined,
-      Icons.view_list_rounded,
-      Icons.grid_view_rounded,
-    ];
-    const modeNames = ['Thẻ lớn', 'Danh sách', 'Lưới'];
+    final items = _collItems(cur);
     return Column(
       children: [
-        // Đầu bộ sưu tập: quay lại danh sách, tên, đổi kiểu hiện.
+        // Đầu bộ sưu tập: quay lại danh sách, tên, nút cách xem và sắp xếp.
         Row(children: [
           GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -1700,17 +1865,12 @@ class _YouTubeViewState extends State<YouTubeView> {
               ),
             ),
           ),
-          // Đổi kiểu hiện: thẻ lớn, danh sách, lưới.
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () {
-              setState(() => _mode = (_mode + 1) % 3);
-              _savePrefs();
-              showToast(context, 'Kiểu hiện: ${modeNames[_mode]}');
-            },
+            onTap: _viewSheet,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
-              child: Icon(modeIcons[_mode], size: 24, color: _fg),
+              child: Icon(Icons.sort_rounded, size: 26, color: _fg),
             ),
           ),
         ]),
@@ -1723,80 +1883,91 @@ class _YouTubeViewState extends State<YouTubeView> {
                         textAlign: TextAlign.center, style: TextStyle(color: _subc)),
                   ),
                 )
-              : _mode == 2
-                  ? GridView.builder(
-                      // Mục đầu nằm sát đáy, mọc dần lên trên: dễ dùng một tay.
-                      reverse: true,
-                      padding: EdgeInsets.fromLTRB(12, 6, 12, widget.bottomPad),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 10,
-                        crossAxisSpacing: 10,
-                        childAspectRatio: 1.08,
-                      ),
-                      itemCount: cur.items.length,
-                      itemBuilder: (_, i) => _card(cur, cur.items[i], small: true),
-                    )
-                  : ListView.builder(
-                      reverse: true,
-                      padding: EdgeInsets.fromLTRB(_mode == 0 ? 0 : 12, 6,
-                          _mode == 0 ? 0 : 12, widget.bottomPad),
-                      itemCount: cur.items.length,
-                      itemBuilder: (_, i) => _mode == 0
-                          ? _card(cur, cur.items[i])
-                          : _row(cur, cur.items[i]),
-                    ),
+              : _mode == 1
+                  ? _carousel(cur, items)
+                  : _mode == 2
+                      ? GridView.builder(
+                          key: ValueKey('ygrid$_cols'),
+                          // Mục đầu nằm sát đáy, mọc dần lên trên: dễ dùng một tay.
+                          reverse: true,
+                          padding: EdgeInsets.fromLTRB(12, 6, 12, widget.bottomPad),
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: _cols,
+                            mainAxisSpacing: 10,
+                            crossAxisSpacing: 10,
+                            childAspectRatio: const [1.08, 1.05, 0.92, 0.82][_cols - 2],
+                          ),
+                          itemCount: items.length,
+                          itemBuilder: (_, i) =>
+                              _card(cur, items[i], small: true, dense: _cols >= 4),
+                        )
+                      : ListView.builder(
+                          reverse: true,
+                          padding: EdgeInsets.fromLTRB(12, 6, 12, widget.bottomPad),
+                          itemCount: items.length,
+                          itemBuilder: (_, i) => _row(cur, items[i]),
+                        ),
         ),
       ],
     );
   }
 
-  /// Kiểu danh sách của YouTube: ảnh 16:9 bên trái, tên bên phải, dấu ba chấm.
+  /// Danh sách gọn như dạng bìa sách bên Tủ phim: khung nhỏ, ảnh 16:9 thấp, tên hai dòng.
   Widget _row(YtColl coll, YtItem it) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _open(it),
-      onLongPress: () => _itemMenu(coll, it),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(width: 150, height: 84, child: _img(it)),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 0, 0, 0),
-                child: Text(it.title.isEmpty ? it.id : it.title,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 13.5, height: 1.25, fontWeight: FontWeight.w500, color: _fg)),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _open(it),
+        onLongPress: () => _itemMenu(coll, it),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(6, 6, 2, 6),
+          decoration: BoxDecoration(
+            color: _chip,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: SizedBox(width: 92, height: 52, child: _img(it)),
               ),
-            ),
-            GestureDetector(
-              onTap: () => _itemMenu(coll, it),
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(6, 0, 0, 6),
-                child: Icon(Icons.more_vert_rounded, size: 22, color: _fg),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 0, 0, 0),
+                  child: Text(it.title.isEmpty ? it.id : it.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 13,
+                          height: 1.25,
+                          fontWeight: FontWeight.w600,
+                          color: _fg)),
+                ),
               ),
-            ),
-          ],
+              GestureDetector(
+                onTap: () => _itemMenu(coll, it),
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                  child: Icon(Icons.more_vert_rounded, size: 20, color: _fg),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   /// Thẻ video: lớn (tràn ngang như trang chủ YouTube điện thoại) hoặc nhỏ trong lưới.
-  Widget _card(YtColl coll, YtItem it, {bool small = false}) {
+  Widget _card(YtColl coll, YtItem it, {bool small = false, bool dense = false}) {
     final title = Text(it.title.isEmpty ? it.id : it.title,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-            fontSize: small ? 12.5 : 14.5,
+            fontSize: dense ? 11 : (small ? 12.5 : 14.5),
             height: 1.25,
             fontWeight: FontWeight.w500,
             color: _fg));
@@ -1804,8 +1975,8 @@ class _YouTubeViewState extends State<YouTubeView> {
       behavior: HitTestBehavior.opaque,
       onTap: () => _itemMenu(coll, it),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 0, 0, 0),
-        child: Icon(Icons.more_vert_rounded, size: small ? 20 : 22, color: _fg),
+        padding: EdgeInsets.fromLTRB(dense ? 2 : 6, 0, 0, 0),
+        child: Icon(Icons.more_vert_rounded, size: dense ? 15 : (small ? 20 : 22), color: _fg),
       ),
     );
     return GestureDetector(
