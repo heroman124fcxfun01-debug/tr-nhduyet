@@ -1156,19 +1156,16 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     );
   }
 
-  Widget _theaterBtn(IconData icon, VoidCallback onTap) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: GlassBox(
-        blur: 0,
-        width: 40,
-        height: 40,
-        tint: Colors.black,
-        child: Icon(icon, size: 21, color: Colors.white),
-      ),
-    );
-  }
+  Widget _theaterBtn(IconData icon, VoidCallback onTap) =>
+      VideoRoundButton(icon: icon, onTap: onTap);
+
+  /// Viên thuốc nền đen mờ dùng chung cho chữ trong hàng nút (tập, tốc độ mạng).
+  Widget _pillBox(Widget child) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+            color: Colors.black45, borderRadius: BorderRadius.circular(18)),
+        child: child,
+      );
 
   /// Hàng nút công cụ của chế độ xem: thoát, dạy nút, xoay, đổi tập, chọn tập/server.
   void _startLearn() {
@@ -1220,39 +1217,27 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: _openPanel,
-                          child: GlassBox(
-                            blur: 0,
-                            height: 40,
-                            tint: Colors.black,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text('Tập ${_embedEp + 1}',
-                                    style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w800)),
-                                const SizedBox(width: 4),
-                                const Icon(Icons.expand_more_rounded,
-                                    size: 18, color: Colors.white),
-                              ],
-                            ),
-                          ),
+                          child: _pillBox(Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('Tập ${_embedEp + 1}',
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800)),
+                              const SizedBox(width: 2),
+                              const Icon(Icons.expand_more_rounded,
+                                  size: 18, color: Colors.white),
+                            ],
+                          )),
                         ),
                         const SizedBox(width: 8),
                         // [KOTLIN-IOS-2] tốc độ mạng
-                        GlassBox(
-                          blur: 0,
-                          height: 40,
-                          tint: Colors.black,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: const NetSpeedText(
-                              style: TextStyle(
-                                  color: Color(0xFF7CFFB2),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800)),
-                        ),
+                        _pillBox(const NetSpeedText(
+                            style: TextStyle(
+                                color: Color(0xFF7CFFB2),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800))),
                       ],
                     ),
                   );
@@ -1477,6 +1462,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                               ),
                             ),
                           ),
+                          // [KOTLIN-IOS-2] tốc độ mạng
+                          _pillBox(const NetSpeedText(
+                              style: TextStyle(
+                                  color: Color(0xFF7CFFB2),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800))),
                         ],
                       )
                     : const SizedBox.shrink(),
