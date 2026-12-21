@@ -10,6 +10,7 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../../../core/bg_audio.dart';
 import '../../../core/text_utils.dart';
+import '../../../core/widgets/lumia_dots.dart';
 import '../../../core/toast.dart';
 import '../../../core/widgets/cat_route.dart';
 import '../../../core/widgets/floating_nav.dart';
@@ -179,6 +180,29 @@ class _YouTubeViewState extends State<YouTubeView> {
   static int _cols = 2; // số cột của lưới bìa: 2 đến 5
   static int _csort = 0; // 0 thứ tự đã lưu, 1 tên A-Z
   final PageController _cpage = PageController(viewportFraction: 0.74);
+  // Màn phủ khi mới vào / nạp lại: nền YouTube kín cùng chấm chạy kiểu Lumia, xong một lượt thì hiện cả trang.
+  bool _cover = true;
+  DateTime _coverAt = DateTime.now();
+  Timer? _coverT;
+
+  void _coverShow() {
+    _coverAt = DateTime.now();
+    _coverT?.cancel();
+    _coverT = Timer(const Duration(seconds: 9), _coverHide);
+    if (!_cover && mounted) setState(() => _cover = true);
+  }
+
+  void _coverHide() {
+    _coverT?.cancel();
+    if (mounted && _cover) setState(() => _cover = false);
+  }
+
+  /// Trang đã nạp xong: đợi chạy hết một lượt chấm rồi mới mở màn phủ.
+  void _coverLoaded() {
+    final left = 2600 - DateTime.now().difference(_coverAt).inMilliseconds;
+    _coverT?.cancel();
+    _coverT = Timer(Duration(milliseconds: left > 0 ? left : 0), _coverHide);
+  }
   static bool _syncing = false;
   static bool _autoDone = false;
   // Đang xem video hoặc Shorts: dock và thanh phụ ẩn hẳn, trang dùng hết chiều cao.
@@ -257,6 +281,7 @@ class _YouTubeViewState extends State<YouTubeView> {
   void initState() {
     super.initState();
     _active = this;
+    _coverT = Timer(const Duration(seconds: 9), _coverHide);
     YtUi.i.bump();
     _qf.addListener(_onFocus);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -281,6 +306,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     YtUi.i.bump();
     _autoT?.cancel();
     _cpage.dispose();
+    _coverT?.cancel();
     _sugT?.cancel();
     _qf.removeListener(_onFocus);
     lib.removeListener(_r);
@@ -733,6 +759,7 @@ class _YouTubeViewState extends State<YouTubeView> {
       _ytDark = _ytTheme == 0;
     });
     _savePrefs();
+    _coverShow();
     await _writeThemeCookie();
     _c?.reload();
   }
@@ -744,6 +771,7 @@ class _YouTubeViewState extends State<YouTubeView> {
       await c.setSettings(settings: _settings());
       await c.removeAllUserScripts();
       await c.addUserScripts(userScripts: _scripts());
+      _coverShow();
       await c.reload();
     } catch (_) {}
   }
@@ -1554,6 +1582,7 @@ class _YouTubeViewState extends State<YouTubeView> {
         }
       },
       onLoadStop: (c, u) {
+        _coverLoaded();
         _ptr?.endRefreshing();
         if (_barHide && mounted) setState(() => _barHide = false);
         c
@@ -2313,6 +2342,24 @@ class _YouTubeViewState extends State<YouTubeView> {
                         bottom: 0,
                         child: _sugPanel(),
                       ),
+                    Positioned.fill(
+                      key: const ValueKey('yt-cover'),
+                      child: IgnorePointer(
+                        ignoring: !_cover,
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 380),
+                          curve: Curves.easeOut,
+                          opacity: _cover ? 1 : 0,
+                          child: ColoredBox(
+                            color: _ytDark ? const Color(0xFF0F0F0F) : Colors.white,
+                            child: Center(
+                              child: LumiaDots(
+                                  color: _ytDark ? Colors.white : const Color(0xFF111111)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
