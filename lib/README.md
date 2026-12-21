@@ -21,3 +21,8 @@ Giao diện tìm kiếm/trang chủ tự vẽ bằng Flutter: `kara_feed.dart` m
 lệnh nội bộ của trang để lấy danh sách; `kara_screen.dart` vẽ danh sách; `kara_player.dart` phát bằng trang xem
 YouTube thật (chỉ giữ khung video), điều khiển và lời do Flutter vẽ; `kara_lyrics.dart` lấy lời ở lrclib.net.
 Vào từ menu ⋯ của mục YouTube. Không có Kotlin, không cần đăng nhập.
+
+## macro/youtube/yt_tools.dart (tải video, lồng tiếng)
+- Vuốt xuống trên khung video (trang xem) → thu nhỏ thành cửa sổ nổi (`_swipeJs` trong youtube_view.dart gọi `ytMin`).
+- Tải video: lấy link bằng youtube_explode_dart (kiểu androidVr/ios), tải vào mục Tải xuống chung (`DownloadCenter.startStream`).
+- Lồng tiếng: lấy phụ đề (tự dịch sang tiếng Việt nếu cần), đọc bằng giọng TTS của máy theo giây của video, tiếng gốc nhỏ lại.

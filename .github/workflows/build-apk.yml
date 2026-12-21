@@ -122,6 +122,9 @@ jobs:
           if "RecognitionService" not in xml:
               xml = xml.replace("</queries>",
                   '        <intent><action android:name="android.speech.RecognitionService" /></intent>\n    </queries>', 1)
+          if "TTS_SERVICE" not in xml:
+              xml = xml.replace("</queries>",
+                  '        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>\n    </queries>', 1)
           open(mp, "w", encoding="utf-8").write(xml)
 
           for gp in ["android/app/build.gradle.kts", "android/app/build.gradle"]:

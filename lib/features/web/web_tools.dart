@@ -159,6 +159,48 @@ class DownloadCenter extends ChangeNotifier {
     }
   }
 
+  /// Tải từ một luồng byte có sẵn (ví dụ video YouTube). [open] trả luồng, [total] là dung lượng nếu biết.
+  Future<DownloadItem> startStream(String name, Stream<List<int>> Function() open,
+      {int total = -1}) async {
+    final item = DownloadItem('', _clean(name));
+    item.total = total;
+    items.insert(0, item);
+    notifyListeners();
+    unawaited(_runStream(item, open));
+    return item;
+  }
+
+  Future<void> _runStream(DownloadItem item, Stream<List<int>> Function() open) async {
+    IOSink? sink;
+    try {
+      final dir = await _dir();
+      final f = _unique(dir, item.name);
+      item.path = f.path;
+      item.name = f.uri.pathSegments.last;
+      sink = f.openWrite();
+      var tick = 0;
+      await for (final chunk in open()) {
+        if (item.cancelled) throw 'Đã hủy';
+        sink.add(chunk);
+        item.received += chunk.length;
+        if (++tick % 8 == 0) notifyListeners();
+      }
+      await sink.flush();
+      await sink.close();
+      sink = null;
+      item.state = DlState.done;
+    } catch (e) {
+      item.state = DlState.failed;
+      item.error = '$e';
+      try {
+        await sink?.close();
+        if (item.path.isNotEmpty) File(item.path).deleteSync();
+      } catch (_) {}
+    } finally {
+      notifyListeners();
+    }
+  }
+
   void remove(DownloadItem i) {
     i.cancelled = true;
     items.remove(i);

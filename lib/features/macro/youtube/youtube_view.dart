@@ -20,6 +20,7 @@ import '../macro_mini.dart';
 import '../youtube_kara/kara_screen.dart';
 import 'yt_bg.dart';
 import 'yt_sync.dart';
+import 'yt_tools.dart';
 
 /// Một video YouTube đã lưu vào thư viện riêng.
 class YtItem {
@@ -539,6 +540,35 @@ class _YouTubeViewState extends State<YouTubeView> {
 })()
 ''';
 
+  /// Vuốt xuống trên khung video (trang xem) = thu nhỏ thành cửa sổ nổi.
+  static const _swipeJs = r'''
+(function () {
+  if (window.__ytSwipe) return;
+  window.__ytSwipe = 1;
+  var sx = 0, sy = 0, st = 0, on = false;
+  function inPlayer(t) {
+    return !!(t && t.closest && t.closest('#player, #player-container-id, ytm-player, .player-container, .html5-video-player, #movie_player, video'));
+  }
+  document.addEventListener('touchstart', function (e) {
+    on = false;
+    if (location.pathname !== '/watch' || e.touches.length !== 1) return;
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    if (!inPlayer(e.target)) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); on = true;
+  }, { passive: true, capture: true });
+  document.addEventListener('touchend', function (e) {
+    if (!on) return;
+    on = false;
+    var t = e.changedTouches[0];
+    var dx = t.clientX - sx, dy = t.clientY - sy;
+    if (dy > 110 && Math.abs(dx) < dy * 0.5 && Date.now() - st < 900) {
+      var h = window.flutter_inappwebview;
+      if (h && h.callHandler) h.callHandler('ytMin');
+    }
+  }, { passive: true, capture: true });
+})();
+''';
+
   /// Đang xem một video thì thu nhỏ vào góc, nhạc vẫn phát. true nếu đã thu nhỏ.
   static bool _isWatch() {
     final u = Uri.tryParse(_cur);
@@ -688,6 +718,7 @@ class _YouTubeViewState extends State<YouTubeView> {
       } catch (_) {}
     }
     if (!mounted) return;
+    if (YtDub.i.on && id != YtDub.i.videoId) YtDub.i.stop();
     setState(() {
       _curId = id;
       if (id.isNotEmpty && t.isNotEmpty) _curTitle = t;
@@ -1211,7 +1242,9 @@ class _YouTubeViewState extends State<YouTubeView> {
             ),
           ),
         );
-    return Row(
+    return ListenableBuilder(
+      listenable: YtDub.i,
+      builder: (context, _) => Row(
       children: [
         btn(Icons.keyboard_arrow_down_rounded, 'Thu nhỏ', _minimize),
         Expanded(
@@ -1222,9 +1255,31 @@ class _YouTubeViewState extends State<YouTubeView> {
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _fg),
           ),
         ),
+        Tooltip(
+          message: 'Lồng tiếng',
+          triggerMode: TooltipTriggerMode.longPress,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => YtTools.toggleDub(context, _c, _curId),
+            child: SizedBox(
+              width: 44,
+              height: kWatchBarH,
+              child: YtDub.i.busy
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(Icons.record_voice_over_rounded,
+                      size: 24, color: YtDub.i.on ? const Color(0xFF1D5CD6) : _fg),
+            ),
+          ),
+        ),
+        btn(Icons.download_rounded, 'Tải video',
+            () => YtTools.download(context, _curId, _curTitle)),
         btn(Icons.bookmark_add_outlined, 'Lưu', () => _saveSheet(_curId, _curTitle)),
         btn(Icons.more_vert_rounded, 'Thêm', _moreMenu),
       ],
+      ),
     );
   }
 
@@ -1247,6 +1302,12 @@ class _YouTubeViewState extends State<YouTubeView> {
       NeoMenuItem('Lưu vào bộ sưu tập', Icons.bookmark_add_outlined,
           () => _saveSheet(_curId, _curTitle)),
       if (watch) ...[
+        NeoMenuItem('Tải video', Icons.download_rounded,
+            () => YtTools.download(context, _curId, _curTitle)),
+        NeoMenuItem(YtDub.i.on ? 'Tắt lồng tiếng' : 'Lồng tiếng (đọc phụ đề tiếng Việt)',
+            Icons.record_voice_over_rounded,
+            () => YtTools.toggleDub(context, _c, _curId),
+            color: YtDub.i.on ? blue : null, tintText: YtDub.i.on),
         NeoMenuItem('Cửa sổ nhỏ (giữ video)', Icons.picture_in_picture_alt_rounded,
             () => _popup(_curId, _curTitle)),
         NeoMenuItem('Thu nhỏ và tìm video khác', Icons.keyboard_arrow_down_rounded,
@@ -1275,6 +1336,11 @@ class _YouTubeViewState extends State<YouTubeView> {
           source: BgAudio.js,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: false,
+        ),
+        UserScript(
+          source: _swipeJs,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: true,
         ),
         UserScript(
           source: _desktop ? _fixJs(_vw, _zoomOk) : _fixLite(_pad),
@@ -1313,6 +1379,13 @@ class _YouTubeViewState extends State<YouTubeView> {
       onWebViewCreated: (c) {
         _c = c;
         YtBg.ctrl = c;
+        c.addJavaScriptHandler(
+          handlerName: 'ytMin',
+          callback: (args) {
+            if (_isWatch()) _minimize();
+            return null;
+          },
+        );
       },
       onReceivedError: (c, req, err) => _ptr?.endRefreshing(),
       onScrollChanged: (c, x, y) {
