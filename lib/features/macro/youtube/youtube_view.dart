@@ -914,6 +914,9 @@ class _YouTubeViewState extends State<YouTubeView> {
   static double _hdr = 56;
 
   bool get _showTop => _sub == 0 && !_isWatch() && !YtUi.shorts;
+  // Lướt lên thì ẩn thanh tìm kiếm; lướt xuống hoặc về đầu trang thì hiện lại.
+  bool _barHide = false;
+  bool get _barOut => _barHide && !_qf.hasFocus;
   bool get _watchBarOn => _sub == 0 && _isWatch();
 
   /// Mã bộ lọc `sp` của YouTube (protobuf nhỏ, mã hóa base64).
@@ -1425,6 +1428,8 @@ class _YouTubeViewState extends State<YouTubeView> {
         final nav = widget.nav;
         final d = y - _lastY;
         _lastY = y;
+        final hide = (d > 8 && y > 60) ? true : ((d < -8 || y <= 60) ? false : _barHide);
+        if (hide != _barHide && mounted) setState(() => _barHide = hide);
         if (nav == null || _focusMode) return;
         // Lướt lên (nội dung cuộn xuống) thì ẩn dock; lướt xuống thì hiện lại. Gần đầu trang luôn hiện.
         if (d > 8 && y > 60) {
@@ -1435,6 +1440,7 @@ class _YouTubeViewState extends State<YouTubeView> {
       },
       onLoadStop: (c, u) {
         _ptr?.endRefreshing();
+        if (_barHide && mounted) setState(() => _barHide = false);
         c
             .evaluateJavascript(
                 source:
@@ -1859,12 +1865,16 @@ class _YouTubeViewState extends State<YouTubeView> {
                   clipBehavior: Clip.hardEdge,
                   children: [
                     // Trang đẩy lên cho thanh đầu trang gốc của YouTube nằm khuất dưới thanh của app.
-                    Positioned(
+                    AnimatedPositioned(
                       key: const ValueKey('yt-page'),
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
                       left: 0,
                       right: 0,
                       bottom: 0,
-                      top: _showTop ? kYtTopH - _hdr : (_watchBarOn ? kWatchBarH : 0),
+                      top: _showTop
+                          ? (_barOut ? 0.0 : kYtTopH) - _hdr
+                          : (_watchBarOn ? kWatchBarH : 0),
                       child: _web(),
                     ),
                     if (_watchBarOn)
@@ -1877,11 +1887,13 @@ class _YouTubeViewState extends State<YouTubeView> {
                         child: ColoredBox(color: _bg, child: _watchBar()),
                       ),
                     if (_showTop)
-                      Positioned(
+                      AnimatedPositioned(
                         key: const ValueKey('yt-top'),
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
                         left: 0,
                         right: 0,
-                        top: 0,
+                        top: _barOut ? -kYtTopH : 0,
                         height: kYtTopH,
                         child: ColoredBox(
                           color: _ytDark ? const Color(0xFF0F0F0F) : Colors.white,
