@@ -117,11 +117,16 @@ class YtPlayer extends ChangeNotifier {
   static const String js = r'''
 (function () {
   if (window.__ytp) return;
+  document.documentElement.classList.add('cw-yt');
   var st = document.createElement('style');
-  st.textContent = 'html.cw-mini,html.cw-mini body{overflow:hidden !important;background:#000 !important}' +
-    'html.cw-mini body::before{content:"";position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:2147483646}' +
-    'html.cw-mini video{position:fixed !important;left:0 !important;top:0 !important;width:100vw !important;height:100vh !important;' +
-    'max-width:none !important;max-height:none !important;z-index:2147483647 !important;background:#000 !important;object-fit:contain !important;transform:none !important}';
+  st.textContent =
+    'html.cw-yt ytm-mobile-topbar-renderer,html.cw-yt ytm-pivot-bar-renderer,html.cw-yt .pivot-bar,html.cw-yt #masthead-container{display:none !important}' +
+    'html.cw-yt body{padding-top:0 !important}' +
+    'html.cw-mini,html.cw-mini body{background:#000 !important;overflow:hidden !important}' +
+    'html.cw-mini .player-container{position:fixed !important;inset:0 !important;width:100vw !important;height:100vh !important;z-index:2147483647 !important;background:#000 !important;margin:0 !important;padding:0 !important}' +
+    'html.cw-mini .player-container>.player-api,html.cw-mini #movie_player,html.cw-mini .html5-video-container{position:absolute !important;inset:0 !important;width:100% !important;height:100% !important;min-height:0 !important;max-height:none !important;padding:0 !important;margin:0 !important;box-sizing:border-box !important}' +
+    'html.cw-mini video{width:100% !important;height:100% !important;left:0 !important;top:0 !important;object-fit:contain !important}' +
+    'html.cw-mini.cw-nocont video{position:fixed !important;inset:0 !important;width:100vw !important;height:100vh !important;z-index:2147483647 !important;background:#000 !important}';
   (document.head || document.documentElement).appendChild(st);
   function vid() { return document.querySelector('video'); }
   var tries = 0;
@@ -161,7 +166,11 @@ class YtPlayer extends ChangeNotifier {
       if (!v) return;
       if (op === 'toggle') { if (v.paused) { try { v.play(); } catch (e) {} } else v.pause(); }
     },
-    mini: function (on) { document.documentElement.classList.toggle('cw-mini', !!on); }
+    mini: function (on) {
+      var h = document.documentElement;
+      h.classList.toggle('cw-mini', !!on);
+      h.classList.toggle('cw-nocont', !!on && !document.querySelector('.player-container'));
+    }
   };
 })();
 ''';
@@ -175,6 +184,8 @@ class YtPlayer extends ChangeNotifier {
     try {
       var u = new URL(h, location.href);
       if (u.pathname === '/watch') return u.searchParams.get('v') || '';
+      var m = u.pathname.match(/^\/shorts\/([A-Za-z0-9_-]{11})\/?$/);
+      if (m) return m[1];
       if (u.hostname === 'youtu.be') return u.pathname.slice(1);
     } catch (e) {}
     return '';

@@ -32,3 +32,6 @@ Bấm video trong trang YouTube → mở `YtPlayer` (WebView riêng, trang xem Y
 Kéo xuống trên khung video → cửa sổ thu nhỏ đi theo ngón tay (video phát liền, không tải lại), trang YouTube phía sau lướt tiếp.
 Bấm cửa sổ nhỏ → mở lớn lại. Nút Back khi đang mở lớn = thu nhỏ (`YtPlayer.onBack`, gọi từ `Shell._onBack`).
 Thanh trên có lồng tiếng, tải video, đóng. Đặt trong `main.dart` cạnh `MacroMiniHost`.
+
+Ghi chú học từ cách làm của app KaraTool (chỉ học cách làm, code tự viết): khung video thu nhỏ dùng CSS đặt `.player-container` cố định
+(không ép thẻ video); phụ đề lồng tiếng lấy ngay trong trang (cookie của trang), thử địa chỉ phụ đề trước rồi mới nhờ chính trình phát tải.
