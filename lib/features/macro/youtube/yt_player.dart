@@ -52,6 +52,9 @@ class YtSt {
 /// còn trang YouTube phía sau tiếp tục lướt được.
 class YtPlayer extends ChangeNotifier {
   YtPlayer._();
+
+  /// Khoảng trống (px) giữa mép trên trang và hình video thật, đo trong trang; xích trang lên đúng chừng đó.
+  final ValueNotifier<double> gap = ValueNotifier<double>(0);
   static final YtPlayer instance = YtPlayer._();
 
   static const String ua =
@@ -197,7 +200,19 @@ class YtPlayer extends ChangeNotifier {
     var h = window.flutter_inappwebview;
     if (!v || !h || !h.callHandler) return;
     var ad = !!document.querySelector('.ad-showing,.ad-interrupting');
-    h.callHandler('yts', { t: v.currentTime || 0, d: isFinite(v.duration) ? v.duration : 0, p: v.paused, a: ad });
+    // Khoảng trống phía trên hình thật của video (trang có đệm/viền đen): để app xích trang lên cho khớp.
+    var g = -1;
+    try {
+      if ((window.scrollY || 0) < 2 && v.videoWidth > 0) {
+        if (v.videoHeight > v.videoWidth) g = 0;
+        else {
+          var r = v.getBoundingClientRect();
+          var dh = Math.min(r.height, r.width * v.videoHeight / v.videoWidth);
+          g = r.top + (r.height - dh) / 2;
+        }
+      }
+    } catch (e) {}
+    h.callHandler('yts', { t: v.currentTime || 0, d: isFinite(v.duration) ? v.duration : 0, p: v.paused, a: ad, g: g });
   }, 300);
   var zone = false, dec = 0, sx = 0, sy = 0;
   document.addEventListener('touchstart', function (e) {
@@ -231,7 +246,6 @@ class YtPlayer extends ChangeNotifier {
 })();
 ''';
 
-  // Trang YouTube (danh sách): bấm vào video thì mở trình phát riêng thay vì mở ngay trong trang.
   /// Luôn bật tiếng khi mở video xem/Shorts: YouTube bản điện thoại hay tự phát tắt tiếng
   /// hoặc nhớ mức âm lượng thấp (do lồng tiếng đặt 12%). Chỉ sửa trong 8 giây đầu của mỗi video.
   static const String unmuteJs = r'''
@@ -265,6 +279,7 @@ class YtPlayer extends ChangeNotifier {
 })();
 ''';
 
+  // Trang YouTube (danh sách): bấm vào video thì mở trình phát riêng thay vì mở ngay trong trang.
   static const String openJs = r'''
 (function () {
   if (window.__ytOpen) return;
@@ -329,8 +344,13 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
   bool _dragging = false;
   double _lastDy = 0;
 
+  void _onGap() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
+    _p.gap.addListener(_onGap);
     super.initState();
     _a = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 260), value: 1.0);
@@ -347,6 +367,7 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _p.gap.removeListener(_onGap);
     _p.full.removeListener(_onFull);
     _a.dispose();
     _d.dispose();
@@ -522,6 +543,11 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
                 m['p'] != false,
                 m['a'] == true,
               );
+              final gv = (m['g'] as num?)?.toDouble();
+              if (gv != null && gv >= 0 && gv <= 220) {
+                final rg = gv < 1 ? 0.0 : gv.roundToDouble();
+                if ((rg - _p.gap.value).abs() >= 1) _p.gap.value = rg;
+              }
               final o = _p.st.value;
               if ((n.t - o.t).abs() >= 0.25 ||
                   n.paused != o.paused ||
@@ -714,7 +740,7 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
                   key: const ValueKey('ytp-web'),
                   left: 0,
                   right: 0,
-                  top: fullTop,
+                  top: fullTop - _p.gap.value,
                   bottom: 0,
                   child: _web(),
                 ),
