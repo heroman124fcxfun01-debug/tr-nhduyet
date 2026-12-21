@@ -429,13 +429,7 @@ class _CatDockState extends State<CatDock> {
         child: Row(
           children: [
             Expanded(child: nav.webBar?.call(context) ?? const SizedBox.shrink()),
-            _btn(
-              Icon(Icons.settings_outlined, size: 21, color: cs.onSurface),
-              () {
-                nav.setTools(false);
-                nav.onMenu?.call();
-              },
-            ),
+            // Nút công cụ web: một nút nhỏ ở góc phải, bấm thì xổ thanh công cụ lên.
             _btn(
               Icon(Icons.apps_rounded,
                   size: 22, color: nav.toolsOpen ? cs.primary : cs.onSurface),

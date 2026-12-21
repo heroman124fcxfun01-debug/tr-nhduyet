@@ -1855,6 +1855,43 @@ class _WebScreenState extends State<WebScreen> {
               ),
             if (!immersive && _searchOpen && _addrFocused && _sugg.isNotEmpty)
               _suggestions(context),
+            // Cài đặt riêng của Web: nút nhỏ ở góc phải trên cùng, lướt web thì tự ẩn, lướt ngược lại thì hiện.
+            if (!immersive && !_searchOpen)
+              Positioned(
+                key: const ValueKey('web-gear'),
+                top: MediaQuery.paddingOf(context).top + 6,
+                right: 10,
+                child: ListenableBuilder(
+                  listenable: widget.nav,
+                  builder: (context, _) {
+                    final show = widget.nav.visible && widget.nav.tab == AppTab.web;
+                    final cs = Theme.of(context).colorScheme;
+                    return IgnorePointer(
+                      ignoring: !show,
+                      child: AnimatedSlide(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        offset: show ? Offset.zero : const Offset(0, -2),
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 180),
+                          opacity: show ? 1 : 0,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _menu,
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: raisedPill(cs),
+                              child: Icon(Icons.settings_outlined,
+                                  size: 20, color: cs.onSurface),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
             // Tab riêng tư: nhãn nhỏ ở đầu màn hình để biết đang bật.
             if (!immersive && t.incognito)
               Positioned(
