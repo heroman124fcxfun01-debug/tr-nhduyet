@@ -862,7 +862,9 @@ class _YouTubeViewState extends State<YouTubeView> {
   Widget _navBar() {
     final cs = Theme.of(context).colorScheme;
     final path = Uri.tryParse(_cur)?.path ?? '/';
-    final cur = (path == '/' || path.isEmpty)
+    final cur = _sub == 1
+        ? 4
+        : (path == '/' || path.isEmpty)
         ? 0
         : path.startsWith('/shorts')
             ? 1
@@ -876,6 +878,8 @@ class _YouTubeViewState extends State<YouTubeView> {
       (Icons.slow_motion_video_rounded, 'Shorts', 'https://m.youtube.com/shorts'),
       (Icons.subscriptions_outlined, 'Đăng ký', 'https://m.youtube.com/feed/subscriptions'),
       (Icons.account_circle_outlined, 'Bạn', 'https://m.youtube.com/feed/account'),
+      // Thư viện riêng của app (bộ sưu tập đã lưu); không có địa chỉ web.
+      (Icons.video_library_outlined, 'Thư viện', ''),
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
@@ -888,7 +892,16 @@ class _YouTubeViewState extends State<YouTubeView> {
               Expanded(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => _go(items[i].$3),
+                  onTap: () {
+                    if (items[i].$3.isEmpty) {
+                      setState(() {
+                        _sub = 1;
+                        _inColl = false;
+                      });
+                    } else {
+                      _go(items[i].$3);
+                    }
+                  },
                   child: Center(
                     child: Icon(items[i].$1,
                         size: 22,
@@ -902,7 +915,7 @@ class _YouTubeViewState extends State<YouTubeView> {
                 behavior: HitTestBehavior.opaque,
                 onTap: _moreMenu,
                 child: Center(
-                  child: Icon(Icons.more_horiz_rounded, size: 24, color: cs.onSurface),
+                  child: Icon(Icons.more_vert_rounded, size: 24, color: cs.onSurface),
                 ),
               ),
             ),
