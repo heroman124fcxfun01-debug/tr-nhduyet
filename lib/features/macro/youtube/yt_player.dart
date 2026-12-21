@@ -539,11 +539,15 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
   }
 
   Widget _topBar() {
-    Widget ib(IconData ic, VoidCallback f, {Color? color}) => IconButton(
-          color: color ?? Colors.white,
-          visualDensity: VisualDensity.compact,
-          onPressed: f,
-          icon: Icon(ic),
+    // Không dùng IconButton: giao diện chung tô nền kính cho nó nên ra vòng tròn trắng.
+    Widget ib(IconData ic, VoidCallback f, {Color? color}) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: f,
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Icon(ic, size: 24, color: color ?? Colors.white),
+          ),
         );
     return Row(
       children: [
@@ -635,6 +639,12 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    // Lớp phủ nằm ngoài Navigator nên không có Material phía trên: thiếu nó chữ bị
+    // gạch chân vàng. Bọc Material trong suốt để có kiểu chữ chuẩn.
+    return Material(type: MaterialType.transparency, child: _stage(context));
+  }
+
+  Widget _stage(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
     return LayoutBuilder(builder: (context, cs) {
       final size = Size(cs.maxWidth, cs.maxHeight);
