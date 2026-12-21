@@ -92,7 +92,7 @@ class YtPlayer extends ChangeNotifier {
     try {
       await c?.evaluateJavascript(
           source:
-              "document.querySelectorAll('video,audio').forEach(function(v){try{v.pause();}catch(e){}})");
+              "window.__ytpAllow=Date.now();document.querySelectorAll('video,audio').forEach(function(v){try{v.pause();}catch(e){}})");
     } catch (_) {}
     notifyListeners();
   }
@@ -129,6 +129,35 @@ class YtPlayer extends ChangeNotifier {
     'html.cw-mini.cw-nocont video{position:fixed !important;inset:0 !important;width:100vw !important;height:100vh !important;z-index:2147483647 !important;background:#000 !important}';
   (document.head || document.documentElement).appendChild(st);
   function vid() { return document.querySelector('video'); }
+  function mini() { return document.documentElement.classList.contains('cw-mini'); }
+  // Khi đang thu nhỏ, mọi lệnh dừng không phải do bạn bấm nút của app đều bị chặn (và cho phát lại).
+  function allowed() { return Date.now() - (window.__ytpAllow || 0) < 1500; }
+  var blocked = 0, lastRep = 0;
+  function report(why) {
+    blocked++;
+    var h = window.flutter_inappwebview, n = Date.now();
+    if (!h || !h.callHandler || n - lastRep < 3000) return;
+    lastRep = n;
+    h.callHandler('ytw', 'Bị dừng ngoài ý muốn (lần ' + blocked + '): ' + why);
+  }
+  try {
+    var mp = HTMLMediaElement.prototype, np = mp.pause;
+    mp.pause = function () {
+      if (mini() && !allowed() && !this.ended) {
+        var st = '';
+        try { st = String(new Error().stack || '').split('\n').slice(2, 4).join(' ').replace(/https?:\/\/[^ )]*\//g, '').slice(0, 110); } catch (e) {}
+        report('trang gọi pause ' + st);
+        return;
+      }
+      return np.apply(this, arguments);
+    };
+  } catch (e) {}
+  document.addEventListener('pause', function (e) {
+    var v = e.target;
+    if (!v || v.tagName !== 'VIDEO' || !mini() || allowed() || v.ended) return;
+    report('hệ thống tự dừng');
+    setTimeout(function () { try { var p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (x) {} }, 50);
+  }, true);
   var tries = 0;
   var starter = setInterval(function () {
     var v = vid();
@@ -164,7 +193,7 @@ class YtPlayer extends ChangeNotifier {
     cmd: function (op) {
       var v = vid();
       if (!v) return;
-      if (op === 'toggle') { if (v.paused) { try { v.play(); } catch (e) {} } else v.pause(); }
+      if (op === 'toggle') { window.__ytpAllow = Date.now(); if (v.paused) { try { v.play(); } catch (e) {} } else v.pause(); }
     },
     mini: function (on) {
       var h = document.documentElement;
@@ -366,6 +395,13 @@ class _YtStageState extends State<_YtStage> with SingleTickerProviderStateMixin 
       onWebViewCreated: (c) {
         _p.ctrl = c;
         BgAudio.instance.adopt(c);
+        c.addJavaScriptHandler(
+          handlerName: 'ytw',
+          callback: (args) {
+            if (args.isNotEmpty) _p.say('${args.first}');
+            return null;
+          },
+        );
         c.addJavaScriptHandler(
           handlerName: 'yts',
           callback: (args) {
@@ -586,7 +622,7 @@ class _YtStageState extends State<_YtStage> with SingleTickerProviderStateMixin 
                         child: IgnorePointer(
                           child: ValueListenableBuilder<String>(
                             valueListenable: _p.note,
-                            builder: (context, t, _) => t.isEmpty || e < 0.95
+                            builder: (context, t, _) => t.isEmpty
                                 ? const SizedBox.shrink()
                                 : Container(
                                     padding: const EdgeInsets.symmetric(

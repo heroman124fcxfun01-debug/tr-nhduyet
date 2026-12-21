@@ -158,7 +158,7 @@ class BgAudio with WidgetsBindingObserver {
 (function () {
   var m = [].slice.call(document.querySelectorAll('video,audio'));
   var on = m.filter(function (v) { return !v.paused && !v.ended; });
-  if (on.length) { on.forEach(function (v) { v.pause(); }); return 'paused'; }
+  if (on.length) { window.__ytpAllow = Date.now(); on.forEach(function (v) { v.pause(); }); return 'paused'; }
   var t = m.filter(function (v) { return v.readyState > 0; })[0] || m[0];
   if (t) { t.play(); return 'playing'; }
   return 'none';
@@ -208,7 +208,7 @@ class BgAudio with WidgetsBindingObserver {
     try {
       await _ctrl?.evaluateJavascript(
           source:
-              "document.querySelectorAll('video,audio').forEach(function(v){v.pause();})");
+              "window.__ytpAllow=Date.now();document.querySelectorAll('video,audio').forEach(function(v){v.pause();})");
     } catch (_) {}
   }
 
