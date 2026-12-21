@@ -1415,6 +1415,11 @@ class _YouTubeViewState extends State<YouTubeView> {
           forMainFrameOnly: true,
         ),
         UserScript(
+          source: YtPlayer.unmuteJs,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: true,
+        ),
+        UserScript(
           source: _desktop ? _fixJs(_vw, _zoomOk) : _fixLite(_pad),
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: true,

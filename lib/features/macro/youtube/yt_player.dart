@@ -232,6 +232,39 @@ class YtPlayer extends ChangeNotifier {
 ''';
 
   // Trang YouTube (danh sách): bấm vào video thì mở trình phát riêng thay vì mở ngay trong trang.
+  /// Luôn bật tiếng khi mở video xem/Shorts: YouTube bản điện thoại hay tự phát tắt tiếng
+  /// hoặc nhớ mức âm lượng thấp (do lồng tiếng đặt 12%). Chỉ sửa trong 8 giây đầu của mỗi video.
+  static const String unmuteJs = r'''
+(function(){
+  if (window.__ytUnm) return; window.__ytUnm = 1;
+  try {
+    var o = JSON.stringify({volume: 100, muted: false});
+    var now = Date.now();
+    localStorage.setItem('yt-player-volume',
+      JSON.stringify({data: o, expiration: now + 2592000000, creation: now}));
+  } catch (e) {}
+  var until = 0;
+  function watching() {
+    var p = location.pathname || '';
+    return p.indexOf('/watch') === 0 || p.indexOf('/shorts') === 0;
+  }
+  function fix(v) {
+    if (!v || v.tagName !== 'VIDEO' || !watching() || Date.now() > until) return;
+    if (v.muted) v.muted = false;
+    if (v.volume < 0.2 && v.volume !== 0.12) v.volume = 1;
+  }
+  function arm(e) {
+    var v = e.target;
+    if (!v || v.tagName !== 'VIDEO' || !watching()) return;
+    until = Date.now() + 8000;
+    fix(v);
+  }
+  document.addEventListener('loadstart', arm, true);
+  document.addEventListener('playing', function (e) { fix(e.target); }, true);
+  document.addEventListener('volumechange', function (e) { fix(e.target); }, true);
+})();
+''';
+
   static const String openJs = r'''
 (function () {
   if (window.__ytOpen) return;
@@ -459,6 +492,11 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
           ),
         UserScript(
           source: YtPlayer.js,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: true,
+        ),
+        UserScript(
+          source: YtPlayer.unmuteJs,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: true,
         ),
