@@ -1167,15 +1167,18 @@ class _YouTubeViewState extends State<YouTubeView> {
     final filtered = _fSort != 0 || _fDate != 0 || _fType != 0 || _fDur != 0;
     const red = Color(0xFFE53935);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      child: GlassBox(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Center(
+        child: FractionallySizedBox(
+          widthFactor: 5 / 6,
+          child: GlassBox(
           blur: 0,
-          height: 42,
+          height: 24,
           child: Row(
             children: [
-              const SizedBox(width: 14),
-              Icon(Icons.search_rounded, size: 22, color: cs.onSurface),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
+              Icon(Icons.search_rounded, size: 16, color: cs.onSurface),
+              const SizedBox(width: 6),
               Expanded(
                 child: TextField(
                   controller: _qc,
@@ -1184,12 +1187,12 @@ class _YouTubeViewState extends State<YouTubeView> {
                   onSubmitted: _search,
                   onChanged: _suggest,
                   onTap: () => setState(() {}),
-                  style: TextStyle(fontSize: 15, color: cs.onSurface),
+                  style: TextStyle(fontSize: 13, color: cs.onSurface),
                   decoration: InputDecoration(
                     isCollapsed: true,
                     border: InputBorder.none,
                     hintText: _listening ? 'Đang nghe…' : 'Tìm trên YouTube',
-                    hintStyle: TextStyle(fontSize: 15, color: cs.onSurfaceVariant),
+                    hintStyle: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
                   ),
                 ),
               ),
@@ -1201,37 +1204,39 @@ class _YouTubeViewState extends State<YouTubeView> {
                     setState(() {});
                   },
                   child: Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: Icon(Icons.close_rounded, size: 20, color: cs.onSurface),
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(Icons.close_rounded, size: 16, color: cs.onSurface),
                   ),
                 ),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: _filterSheet,
                 child: Padding(
-                  padding: const EdgeInsets.all(6),
+                  padding: const EdgeInsets.all(4),
                   child: Icon(Icons.tune_rounded,
-                      size: 22, color: filtered ? red : cs.onSurface),
+                      size: 16, color: filtered ? red : cs.onSurface),
                 ),
               ),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: _voice,
                 child: Container(
-                  width: 36,
-                  height: 36,
-                  margin: const EdgeInsets.only(right: 5, left: 2),
+                  width: 22,
+                  height: 22,
+                  margin: const EdgeInsets.only(right: 3, left: 2),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: _listening ? red : null,
                   ),
                   child: Icon(Icons.mic_rounded,
-                      size: 22, color: _listening ? Colors.white : cs.onSurface),
+                      size: 16, color: _listening ? Colors.white : cs.onSurface),
                 ),
               ),
             ],
           ),
         ),
+        ),
+      ),
     );
   }
 
@@ -1921,7 +1926,7 @@ class YtUi extends ChangeNotifier {
 /// Hàng nút ngang của mục YouTube: Xem, Thư viện, Lưu, Cửa sổ nhỏ, Máy tính/Điện thoại, Gọn, Trang chủ.
 /// Hiện phía trên dock khi bấm nút xổ cạnh mục YouTube.
 /// Chiều cao thanh tìm kiếm trên cùng của mục YouTube (kể cả khoảng đệm).
-const double kYtTopH = 46;
+const double kYtTopH = 28;
 
 /// Chiều cao chỗ thanh dock phụ của YouTube chiếm (kể cả khoảng đệm).
 const double kYtNavH = 46;
