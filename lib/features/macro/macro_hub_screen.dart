@@ -299,7 +299,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       return;
     }
     Navigator.of(context)
-        .push(lumiaRoute<void>((_) => MovieDetailScreen(item: item)));
+        .push(curtainRoute<void>((_) => MovieDetailScreen(item: item)));
   }
 
   void _itemMenu(MovieItem item) {
@@ -1112,7 +1112,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     final pinned = _store.pinned.contains(e.id);
     return _tile(
       onTap: () => Navigator.of(context)
-          .push(lumiaRoute<void>((_) => MacroBrowseScreen(ext: e))),
+          .push(curtainRoute<void>((_) => MacroBrowseScreen(ext: e))),
       Row(
         children: [
           CoverImage(e.icon, width: 36, height: 36, radius: 10),

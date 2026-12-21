@@ -50,7 +50,7 @@ class _StartPageState extends State<StartPage> {
       return;
     }
     appNavKey.currentState
-        ?.push(lumiaRoute<void>((_) => MovieDetailScreen(item: it)));
+        ?.push(curtainRoute<void>((_) => MovieDetailScreen(item: it)));
   }
 
   MovieItem? _lastMovie() {

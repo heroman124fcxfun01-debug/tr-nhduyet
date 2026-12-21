@@ -444,7 +444,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
           item: it,
           referer: widget.ext.site,
           onTap: () async {
-            await Navigator.of(context).push(lumiaRoute<void>(
+            await Navigator.of(context).push(curtainRoute<void>(
                 (_) => MovieDetailScreen(item: it, ext: widget.ext)));
             if (mounted) setState(() {});
           },

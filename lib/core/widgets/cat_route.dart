@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Chuyển cảnh mượt: màn mới mờ dần hiện ra, nhích từ dưới lên và phóng nhẹ; lúc quay lại thì ngược lại.
@@ -45,6 +47,44 @@ Route<T> lumiaRoute<T>(WidgetBuilder builder) {
         child: SlideTransition(
           position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero).animate(t),
           child: RepaintBoundary(child: child),
+        ),
+      );
+    },
+  );
+}
+
+/// Đường cong kiểu kéo rèm: bật lên nhanh, vọt quá vị trí chừng 6% rồi nảy xuống và đứng yên.
+class _CurtainCurve extends Curve {
+  const _CurtainCurve();
+
+  static double _f(double t) => 1 - math.exp(-6.5 * t) * math.cos(7.2 * t);
+
+  @override
+  double transformInternal(double t) => _f(t) / _f(1);
+}
+
+/// Chuyển cảnh kéo rèm: màn mới nhảy từ dưới lên, vọt quá một chút rồi nảy xuống khớp chỗ.
+/// Màn cũ chìm xuống nhẹ và tối đi. Lùi lại thì trượt xuống gọn, không nảy.
+Route<T> curtainRoute<T>(WidgetBuilder builder) {
+  return PageRouteBuilder<T>(
+    transitionDuration: const Duration(milliseconds: 640),
+    reverseTransitionDuration: const Duration(milliseconds: 260),
+    pageBuilder: (context, _, __) => builder(context),
+    transitionsBuilder: (context, anim, secondary, child) {
+      final rise = CurvedAnimation(
+          parent: anim, curve: const _CurtainCurve(), reverseCurve: Curves.easeInCubic);
+      final fade = CurvedAnimation(
+          parent: anim, curve: const Interval(0, 0.35, curve: Curves.easeOut));
+      final back = CurvedAnimation(parent: secondary, curve: Curves.easeOutCubic);
+      return SlideTransition(
+        // Màn cũ lún xuống một chút khi màn mới lên.
+        position: Tween<Offset>(begin: Offset.zero, end: const Offset(0, 0.02)).animate(back),
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero).animate(rise),
+          child: FadeTransition(
+            opacity: fade,
+            child: RepaintBoundary(child: child),
+          ),
         ),
       );
     },
