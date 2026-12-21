@@ -51,7 +51,12 @@ class YtPlayer extends ChangeNotifier {
         id = vid;
         if (t.isNotEmpty) title.value = t;
         YtDub.i.stop();
-        ctrl?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+        // Mở lớn xong rồi mới tải video mới, để hiệu ứng không bị giật vì trang đang tải.
+        Timer(const Duration(milliseconds: 320), () {
+          if (active && id == vid) {
+            ctrl?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+          }
+        });
       }
       full.value = true;
       return;
@@ -121,12 +126,7 @@ class YtPlayer extends ChangeNotifier {
   var st = document.createElement('style');
   st.textContent =
     'html.cw-yt ytm-mobile-topbar-renderer,html.cw-yt ytm-pivot-bar-renderer,html.cw-yt .pivot-bar,html.cw-yt #masthead-container{display:none !important}' +
-    'html.cw-yt body{padding-top:0 !important}' +
-    'html.cw-mini,html.cw-mini body{background:#000 !important;overflow:hidden !important}' +
-    'html.cw-mini .player-container{position:fixed !important;inset:0 !important;width:100vw !important;height:100vh !important;z-index:2147483647 !important;background:#000 !important;margin:0 !important;padding:0 !important}' +
-    'html.cw-mini .player-container>.player-api,html.cw-mini #movie_player,html.cw-mini .html5-video-container{position:absolute !important;inset:0 !important;width:100% !important;height:100% !important;min-height:0 !important;max-height:none !important;padding:0 !important;margin:0 !important;box-sizing:border-box !important}' +
-    'html.cw-mini video{width:100% !important;height:100% !important;left:0 !important;top:0 !important;object-fit:contain !important}' +
-    'html.cw-mini.cw-nocont video{position:fixed !important;inset:0 !important;width:100vw !important;height:100vh !important;z-index:2147483647 !important;background:#000 !important}';
+    'html.cw-yt body{padding-top:0 !important}';
   (document.head || document.documentElement).appendChild(st);
   function vid() { return document.querySelector('video'); }
   function mini() { return document.documentElement.classList.contains('cw-mini'); }
@@ -196,9 +196,8 @@ class YtPlayer extends ChangeNotifier {
       if (op === 'toggle') { window.__ytpAllow = Date.now(); if (v.paused) { try { v.play(); } catch (e) {} } else v.pause(); }
     },
     mini: function (on) {
-      var h = document.documentElement;
-      h.classList.toggle('cw-mini', !!on);
-      h.classList.toggle('cw-nocont', !!on && !document.querySelector('.player-container'));
+      document.documentElement.classList.toggle('cw-mini', !!on);
+      if (on) { try { window.scrollTo(0, 0); } catch (e) {} }
     }
   };
 })();
@@ -570,102 +569,134 @@ class _YtStageState extends State<_YtStage> with SingleTickerProviderStateMixin 
         animation: _a,
         builder: (context, _) {
           final e = _a.value;
-          final fullR = Rect.fromLTWH(0, 0, size.width, size.height);
           final miniR = Rect.fromLTWH(_mini.dx, _mini.dy, _mw, _mh);
+          final fullR = Rect.fromLTWH(0, 0, size.width, size.height);
           final r = Rect.lerp(miniR, fullR, e)!;
-          final topInset = (pad.top + _bar) * e;
-          final zoneH = (pad.top + _bar) + size.width * 9 / 16;
+          final fullTop = pad.top + _bar;
+          final zoneH = fullTop + size.width * 9 / 16;
+          // Trang không bao giờ đổi cỡ: chỉ phóng/thu cả khối bằng phép biến đổi (mượt, không dựng lại trang).
+          final sc = r.width / size.width;
+          final oy = -fullTop * sc * (1 - e);
+          final content = SizedBox(
+            width: size.width,
+            height: size.height,
+            child: Stack(
+              children: [
+                Positioned(
+                  key: const ValueKey('ytp-web'),
+                  left: 0,
+                  right: 0,
+                  top: fullTop,
+                  bottom: 0,
+                  child: _web(),
+                ),
+                Positioned(
+                  key: const ValueKey('ytp-bar'),
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: fullTop,
+                  child: IgnorePointer(
+                    ignoring: e < 0.95,
+                    child: Opacity(
+                      opacity: e.clamp(0.0, 1.0).toDouble(),
+                      child: ColoredBox(
+                        color: Colors.black,
+                        child: Padding(
+                          padding: EdgeInsets.only(top: pad.top),
+                          child: _topBar(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  key: const ValueKey('ytp-note'),
+                  left: 8,
+                  right: 8,
+                  top: fullTop + 6,
+                  child: IgnorePointer(
+                    child: ValueListenableBuilder<String>(
+                      valueListenable: _p.note,
+                      builder: (context, t, _) => t.isEmpty
+                          ? const SizedBox.shrink()
+                          : Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xDD000000),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(t,
+                                  style: const TextStyle(
+                                      color: Colors.white, fontSize: 12)),
+                            ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  key: const ValueKey('ytp-zone'),
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: zoneH,
+                  child: IgnorePointer(
+                    ignoring: e < 0.95,
+                    child: Listener(
+                      behavior: HitTestBehavior.translucent,
+                      onPointerDown: _down,
+                      onPointerMove: (ev) => _moveFull(ev, size.height),
+                      onPointerUp: (_) => _upFull(),
+                      onPointerCancel: (_) => _upFull(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
           return Stack(
             children: [
               Positioned.fromRect(
+                key: const ValueKey('ytp-box'),
                 rect: r,
-                child: Material(
-                  color: Colors.black,
-                  elevation: 10 * (1 - e),
-                  borderRadius: BorderRadius.circular(12 * (1 - e)),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        key: const ValueKey('ytp-web'),
-                        left: 0,
-                        right: 0,
-                        top: topInset,
-                        bottom: 0,
-                        child: _web(),
-                      ),
-                      Positioned(
-                        key: const ValueKey('ytp-bar'),
-                        left: 0,
-                        right: 0,
-                        top: 0,
-                        height: topInset,
-                        child: IgnorePointer(
-                          ignoring: e < 0.95,
-                          child: Opacity(
-                            opacity: e.clamp(0.0, 1.0).toDouble(),
-                            child: ColoredBox(
-                              color: Colors.black,
-                              child: Padding(
-                                padding: EdgeInsets.only(top: pad.top),
-                                child: _topBar(),
-                              ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black,
+                    boxShadow: e > 0.99
+                        ? null
+                        : const [
+                            BoxShadow(color: Color(0x99000000), blurRadius: 10)
+                          ],
+                  ),
+                  child: ClipRect(
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          key: const ValueKey('ytp-scaled'),
+                          left: 0,
+                          top: 0,
+                          width: size.width,
+                          height: size.height,
+                          child: Transform(
+                            alignment: Alignment.topLeft,
+                            transform: Matrix4.identity()
+                              ..translate(0.0, oy)
+                              ..scale(sc, sc),
+                            child: content,
+                          ),
+                        ),
+                        Positioned.fill(
+                          key: const ValueKey('ytp-mini'),
+                          child: IgnorePointer(
+                            ignoring: e > 0.05,
+                            child: Opacity(
+                              opacity: (1 - e * 4).clamp(0.0, 1.0).toDouble(),
+                              child: _miniUi(size, pad),
                             ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        key: const ValueKey('ytp-note'),
-                        left: 8,
-                        right: 8,
-                        top: topInset + 6,
-                        child: IgnorePointer(
-                          child: ValueListenableBuilder<String>(
-                            valueListenable: _p.note,
-                            builder: (context, t, _) => t.isEmpty
-                                ? const SizedBox.shrink()
-                                : Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xDD000000),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(t,
-                                        style: const TextStyle(
-                                            color: Colors.white, fontSize: 12)),
-                                  ),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        key: const ValueKey('ytp-zone'),
-                        left: 0,
-                        right: 0,
-                        top: 0,
-                        height: zoneH,
-                        child: IgnorePointer(
-                          ignoring: e < 0.95,
-                          child: Listener(
-                            behavior: HitTestBehavior.translucent,
-                            onPointerDown: _down,
-                            onPointerMove: (ev) => _moveFull(ev, size.height),
-                            onPointerUp: (_) => _upFull(),
-                            onPointerCancel: (_) => _upFull(),
-                          ),
-                        ),
-                      ),
-                      Positioned.fill(
-                        key: const ValueKey('ytp-mini'),
-                        child: IgnorePointer(
-                          ignoring: e > 0.05,
-                          child: Opacity(
-                            opacity: (1 - e * 4).clamp(0.0, 1.0).toDouble(),
-                            child: _miniUi(size, pad),
-                          ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
