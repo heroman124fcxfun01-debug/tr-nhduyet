@@ -1705,7 +1705,7 @@ class _YouTubeViewState extends State<YouTubeView> {
   }
 
   /// Bảng cách xem và sắp xếp của Thư viện (giống nút sắp xếp bên Tủ phim).
-  Future<void> _viewSheet() async {
+  Future<void> _collSheet() async {
     Widget chip(StateSetter set, String label, bool on, VoidCallback f) =>
         GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -1891,7 +1891,7 @@ class _YouTubeViewState extends State<YouTubeView> {
           ),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: _viewSheet,
+            onTap: _collSheet,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
               child: Icon(Icons.sort_rounded, size: 26, color: _fg),
