@@ -22,6 +22,9 @@ class MacroMini extends ChangeNotifier {
   String title = '';
   String embedUrl = '';
 
+  /// Dòng báo tình trạng nhỏ hiện trong cửa sổ khi video chưa phát được (rỗng = bình thường).
+  final ValueNotifier<String> note = ValueNotifier<String>('');
+
   /// Đang mở trang xem lớn (khi đó trang này giữ WebView, cửa sổ nổi ẩn đi).
   bool full = false;
 
@@ -38,6 +41,7 @@ class MacroMini extends ChangeNotifier {
     this.title = title;
     embedUrl = url;
     full = false;
+    note.value = '';
     notifyListeners();
   }
 
@@ -89,6 +93,61 @@ class MacroMini extends ChangeNotifier {
 })();
 ''';
 
+  // Kiểm tra sau khi trang YouTube nạp xong: video có thật sự chạy không, nếu không thì vì sao.
+  static const String _probe = '''
+(function () {
+  var v = document.querySelector('video');
+  var why = '';
+  var e = document.querySelector('.ytp-error-content-wrap-reason, .player-error-message, ytm-player-error-message-renderer');
+  if (e && e.innerText) why = e.innerText.trim().slice(0, 90);
+  if (!v) return 'Không thấy video. ' + (why || document.title.slice(0, 60));
+  if (v.error) return 'Lỗi video ' + v.error.code + '. ' + why;
+  if (v.paused || v.readyState < 3) return 'Chưa phát (readyState ' + v.readyState + '). ' + (why || document.title.slice(0, 60));
+  return '';
+})()
+''';
+
+  // Chỉ trang YouTube được tự chuyển hướng trong cửa sổ nhỏ; trang khác và bấm của người dùng vẫn bị chặn.
+  NavigationActionPolicy _navPolicy(NavigationAction a) {
+    final yt = (Uri.tryParse(embedUrl)?.host ?? '').endsWith('youtube.com');
+    if (!yt) return NavigationActionPolicy.CANCEL;
+    final u = a.request.url;
+    final host = u?.host ?? '';
+    final ok = (u?.scheme == 'https' || u?.scheme == 'http' || u?.scheme == 'about') &&
+        (host.endsWith('youtube.com') || host.endsWith('google.com') || host.isEmpty);
+    return ok && a.hasGesture != true
+        ? NavigationActionPolicy.ALLOW
+        : NavigationActionPolicy.CANCEL;
+  }
+
+  /// Dòng báo tình trạng, đặt chồng lên khung video.
+  Widget noteLayer() {
+    return ValueListenableBuilder<String>(
+      key: const ValueKey('mini-note'),
+      valueListenable: note,
+      builder: (context, t, _) {
+        if (t.isEmpty) {
+          return const Positioned(left: 0, top: 0, width: 0, height: 0, child: SizedBox.shrink());
+        }
+        return Positioned(
+          left: 4,
+          right: 4,
+          top: 4,
+          child: IgnorePointer(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              color: const Color(0xCC000000),
+              child: Text(t,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 10)),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   /// WebView dùng chung cho cửa sổ nổi và trang xem lớn.
   Widget webView() {
     return InAppWebView(
@@ -125,7 +184,20 @@ class MacroMini extends ChangeNotifier {
         // Trang xem YouTube: chỉ giữ lại khung video, phủ kín cửa sổ nhỏ.
         if ((u?.host ?? '').endsWith('youtube.com') && (u?.path ?? '') == '/watch') {
           c.evaluateJavascript(source: _ytOnly);
+          Future.delayed(const Duration(seconds: 6), () async {
+            if (keep == null) return;
+            try {
+              final r = await c.evaluateJavascript(source: _probe);
+              note.value = r is String ? r : '';
+            } catch (_) {}
+          });
         }
+      },
+      onReceivedError: (c, req, err) {
+        if (req.isForMainFrame == true) note.value = 'Lỗi tải trang: ${err.description}';
+      },
+      onReceivedHttpError: (c, req, res) {
+        if (req.isForMainFrame == true) note.value = 'Máy chủ trả lỗi ${res.statusCode}';
       },
       onConsoleMessage: (c, m) {
         ctrl = c;
@@ -138,7 +210,7 @@ class MacroMini extends ChangeNotifier {
           BgAudio.instance.onMessage(c, m.message);
         }
       },
-      shouldOverrideUrlLoading: (c, a) async => NavigationActionPolicy.CANCEL,
+      shouldOverrideUrlLoading: (c, a) async => _navPolicy(a),
       onCreateWindow: (c, a) async => false,
       onPermissionRequest: (c, r) async => PermissionResponse(
           resources: r.resources, action: PermissionResponseAction.DENY),
@@ -302,6 +374,7 @@ class _MiniWindowState extends State<_MiniWindow> {
       child: Stack(
         children: [
           Positioned.fill(child: m.webView()),
+          m.noteLayer(),
           Positioned.fill(
             // Listener nhận ngón tay ngay lập tức (không chờ vượt ngưỡng vuốt) nên kéo không bị dính.
             child: Listener(
@@ -429,6 +502,7 @@ class _MacroMiniFullPageState extends State<MacroMiniFullPage> {
             fit: StackFit.expand,
             children: [
               Positioned.fill(child: m.webView()),
+              m.noteLayer(),
               ListenableBuilder(
                 listenable: VideoCtl.instance,
                 builder: (context, _) => VideoOverlay(
