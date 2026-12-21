@@ -2354,6 +2354,7 @@ class _YouTubeViewState extends State<YouTubeView> {
                             color: _ytDark ? const Color(0xFF0F0F0F) : Colors.white,
                             child: Center(
                               child: LumiaDots(
+                                  count: 5,
                                   color: _ytDark ? Colors.white : const Color(0xFF111111)),
                             ),
                           ),

@@ -8,11 +8,13 @@ class LumiaDots extends StatefulWidget {
     this.color = Colors.white,
     this.dot = 7,
     this.width = 170,
+    this.count = 4,
   });
 
   final Color color;
   final double dot;
   final double width;
+  final int count;
 
   @override
   State<LumiaDots> createState() => _LumiaDotsState();
@@ -39,7 +41,7 @@ class _LumiaDotsState extends State<LumiaDots>
         width: widget.width,
         height: widget.dot,
         child: CustomPaint(
-          painter: _DotsPainter(_c, widget.color, widget.dot),
+          painter: _DotsPainter(_c, widget.color, widget.dot, widget.count),
         ),
       ),
     );
@@ -47,14 +49,14 @@ class _LumiaDotsState extends State<LumiaDots>
 }
 
 class _DotsPainter extends CustomPainter {
-  _DotsPainter(this.anim, this.color, this.dot) : super(repaint: anim);
+  _DotsPainter(this.anim, this.color, this.dot, this._count) : super(repaint: anim);
 
   final Animation<double> anim;
   double get t => anim.value;
   final Color color;
   final double dot;
 
-  static const int _count = 4;
+  final int _count;
   static const double _gap = 0.085;
 
   @override
@@ -76,5 +78,5 @@ class _DotsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DotsPainter old) => old.color != color || old.dot != dot;
+  bool shouldRepaint(_DotsPainter old) => old.color != color || old.dot != dot || old._count != _count;
 }
