@@ -183,11 +183,15 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: _tabBar(cs),
                   ),
-                Container(
+                SizedBox(
                   height: kDockHeight,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: raisedPill(cs),
-                  child: _searchMode ? _searchRow(cs) : _nameRow(cs, canSearch),
+                  child: _searchMode
+                      ? Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          decoration: raisedPill(cs),
+                          child: _searchRow(cs),
+                        )
+                      : _nameRow(cs, canSearch),
                 ),
               ],
             ),
@@ -266,42 +270,76 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
     );
   }
 
-  /// Một viên thuốc dài: nút lùi, tên nguồn, nút tìm kiếm bên cạnh.
+  /// Ba viên thuốc riêng: tên nguồn, ô tìm kiếm dài ở giữa, nút lùi tròn bên phải.
   Widget _nameRow(ColorScheme cs, bool canSearch) {
+    final maxName = MediaQuery.sizeOf(context).width * 0.34;
     return Row(
       children: [
-        if (canSearch)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              setState(() => _searchMode = true);
-              WidgetsBinding.instance
-                  .addPostFrameCallback((_) => _searchFocus.requestFocus());
-            },
-            child: SizedBox(
-              width: 40,
-              height: kDockHeight,
-              child: Icon(Icons.search_rounded,
-                  size: 22,
-                  color: _query.isNotEmpty ? const Color(0xFF1D5CD6) : cs.onSurface),
-            ),
-          ),
-        Expanded(
+        Container(
+          height: kDockHeight,
+          constraints: BoxConstraints(maxWidth: maxName),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          alignment: Alignment.center,
+          decoration: raisedPill(cs),
           child: Text(
-            _query.isEmpty ? widget.ext.name : '${widget.ext.name}: $_query',
+            widget.ext.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.end,
             style: TextStyle(
                 fontSize: 14, fontWeight: FontWeight.w800, color: cs.onSurface),
           ),
         ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: canSearch
+              ? GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    setState(() => _searchMode = true);
+                    WidgetsBinding.instance
+                        .addPostFrameCallback((_) => _searchFocus.requestFocus());
+                  },
+                  child: Container(
+                    height: kDockHeight,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: raisedPill(cs),
+                    child: Row(
+                      children: [
+                        Icon(Icons.search_rounded,
+                            size: 22,
+                            color: _query.isNotEmpty
+                                ? const Color(0xFF1D5CD6)
+                                : cs.onSurface),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _query.isEmpty ? 'Tìm kiếm' : _query,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 14,
+                                fontWeight:
+                                    _query.isEmpty ? FontWeight.w500 : FontWeight.w800,
+                                color: _query.isEmpty
+                                    ? cs.onSurfaceVariant
+                                    : cs.onSurface),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
+        const SizedBox(width: 8),
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.of(context).maybePop(),
-          child: SizedBox(
-            width: 40,
+          child: Container(
+            width: kDockHeight,
             height: kDockHeight,
+            alignment: Alignment.center,
+            decoration: raisedPill(cs),
             child: Icon(Icons.arrow_back_rounded, size: 22, color: cs.onSurface),
           ),
         ),
