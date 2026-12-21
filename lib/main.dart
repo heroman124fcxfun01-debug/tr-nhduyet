@@ -11,7 +11,10 @@ import 'features/macro/youtube/yt_bg.dart';
 import 'core/toast.dart';
 import 'core/video_ctl.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/cat_route.dart';
 import 'core/widgets/floating_nav.dart';
+import 'core/widgets/slide_stack.dart';
+import 'features/settings/app_settings_screen.dart';
 import 'features/macro/macro_hub_screen.dart';
 import 'features/macro/macro_mini.dart';
 import 'features/macro/youtube/yt_player.dart';
@@ -26,6 +29,7 @@ Future<void> main() async {
   await AppSettings.instance.load();
   BgAudio.instance.init();
   YtBg.i.init();
+  await YtLast.load();
   await VideoCtl.loadProfiles();
   await WebState.instance.load();
   MacroStore.instance.load();
@@ -97,14 +101,23 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> with WidgetsBindingObserver {
+class _ShellState extends State<Shell>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final _nav = NavController();
+  // Mở app: một chấm nhỏ loang rộng ra, giao diện nhảy từ dưới lên có đàn hồi nhẹ.
+  late final AnimationController _intro = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1000));
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _nav.addListener(_changed);
+    _nav.onSettings = () {
+      appNavKey.currentState
+          ?.push(lumiaRoute<void>((_) => const AppSettingsScreen()));
+    };
+    _intro.forward();
     _listenLinks();
   }
 
@@ -144,6 +157,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _linkSub?.cancel();
     _nav.removeListener(_changed);
+    _intro.dispose();
     _nav.dispose();
     super.dispose();
   }
@@ -206,13 +220,36 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 child: child!),
           );
         },
-        child: Scaffold(
+        child: AnimatedBuilder(
+          animation: _intro,
+          builder: (context, child) {
+            final done = _intro.isCompleted;
+            final t = Curves.easeOutCubic.transform(_intro.value);
+            final up = Curves.easeOutBack
+                .transform(((_intro.value - 0.25) / 0.75).clamp(0.0, 1.0).toDouble());
+            final size = MediaQuery.sizeOf(context);
+            final maxR = Offset(size.width, size.height).distance;
+            return ColoredBox(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              child: ClipPath(
+                clipper: _DotReveal(
+                    Offset(size.width / 2, size.height * 0.9), maxR * t),
+                clipBehavior: done ? Clip.none : Clip.antiAlias,
+                child: Transform.translate(
+                  offset: Offset(0, done ? 0 : (1 - up) * 90),
+                  child: child,
+                ),
+              ),
+            );
+          },
+          child: Scaffold(
         resizeToAvoidBottomInset: false,
         body: Stack(
           children: [
             Positioned.fill(
-              child: IndexedStack(
+              child: SlideStack(
                 index: tab.index,
+                dir: _nav.slideDir,
                 children: [
                   // Web tự vẽ nút điều hướng cùng thanh địa chỉ của nó.
                   WebScreen(nav: _nav),
@@ -221,12 +258,27 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 ],
               ),
             ),
-            // Dock dẹt dùng chung cho cả ba mục; thanh phía trên dock do từng mục tự vẽ.
+            // Dock dùng chung cho cả ba mục; thanh phía trên dock do từng mục tự vẽ.
             CatDock(nav: _nav),
           ],
         ),
       ),
+        ),
       ),
     );
   }
+}
+
+/// Hình tròn loang rộng từ một chấm nhỏ: chỉ phần trong hình tròn được hiện.
+class _DotReveal extends CustomClipper<Path> {
+  _DotReveal(this.center, this.radius);
+  final Offset center;
+  final double radius;
+
+  @override
+  Path getClip(Size size) =>
+      Path()..addOval(Rect.fromCircle(center: center, radius: radius));
+
+  @override
+  bool shouldReclip(_DotReveal old) => old.radius != radius || old.center != center;
 }

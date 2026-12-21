@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/bg_audio.dart';
 import '../../../core/widgets/mini_disc.dart';
@@ -10,6 +11,32 @@ import '../../web/adblock.dart';
 import '../../web/web_state.dart';
 import '../macro_mini.dart';
 import 'yt_tools.dart';
+
+/// Video YouTube xem gần nhất (hiện ở trang chủ).
+class YtLast {
+  static final ValueNotifier<({String id, String title})?> v =
+      ValueNotifier<({String id, String title})?>(null);
+
+  static Future<void> load() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final id = p.getString('yt_last_id') ?? '';
+      if (id.isNotEmpty) v.value = (id: id, title: p.getString('yt_last_t') ?? '');
+    } catch (_) {}
+  }
+
+  static Future<void> save(String id, String title) async {
+    if (id.isEmpty) return;
+    final keep = v.value;
+    final t = title.isNotEmpty ? title : (keep != null && keep.id == id ? keep.title : '');
+    v.value = (id: id, title: t);
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString('yt_last_id', id);
+      await p.setString('yt_last_t', t);
+    } catch (_) {}
+  }
+}
 
 /// Tình trạng video báo về từ trang (khoảng 3 lần mỗi giây).
 class YtSt {
@@ -44,6 +71,7 @@ class YtPlayer extends ChangeNotifier {
   /// Mở video [vid]. Đang có video nào đó thì đổi sang video mới và mở lớn.
   void open(String vid, String t) {
     if (vid.isEmpty) return;
+    YtLast.save(vid, t);
     if (MacroMini.instance.active) MacroMini.instance.close();
     final url = 'https://m.youtube.com/watch?v=$vid';
     if (active) {
@@ -474,7 +502,10 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
           final t = (await c.getTitle() ?? '')
               .replaceAll(RegExp(r'\s*-\s*YouTube\s*$'), '')
               .trim();
-          if (t.isNotEmpty && t != 'YouTube') _p.title.value = t;
+          if (t.isNotEmpty && t != 'YouTube') {
+            _p.title.value = t;
+            YtLast.save(_p.id, t);
+          }
         } catch (_) {}
       },
       onUpdateVisitedHistory: (c, url, _) {

@@ -60,6 +60,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     widget.nav.macroBar = (ctx) => _bar();
     widget.nav.onMacroMenu = _gearMenu;
     widget.nav.macroBack = _back;
+    widget.nav.hubSelect = (i) => _selectTab(_HubTab.values[i.clamp(0, 2).toInt()]);
     _store.addListener(_changed);
     _store.load().then((_) {
       if (mounted) setState(() {});
@@ -71,6 +72,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     widget.nav.macroBar = null;
     widget.nav.onMacroMenu = null;
     widget.nav.macroBack = null;
+    widget.nav.hubSelect = null;
     widget.nav.typing = false;
     widget.nav.removeListener(_navChanged);
     _store.removeListener(_changed);
@@ -540,6 +542,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       _search.clear();
     });
     widget.nav.heavy.value = t == _HubTab.youtube;
+    widget.nav.setHubTab(t.index);
     _focus.unfocus();
   }
 

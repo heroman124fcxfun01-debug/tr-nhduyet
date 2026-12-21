@@ -35,3 +35,7 @@ Thanh trên có lồng tiếng, tải video, đóng. Đặt trong `main.dart` c�
 
 Ghi chú học từ cách làm của app KaraTool (chỉ học cách làm, code tự viết): khung video thu nhỏ dùng CSS đặt `.player-container` cố định
 (không ép thẻ video); phụ đề lồng tiếng lấy ngay trong trang (cookie của trang), thử địa chỉ phụ đề trước rồi mới nhờ chính trình phát tải.
+
+Dock mới: `DockId` (YouTube, Nhạc, Duyệt web, Tủ phim, Cài đặt) trong `core/widgets/floating_nav.dart`; bấm mục thì mở dock phụ (công cụ của mục) thay chỗ dock chính,
+dock chính thu thành một nút bên phải; nút nhỏ bên trái dock chính mở lại dock phụ. Trang đổi mục trượt bằng `core/widgets/slide_stack.dart`.
+Trang chủ (trang tab trống của Web, `web/start_page.dart`): thẻ YouTube xem gần nhất, tủ phim xem tiếp, ô tìm kiếm, yêu thích nhỏ.

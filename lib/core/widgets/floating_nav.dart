@@ -13,6 +13,22 @@ enum AppTab {
   final IconData icon;
 }
 
+/// Năm mục của dock chính, từ trái sang phải.
+enum DockId {
+  youtube(Icons.smart_display_rounded, 'YouTube'),
+  music(Icons.music_note_rounded, 'Nhạc'),
+  web(Icons.home_rounded, 'Duyệt web'),
+  movie(Icons.movie_filter_rounded, 'Tủ phim'),
+  settings(Icons.settings_rounded, 'Cài đặt');
+
+  const DockId(this.icon, this.label);
+  final IconData icon;
+  final String label;
+
+  /// Mục có thanh công cụ riêng (dock phụ).
+  bool get hasSub => this == youtube || this == web || this == movie;
+}
+
 /// Kích thước dock dẹt dưới cùng (dùng chung để đặt thanh nằm ngay phía trên).
 const double kDockHeight = 44;
 const double kDockGap = 8;
@@ -37,6 +53,72 @@ class NavController extends ChangeNotifier {
   bool get overWebView => tab == AppTab.web || heavy.value;
 
   AppTab tab = AppTab.web;
+
+  /// Mục con đang mở của Macro (0 tủ phim, 1 nguồn trang, 2 YouTube) do màn Macro báo về.
+  int hubTab = 0;
+
+  /// Màn Macro đăng ký để dock chọn được mục con.
+  void Function(int)? hubSelect;
+
+  /// Mở cài đặt chung (Shell đăng ký).
+  VoidCallback? onSettings;
+
+  /// Chiều chuyển trang: 1 = trang mới đi vào từ dưới lên, -1 = từ trên xuống.
+  int slideDir = 1;
+
+  /// Dock phụ (thanh công cụ của mục) đang mở thay cho dock chính.
+  bool subOpen = false;
+
+  DockId get dockId => switch (tab) {
+        AppTab.web => DockId.web,
+        AppTab.music => DockId.music,
+        AppTab.macro => hubTab == 2 ? DockId.youtube : DockId.movie,
+      };
+
+  static int _idx(DockId d) => switch (d) {
+        DockId.youtube => 0,
+        DockId.music => 1,
+        DockId.web => 2,
+        DockId.movie => 3,
+        DockId.settings => 4,
+      };
+
+  void setHubTab(int i) {
+    if (hubTab == i) return;
+    hubTab = i;
+    notifyListeners();
+  }
+
+  void setSub(bool v) {
+    if (subOpen == v) return;
+    subOpen = v;
+    if (!v) toolsOpen = false;
+    notifyListeners();
+  }
+
+  /// Bấm một mục của dock chính: chuyển mục (trượt từ dưới lên nếu đi sang phải, từ trên xuống nếu sang trái)
+  /// rồi xổ dock phụ của mục đó ngay chỗ dock chính.
+  void goDock(DockId id) {
+    if (id == DockId.settings) {
+      onSettings?.call();
+      return;
+    }
+    final from = dockId;
+    final target = switch (id) {
+      DockId.web => AppTab.web,
+      DockId.music => AppTab.music,
+      _ => AppTab.macro,
+    };
+    if (target != tab) slideDir = _idx(id) >= _idx(from) ? 1 : -1;
+    tab = target;
+    if (id == DockId.movie) hubSelect?.call(0);
+    if (id == DockId.youtube) hubSelect?.call(2);
+    visible = true;
+    toolsOpen = false;
+    pickerOpen = false;
+    subOpen = id.hasSub;
+    notifyListeners();
+  }
 
   /// Thanh đang hiện không (lướt lên thì ẩn, lướt xuống thì hiện).
   bool visible = true;
@@ -135,6 +217,16 @@ class NavController extends ChangeNotifier {
   }
 
   void select(AppTab t) {
+    if (t != tab) {
+      slideDir = _idx(switch (t) {
+                AppTab.web => DockId.web,
+                AppTab.music => DockId.music,
+                AppTab.macro => DockId.movie,
+              }) >=
+              _idx(dockId)
+          ? 1
+          : -1;
+    }
     tab = t;
     visible = true;
     toolsOpen = false;
@@ -258,7 +350,7 @@ class _CatDockState extends State<CatDock> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _pop(
-                      open: nav.toolsOpen && nav.tab == AppTab.web,
+                      open: nav.toolsOpen && nav.tab == AppTab.web && nav.subOpen,
                       alignment: Alignment.bottomRight,
                       child: _tools(context),
                     ),
@@ -311,42 +403,117 @@ class _CatDockState extends State<CatDock> {
 
   Widget _bar(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final tab = nav.tab;
-    final onWeb = tab == AppTab.web;
+    final onWeb = nav.tab == AppTab.web;
+    final sub = nav.subOpen && nav.dockId.hasSub;
     return GlassBox(
       height: kDockHeight,
       blur: (onWeb || nav.heavy.value) ? 0 : 22,
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: switch (tab) {
-              AppTab.web => nav.webBar?.call(context) ?? const SizedBox.shrink(),
-              AppTab.macro => nav.macroBar?.call(context) ?? const SizedBox.shrink(),
-              AppTab.music => const SizedBox.shrink(),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 260),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (c, a) => FadeTransition(
+          opacity: a,
+          child: ScaleTransition(
+              scale: Tween<double>(begin: 0.92, end: 1).animate(a), child: c),
+        ),
+        child: sub ? _subRow(cs, onWeb) : _mainRow(cs),
+      ),
+    );
+  }
+
+  /// Dock chính: YouTube, Nhạc, Duyệt web (giữa), Tủ phim, Cài đặt. Bên trái có nút nhỏ mở dock phụ của mục đang xem.
+  Widget _mainRow(ColorScheme cs) {
+    return Row(
+      key: const ValueKey('dock-main'),
+      children: [
+        if (nav.dockId.hasSub)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => nav.setSub(true),
+            child: Container(
+              width: 32,
+              height: 32,
+              margin: const EdgeInsets.only(right: 2),
+              decoration: raisedPill(cs, tint: cs.primary),
+              child: Icon(Icons.tune_rounded, size: 18, color: cs.onSurface),
+            ),
+          ),
+        Expanded(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [for (final d in DockId.values) _dockItem(cs, d)],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _dockItem(ColorScheme cs, DockId d) {
+    final on = d != DockId.settings && nav.dockId == d;
+    final big = d == DockId.web;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => nav.goDock(d),
+      child: SizedBox(
+        width: 46,
+        height: kDockHeight,
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            width: big ? 40 : 36,
+            height: big ? 40 : 36,
+            decoration: on
+                ? raisedPill(cs, tint: cs.primary)
+                : const BoxDecoration(shape: BoxShape.circle),
+            child: Icon(d.icon,
+                size: big ? 26 : 23, color: on ? cs.primary : cs.onSurface),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Dock phụ: công cụ của mục đang mở, dock chính thu thành một nút ở bên phải.
+  Widget _subRow(ColorScheme cs, bool onWeb) {
+    return Row(
+      key: const ValueKey('dock-sub'),
+      children: [
+        Expanded(
+          child: switch (nav.tab) {
+            AppTab.web => nav.webBar?.call(context) ?? const SizedBox.shrink(),
+            AppTab.macro => nav.macroBar?.call(context) ?? const SizedBox.shrink(),
+            AppTab.music => const SizedBox.shrink(),
+          },
+        ),
+        if (onWeb)
+          _btn(
+            Icon(Icons.settings_outlined, size: 21, color: cs.onSurface),
+            () {
+              nav.setTools(false);
+              nav.setPicker(false);
+              nav.onMenu?.call();
             },
           ),
-          // Web: thanh địa chỉ, cài đặt, công cụ, rồi tên mục (Macro tự vẽ nút cài đặt trong thanh của nó).
-          if (onWeb)
-            _btn(
-              Icon(Icons.settings_outlined, size: 21, color: cs.onSurface),
-              () {
-                nav.setTools(false);
-                nav.setPicker(false);
-                nav.onMenu?.call();
-              },
-            ),
-          if (onWeb)
-            _btn(
-              Icon(Icons.apps_rounded,
-                  size: 22,
-                  color: nav.toolsOpen ? cs.primary : cs.onSurface),
-              () => nav.setTools(!nav.toolsOpen),
-            ),
-          const SizedBox(width: 4),
-          _selector(cs),
-        ],
-      ),
+        if (onWeb)
+          _btn(
+            Icon(Icons.apps_rounded,
+                size: 22, color: nav.toolsOpen ? cs.primary : cs.onSurface),
+            () => nav.setTools(!nav.toolsOpen),
+          ),
+        const SizedBox(width: 4),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => nav.setSub(false),
+          child: Container(
+            width: 38,
+            height: 32,
+            decoration: raisedPill(cs, tint: cs.primary),
+            child: Icon(nav.dockId.icon, size: 21, color: cs.primary),
+          ),
+        ),
+      ],
     );
   }
 
@@ -355,32 +522,6 @@ class _CatDockState extends State<CatDock> {
         onTap: onTap,
         child: SizedBox(width: 34, height: kDockHeight, child: Center(child: icon)),
       );
-
-  /// Tên mục đang mở kèm mũi tên; bấm để xổ bảng chọn mục.
-  Widget _selector(ColorScheme cs) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => nav.setPicker(!nav.pickerOpen),
-      child: Container(
-        height: 32,
-        padding: const EdgeInsets.only(left: 11, right: 4),
-        decoration: raisedPill(cs, tint: cs.primary),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(nav.tab.label,
-                style: TextStyle(
-                    fontSize: 12.5, fontWeight: FontWeight.w800, color: cs.onSurface)),
-            AnimatedRotation(
-              turns: nav.pickerOpen ? 0.5 : 0,
-              duration: const Duration(milliseconds: 220),
-              child: Icon(Icons.keyboard_arrow_up_rounded, size: 20, color: cs.onSurface),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   Widget _picker(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
