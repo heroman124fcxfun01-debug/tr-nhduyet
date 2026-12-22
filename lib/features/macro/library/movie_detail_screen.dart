@@ -60,6 +60,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   bool _optsOpen = true;
   bool _pinned = false;
   Timer? _enlT;
+  Timer? _playRetT;
+  // Video đã từng chạy chưa (chưa thì còn đang nạp), và lần cuối thấy thời gian phim nhích.
+  bool _everPlayed = false;
+  double _lastPos = -1;
+  DateTime _posAt = DateTime.now();
   DateTime _openAt = DateTime.now();
   String _pick = '';
 
@@ -112,6 +117,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     super.initState();
     _ext = widget.ext ?? _store.extOf(item);
     _store.addListener(_changed);
+    VideoCtl.instance.addListener(_vcTick);
     // Đợi màn chuyển cảnh chạy xong rồi mới nạp trang và tạo WebView, để hiệu ứng không bị giật.
     Future<void>.delayed(const Duration(milliseconds: 160), () {
       if (mounted) _load();
@@ -139,11 +145,42 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _jump.dispose();
     _panelJump.dispose();
     _store.removeListener(_changed);
+    VideoCtl.instance.removeListener(_vcTick);
+    _playRetT?.cancel();
     super.dispose();
   }
 
   void _changed() {
     if (mounted) setState(() {});
+  }
+
+  /// Theo dõi trình phát: thời gian phim nhích thì không đơ; đã phát được một lần thì không còn là "đang nạp".
+  void _vcTick() {
+    final v = VideoCtl.instance;
+    if (v.pos != _lastPos) {
+      _lastPos = v.pos;
+      _posAt = DateTime.now();
+    }
+    if (v.playing) _everPlayed = true;
+  }
+
+  /// Chấm Lumia giữa màn hình khi video chưa chạy lần nào hoặc đang đứng hình chờ nạp.
+  Widget _bufferDots() {
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: ListenableBuilder(
+          listenable: VideoCtl.instance,
+          builder: (context, _) {
+            final v = VideoCtl.instance;
+            final stalled = v.playing &&
+                DateTime.now().difference(_posAt) > const Duration(milliseconds: 1800);
+            final show = _theater && _ready && !_learn && (!_everPlayed || stalled);
+            if (!show) return const SizedBox.shrink();
+            return const Center(child: LumiaDots(dot: 5, width: 64));
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _load({bool refresh = false}) async {
@@ -377,6 +414,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _openAt = DateTime.now();
     _pinned = false;
     _enlT?.cancel();
+    _everPlayed = false;
+    _playRetT?.cancel();
     setState(() {
       _theater = true;
       _vcWait = true;
@@ -457,6 +496,23 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 return;
               }
               VideoCtl.send(_wc, 'full');
+            });
+            // Gửi lại lệnh phát tới khi video chạy được lần đầu (trang nặng nạp chậm thì lệnh trước đã hết hạn).
+            _playRetT?.cancel();
+            final retStart = DateTime.now();
+            _playRetT = Timer.periodic(const Duration(milliseconds: 1500), (rt) {
+              if (!mounted ||
+                  !_theater ||
+                  _everPlayed ||
+                  VideoCtl.instance.playing ||
+                  DateTime.now().difference(retStart) > const Duration(seconds: 45)) {
+                rt.cancel();
+                return;
+              }
+              try {
+                _wc?.evaluateJavascript(source: 'window.__cwGo && window.__cwGo();');
+              } catch (_) {}
+              VideoCtl.send(_wc, 'play');
             });
             // Đã hiện khung video: ngừng gửi lệnh phát để nút tạm dừng dùng được.
             t.cancel();
@@ -1133,6 +1189,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         if (!_theater || !WebState.instance.videoCtl) return;
         if (url?.toString() == 'about:blank') return;
         VideoCtl.instance.reset();
+        _everPlayed = false;
         _vcWaitT?.cancel();
         _vcWaitT = Timer(const Duration(seconds: 45), () {
           if (mounted) setState(() => _vcWait = false);
@@ -1359,6 +1416,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               ),
             ),
           // Đã vào được trang mà đang tải lại / đổi tập: vẫn thấy chấm chạy và tốc độ mạng.
+          _bufferDots(),
           if (_ready && (_pageBusy || !_controls)) _loadChip(),
           Positioned(
             top: 0,
