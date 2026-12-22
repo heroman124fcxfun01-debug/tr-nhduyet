@@ -63,6 +63,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   Timer? _playRetT;
   // Video đã từng chạy chưa (chưa thì còn đang nạp), và lần cuối thấy thời gian phim nhích.
   bool _everPlayed = false;
+  bool _seekWait = false;
+  double _seekBase = -1;
+  double _seekFrom = 0;
+  DateTime _seekAt = DateTime.now();
   final ValueNotifier<int> _tick = ValueNotifier<int>(0);
   Timer? _tickT;
   Listenable get _ticker => _tick;
@@ -163,6 +167,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   /// Theo dõi trình phát: thời gian phim nhích thì không đơ; đã phát được một lần thì không còn là "đang nạp".
   void _vcTick() {
     final v = VideoCtl.instance;
+    if (_seekWait) {
+      if (_seekBase < 0) {
+        if ((v.pos - _seekFrom).abs() > 0.3) _seekBase = v.pos;
+      } else if (v.playing && (v.pos - _seekBase).abs() > 0.4) {
+        _seekWait = false;
+      }
+    }
     if (v.pos != _vcLastPos) {
       _vcLastPos = v.pos;
       _posAt = DateTime.now();
@@ -184,7 +195,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             final v = VideoCtl.instance;
             final stalled = v.playing &&
                 DateTime.now().difference(_posAt) > const Duration(milliseconds: 1800);
-            final show = _theater && _ready && !_learn && (!_everPlayed || stalled);
+            if (_seekWait &&
+                DateTime.now().difference(_seekAt) > const Duration(seconds: 12)) {
+              _seekWait = false;
+            }
+            final seeking = _seekWait;
+            final show = _theater && _ready && !_learn && (!_everPlayed || stalled || seeking);
             if (!show) return const SizedBox.shrink();
             return const Center(child: LumiaDots(dot: 5, width: 64));
           },
@@ -1523,7 +1539,16 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 builder: (context, _) => VideoCtl.instance.fullscreen && !_learn
                     ? VideoOverlay(
                         ctl: VideoCtl.instance,
-                        onCommand: (op, [v]) => VideoCtl.send(_wc, op, v),
+                        onCommand: (op, [v]) {
+                          if (op == 'by' || op == 'seek') {
+                            _seekWait = true;
+                            _seekBase = -1;
+                            _seekFrom = VideoCtl.instance.pos;
+                            _seekAt = DateTime.now();
+                            _tick.value++;
+                          }
+                          VideoCtl.send(_wc, op, v);
+                        },
                         onExit: _exitTheater,
                         onMini: _toMini,
                         onRotate: () => _setLandscape(!_landscape),
