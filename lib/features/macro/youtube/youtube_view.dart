@@ -254,8 +254,8 @@ class _YouTubeViewState extends State<YouTubeView> {
     // Đang ở trang chủ YouTube thì hết bước lùi; ở trang khác (đăng nhập Google, video...) luôn lùi trong mục này.
     if (_atHome()) return false;
     if (YtUi.shorts) {
-      _coverBack = true;
-      _coverShow(min: 700);
+      st._coverBack = true;
+      st._coverShow(min: 700);
     }
     c.canGoBack().then((ok) {
       if (ok) {
