@@ -186,6 +186,8 @@ class _YouTubeViewState extends State<YouTubeView> {
   Timer? _coverT;
 
   int _coverMin = 2600;
+  // Đang lùi ra khỏi Shorts: phủ chấm Lumia che đoạn trang giật, hết khi trang trước hiện lại.
+  bool _coverBack = false;
 
   void _coverShow({int min = 2600}) {
     _coverMin = min;
@@ -235,6 +237,10 @@ class _YouTubeViewState extends State<YouTubeView> {
     }
     // Đang ở trang chủ YouTube thì hết bước lùi; ở trang khác (đăng nhập Google, video...) luôn lùi trong mục này.
     if (_atHome()) return false;
+    if (YtUi.shorts) {
+      _coverBack = true;
+      _coverShow(min: 700);
+    }
     c.canGoBack().then((ok) {
       if (ok) {
         c.goBack();
@@ -1610,6 +1616,10 @@ class _YouTubeViewState extends State<YouTubeView> {
       },
       onUpdateVisitedHistory: (c, u, _) {
         c.canGoBack().then((v) => _canBack = v);
+        if (_coverBack && !(u?.path ?? '').startsWith('/shorts')) {
+          _coverBack = false;
+          Timer(const Duration(milliseconds: 350), _coverLoaded);
+        }
         Timer(const Duration(milliseconds: 700), () => _measureHdr(c));
         _sync(c, u?.toString() ?? '');
       },
