@@ -242,6 +242,7 @@ class VideoCtl extends ChangeNotifier {
   var isTop = (window.top === window);
   var fsEl = null, saved = [], htmlOv = '';
   var learning = false;
+  var learnedPressed = false, holdFull = 0;
   var prof = window.__cwProf || {};
   function log(s) { try { console.log(s); } catch (e) {} }
 
@@ -368,6 +369,22 @@ class VideoCtl extends ChangeNotifier {
     if (m.op === 'prof') { prof[m.host] = m.sel; return; }
     if (m.op === 'full') {
       if (learning) return;
+      // Đã dạy nút phóng to cho trình phát này: bấm nút đó trước (một lần), chờ trang vào toàn màn hình rồi mới tự phóng nếu chưa được.
+      if (Date.now() < holdFull) return;
+      var lsel = prof[location.hostname];
+      if (lsel && !fsEl && !learnedPressed) {
+        var lb = null;
+        try { lb = document.querySelector(lsel); } catch (e) {}
+        if (lb && mainVideo()) {
+          learnedPressed = true;
+          holdFull = Date.now() + 2500;
+          press(lb);
+          setTimeout(function () {
+            if (!fsEl) { var mv2 = mainVideo(); if (mv2) enterFake(mv2); }
+          }, 2600);
+          return;
+        }
+      }
       // App yêu cầu phóng to: video chính (đã có thời lượng) thì vào toàn màn hình giả ngay.
       var fv = mainVideo();
       // Trình phát của trang đôi khi tự tắt tiếng để vượt chặn tự phát: app bật tiếng lại rồi mới phóng.
