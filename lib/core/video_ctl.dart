@@ -269,6 +269,21 @@ class VideoCtl extends ChangeNotifier {
     if (isTop) log('__cw:fs:1');
     else { try { window.parent.postMessage({ __cwfs: 'enter' }, '*'); } catch (e) {} }
     fireChange();
+    setTimeout(function () { checkShown(0, el); }, 700);
+    setTimeout(function () { checkShown(0, el); }, 2500);
+  }
+
+  // Chống màn đen: nếu giữa màn hình không phải video mà là lớp khác của trang (quảng cáo, lớp phủ đen) thì ẩn lớp đó;
+  // ẩn vài lần vẫn không thấy video thì thoát toàn màn hình giả để không kẹt màn đen.
+  function checkShown(tries, el) {
+    if (!fsEl || fsEl !== el) return;
+    try {
+      var top = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
+      if (!top || el === top || (el.contains && el.contains(top))) return;
+      if (top === document.documentElement || top === document.body || tries >= 4) { exitFake(); return; }
+      put(top, 'display:none');
+      setTimeout(function () { checkShown(tries + 1, el); }, 250);
+    } catch (e) {}
   }
 
   function exitFake(silent) {
