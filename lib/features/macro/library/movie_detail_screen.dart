@@ -456,10 +456,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 et.cancel();
                 return;
               }
-              try {
-                _wc?.evaluateJavascript(
-                    source: 'window.__cwEnlarge && window.__cwEnlarge();');
-              } catch (_) {}
+              VideoCtl.send(_wc, 'full');
             });
             // Đã hiện khung video: ngừng gửi lệnh phát để nút tạm dừng dùng được.
             t.cancel();
