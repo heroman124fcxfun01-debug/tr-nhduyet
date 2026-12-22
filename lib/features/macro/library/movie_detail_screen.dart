@@ -1307,6 +1307,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       children: [
                         _theaterBtn(Icons.close_rounded, _exitTheater),
                         const SizedBox(width: 8),
+                        _theaterBtn(Icons.picture_in_picture_alt_rounded, _toMini),
+                        const SizedBox(width: 8),
                         _theaterBtn(Icons.ads_click_rounded, _startLearn),
                         const SizedBox(width: 8),
                         _theaterBtn(

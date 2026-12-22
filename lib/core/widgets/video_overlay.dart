@@ -162,11 +162,21 @@ class _VideoOverlayState extends State<VideoOverlay> {
                           child: Row(
                             children: [
                               _roundBtn(Icons.close_rounded, widget.onExit, tip: 'Thoát'),
-                              for (final w in widget.topActions) ...[
-                                const SizedBox(width: 8),
-                                w,
-                              ],
-                              const Spacer(),
+                              const SizedBox(width: 8),
+                              // Nhiều nút quá thì lướt ngang, để tốc độ / xoay / thu nhỏ luôn nằm sát mép phải.
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    children: [
+                                      for (final w in widget.topActions) ...[
+                                        w,
+                                        const SizedBox(width: 8),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
                               PopupMenuButton<double>(
                                 tooltip: 'Tốc độ',
                                 color: const Color(0xEE222222),
