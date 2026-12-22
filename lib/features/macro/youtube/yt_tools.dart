@@ -7,6 +7,7 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yx;
 
 import '../../../core/toast.dart';
 import '../../web/web_tools.dart';
+import 'youtube_view.dart' show YtLibrary;
 
 List<yx.YoutubeApiClient> _clients() => [
       yx.YoutubeApiClient.androidVr,
@@ -23,6 +24,83 @@ class YtTools {
         .trim();
     if (s.length > 80) s = s.substring(0, 80).trim();
     return s.isEmpty ? 'video' : s;
+  }
+
+  /// Chọn các bộ sưu tập để lưu video đang xem vào (dùng được cả từ trình phát nổi).
+  static Future<void> saveSheet(BuildContext context, String id, String title) async {
+    if (id.isEmpty) {
+      showToast(context, 'Mở một video rồi hãy lưu.');
+      return;
+    }
+    final lib = YtLibrary.instance;
+    Future<String?> ask() {
+      final ctl = TextEditingController();
+      return showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Bộ sưu tập mới'),
+          content: TextField(controller: ctl, autofocus: true),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, ctl.text.trim()),
+                child: const Text('Lưu')),
+          ],
+        ),
+      );
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: Container(
+            margin: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: Theme.of(ctx).colorScheme.surface,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(18, 8, 18, 4),
+                  child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('Lưu vào bộ sưu tập',
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                ),
+                for (final c in lib.colls)
+                  CheckboxListTile(
+                    dense: true,
+                    value: lib.has(c, id),
+                    title: Text(c.name),
+                    onChanged: (_) {
+                      lib.toggle(c, id, title);
+                      set(() {});
+                    },
+                  ),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.add_rounded),
+                  title: const Text('Bộ sưu tập mới'),
+                  onTap: () async {
+                    final n = await ask();
+                    if (n != null && n.isNotEmpty) {
+                      final c = lib.add(n);
+                      lib.toggle(c, id, title);
+                      set(() {});
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   /// Mở bảng chọn chất lượng rồi tải; xong thì mở danh sách Tải xuống.

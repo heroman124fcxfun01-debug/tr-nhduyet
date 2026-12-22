@@ -481,6 +481,15 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
     _d.reverse();
   }
 
+  Future<void> _save() async {
+    final ctx = appNavKey.currentContext;
+    if (ctx == null) return;
+    _settle(false);
+    await Future<void>.delayed(const Duration(milliseconds: 320));
+    if (!ctx.mounted) return;
+    await YtTools.saveSheet(ctx, _p.id, _p.title.value);
+  }
+
   Future<void> _download() async {
     final ctx = appNavKey.currentContext;
     if (ctx == null) return;
@@ -659,6 +668,7 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
                   () => YtTools.toggleDub(context, _p.ctrl, _p.id, say: _p.say),
                   color: YtDub.i.on ? const Color(0xFF6EA8FF) : null),
         ),
+        ib(Icons.bookmark_add_outlined, _save),
         ib(Icons.download_rounded, _download),
         ib(Icons.close_rounded, () => _p.close()),
       ],

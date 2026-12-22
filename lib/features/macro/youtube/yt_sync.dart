@@ -92,6 +92,7 @@ try {
   }
   if (op === 'items') {
     let d = await call('browse', { browseId: 'VL' + a.id });
+    const first = d;
     const items = [];
     let pages = 0;
     while (d && pages < 15) {
@@ -101,7 +102,11 @@ try {
         const p = o.playlistVideoRenderer;
         if (p && p.videoId) items.push({ id: p.videoId, title: text(p.title) });
         const l = o.lockupViewModel;
-        if (l && l.contentType === 'LOCKUP_CONTENT_TYPE_VIDEO' && l.contentId) {
+        const g = o.gridVideoRenderer || o.videoRenderer || o.compactVideoRenderer || o.playlistPanelVideoRenderer;
+        if (g && typeof g.videoId === 'string' && g.videoId.length === 11) {
+          items.push({ id: g.videoId, title: text(g.title) });
+        }
+        if (l && /VIDEO/.test(l.contentType || '') && typeof l.contentId === 'string' && l.contentId.length === 11) {
           const m = l.metadata && l.metadata.lockupMetadataViewModel;
           items.push({ id: l.contentId, title: m ? text(m.title) : '' });
         }
@@ -112,6 +117,18 @@ try {
       });
       if (!tok) break;
       d = await call('browse', { continuation: tok });
+    }
+    if (!items.length) {
+      // Dự phòng khi YouTube đổi cấu trúc: lấy mọi mục có mã video 11 ký tự (kèm tiêu đề) hoặc liên kết phát trong chính danh sách này.
+      walk(first, function (o) {
+        if (typeof o.videoId === 'string' && o.videoId.length === 11 && o.title) {
+          items.push({ id: o.videoId, title: text(o.title) });
+        }
+        const w = o.watchEndpoint;
+        if (w && typeof w.videoId === 'string' && w.videoId.length === 11 && w.playlistId === a.id) {
+          items.push({ id: w.videoId, title: '' });
+        }
+      });
     }
     const seen = {};
     return { ok: true, items: items.filter(function (x) { if (seen[x.id]) return false; seen[x.id] = 1; return true; }) };
@@ -178,6 +195,7 @@ try {
         for (final e in (lr['lists'] as List))
           (id: '${(e as Map)['id']}', title: '${e['title']}')
       ];
+      final noItems = <String>[];
       var renamed = 0, created = 0, pulled = 0, pushed = 0, removedL = 0, removedR = 0, madeRemote = 0;
 
       for (final r in remote) {
@@ -217,6 +235,7 @@ try {
           for (final e in (ir['items'] as List))
             (id: '${(e as Map)['id']}', title: '${e['title']}')
         ];
+        if (ritems.isEmpty) noItems.add(r.title);
         final R = [for (final x in ritems) x.id];
         final L = [for (final x in coll.items) x.id];
         final rset = R.toSet(), lset = L.toSet();
@@ -280,6 +299,9 @@ try {
       if (pushed > 0) parts.add('đẩy $pushed video lên');
       if (renamed > 0) parts.add('đổi tên $renamed bộ sưu tập');
       if (removedL + removedR > 0) parts.add('xóa ${removedL + removedR} video');
+      if (noItems.isNotEmpty) {
+        parts.add('không đọc được video của: ${noItems.join(', ')}');
+      }
       return parts.isEmpty
           ? 'Đã đồng bộ, hai bên đã khớp nhau.'
           : 'Đã đồng bộ: ${parts.join(', ')}.';
