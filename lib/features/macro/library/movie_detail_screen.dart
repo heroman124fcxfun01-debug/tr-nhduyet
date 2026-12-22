@@ -237,6 +237,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       final info = await _store.stream(ext, _episodes[idx]);
       if (!mounted) return;
       final first = info.sources.isEmpty ? '' : info.sources.first.url;
+      // Sau vài giây, tải trước link của tập kế tiếp để chuyển tập là phát ngay.
+      if (idx + 1 < _episodes.length) {
+        Timer(const Duration(seconds: 5), () {
+          if (mounted && !_busy) _store.warmStream(ext, _episodes[idx + 1]);
+        });
+      }
       if (first.isNotEmpty &&
           streamKindOf(first, info.hint) == StreamKind.embed) {
         setState(() {
@@ -437,7 +443,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _playTimer?.cancel();
     final started = DateTime.now();
     var allowed = false;
-    _playTimer = Timer.periodic(const Duration(milliseconds: 450), (t) async {
+    _playTimer = Timer.periodic(const Duration(milliseconds: 300), (t) async {
       if (!mounted || !_theater) {
         t.cancel();
         return;
@@ -487,7 +493,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             _pinned = true;
             _enlT?.cancel();
             final enlStart = DateTime.now();
-            _enlT = Timer.periodic(const Duration(milliseconds: 1200), (et) {
+            _enlT = Timer.periodic(const Duration(milliseconds: 600), (et) {
               if (!mounted ||
                   !_theater ||
                   VideoCtl.instance.fullscreen ||
@@ -500,7 +506,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             // Gửi lại lệnh phát tới khi video chạy được lần đầu (trang nặng nạp chậm thì lệnh trước đã hết hạn).
             _playRetT?.cancel();
             final retStart = DateTime.now();
-            _playRetT = Timer.periodic(const Duration(milliseconds: 1500), (rt) {
+            _playRetT = Timer.periodic(const Duration(milliseconds: 800), (rt) {
               if (!mounted ||
                   !_theater ||
                   _everPlayed ||

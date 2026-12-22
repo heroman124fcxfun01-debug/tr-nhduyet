@@ -822,6 +822,13 @@ class MacroStore extends ChangeNotifier {
       bool refresh = false}) async {
     final cached = _tocCache[item.key];
     if (!refresh && cached != null && cached.isNotEmpty) return cached;
+    if (!refresh) {
+      final disk = await _tocFromDisk(item);
+      if (disk != null) {
+        _tocCache[item.key] = disk;
+        return disk;
+      }
+    }
     var pages = [item.url];
     if (ext.scripts['page'] != null) {
       final r = await _run(ext, _script(ext, 'page'), [item.url]);
@@ -849,14 +856,84 @@ class MacroStore extends ChangeNotifier {
       }
       onPage?.call(i + 1, pages.length, out.length);
     }
-    if (!cut && out.isNotEmpty) _tocCache[item.key] = out;
+    if (!cut && out.isNotEmpty) {
+      _tocCache[item.key] = out;
+      _tocToDisk(item, out);
+    }
     return out;
   }
 
+  Future<File> _tocFile(MovieItem item) async {
+    final dir = Directory('${(await _root()).path}/toc_cache');
+    await dir.create(recursive: true);
+    final name = base64Url.encode(utf8.encode(item.key)).replaceAll('=', '');
+    return File('${dir.path}/${name.length > 120 ? name.substring(0, 120) : name}.json');
+  }
+
+  /// Danh sách tập lưu ở máy 6 giờ: mở lại phim không phải chạy lại nguồn.
+  Future<List<Episode>?> _tocFromDisk(MovieItem item) async {
+    try {
+      final f = await _tocFile(item);
+      if (!await f.exists()) return null;
+      if (DateTime.now().difference(await f.lastModified()) > const Duration(hours: 6)) {
+        return null;
+      }
+      final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+      if (j['key'] != item.key) return null;
+      final out = [
+        for (final e in (j['eps'] as List).whereType<List>())
+          Episode('${e[0]}', '${e[1]}')
+      ];
+      return out.isEmpty ? null : out;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _tocToDisk(MovieItem item, List<Episode> eps) {
+    () async {
+      try {
+        final f = await _tocFile(item);
+        await f.writeAsString(jsonEncode({
+          'key': item.key,
+          'eps': [for (final e in eps) [e.title, e.url]],
+        }));
+      } catch (_) {}
+    }();
+  }
+
   /// Lấy link phát của một tập (script "chap").
-  Future<StreamInfo> stream(MacroInfo ext, Episode episode) async {
-    final r = await _run(ext, _script(ext, 'chap'), [episode.url]);
-    return parseStream(ext, r['data']);
+  final Map<String, ({DateTime at, StreamInfo info})> _streamCache = {};
+  final Map<String, Future<StreamInfo>> _streamBusy = {};
+
+  /// Nhớ link phát 10 phút và gộp các yêu cầu trùng nhau, để mở lại hoặc chuyển tập đã tải trước thì tức thì.
+  Future<StreamInfo> stream(MacroInfo ext, Episode episode, {bool fresh = false}) {
+    final key = '${ext.id}|${episode.url}';
+    if (!fresh) {
+      final c = _streamCache[key];
+      if (c != null && DateTime.now().difference(c.at) < const Duration(minutes: 10)) {
+        return Future.value(c.info);
+      }
+      final busy = _streamBusy[key];
+      if (busy != null) return busy;
+    }
+    final f = () async {
+      final r = await _run(ext, _script(ext, 'chap'), [episode.url]);
+      final info = parseStream(ext, r['data']);
+      if (info.sources.isNotEmpty) {
+        _streamCache[key] = (at: DateTime.now(), info: info);
+        if (_streamCache.length > 40) _streamCache.remove(_streamCache.keys.first);
+      }
+      return info;
+    }();
+    _streamBusy[key] = f;
+    f.whenComplete(() => _streamBusy.remove(key)).then((_) {}, onError: (Object _) {});
+    return f;
+  }
+
+  /// Tải trước link phát của tập (lỗi thì bỏ qua).
+  void warmStream(MacroInfo ext, Episode episode) {
+    stream(ext, episode).then((_) {}, onError: (Object _) {});
   }
 
   /// Hiểu kết quả của script "chap": một link, một danh sách link theo chất
