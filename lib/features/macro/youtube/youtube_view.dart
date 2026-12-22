@@ -1797,7 +1797,7 @@ class _YouTubeViewState extends State<YouTubeView> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: AspectRatio(aspectRatio: 16 / 9, child: _collCover(c)),
+            child: AspectRatio(aspectRatio: 2 / 3, child: _collCover(c)),
           ),
           const SizedBox(height: 6),
           Text(c.name,
@@ -1813,7 +1813,19 @@ class _YouTubeViewState extends State<YouTubeView> {
     );
   }
 
+  /// Kích thước bìa dọc (2:3, như bìa sách) cho kiểu vuốt: vừa bề ngang trang, không tràn chiều cao.
+  Size _portraitSize(BoxConstraints bc) {
+    final pageW = bc.maxWidth * 0.74 - 12;
+    final availH = bc.maxHeight - (widget.bottomPad - 6) - 8 - 80;
+    var h = pageW * 1.5;
+    if (h > availH) h = availH;
+    if (h < 120) h = 120;
+    return Size(h / 1.5, h);
+  }
+
   Widget _collCarousel(List<int> order) {
+    return LayoutBuilder(builder: (ctx, bc) {
+    final sz = _portraitSize(bc);
     return Padding(
       padding: EdgeInsets.only(bottom: widget.bottomPad - 6, top: 8),
       child: PageView.builder(
@@ -1858,8 +1870,10 @@ class _YouTubeViewState extends State<YouTubeView> {
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(16),
-                        child: AspectRatio(
-                            aspectRatio: 16 / 9, child: _collCover(c, hi: true)),
+                        child: SizedBox(
+                            width: sz.width,
+                            height: sz.height,
+                            child: _collCover(c, hi: true)),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -1877,6 +1891,7 @@ class _YouTubeViewState extends State<YouTubeView> {
         },
       ),
     );
+    });
   }
 
   /// Danh sách các bộ sưu tập, cùng cách xem và sắp xếp như trong từng bộ.
@@ -1922,7 +1937,7 @@ class _YouTubeViewState extends State<YouTubeView> {
                         crossAxisCount: _cols,
                         mainAxisSpacing: 10,
                         crossAxisSpacing: 10,
-                        childAspectRatio: const [1.3, 1.2, 1.0, 0.9][_cols - 2],
+                        childAspectRatio: const [0.57, 0.54, 0.5, 0.47][_cols - 2],
                       ),
                       itemCount: order.length,
                       itemBuilder: (_, k) => _collTile(order[k], dense: _cols >= 4),
@@ -2033,6 +2048,8 @@ class _YouTubeViewState extends State<YouTubeView> {
 
   /// Bìa vuốt ngang: mỗi video một ảnh lớn, ảnh ở giữa to nhất.
   Widget _carousel(YtColl cur, List<YtItem> items) {
+    return LayoutBuilder(builder: (ctx, bc) {
+    final sz = _portraitSize(bc);
     return Padding(
       padding: EdgeInsets.only(bottom: widget.bottomPad - 6, top: 8),
       child: PageView.builder(
@@ -2076,7 +2093,10 @@ class _YouTubeViewState extends State<YouTubeView> {
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(16),
-                        child: AspectRatio(aspectRatio: 16 / 9, child: _img(it, hi: true)),
+                        child: SizedBox(
+                            width: sz.width,
+                            height: sz.height,
+                            child: _img(it, hi: true)),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -2097,6 +2117,7 @@ class _YouTubeViewState extends State<YouTubeView> {
         },
       ),
     );
+    });
   }
 
   /// Video trong một bộ sưu tập.
@@ -2163,7 +2184,7 @@ class _YouTubeViewState extends State<YouTubeView> {
                             crossAxisCount: _cols,
                             mainAxisSpacing: 10,
                             crossAxisSpacing: 10,
-                            childAspectRatio: const [1.08, 1.05, 0.92, 0.82][_cols - 2],
+                            childAspectRatio: const [0.57, 0.54, 0.5, 0.47][_cols - 2],
                           ),
                           itemCount: items.length,
                           itemBuilder: (_, i) =>
@@ -2257,7 +2278,7 @@ class _YouTubeViewState extends State<YouTubeView> {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: AspectRatio(aspectRatio: 16 / 9, child: _img(it)),
+                  child: AspectRatio(aspectRatio: 2 / 3, child: _img(it, hi: true)),
                 ),
                 const SizedBox(height: 6),
                 Expanded(
