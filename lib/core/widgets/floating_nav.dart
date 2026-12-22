@@ -424,7 +424,8 @@ class _CatDockState extends State<CatDock> {
         child: GlassBox(
           height: kSubBarH,
           blur: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
+          shrink: true,
+          padding: const EdgeInsets.symmetric(horizontal: 2),
           child: AnimatedSize(
             duration: const Duration(milliseconds: 260),
             curve: Curves.easeOutCubic,
