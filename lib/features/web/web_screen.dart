@@ -114,7 +114,8 @@ class _WebScreenState extends State<WebScreen> {
 
   /// Vị trí cửa sổ nổi, luôn nằm gọn trong khung hiện tại (kể cả sau khi xoay màn hình).
   Offset _miniPosFor(Size box) {
-    final p = _miniPos ?? Offset(box.width - _mw - 12, 16);
+    // Mặc định nằm dưới nút cài đặt ở góc phải trên cùng, để nút đóng của cửa sổ nổi không bị che.
+    final p = _miniPos ?? Offset(box.width - _mw - 12, 46);
     return Offset(
       p.dx.clamp(-_mw * 0.6, box.width - _mw * 0.4).toDouble(),
       p.dy.clamp(0.0, (box.height - _mh).clamp(0.0, 99999.0)).toDouble(),
