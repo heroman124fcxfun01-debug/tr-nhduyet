@@ -208,9 +208,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       await _store.markLink(item, lost: false);
       // Lấy link tập trước để trang phim bắt đầu nạp sớm; thông tin phim (bìa, mô tả) lấy sau cùng.
       _loadOptions();
-      _store.detail(ext, item).then((_) {
-        if (mounted) setState(() {});
-      }).catchError((Object _) {});
+      // Đã có bìa và mô tả từ lần trước thì khỏi chạy lại nguồn.
+      if (refresh || item.description.isEmpty || item.cover.isEmpty) {
+        _store.detail(ext, item).then((_) {
+          if (mounted) setState(() {});
+        }).catchError((Object _) {});
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {

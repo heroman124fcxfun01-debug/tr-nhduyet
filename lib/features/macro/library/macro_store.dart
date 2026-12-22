@@ -68,7 +68,6 @@ class MacroStore extends ChangeNotifier {
 
   final Map<String, List<Episode>> _tocCache = {};
   Future<void>? _loading;
-  Future<void> _runQueue = Future<void>.value();
   String? _runtime;
 
   Future<Directory> _root() async {
@@ -690,8 +689,9 @@ class MacroStore extends ChangeNotifier {
   /// [stale] trả về true khi người dùng đã chuyển sang chỗ khác: yêu cầu đang
   /// xếp hàng sẽ được bỏ qua thay vì chạy rồi mới tới lượt yêu cầu mới.
   Future<Map<String, dynamic>> _run(MacroInfo ext, String script, List<String> args,
-      {bool Function()? stale}) {
-    final next = _runQueue.then((_) async {
+      {bool Function()? stale, bool low = false}) {
+    final c = Completer<Map<String, dynamic>>();
+    final body = () async {
       if (stale?.call() == true) throw const MacroError('Đã bỏ qua.');
       final dir = '${(await _root()).path}/${ext.id}';
       final code = await _source(dir, script, {});
@@ -721,9 +721,39 @@ class MacroStore extends ChangeNotifier {
         throw MacroError('${result['data'] ?? 'Nguồn báo lỗi.'}');
       }
       return result;
-    });
-    _runQueue = next.then((_) {}, onError: (_) {});
-    return next;
+    };
+    // Việc người dùng vừa bấm chen lên trước các việc chạy ngầm (tải trước, thông tin phim).
+    final job = (low: low, body: body, done: c);
+    if (low) {
+      _jobs.add(job);
+    } else {
+      final at = _jobs.indexWhere((j) => j.low);
+      if (at < 0) {
+        _jobs.add(job);
+      } else {
+        _jobs.insert(at, job);
+      }
+    }
+    _pump();
+    return c.future;
+  }
+
+  final List<({bool low, Future<Map<String, dynamic>> Function() body, Completer<Map<String, dynamic>> done})>
+      _jobs = [];
+  bool _pumping = false;
+
+  Future<void> _pump() async {
+    if (_pumping) return;
+    _pumping = true;
+    while (_jobs.isNotEmpty) {
+      final j = _jobs.removeAt(0);
+      try {
+        j.done.complete(await j.body());
+      } catch (e, st) {
+        j.done.completeError(e, st);
+      }
+    }
+    _pumping = false;
   }
 
   /// Gửi trước yêu cầu cho các trang sắp dùng: tối đa [MacroInfo.threads]
@@ -800,7 +830,7 @@ class MacroStore extends ChangeNotifier {
   /// Lấy thông tin chi tiết của phim và điền vào [item].
   Future<void> detail(MacroInfo ext, MovieItem item,
       {bool Function()? stale}) async {
-    final r = await _run(ext, _script(ext, 'detail'), [item.url], stale: stale);
+    final r = await _run(ext, _script(ext, 'detail'), [item.url], stale: stale, low: true);
     final d = r['data'] as Map<String, dynamic>? ?? {};
     final host = '${d['host'] ?? ext.source}';
     String pick(String key, String old) {
@@ -907,7 +937,8 @@ class MacroStore extends ChangeNotifier {
   final Map<String, Future<StreamInfo>> _streamBusy = {};
 
   /// Nhớ link phát 10 phút và gộp các yêu cầu trùng nhau, để mở lại hoặc chuyển tập đã tải trước thì tức thì.
-  Future<StreamInfo> stream(MacroInfo ext, Episode episode, {bool fresh = false}) {
+  Future<StreamInfo> stream(MacroInfo ext, Episode episode,
+      {bool fresh = false, bool low = false}) {
     final key = '${ext.id}|${episode.url}';
     if (!fresh) {
       final c = _streamCache[key];
@@ -918,7 +949,7 @@ class MacroStore extends ChangeNotifier {
       if (busy != null) return busy;
     }
     final f = () async {
-      final r = await _run(ext, _script(ext, 'chap'), [episode.url]);
+      final r = await _run(ext, _script(ext, 'chap'), [episode.url], low: low);
       final info = parseStream(ext, r['data']);
       if (info.sources.isNotEmpty) {
         _streamCache[key] = (at: DateTime.now(), info: info);
@@ -933,7 +964,7 @@ class MacroStore extends ChangeNotifier {
 
   /// Tải trước link phát của tập (lỗi thì bỏ qua).
   void warmStream(MacroInfo ext, Episode episode) {
-    stream(ext, episode).then((_) {}, onError: (Object _) {});
+    stream(ext, episode, low: true).then((_) {}, onError: (Object _) {});
   }
 
   /// Hiểu kết quả của script "chap": một link, một danh sách link theo chất
