@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -60,7 +61,14 @@ class VideoCtl extends ChangeNotifier {
       'window.__cwProf = ${jsonEncode(profiles)};\nwindow.__cwAuto = $auto;\n$js';
 
   /// Bắt đầu chế độ dạy: lần chạm kế tiếp của người dùng lên trang được ghi lại làm nút phóng to.
-  static Future<void> startLearn(InAppWebViewController? c) => send(c, 'learn', 1);
+  /// Đang ở chế độ dạy (do người dùng vừa bấm): cho nhận nút từ khung con (trình phát nằm trong iframe khác tên miền).
+  static bool learnOn = false;
+  static Future<void> startLearn(InAppWebViewController? c) {
+    learnOn = true;
+    Timer(const Duration(seconds: 70), () => learnOn = false);
+    return send(c, 'learn', 1);
+  }
+
 
   bool has = false;
   bool playing = false;
@@ -90,7 +98,8 @@ class VideoCtl extends ChangeNotifier {
         if (valid && controller != null) {
           controller.getUrl().then((u) {
             final h = u?.host ?? '';
-            if (h != host && h != 'www.$host' && 'www.$h' != host) return;
+            if (!learnOn && h != host && h != 'www.$host' && 'www.$h' != host) return;
+            learnOn = false;
             profiles[host] = sel;
             _saveProfiles();
             // Tắt chế độ dạy ở mọi khung và báo các khung biết nút mới.
