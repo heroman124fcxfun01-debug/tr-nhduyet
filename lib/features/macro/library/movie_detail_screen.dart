@@ -1161,7 +1161,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             });
           }
           if (_theater) _setLandscape(on);
-        }, controller: c, onLearned: (host, sel) {
+        }, controller: c,
+            onLearnNote: (n) {
+          if (mounted) showToast(context, n);
+        }, onLearned: (host, sel) {
           _learnT?.cancel();
           if (mounted) {
             if (_learn) setState(() => _learn = false);

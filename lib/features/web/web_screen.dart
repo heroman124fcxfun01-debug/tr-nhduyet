@@ -1435,6 +1435,9 @@ class _WebScreenState extends State<WebScreen> {
         } else if (identical(t, mini ?? _tab) &&
             VideoCtl.instance.handle(m.message, (on) => _onFs(t, on),
                 controller: c,
+                onLearnNote: (n) {
+                  if (mounted) showToast(context, n);
+                },
                 onLearned: (host, sel) {
                   if (mounted) showToast(context, 'Đã nhớ nút phóng to của $host. Lần sau tự bấm.');
                 })) {

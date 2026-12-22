@@ -84,6 +84,7 @@ class VideoCtl extends ChangeNotifier {
   /// [onFullscreen] được gọi khi trang vào hoặc thoát toàn màn hình giả.
   bool handle(String msg, void Function(bool on) onFullscreen,
       {void Function(String host, String sel)? onLearned,
+      void Function(String note)? onLearnNote,
       InAppWebViewController? controller}) {
     if (msg.startsWith(learnPrefix)) {
       try {
@@ -109,6 +110,12 @@ class VideoCtl extends ChangeNotifier {
           });
         }
       } catch (_) {}
+      return true;
+    }
+    if (msg.startsWith('__cw:lt:')) {
+      onLearnNote?.call(msg.endsWith('big')
+          ? 'Đã nhận cú chạm nhưng đây là video/vùng rộng, chưa phải nút. Chạm đúng nút phóng to nhỏ.'
+          : 'Đã nhận cú chạm vào nút, đang ghi nhớ...');
       return true;
     }
     if (msg == '__cw:tap') {
@@ -446,12 +453,15 @@ class VideoCtl extends ChangeNotifier {
       var bt = tg.closest ? (tg.closest('button,[role=button],a,[class*=full],[class*=Full],[aria-label*=ull],[title*=ull]') || tg) : tg;
       var br = bt.getBoundingClientRect();
       if (tg.tagName === 'VIDEO' || bt.tagName === 'VIDEO' ||
-          br.width > window.innerWidth * 0.3 || br.height > window.innerHeight * 0.3) return;
+          br.width > window.innerWidth * 0.3 || br.height > window.innerHeight * 0.3) {
+        log('__cw:lt:big');
+        return;
+      }
     } catch (err0) {}
     learning = false;
     var sel = '';
     try { sel = selOf(e.target); } catch (err) {}
-    if (sel) log('__cw:learn:' + JSON.stringify({ host: location.hostname, sel: sel }));
+    if (sel) { log('__cw:lt:got'); log('__cw:learn:' + JSON.stringify({ host: location.hostname, sel: sel })); }
   }, true);
 
   function press(b) {
