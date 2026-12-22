@@ -210,8 +210,15 @@ class MovieItem {
     this.customTitle = '',
     this.coverStyle = -1,
     this.resumeUrl = '',
+    this.genre = '',
+    this.coverLock = false,
+    this.mergedInto = '',
+    this.mainMacro = '',
+    this.mainWeb = '',
+    List<String>? merged,
     List<int>? done,
-  }) : done = done ?? [];
+  })  : merged = merged ?? [],
+        done = done ?? [];
 
   final String extId;
   final String url;
@@ -225,6 +232,20 @@ class MovieItem {
 
   /// Bìa lưu từ trình duyệt web: link đang xem dở (tự cập nhật khi sang tập khác).
   String resumeUrl;
+
+  /// Thể loại do người dùng chọn (tiên hiệp, anime...); rỗng là chưa chọn.
+  String genre;
+
+  /// Ảnh bìa do người dùng nhập từ máy: không bị trang ghi đè khi tải lại chi tiết.
+  bool coverLock;
+
+  /// Gộp nguồn: bìa chính giữ danh sách [merged] (khóa các bìa đã gộp vào); bìa đã gộp có [mergedInto] là khóa bìa chính và không hiện riêng.
+  String mergedInto;
+  final List<String> merged;
+
+  /// Khóa của bìa dùng làm link chính khi mở bằng Macro / bằng Web (rỗng: tự chọn).
+  String mainMacro;
+  String mainWeb;
   bool get isWeb => extId == 'web';
   String cover;
 
@@ -292,6 +313,12 @@ class MovieItem {
         'customTitle': customTitle,
         'coverStyle': coverStyle,
         'resumeUrl': resumeUrl,
+        'genre': genre,
+        'coverLock': coverLock,
+        'mergedInto': mergedInto,
+        'merged': merged,
+        'mainMacro': mainMacro,
+        'mainWeb': mainWeb,
         'done': done,
       };
 
@@ -313,6 +340,12 @@ class MovieItem {
         customTitle: '${j['customTitle'] ?? ''}',
         coverStyle: (j['coverStyle'] as num?)?.toInt() ?? -1,
         resumeUrl: '${j['resumeUrl'] ?? ''}',
+        genre: '${j['genre'] ?? ''}',
+        coverLock: j['coverLock'] == true,
+        mergedInto: '${j['mergedInto'] ?? ''}',
+        mainMacro: '${j['mainMacro'] ?? ''}',
+        mainWeb: '${j['mainWeb'] ?? ''}',
+        merged: [for (final v in j['merged'] as List? ?? const []) '$v'],
         done: [
           for (final v in j['done'] as List? ?? const [])
             if (int.tryParse('$v') != null) int.parse('$v')

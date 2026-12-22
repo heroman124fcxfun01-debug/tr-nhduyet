@@ -20,6 +20,7 @@ import 'library/macro_models.dart';
 import 'library/macro_store.dart';
 import 'library/macro_store_screen.dart';
 import 'library/macro_widgets.dart';
+import 'library/shelf_edit.dart';
 import '../../core/widgets/cat_route.dart';
 import '../../core/widgets/search_popup.dart';
 import 'library/movie_detail_screen.dart';
@@ -52,6 +53,9 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   _ShelfFilter _filter = _ShelfFilter.all;
   _ShelfSort _sort = _ShelfSort.recent;
   String _source = '';
+  String _genre = '';
+  bool _mergeMode = false;
+  final Set<String> _sel = {};
 
   @override
   void initState() {
@@ -289,17 +293,199 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   }
 
   void _openItem(MovieItem item) {
+    if (_mergeMode) {
+      _pickForMerge(item);
+      return;
+    }
+    if (item.merged.isNotEmpty) {
+      _openGroup(item);
+      return;
+    }
+    _openSingle(item);
+  }
+
+  /// Mở một bìa: bìa lưu từ tab Web thì mở thẳng link, còn lại vào trang phim của Macro.
+  void _openSingle(MovieItem item) {
     // Bìa lưu từ tab Web: mở thẳng link tập đã lưu trong trình duyệt.
     if (item.isWeb) {
-      item.openedAt = DateTime.now().millisecondsSinceEpoch;
-      _store.saveShelf();
-      WebState.instance.openFromShelf
-          ?.call(item.resumeUrl.isNotEmpty ? item.resumeUrl : item.url, item.key);
-      widget.nav.select(AppTab.web);
+      _openWebOf(item);
       return;
     }
     Navigator.of(context)
         .push(curtainRoute<void>((_) => MovieDetailScreen(item: item)));
+  }
+
+  void _openWebOf(MovieItem m) {
+    m.openedAt = DateTime.now().millisecondsSinceEpoch;
+    _store.saveShelf();
+    WebState.instance.openFromShelf
+        ?.call(webUrlOf(m), m.isWeb ? m.key : 'm:${m.key}');
+    widget.nav.select(AppTab.web);
+  }
+
+  /// Nhóm đã gộp: vào nhanh bằng link Macro chính, không có thì bằng link Web chính.
+  void _openGroup(MovieItem primary, {bool web = false}) {
+    final members = _store.membersOf(primary);
+    MovieItem? pick(String key, bool Function(MovieItem) ok) {
+      for (final m in members) {
+        if (m.key == key && ok(m)) return m;
+      }
+      for (final m in members) {
+        if (ok(m)) return m;
+      }
+      return null;
+    }
+
+    primary.openedAt = DateTime.now().millisecondsSinceEpoch;
+    if (!web) {
+      final m = pick(primary.mainMacro, (x) => !x.isWeb);
+      if (m != null) {
+        Navigator.of(context)
+            .push(curtainRoute<void>((_) => MovieDetailScreen(item: m)));
+        return;
+      }
+    }
+    final w = pick(primary.mainWeb, (x) => x.isWeb) ?? pick(primary.mainWeb, (x) => true);
+    if (w != null) _openWebOf(w);
+  }
+
+  // ------------------------------------------------------------ gộp nguồn
+
+  void _toggleMerge() {
+    setState(() {
+      _mergeMode = !_mergeMode;
+      _sel.clear();
+    });
+    if (_mergeMode) {
+      showToast(context, 'Chọn các phim cùng tên cần gộp, rồi bấm Xong ở góc phải.');
+    }
+  }
+
+  void _pickForMerge(MovieItem it) {
+    setState(() {
+      if (!_sel.remove(it.key)) {
+        final first = _sel.isEmpty;
+        _sel.add(it.key);
+        // Chọn bìa đầu tiên thì tự chọn luôn các phim cùng tên (bỏ chọn được từng bìa).
+        if (first) {
+          final k = MacroStore.titleKey(it.title);
+          if (k.length >= 2) {
+            for (final o in _shelfItems()) {
+              if (MacroStore.titleKey(o.title) == k) _sel.add(o.key);
+            }
+          }
+        }
+      }
+    });
+  }
+
+  Future<void> _mergeDone() async {
+    final list = [
+      for (final k in _sel)
+        if (_store.shelf[k] != null) _store.shelf[k]!
+    ];
+    if (list.length < 2) {
+      showToast(context, 'Chọn ít nhất 2 phim để gộp.');
+      return;
+    }
+    final ok = await showMergeSheet(context, list);
+    if (ok && mounted) {
+      setState(() {
+        _mergeMode = false;
+        _sel.clear();
+      });
+    }
+  }
+
+  Widget _mergeBar() {
+    Widget pill(String text, VoidCallback onTap, {bool primary = false}) =>
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: GlassBox(
+            blur: 0,
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            tint: primary ? const Color(0xFFFFB400) : null,
+            child: Text(text,
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: primary ? Colors.black87 : null)),
+          ),
+        );
+    return Material(
+      type: MaterialType.transparency,
+      child: Row(
+        children: [
+          Expanded(
+            child: GlassBox(
+              blur: 0,
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Text('Gộp nguồn · đã chọn ${_sel.length}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          pill('Hủy', _toggleMerge),
+          const SizedBox(width: 8),
+          pill('Xong', _mergeDone, primary: true),
+        ],
+      ),
+    );
+  }
+
+  /// Dấu chọn phủ lên bìa khi đang ở chế độ gộp nguồn.
+  Widget _selMark(MovieItem it, Widget child) {
+    if (!_mergeMode) return child;
+    final on = _sel.contains(it.key);
+    const blue = Color(0xFF1D5CD6);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        child,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: on ? blue : Colors.transparent, width: 3),
+                color: on ? blue.withValues(alpha: 0.16) : Colors.transparent,
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 8,
+          right: 8,
+          child: IgnorePointer(
+            child: Icon(on ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                size: 22, color: on ? blue : Colors.white70),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _manageSources(MovieItem item) {
+    final primary = _store.shelf[item.mergedInto] ?? item;
+    void open(MovieItem m, bool web) {
+      if (web) {
+        _openWebOf(m);
+      } else {
+        Navigator.of(context).push(curtainRoute<void>((_) => MovieDetailScreen(item: m)));
+      }
+    }
+
+    if (primary.merged.isEmpty) {
+      showSingleSourceSheet(context, primary, onOpen: open);
+    } else {
+      showMergeSheet(context, [primary], manage: true, onOpen: open);
+    }
   }
 
   void _itemMenu(MovieItem item) {
@@ -307,11 +493,15 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       NeoMenuItem(item.favorite ? 'Bỏ yêu thích' : 'Yêu thích',
           item.favorite ? Icons.star_outline_rounded : Icons.star_rounded,
           () => _store.toggleFavorite(item)),
-      NeoMenuItem('Sửa tên', Icons.edit_rounded, () => _renameItem(item)),
+      NeoMenuItem('Sửa bìa và tên', Icons.edit_rounded,
+          () => showEditInfoSheet(context, item,
+              onPickStyle: () => _pickCoverStyle(item, own: true))),
       NeoMenuItem('Sửa bìa chung', Icons.style_rounded,
           () => _pickCoverStyle(item)),
-      NeoMenuItem('Sửa bìa riêng', Icons.auto_awesome_rounded,
-          () => _pickCoverStyle(item, own: true)),
+      NeoMenuItem('Quản lý nguồn', Icons.link_rounded, () => _manageSources(item)),
+      if (item.merged.isNotEmpty)
+        NeoMenuItem('Mở bằng Web (link chính)', Icons.language_rounded,
+            () => _openGroup(item, web: true)),
       NeoMenuItem('Xóa khỏi tủ (mất tiến độ)', Icons.delete_outline_rounded,
           () => _store.removeFromShelf(item),
           color: AppColors.coralRed),
@@ -560,6 +750,10 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       _focus.unfocus();
       return true;
     }
+    if (_mergeMode) {
+      _toggleMerge();
+      return true;
+    }
     if (_sortOpen) {
       setState(() => _sortOpen = false);
       return true;
@@ -625,6 +819,14 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
               behavior: HitTestBehavior.translucent,
               onTap: () => setState(() => _sortOpen = false),
             ),
+          ),
+        if (_mergeMode && _tab == _HubTab.shelf)
+          Positioned(
+            key: const ValueKey('merge-bar'),
+            top: MediaQuery.paddingOf(context).top + 8,
+            left: 12,
+            right: 12,
+            child: _mergeBar(),
           ),
         _sortSheet(inset),
         // Thanh dock phụ của YouTube: nằm ngay trên dock chính; ẩn khi đang xem video hoặc Shorts.
@@ -704,6 +906,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         _barIcon(Icons.search_rounded, _openSearch, _search.text.isNotEmpty),
         _barIcon(Icons.settings_outlined, _gearMenu, false),
         if (shelf) _barIcon(Icons.sort_rounded, _toggleSort, _sortOpen),
+        // Gộp nguồn: bật rồi chọn các phim cùng tên, bấm Xong ở góc phải.
+        if (shelf) _barIcon(Icons.merge_type_rounded, _toggleMerge, _mergeMode),
         // Nguồn trang: bấm để sang, bấm lần nữa để về Tủ phim.
         _barIcon(
             Icons.extension_outlined,
@@ -861,6 +1065,12 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                         () => setState(() => _sort = o),
                       ),
                   ]),
+                  const SizedBox(height: 10),
+                  _sheetGroup(2, open, 'Thể loại', [
+                    for (final g in ['', ...kGenres])
+                      _chip(g.isEmpty ? 'Mọi thể loại' : g, _genre == g,
+                          () => setState(() => _genre = g)),
+                  ]),
                   if (sources.length > 1) ...[
                     const SizedBox(height: 10),
                     _sheetGroup(2, open, 'Nguồn', [
@@ -980,6 +1190,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     final q = _q;
     final list = _store.shelf.values.where((i) {
       if (!i.inShelf) return false;
+      if (i.mergedInto.isNotEmpty) return false;
+      if (_genre.isNotEmpty && i.genre != _genre) return false;
       if (_filter == _ShelfFilter.watching && !(i.watching && !i.finished)) {
         return false;
       }
@@ -1015,6 +1227,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           store: _store,
           onOpen: _openItem,
           onMenu: _itemMenu,
+          wrap: _selMark,
         );
       case 2:
         final cols = _store.gridCols.clamp(2, 5);
@@ -1033,12 +1246,15 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             final it = items[i];
             return _RiseIn(
               index: i ~/ cols,
-              child: ShelfPoster(
-                item: it,
-                referer: _store.refererOf(it),
-                dense: cols >= 4,
-                onTap: () => _openItem(it),
-                onMenu: () => _itemMenu(it),
+              child: _selMark(
+                it,
+                ShelfPoster(
+                  item: it,
+                  referer: _store.refererOf(it),
+                  dense: cols >= 4,
+                  onTap: () => _openItem(it),
+                  onMenu: () => _itemMenu(it),
+                ),
               ),
             );
           },
@@ -1053,12 +1269,16 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             final it = items[i];
             return _RiseIn(
               index: i,
-              child: MovieCard(
-                item: it,
-                sourceName: _store.extOf(it)?.name ?? kExpiredSource,
-                expired: _store.isExpired(it),
-                onTap: () => _openItem(it),
-                onMenu: () => _itemMenu(it),
+              child: _selMark(
+                it,
+                MovieCard(
+                  item: it,
+                  sourceName:
+                      '${_store.extOf(it)?.name ?? kExpiredSource}${it.genre.isEmpty ? '' : ' · ${it.genre}'}${it.merged.isEmpty ? '' : ' · gộp ${it.merged.length + 1} nguồn'}',
+                  expired: _store.isExpired(it),
+                  onTap: () => _openItem(it),
+                  onMenu: () => _itemMenu(it),
+                ),
               ),
             );
           },
@@ -1359,8 +1579,10 @@ class _ShelfCarousel extends StatefulWidget {
     required this.store,
     required this.onOpen,
     required this.onMenu,
+    this.wrap,
   });
 
+  final Widget Function(MovieItem, Widget)? wrap;
   final List<MovieItem> items;
   final double bottomPad;
   final MacroStore store;
@@ -1415,12 +1637,15 @@ class _ShelfCarouselState extends State<_ShelfCarousel> {
                 },
                 child: SizedBox(
                   height: cardH,
-                  child: ShelfPoster(
-                    item: it,
-                    referer: widget.store.refererOf(it),
-                    big: true,
-                    onTap: () => widget.onOpen(it),
-                    onMenu: () => widget.onMenu(it),
+                  child: (widget.wrap ?? (_, c) => c)(
+                    it,
+                    ShelfPoster(
+                      item: it,
+                      referer: widget.store.refererOf(it),
+                      big: true,
+                      onTap: () => widget.onOpen(it),
+                      onMenu: () => widget.onMenu(it),
+                    ),
                   ),
                 ),
               );

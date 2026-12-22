@@ -570,12 +570,104 @@ class MacroStore extends ChangeNotifier {
     if (k.length < 2) return const [];
     return [
       for (final i in shelf.values)
-        if (i.inShelf && i.key != item.key && titleKey(i.title) == k) i
+        if (i.inShelf && i.mergedInto.isEmpty && i.key != item.key && titleKey(i.title) == k) i
     ];
   }
 
   /// Bỏ phim khỏi tủ, xóa luôn tiến độ.
+  // ------------------------------------------------------------ sửa thông tin, gộp nguồn
+
+  /// Sửa tên, thể loại (và ảnh bìa riêng nếu [cover] có đường dẫn ảnh từ máy). [clearCover] bỏ ảnh riêng.
+  Future<void> editInfo(MovieItem item,
+      {required String title, required String genre, String? cover, bool clearCover = false}) async {
+    final n = title.trim();
+    item.customTitle = n;
+    if (n.isNotEmpty) item.title = n;
+    item.genre = genre;
+    if (cover != null && cover.isNotEmpty) {
+      item.cover = cover;
+      item.coverLock = true;
+    } else if (clearCover) {
+      item.coverLock = false;
+    }
+    if (shelf.containsKey(item.key)) await saveShelf();
+    notifyListeners();
+  }
+
+  /// Các bìa của một nhóm gộp (bìa chính đứng đầu). Bìa không gộp thì chỉ có chính nó.
+  List<MovieItem> membersOf(MovieItem primary) => [
+        primary,
+        for (final k in primary.merged)
+          if (shelf[k] != null) shelf[k]!,
+      ];
+
+  /// Gộp [others] vào [primary]. Các bìa kia ẩn khỏi tủ nhưng giữ tiến độ riêng.
+  Future<void> mergeInto(MovieItem primary, List<MovieItem> others,
+      {String? title, String? cover, String mainMacro = '', String mainWeb = ''}) async {
+    for (final o in others) {
+      if (o.key == primary.key) continue;
+      // Bìa chính khác đang giữ nhóm riêng thì kéo cả nhóm đó sang.
+      for (final k in List.of(o.merged)) {
+        final m = shelf[k];
+        if (m != null && !primary.merged.contains(k)) {
+          m.mergedInto = primary.key;
+          primary.merged.add(k);
+        }
+      }
+      o.merged.clear();
+      o.mergedInto = primary.key;
+      if (!primary.merged.contains(o.key)) primary.merged.add(o.key);
+    }
+    if (title != null && title.trim().isNotEmpty) {
+      primary.customTitle = title.trim();
+      primary.title = title.trim();
+    }
+    if (cover != null && cover.isNotEmpty) {
+      primary.cover = cover;
+      primary.coverLock = true;
+    }
+    primary.mainMacro = mainMacro;
+    primary.mainWeb = mainWeb;
+    await saveShelf();
+  }
+
+  /// Đặt link chính cho nhóm.
+  Future<void> setMains(MovieItem primary, {String? macro, String? web}) async {
+    if (macro != null) primary.mainMacro = macro;
+    if (web != null) primary.mainWeb = web;
+    await saveShelf();
+  }
+
+  /// Tách một bìa ra khỏi nhóm: nó hiện lại riêng trong tủ.
+  Future<void> unmerge(MovieItem primary, String memberKey) async {
+    primary.merged.remove(memberKey);
+    final m = shelf[memberKey];
+    if (m != null) m.mergedInto = '';
+    if (primary.mainMacro == memberKey) primary.mainMacro = '';
+    if (primary.mainWeb == memberKey) primary.mainWeb = '';
+    await saveShelf();
+  }
+
+  /// Gỡ [item] khỏi mọi quan hệ gộp (khi bị xóa khỏi tủ).
+  void _detach(MovieItem item) {
+    for (final k in List.of(item.merged)) {
+      final m = shelf[k];
+      if (m != null) m.mergedInto = '';
+    }
+    item.merged.clear();
+    final p = shelf[item.mergedInto];
+    if (p != null) {
+      p.merged.remove(item.key);
+      if (p.mainMacro == item.key) p.mainMacro = '';
+      if (p.mainWeb == item.key) p.mainWeb = '';
+    }
+    item.mergedInto = '';
+    item.mainMacro = '';
+    item.mainWeb = '';
+  }
+
   Future<void> removeFromShelf(MovieItem item) async {
+    _detach(item);
     item
       ..favorite = false
       ..watching = false
@@ -839,7 +931,7 @@ class MacroStore extends ChangeNotifier {
     }
 
     if (item.customTitle.isEmpty) item.title = pick('name', item.title);
-    item.cover = joinUrl(pick('cover', item.cover), host);
+    if (!item.coverLock) item.cover = joinUrl(pick('cover', item.cover), host);
     final extra = plainText('${d['detail'] ?? d['author'] ?? ''}');
     if (extra.isNotEmpty) item.info = extra.replaceAll('\n', ' · ');
     item.description = plainText('${d['description'] ?? ''}');
