@@ -63,7 +63,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   Timer? _playRetT;
   // Video đã từng chạy chưa (chưa thì còn đang nạp), và lần cuối thấy thời gian phim nhích.
   bool _everPlayed = false;
-  double _lastPos = -1;
+  double _vcLastPos = -1;
   DateTime _posAt = DateTime.now();
   DateTime _openAt = DateTime.now();
   String _pick = '';
@@ -157,8 +157,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   /// Theo dõi trình phát: thời gian phim nhích thì không đơ; đã phát được một lần thì không còn là "đang nạp".
   void _vcTick() {
     final v = VideoCtl.instance;
-    if (v.pos != _lastPos) {
-      _lastPos = v.pos;
+    if (v.pos != _vcLastPos) {
+      _vcLastPos = v.pos;
       _posAt = DateTime.now();
     }
     if (v.playing) _everPlayed = true;
