@@ -445,7 +445,7 @@ class VideoCtl extends ChangeNotifier {
     }
     return parts.join(' > ');
   }
-  document.addEventListener('click', function (e) {
+  var learnTap = function (e) {
     if (!learning) return;
     // Cú chạm vào chính video hoặc vùng rộng (để hiện thanh nút của trình phát) thì cho qua và vẫn chờ chạm nút.
     try {
@@ -454,7 +454,7 @@ class VideoCtl extends ChangeNotifier {
       var br = bt.getBoundingClientRect();
       if (tg.tagName === 'VIDEO' || bt.tagName === 'VIDEO' ||
           br.width > window.innerWidth * 0.3 || br.height > window.innerHeight * 0.3) {
-        log('__cw:lt:big');
+        if (e.type === 'click') log('__cw:lt:big');
         return;
       }
     } catch (err0) {}
@@ -462,7 +462,9 @@ class VideoCtl extends ChangeNotifier {
     var sel = '';
     try { sel = selOf(e.target); } catch (err) {}
     if (sel) { log('__cw:lt:got'); log('__cw:learn:' + JSON.stringify({ host: location.hostname, sel: sel })); }
-  }, true);
+  };
+  window.addEventListener('pointerdown', learnTap, true);
+  window.addEventListener('click', learnTap, true);
 
   function press(b) {
     ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(function (t) {
