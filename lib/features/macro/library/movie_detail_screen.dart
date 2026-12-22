@@ -109,7 +109,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _ext = widget.ext ?? _store.extOf(item);
     _store.addListener(_changed);
     // Đợi màn chuyển cảnh chạy xong rồi mới nạp trang và tạo WebView, để hiệu ứng không bị giật.
-    Future<void>.delayed(const Duration(milliseconds: 380), () {
+    Future<void>.delayed(const Duration(milliseconds: 160), () {
       if (mounted) _load();
     });
   }
@@ -389,7 +389,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _playTimer?.cancel();
     final started = DateTime.now();
     var allowed = false;
-    _playTimer = Timer.periodic(const Duration(milliseconds: 700), (t) async {
+    _playTimer = Timer.periodic(const Duration(milliseconds: 450), (t) async {
       if (!mounted || !_theater) {
         t.cancel();
         return;
@@ -428,8 +428,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               source: 'window.__cwStatus ? window.__cwStatus() : ""');
           if (st == 'pinned' &&
               !_ready &&
-              (!_playerMode || sinceDirect > const Duration(milliseconds: 2500)) &&
-              waited > const Duration(milliseconds: 2400)) {
+              (!_playerMode || sinceDirect > const Duration(milliseconds: 1500)) &&
+              waited > const Duration(milliseconds: 1400)) {
             if (mounted) {
               setState(() => _ready = true);
               _showControls();
