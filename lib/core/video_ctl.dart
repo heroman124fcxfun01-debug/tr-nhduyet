@@ -299,8 +299,14 @@ class VideoCtl extends ChangeNotifier {
     if (m.op === 'full') {
       // App yêu cầu phóng to: video chính (đã có thời lượng) thì vào toàn màn hình giả ngay.
       var fv = mainVideo();
-      // Chỉ chọn video có tiếng: video tắt tiếng thường là quảng cáo hoặc bản xem trước, phóng nhầm vào đó thì mất tiếng.
-      if (fv && !fsEl && !fv.muted && fv.volume > 0) enterFake(fv);
+      // Trình phát của trang đôi khi tự tắt tiếng để vượt chặn tự phát: app bật tiếng lại rồi mới phóng.
+      if (fv && !fsEl) {
+        try {
+          if (fv.muted) fv.muted = false;
+          if (fv.volume === 0) fv.volume = 1;
+        } catch (e) {}
+        enterFake(fv);
+      }
       return;
     }
     var v = mainVideo();
