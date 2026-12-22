@@ -63,6 +63,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   Timer? _playRetT;
   // Video đã từng chạy chưa (chưa thì còn đang nạp), và lần cuối thấy thời gian phim nhích.
   bool _everPlayed = false;
+  final ValueNotifier<int> _tick = ValueNotifier<int>(0);
+  Timer? _tickT;
+  Listenable get _ticker => _tick;
   double _vcLastPos = -1;
   DateTime _posAt = DateTime.now();
   DateTime _openAt = DateTime.now();
@@ -118,6 +121,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _ext = widget.ext ?? _store.extOf(item);
     _store.addListener(_changed);
     VideoCtl.instance.addListener(_vcTick);
+    _tickT = Timer.periodic(const Duration(milliseconds: 500), (_) => _tick.value++);
     // Đợi màn chuyển cảnh chạy xong rồi mới nạp trang và tạo WebView, để hiệu ứng không bị giật.
     Future<void>.delayed(const Duration(milliseconds: 160), () {
       if (mounted) _load();
@@ -127,6 +131,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   @override
   void dispose() {
     _stop = true;
+    _tickT?.cancel();
+    _tick.dispose();
     _playTimer?.cancel();
     _enlT?.cancel();
     _vcWaitT?.cancel();
@@ -168,8 +174,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   Widget _bufferDots() {
     return Positioned.fill(
       child: IgnorePointer(
+        // Đứng hình thì không còn tin nhắn nào gửi về, nên phải tự kiểm tra lại mỗi nửa giây.
         child: ListenableBuilder(
-          listenable: VideoCtl.instance,
+          listenable: Listenable.merge([
+            VideoCtl.instance,
+            _ticker,
+          ]),
           builder: (context, _) {
             final v = VideoCtl.instance;
             final stalled = v.playing &&
