@@ -312,6 +312,7 @@ class VideoCtl extends ChangeNotifier {
     if (m.op === 'learn') { learning = !!m.v; return; }
     if (m.op === 'prof') { prof[m.host] = m.sel; return; }
     if (m.op === 'full') {
+      if (learning) return;
       // App yêu cầu phóng to: video chính (đã có thời lượng) thì vào toàn màn hình giả ngay.
       var fv = mainVideo();
       // Trình phát của trang đôi khi tự tắt tiếng để vượt chặn tự phát: app bật tiếng lại rồi mới phóng.

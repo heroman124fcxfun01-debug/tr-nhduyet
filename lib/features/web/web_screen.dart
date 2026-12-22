@@ -1844,6 +1844,16 @@ class _WebScreenState extends State<WebScreen> {
                         onExit: () => VideoCtl.send(_tab.controller, 'exit'),
                         onRotate: VideoAssist.toggleRotate,
                         onMini: _miniStart,
+                        topActions: [
+                          VideoRoundButton(
+                              icon: Icons.ads_click_rounded,
+                              onTap: () {
+                                VideoCtl.send(_tab.controller, 'exit');
+                                VideoCtl.startLearn(_tab.controller);
+                                showToast(context,
+                                    'Chạm giữa video cho hiện nút, rồi bấm nút phóng to. App sẽ nhớ.');
+                              }),
+                        ],
                       )
                     : const SizedBox.shrink(),
               ),

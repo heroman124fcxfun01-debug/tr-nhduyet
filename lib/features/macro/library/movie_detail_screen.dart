@@ -1262,6 +1262,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     });
   }
 
+  void _teachNow() {
+    _enlT?.cancel();
+    _playRetT?.cancel();
+    VideoCtl.send(_wc, 'exit');
+    _startLearn();
+  }
+
   void _stopLearn() {
     _learnT?.cancel();
     VideoCtl.send(_wc, 'learn', 0);
@@ -1512,6 +1519,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         onExit: _toMini,
                         onRotate: () => _setLandscape(!_landscape),
                         topActions: [
+                          // Dạy nút phóng to ngay khi đang xem: thoát phóng to giả, rồi chạm nút của trình phát.
+                          VideoRoundButton(
+                              icon: Icons.ads_click_rounded, onTap: _teachNow),
                           if (_embedEp > 0)
                             VideoRoundButton(
                                 icon: Icons.skip_previous_rounded,
