@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
-import 'dart:io' show HttpClient;
+import 'dart:io' show File, HttpClient, Directory;
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
@@ -46,6 +48,9 @@ class YtColl {
   String name;
   final List<YtItem> items;
 
+  /// Ảnh bìa riêng: rỗng = video đầu tiên; 'v:<id>' = ảnh của một video; 'f:<đường dẫn>' = ảnh từ máy.
+  String cover = '';
+
   /// Danh sách phát YouTube đang liên kết (rỗng nếu chưa) và các video ở lần đồng bộ trước.
   String plId;
   List<String>? snap;
@@ -57,6 +62,7 @@ class YtColl {
         'name': name,
         'items': [for (final i in items) i.toJson()],
         'pl': plId,
+        if (cover.isNotEmpty) 'cv': cover,
         if (snap != null) 'snap': snap,
         if (snapName != null) 'sn': snapName,
       };
@@ -68,7 +74,9 @@ class YtColl {
         ],
         '${j['pl'] ?? ''}',
         j['snap'] is List ? [for (final e in (j['snap'] as List)) '$e'] : null,
-      )..snapName = j['sn'] == null ? null : '${j['sn']}';
+      )
+    ..snapName = j['sn'] == null ? null : '${j['sn']}'
+    ..cover = '${j['cv'] ?? ''}';
 }
 
 /// Thư viện YouTube riêng: nhiều bộ sưu tập, lưu trong máy.
@@ -1686,15 +1694,27 @@ class _YouTubeViewState extends State<YouTubeView> {
         _inColl = true;
       });
 
+  /// Hình bìa của bộ: ảnh riêng (từ máy hoặc của một video) nếu đã chọn, không thì video đầu tiên.
+  Widget _collPic(YtColl c, bool hi) {
+    Widget empty() => ColoredBox(
+        color: _chip, child: Icon(Icons.video_library_outlined, color: _subc));
+    if (c.cover.startsWith('f:')) {
+      final f = File(c.cover.substring(2));
+      if (f.existsSync()) {
+        return Image.file(f, fit: BoxFit.cover, errorBuilder: (_, __, ___) => empty());
+      }
+    } else if (c.cover.startsWith('v:')) {
+      return _img(YtItem(c.cover.substring(2), ''), hi: hi);
+    }
+    return c.items.isEmpty ? empty() : _img(c.items.first, hi: hi);
+  }
+
   /// Ảnh bìa của một bộ: video đầu tiên, có nhãn số video.
   Widget _collCover(YtColl c, {bool hi = false}) {
     return Stack(
       fit: StackFit.expand,
       children: [
-        c.items.isEmpty
-            ? ColoredBox(
-                color: _chip, child: Icon(Icons.video_library_outlined, color: _subc))
-            : _img(c.items.first, hi: hi),
+        _collPic(c, hi),
         Positioned(
           right: 4,
           bottom: 4,
@@ -2279,8 +2299,89 @@ class _YouTubeViewState extends State<YouTubeView> {
     ]);
   }
 
+  /// Xóa file ảnh bìa riêng cũ (nếu là ảnh từ máy) khi đổi sang bìa khác.
+  void _dropCoverFile(YtColl c) {
+    if (!c.cover.startsWith('f:')) return;
+    try {
+      final f = File(c.cover.substring(2));
+      if (f.existsSync()) f.deleteSync();
+    } catch (_) {}
+  }
+
+  Future<void> _coverFromDevice(YtColl c) async {
+    final res = await FilePicker.platform.pickFiles(type: FileType.image);
+    final src = res?.files.single.path;
+    if (src == null) return;
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      final dir = Directory('${docs.path}/yt_cov');
+      if (!dir.existsSync()) dir.createSync(recursive: true);
+      final dot = src.lastIndexOf('.');
+      final ext = dot > src.lastIndexOf('/') ? src.substring(dot) : '.jpg';
+      final dest = '${dir.path}/${DateTime.now().millisecondsSinceEpoch}$ext';
+      await File(src).copy(dest);
+      _dropCoverFile(c);
+      c.cover = 'f:$dest';
+      lib.changed();
+      if (mounted) setState(() {});
+    } catch (_) {
+      if (mounted) showToast(context, 'Không đặt được ảnh bìa này.');
+    }
+  }
+
+  Future<void> _coverFromVideo(YtColl c) async {
+    final id = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: _bg,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+          child: GridView.builder(
+            padding: const EdgeInsets.all(12),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 16 / 9),
+            itemCount: c.items.length,
+            itemBuilder: (_, i) => GestureDetector(
+              onTap: () => Navigator.pop(ctx, c.items[i].id),
+              child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10), child: _img(c.items[i])),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (id == null) return;
+    _dropCoverFile(c);
+    c.cover = 'v:$id';
+    lib.changed();
+    if (mounted) setState(() {});
+  }
+
+  void _coverMenu(YtColl c) {
+    showNeoMenu(context, [
+      NeoMenuItem('Ảnh từ máy', Icons.photo_library_outlined, () => _coverFromDevice(c)),
+      if (c.items.isNotEmpty)
+        NeoMenuItem('Ảnh của một video trong bộ', Icons.video_library_outlined,
+            () => _coverFromVideo(c)),
+      if (c.cover.isNotEmpty)
+        NeoMenuItem('Về bìa mặc định', Icons.restore_rounded, () {
+          _dropCoverFile(c);
+          c.cover = '';
+          lib.changed();
+          if (mounted) setState(() {});
+        }),
+    ]);
+  }
+
   void _collMenu(YtColl c) {
     showNeoMenu(context, [
+      // Bộ "Xem sau" (bộ đầu tiên) không đổi ảnh bìa.
+      if (!identical(c, lib.colls.first))
+        NeoMenuItem('Đổi ảnh bìa', Icons.image_outlined, () => _coverMenu(c)),
       NeoMenuItem('Đổi tên', Icons.edit_outlined, () async {
         final n = await _askName('Đổi tên', c.name);
         if (n != null && n.isNotEmpty) {
