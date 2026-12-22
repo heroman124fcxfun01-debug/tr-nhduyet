@@ -126,7 +126,9 @@ class WebState extends ChangeNotifier {
   bool antiTrack = true;
   bool videoCtl = true;
   int textZoom = 100;
-  String engine = 'duckduckgo';
+  String engine = 'google';
+  // Đánh dấu đã chuyển công cụ tìm kiếm mặc định sang Google một lần (người dùng vẫn đổi lại được).
+  String _engMig = 'g1';
   final List<String> exceptHosts = [];
   final List<Bookmark> bookmarks = [];
   final List<HistoryEntry> history = [];
@@ -177,7 +179,12 @@ class WebState extends ChangeNotifier {
         antiTrack = j['antiTrack'] != false;
         videoCtl = j['videoCtl'] != false;
         textZoom = (int.tryParse('${j['textZoom']}') ?? 100).clamp(50, 200);
-        engine = '${j['engine'] ?? 'duckduckgo'}';
+        engine = '${j['engine'] ?? 'google'}';
+        _engMig = '${j['engMig'] ?? ''}';
+        if (_engMig != 'g1') {
+          engine = 'google';
+          _engMig = 'g1';
+        }
         extraCount = int.tryParse('${j['extraCount']}') ?? 0;
         advancedLists = j['advancedLists'] == true;
         advCount = int.tryParse('${j['advCount']}') ?? 0;
@@ -232,6 +239,7 @@ class WebState extends ChangeNotifier {
           'videoCtl': videoCtl,
           'textZoom': textZoom,
           'engine': engine,
+          'engMig': _engMig,
           'extraCount': extraCount,
           'advancedLists': advancedLists,
           'advCount': advCount,
@@ -338,6 +346,7 @@ class WebState extends ChangeNotifier {
         'bookmarks': [for (final b in bookmarks) b.toJson()],
         'history': [for (final h in history) h.toJson()],
         'engine': engine,
+        'engMig': _engMig,
         'textZoom': textZoom,
         'desktop': desktop,
         'except': exceptHosts,

@@ -652,15 +652,23 @@ class _WebScreenState extends State<WebScreen> {
     }
     if (mounted) setState(() => _sugg = local);
     try {
+      final google = web.engine == 'google';
       final res = await http
-          .get(Uri.parse('https://duckduckgo.com/ac/?q=${Uri.encodeQueryComponent(q)}'))
+          .get(Uri.parse(google
+              ? 'https://suggestqueries.google.com/complete/search?client=firefox&q=${Uri.encodeQueryComponent(q)}'
+              : 'https://duckduckgo.com/ac/?q=${Uri.encodeQueryComponent(q)}'))
           .timeout(const Duration(seconds: 4));
       if (res.statusCode != 200 || seq != _suggSeq || !mounted) return;
-      final list = jsonDecode(res.body) as List;
-      final remote = [
-        for (final e in list.take(5))
-          (text: '${(e as Map)['phrase']}', url: '', local: false)
-      ];
+      final decoded = jsonDecode(res.body);
+      final remote = google
+          ? [
+              for (final e in ((decoded as List)[1] as List).take(5))
+                (text: '$e', url: '', local: false)
+            ]
+          : [
+              for (final e in (decoded as List).take(5))
+                (text: '${(e as Map)['phrase']}', url: '', local: false)
+            ];
       setState(() => _sugg = [...local, ...remote]);
     } catch (_) {}
   }
