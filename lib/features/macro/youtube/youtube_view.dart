@@ -365,7 +365,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     _prefsLoaded = true;
     final p = await SharedPreferences.getInstance();
     _desktop = false; // luôn bản điện thoại
-    _clean = p.getBool('yt_clean') ?? true;
+    _clean = true; // Giao diện gọn luôn bật, không còn nút tắt.
     _glass = false; // YouTube luôn nền đặc
     _vw = (p.getDouble('yt_vw2') ?? 480).clamp(380, 1100).toDouble();
     _zoomOk = p.getBool('yt_zoomok') ?? false;
@@ -1479,11 +1479,6 @@ class _YouTubeViewState extends State<YouTubeView> {
       NeoMenuItem('Xem YouTube', Icons.play_circle_outline_rounded,
           () => setState(() => _sub = 0),
           color: _sub == 0 ? blue : null, tintText: _sub == 0),
-      NeoMenuItem('Thư viện', Icons.video_library_outlined, () => setState(() {
-            _sub = 1;
-            _inColl = false;
-          }),
-          color: _sub == 1 ? blue : null, tintText: _sub == 1),
       NeoMenuItem('YouTube + lời bài hát (mới)', Icons.lyrics_outlined,
           () => Navigator.of(context)
               .push(lumiaRoute<void>((_) => const KaraScreen()))),
@@ -1504,10 +1499,6 @@ class _YouTubeViewState extends State<YouTubeView> {
       NeoMenuItem(_ytTheme == 0 ? 'Nền YouTube: Tối (bấm để đổi sáng)' : 'Nền YouTube: Sáng (bấm để đổi tối)',
           _ytTheme == 0 ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
           _toggleYtTheme),
-      NeoMenuItem('Giao diện gọn', Icons.auto_fix_high_rounded, () {
-        _setPref(() => _clean = !_clean);
-        _applyMode();
-      }, color: _clean ? blue : null, tintText: _clean),
       NeoMenuItem(_syncing ? 'Đang đồng bộ…' : 'Đồng bộ với YouTube',
           _syncing ? Icons.sync_rounded : Icons.sync_alt_rounded, () => _runSync()),
       NeoMenuItem('Tự động đồng bộ', Icons.autorenew_rounded, () {
