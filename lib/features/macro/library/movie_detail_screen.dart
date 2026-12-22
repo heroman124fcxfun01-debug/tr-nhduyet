@@ -1255,7 +1255,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     VideoCtl.startLearn(_wc);
     _vcWaitT?.cancel();
     _learnT?.cancel();
-    _learnT = Timer(const Duration(seconds: 30), _stopLearn);
+    _learnT = Timer(const Duration(seconds: 60), _stopLearn);
     setState(() {
       _learn = true;
       _vcWait = false;
@@ -1572,7 +1572,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text('Bấm vào nút phóng to của trình phát',
+                          const Text('Chạm giữa video cho hiện nút, rồi bấm nút phóng to',
                               style: TextStyle(color: Colors.white, fontSize: 13)),
                           const SizedBox(width: 6),
                           GestureDetector(

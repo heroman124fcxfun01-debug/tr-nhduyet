@@ -977,7 +977,7 @@ class _WebScreenState extends State<WebScreen> {
       }),
       NeoMenuItem('Dạy nút phóng to cho trình phát', Icons.ads_click_rounded, () {
         VideoCtl.startLearn(_tab.controller);
-        showToast(context, 'Bấm vào nút phóng to của trình phát video. App sẽ nhớ.');
+        showToast(context, 'Chạm giữa video cho hiện nút, rồi bấm nút phóng to. App sẽ nhớ.');
       }),
       NeoMenuItem('Quên các nút đã dạy', Icons.restart_alt_rounded, () {
         VideoCtl.forget();

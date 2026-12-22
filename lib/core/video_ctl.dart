@@ -430,6 +430,14 @@ class VideoCtl extends ChangeNotifier {
   }
   document.addEventListener('click', function (e) {
     if (!learning) return;
+    // Cú chạm vào chính video hoặc vùng rộng (để hiện thanh nút của trình phát) thì cho qua và vẫn chờ chạm nút.
+    try {
+      var tg = e.target;
+      var bt = tg.closest ? (tg.closest('button,[role=button],a,[class*=full],[class*=Full],[aria-label*=ull],[title*=ull]') || tg) : tg;
+      var br = bt.getBoundingClientRect();
+      if (tg.tagName === 'VIDEO' || bt.tagName === 'VIDEO' ||
+          br.width > window.innerWidth * 0.3 || br.height > window.innerHeight * 0.3) return;
+    } catch (err0) {}
     learning = false;
     var sel = '';
     try { sel = selOf(e.target); } catch (err) {}
