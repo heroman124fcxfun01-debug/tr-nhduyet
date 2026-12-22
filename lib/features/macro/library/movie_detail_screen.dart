@@ -1668,10 +1668,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                                   _episodeHeader(),
                                   const SizedBox(height: 10),
                                   ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                        maxHeight:
-                                            MediaQuery.sizeOf(context).height *
-                                                0.32),
+                                    constraints:
+                                        const BoxConstraints(maxHeight: 88),
                                     child: SingleChildScrollView(
                                         child: _episodeWrap()),
                                   ),
