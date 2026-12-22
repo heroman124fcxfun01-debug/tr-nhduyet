@@ -18,6 +18,15 @@ import '../../core/widgets/neo_controls.dart';
 
 enum DlState { running, done, failed }
 
+/// Một phần cần tải rời trước khi ghép hoặc đổi định dạng.
+class DlPart {
+  DlPart(this.uri, this.total, this.ext, {this.fallback});
+  final Uri uri;
+  final int total;
+  final String ext;
+  final Stream<List<int>> Function()? fallback;
+}
+
 class DownloadItem {
   DownloadItem(this.url, this.name);
   final String url;
@@ -28,6 +37,9 @@ class DownloadItem {
   DlState state = DlState.running;
   String error = '';
   bool cancelled = false;
+
+  /// Việc đang làm sau khi tải xong các phần (ghép, đổi định dạng); rỗng là không có.
+  String phase = '';
 
   /// Thư mục con trong Download (ví dụ 'YouTube'); rỗng là thư mục chung.
   String sub = '';
@@ -347,6 +359,91 @@ class DownloadCenter extends ChangeNotifier {
     return item;
   }
 
+  /// Tải nhiều phần rời vào thư mục tạm rồi chạy [convert] (ví dụ ffmpeg ghép video với tiếng, hoặc đổi sang mp3).
+  /// [convert] trả null nếu xong, hoặc chữ báo lỗi. Thanh tiến độ chạy theo dung lượng các phần.
+  Future<DownloadItem> startConvert(String name, List<DlPart> parts,
+      Future<String?> Function(List<File> temps, File out) convert,
+      {String sub = ''}) async {
+    final item = DownloadItem('', _clean(name))..sub = sub;
+    item.total = parts.fold<int>(0, (a, p) => a + p.total);
+    items.insert(0, item);
+    notifyListeners();
+    final temps = <File>[];
+    unawaited(() async {
+      try {
+        final dir = sub.isEmpty ? await _dir() : await dirSub(sub);
+        final f = _unique(dir, item.name);
+        item.path = f.path;
+        item.name = f.uri.pathSegments.last;
+        final tmpDir = await getTemporaryDirectory();
+        var done = 0;
+        for (var i = 0; i < parts.length; i++) {
+          final p = parts[i];
+          final t = File('${tmpDir.path}/cw_${DateTime.now().microsecondsSinceEpoch}_$i.${p.ext}');
+          temps.add(t);
+          final one = DownloadItem('', 'tmp')..total = p.total;
+          final base = done;
+          final timer = Timer.periodic(const Duration(milliseconds: 300), (_) {
+            if (item.cancelled) one.cancelled = true;
+            item.received = base + one.received;
+            notifyListeners();
+          });
+          try {
+            try {
+              if (p.total < 1) throw 'Không biết dung lượng';
+              await _fetchParallel(one, p.uri, const {}, p.total, t);
+            } catch (e) {
+              if (item.cancelled || p.fallback == null) rethrow;
+              one.received = 0;
+              final sink = t.openWrite();
+              try {
+                await for (final chunk in p.fallback!()) {
+                  if (item.cancelled) throw 'Đã hủy';
+                  sink.add(chunk);
+                  one.received += chunk.length;
+                }
+                await sink.flush();
+              } finally {
+                await sink.close();
+              }
+            }
+          } finally {
+            timer.cancel();
+          }
+          done += p.total;
+          item.received = done;
+          notifyListeners();
+        }
+        if (item.cancelled) throw 'Đã hủy';
+        item.phase = 'Đang xử lý (ghép/đổi định dạng)…';
+        notifyListeners();
+        final err = await convert(temps, f);
+        if (err != null) throw err;
+        item.phase = '';
+        try {
+          item.received = f.lengthSync();
+          item.total = item.received;
+        } catch (_) {}
+        item.state = DlState.done;
+      } catch (e) {
+        item.state = DlState.failed;
+        item.error = '$e';
+        item.phase = '';
+        try {
+          if (item.path.isNotEmpty && File(item.path).existsSync()) File(item.path).deleteSync();
+        } catch (_) {}
+      } finally {
+        for (final t in temps) {
+          try {
+            if (t.existsSync()) t.deleteSync();
+          } catch (_) {}
+        }
+        notifyListeners();
+      }
+    }());
+    return item;
+  }
+
   /// Tải từ một luồng byte có sẵn (ví dụ video YouTube). [open] trả luồng, [total] là dung lượng nếu biết.
   Future<DownloadItem> startStream(String name, Stream<List<int>> Function() open,
       {int total = -1}) async {
@@ -458,9 +555,11 @@ Future<void> showDownloads(BuildContext context) {
                       itemBuilder: (_, i) {
                         final d = center.items[i];
                         final sub = switch (d.state) {
-                          DlState.running => d.total > 0
-                              ? '${_size(d.received)} / ${_size(d.total)}'
-                              : _size(d.received),
+                          DlState.running => d.phase.isNotEmpty
+                              ? d.phase
+                              : d.total > 0
+                                  ? '${_size(d.received)} / ${_size(d.total)}'
+                                  : _size(d.received),
                           DlState.done => 'Xong · ${_size(d.received)} · bấm để mở',
                           DlState.failed => 'Lỗi: ${d.error}',
                         };

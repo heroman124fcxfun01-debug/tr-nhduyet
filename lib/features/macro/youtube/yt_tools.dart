@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yx;
 
@@ -17,6 +20,20 @@ List<yx.YoutubeApiClient> _clients() => [
 
 /// Tải video và lồng tiếng cho mục YouTube thường.
 class YtTools {
+  /// Chạy ffmpeg; trả null nếu thành công, hoặc dòng báo lỗi.
+  static Future<String?> ffmpeg(List<String> args) async {
+    try {
+      final session = await FFmpegKit.executeWithArguments(args);
+      final rc = await session.getReturnCode();
+      if (ReturnCode.isSuccess(rc)) return null;
+      final log = (await session.getAllLogsAsString()) ?? '';
+      final lines = log.trim().split('\n').where((l) => l.trim().isNotEmpty).toList();
+      return 'ffmpeg lỗi: ${lines.isEmpty ? rc : lines.last}';
+    } catch (e) {
+      return 'ffmpeg lỗi: $e';
+    }
+  }
+
   static String safeName(String t) {
     var s = t
         .replaceAll(RegExp(r'[\\/:*?"<>|\u0000-\u001f]'), ' ')
@@ -150,7 +167,9 @@ class YtTools {
 }
 
 class _Opt {
-  _Opt(this.label, this.info, this.ext, this.tag);
+  _Opt(this.label, this.info, this.ext, this.tag, {this.kind = 'plain', this.audio});
+  final String kind; // plain, merge (ghép video+tiếng), mp3
+  final yx.StreamInfo? audio;
   final String label;
   final yx.StreamInfo info;
   final String ext;
@@ -215,23 +234,36 @@ class _DlSheetState extends State<_DlSheet> {
             ' ${s.videoQualityLabel}'));
       }
       var note = '';
-      if (mux.isEmpty) {
-        final vo = m.videoOnly.toList()
-          ..sort((a, b) => b.size.totalBytes.compareTo(a.size.totalBytes));
-        if (vo.isNotEmpty) {
-          final s = vo.first;
-          out.add(_Opt('Video ${s.videoQualityLabel} (KHÔNG có tiếng)', s,
-              s.container.name, ' ${s.videoQualityLabel} khong tieng'));
-        }
-        note =
-            'YouTube chỉ đưa bản có tiếng ở chất lượng thấp cho máy này, lần này không có. Bản video và tiếng đang tách rời, app chưa có công cụ ghép.';
-      }
       final au = m.audioOnly.toList()
         ..sort((a, b) => b.size.totalBytes.compareTo(a.size.totalBytes));
+      // Video chất lượng cao: video và tiếng tải rời rồi ghép bằng ffmpeg (giống các trang tải).
+      if (au.isNotEmpty) {
+        final vo = m.videoOnly.toList()
+          ..sort((a, b) => b.size.totalBytes.compareTo(a.size.totalBytes));
+        final seen = <String>{};
+        for (final v in vo) {
+          if (seen.length >= 4) break;
+          if (!seen.add(v.videoQualityLabel)) continue;
+          final mp4 = v.container.name == 'mp4';
+          // Video mp4 đi với tiếng mp4 (m4a); còn lại ghép vào mkv để chắc chắn ghép được.
+          final a = mp4
+              ? au.firstWhere((x) => x.container.name == 'mp4', orElse: () => au.first)
+              : au.first;
+          final okMp4 = mp4 && a.container.name == 'mp4';
+          out.add(_Opt(
+              'Video ${v.videoQualityLabel} (ghép tiếng, ${okMp4 ? 'mp4' : 'mkv'})',
+              v,
+              okMp4 ? 'mp4' : 'mkv',
+              ' ${v.videoQualityLabel}',
+              kind: 'merge',
+              audio: a));
+        }
+      }
       if (au.isNotEmpty) {
         final s = au.first;
         final ext = s.container.name == 'mp4' ? 'm4a' : s.container.name;
-        out.add(_Opt('Chỉ âm thanh ($ext)', s, ext, ' am thanh'));
+        out.add(_Opt('Chỉ âm thanh MP3', s, 'mp3', ' mp3', kind: 'mp3'));
+        out.add(_Opt('Chỉ âm thanh gốc ($ext)', s, ext, ' am thanh'));
       }
       if (!mounted) return;
       setState(() {
@@ -244,24 +276,63 @@ class _DlSheetState extends State<_DlSheet> {
     }
   }
 
-  void _go(_Opt o) {
-    final yt = yx.YoutubeExplode();
-    final info = o.info;
-    final name = '${YtTools.safeName(widget.title)}${o.tag}.${o.ext}';
-    DownloadCenter.instance.startMulti(
-      name,
-      info.url,
-      o.bytes,
-      sub: 'YouTube',
-      // Nếu tải nhiều luồng bị từ chối thì quay về cách tải một luồng của thư viện.
-      fallback: () async* {
+  Stream<List<int>> Function() _src(yx.StreamInfo info) => () async* {
+        final yt = yx.YoutubeExplode();
         try {
           yield* yt.videos.streams.get(info);
         } finally {
           yt.close();
         }
-      },
-    );
+      };
+
+  void _go(_Opt o) {
+    final info = o.info;
+    final name = '${YtTools.safeName(widget.title)}${o.tag}.${o.ext}';
+    if (o.kind == 'plain') {
+      final yt = yx.YoutubeExplode();
+      DownloadCenter.instance.startMulti(
+        name,
+        info.url,
+        o.bytes,
+        sub: 'YouTube',
+        // Nếu tải nhiều luồng bị từ chối thì quay về cách tải một luồng của thư viện.
+        fallback: () async* {
+          try {
+            yield* yt.videos.streams.get(info);
+          } finally {
+            yt.close();
+          }
+        },
+      );
+    } else if (o.kind == 'merge') {
+      final a = o.audio!;
+      DownloadCenter.instance.startConvert(
+        name,
+        [
+          DlPart(info.url, o.bytes, info.container.name, fallback: _src(info)),
+          DlPart(a.url, a.size.totalBytes, a.container.name, fallback: _src(a)),
+        ],
+        (temps, out) => YtTools.ffmpeg([
+          '-y', '-i', temps[0].path, '-i', temps[1].path,
+          '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy',
+          if (o.ext == 'mp4') ...['-movflags', '+faststart'],
+          '-f', o.ext == 'mp4' ? 'mp4' : 'matroska',
+          out.path,
+        ]),
+        sub: 'YouTube',
+      );
+    } else {
+      DownloadCenter.instance.startConvert(
+        name,
+        [DlPart(info.url, o.bytes, info.container.name, fallback: _src(info))],
+        (temps, out) => YtTools.ffmpeg([
+          '-y', '-i', temps[0].path, '-vn',
+          '-c:a', 'libmp3lame', '-b:a', '192k', '-f', 'mp3',
+          out.path,
+        ]),
+        sub: 'YouTube',
+      );
+    }
     Navigator.of(context).pop(true);
   }
 

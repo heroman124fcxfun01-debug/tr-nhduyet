@@ -57,7 +57,7 @@ jobs:
         run: |
           cp -r android_native/res/. android/app/src/main/res/
 
-      - name: Cấu hình AndroidManifest, quyền và minSdk 23
+      - name: Cấu hình AndroidManifest, quyền và minSdk 24
         run: |
           python3 - <<'PY'
           import re, os
@@ -130,8 +130,13 @@ jobs:
           for gp in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
               if os.path.isfile(gp):
                   g = open(gp, encoding="utf-8").read()
-                  g = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 23', g)
-                  g = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 23', g)
+                  g = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 24', g)
+                  g = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 24', g)
+                  # ffmpeg-kit gọi lớp Java qua JNI nên không để R8 cắt bớt.
+                  if gp.endswith(".kts"):
+                      g = re.sub(r'(release\s*\{)', r'\1\n            isMinifyEnabled = false\n            isShrinkResources = false', g, count=1)
+                  else:
+                      g = re.sub(r'(release\s*\{)', r'\1\n            minifyEnabled false\n            shrinkResources false', g, count=1)
                   open(gp, "w", encoding="utf-8").write(g)
 
           # Một số plugin còn khai báo compileSdk cũ -> ép lên 36, tắt lint release.
