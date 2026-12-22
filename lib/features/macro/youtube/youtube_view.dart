@@ -185,7 +185,10 @@ class _YouTubeViewState extends State<YouTubeView> {
   DateTime _coverAt = DateTime.now();
   Timer? _coverT;
 
-  void _coverShow() {
+  int _coverMin = 2600;
+
+  void _coverShow({int min = 2600}) {
+    _coverMin = min;
     _coverAt = DateTime.now();
     _coverT?.cancel();
     _coverT = Timer(const Duration(seconds: 9), _coverHide);
@@ -199,7 +202,7 @@ class _YouTubeViewState extends State<YouTubeView> {
 
   /// Trang đã nạp xong: đợi chạy hết một lượt chấm rồi mới mở màn phủ.
   void _coverLoaded() {
-    final left = 2600 - DateTime.now().difference(_coverAt).inMilliseconds;
+    final left = _coverMin - DateTime.now().difference(_coverAt).inMilliseconds;
     _coverT?.cancel();
     _coverT = Timer(Duration(milliseconds: left > 0 ? left : 0), _coverHide);
   }
@@ -962,6 +965,8 @@ class _YouTubeViewState extends State<YouTubeView> {
         _inColl = false;
       });
     } else {
+      // Đổi mục cần nạp trang: che bằng chấm Lumia tới khi nạp xong (tối thiểu 0,8 giây cho khỏi chớp).
+      _coverShow(min: 800);
       _go(urls[i]);
     }
   }
