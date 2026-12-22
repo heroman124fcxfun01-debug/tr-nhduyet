@@ -58,6 +58,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   List<String> _options = [];
   bool _optionsLoading = false;
   bool _optsOpen = true;
+  bool _pinned = false;
+  Timer? _enlT;
   DateTime _openAt = DateTime.now();
   String _pick = '';
 
@@ -120,6 +122,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   void dispose() {
     _stop = true;
     _playTimer?.cancel();
+    _enlT?.cancel();
     _vcWaitT?.cancel();
     _learnT?.cancel();
     _hideTimer?.cancel();
@@ -372,6 +375,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       if (mounted) setState(() => _vcWait = false);
     });
     _openAt = DateTime.now();
+    _pinned = false;
+    _enlT?.cancel();
     setState(() {
       _theater = true;
       _vcWait = true;
@@ -438,8 +443,19 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               setState(() => _ready = true);
               _showControls();
             }
-            // Tự bấm nút phóng to nổi trên video (như người dùng tự bấm).
-            Future<void>.delayed(const Duration(milliseconds: 900), () {
+            // Tự bấm nút phóng to nổi trên video (như người dùng tự bấm). Video có thể chưa kịp
+            // hiện trong khung nên thử lại mỗi 1,2 giây tới khi vào được toàn màn hình (tối đa 40 giây).
+            _pinned = true;
+            _enlT?.cancel();
+            final enlStart = DateTime.now();
+            _enlT = Timer.periodic(const Duration(milliseconds: 1200), (et) {
+              if (!mounted ||
+                  !_theater ||
+                  VideoCtl.instance.fullscreen ||
+                  DateTime.now().difference(enlStart) > const Duration(seconds: 40)) {
+                et.cancel();
+                return;
+              }
               try {
                 _wc?.evaluateJavascript(
                     source: 'window.__cwEnlarge && window.__cwEnlarge();');
@@ -1924,7 +1940,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           final sec = DateTime.now().difference(_openAt).inSeconds;
           final st = _pageBusy
               ? 'đang nạp trang'
-              : (_playerMode ? 'chờ trình phát' : 'chờ khung video');
+              : (_playerMode
+                  ? 'chờ trình phát'
+                  : (_pinned ? 'chờ phóng to' : 'chờ khung video'));
           return Text('Đang mở tập ${_embedEp + 1}... ${sec}s · $st',
               style: const TextStyle(color: Colors.white70, fontSize: 12.5));
         },
