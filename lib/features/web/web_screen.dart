@@ -22,6 +22,7 @@ import '../../core/widgets/lumia_dots.dart';
 import '../../core/widgets/cat_route.dart';
 import '../../core/widgets/search_popup.dart';
 import '../../core/video_ctl.dart';
+import '../../core/widgets/learn_banner.dart';
 import '../../core/widgets/video_overlay.dart';
 import '../../core/widgets/mini_disc.dart';
 import '../../core/toast.dart';
@@ -977,7 +978,6 @@ class _WebScreenState extends State<WebScreen> {
       }),
       NeoMenuItem('Dạy nút phóng to cho trình phát', Icons.ads_click_rounded, () {
         VideoCtl.startLearn(_tab.controller);
-        showToast(context, 'Chạm giữa video cho hiện nút, rồi bấm nút phóng to. App sẽ nhớ.');
       }),
       NeoMenuItem('Quên các nút đã dạy', Icons.restart_alt_rounded, () {
         VideoCtl.forget();
@@ -1435,9 +1435,6 @@ class _WebScreenState extends State<WebScreen> {
         } else if (identical(t, mini ?? _tab) &&
             VideoCtl.instance.handle(m.message, (on) => _onFs(t, on),
                 controller: c,
-                onLearnNote: (n) {
-                  if (mounted) showToast(context, n);
-                },
                 onLearned: (host, sel) {
                   if (mounted) showToast(context, 'Đã nhớ nút phóng to của $host. Lần sau tự bấm.');
                 })) {
@@ -1853,13 +1850,18 @@ class _WebScreenState extends State<WebScreen> {
                               onTap: () {
                                 VideoCtl.send(_tab.controller, 'exit');
                                 VideoCtl.startLearn(_tab.controller);
-                                showToast(context,
-                                    'Chạm giữa video cho hiện nút, rồi bấm nút phóng to. App sẽ nhớ.');
                               }),
                         ],
                       )
                     : const SizedBox.shrink(),
               ),
+            Positioned(
+              key: const ValueKey('learn-banner'),
+              top: 0,
+              left: 0,
+              right: 0,
+              child: LearnBanner(onClose: () => VideoCtl.stopLearn(_tab.controller)),
+            ),
             if (!immersive && _searchOpen)
               SearchPopup(
                 key: const ValueKey('search'),

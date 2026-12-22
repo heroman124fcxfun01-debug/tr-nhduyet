@@ -15,6 +15,7 @@ import '../youtube/yt_player.dart';
 import '../../../core/net_speed.dart';
 import '../../../core/video_assist.dart';
 import '../../../core/video_ctl.dart';
+import '../../../core/widgets/learn_banner.dart';
 import '../../../core/widgets/video_overlay.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/toast.dart';
@@ -1162,14 +1163,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           }
           if (_theater) _setLandscape(on);
         }, controller: c,
-            onLearnNote: (n) {
-          if (mounted) showToast(context, n);
-        }, onLearned: (host, sel) {
+            onLearned: (host, sel) {
           _learnT?.cancel();
-          if (mounted) {
-            if (_learn) setState(() => _learn = false);
-            showToast(context, 'Đã nhớ nút phóng to của $host. Lần sau tự bấm.');
-          }
         })) {
           return;
         }
@@ -1258,7 +1253,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     VideoCtl.startLearn(_wc);
     _vcWaitT?.cancel();
     _learnT?.cancel();
-    _learnT = Timer(const Duration(seconds: 60), _stopLearn);
+    _learnT = Timer(const Duration(seconds: 150), _stopLearn);
     setState(() {
       _learn = true;
       _vcWait = false;
@@ -1274,7 +1269,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   void _stopLearn() {
     _learnT?.cancel();
-    VideoCtl.send(_wc, 'learn', 0);
+    VideoCtl.stopLearn(_wc);
     if (mounted && _learn) setState(() => _learn = false);
   }
 
@@ -1574,33 +1569,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: SafeArea(
-                  child: Center(
-                    child: Container(
-                      margin: const EdgeInsets.only(top: 8),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 6, 8),
-                      decoration: BoxDecoration(
-                          color: Colors.black87,
-                          borderRadius: BorderRadius.circular(22)),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text('Chạm giữa video cho hiện nút, rồi bấm nút phóng to',
-                              style: TextStyle(color: Colors.white, fontSize: 13)),
-                          const SizedBox(width: 6),
-                          GestureDetector(
-                            onTap: _stopLearn,
-                            child: const Padding(
-                              padding: EdgeInsets.all(6),
-                              child: Icon(Icons.close_rounded,
-                                  color: Colors.white70, size: 18),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+                child: LearnBanner(onClose: _stopLearn),
               ),
             if (_theater && WebState.instance.videoCtl && _vcWait && !_learn)
               ListenableBuilder(

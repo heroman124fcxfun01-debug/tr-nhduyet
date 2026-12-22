@@ -63,12 +63,41 @@ class VideoCtl extends ChangeNotifier {
   /// Bắt đầu chế độ dạy: lần chạm kế tiếp của người dùng lên trang được ghi lại làm nút phóng to.
   /// Đang ở chế độ dạy (do người dùng vừa bấm): cho nhận nút từ khung con (trình phát nằm trong iframe khác tên miền).
   static bool learnOn = false;
+
+  /// Trạng thái hiển thị của chế độ dạy (null: không dạy). Bảng LearnBanner đọc giá trị này.
+  static final ValueNotifier<String?> learnState = ValueNotifier<String?>(null);
+  static bool learnDone = false;
+  static int _learnTaps = 0;
+  static Timer? _learnTimer;
+
+  static void _setLearn(String msg) {
+    learnState.value = 'Số cú chạm app nhận được: $_learnTaps\n$msg';
+  }
+
   static Future<void> startLearn(InAppWebViewController? c) {
     learnOn = true;
-    Timer(const Duration(seconds: 70), () => learnOn = false);
+    learnDone = false;
+    _learnTaps = 0;
+    _setLearn('Bước 1: chạm giữa video cho hiện thanh nút.\nBước 2: chạm đúng nút toàn màn hình.');
+    _learnTimer?.cancel();
+    _learnTimer = Timer(const Duration(seconds: 70), () {
+      if (!learnOn) return;
+      learnOn = false;
+      send(c, 'learn', 0);
+      _setLearn(_learnTaps == 0
+          ? 'HẾT GIỜ: trang không báo cú chạm nào về app. Bấm ✕ rồi thử lại.'
+          : 'HẾT GIỜ: chưa nhận được nút phóng to nào. Bấm ✕ rồi thử lại.');
+    });
     return send(c, 'learn', 1);
   }
 
+  static Future<void> stopLearn(InAppWebViewController? c) {
+    learnOn = false;
+    learnDone = false;
+    _learnTimer?.cancel();
+    learnState.value = null;
+    return send(c, 'learn', 0);
+  }
 
   bool has = false;
   bool playing = false;
@@ -101,6 +130,9 @@ class VideoCtl extends ChangeNotifier {
             final h = u?.host ?? '';
             if (!learnOn && h != host && h != 'www.$host' && 'www.$h' != host) return;
             learnOn = false;
+            learnDone = true;
+            _learnTimer?.cancel();
+            _setLearn('✓ ĐÃ NHỚ nút phóng to của $host. Lần sau app tự bấm. Bấm "Xong".');
             profiles[host] = sel;
             _saveProfiles();
             // Tắt chế độ dạy ở mọi khung và báo các khung biết nút mới.
@@ -113,9 +145,16 @@ class VideoCtl extends ChangeNotifier {
       return true;
     }
     if (msg.startsWith('__cw:lt:')) {
-      onLearnNote?.call(msg.endsWith('big')
-          ? 'Đã nhận cú chạm nhưng đây là video/vùng rộng, chưa phải nút. Chạm đúng nút phóng to nhỏ.'
-          : 'Đã nhận cú chạm vào nút, đang ghi nhớ...');
+      if (learnOn) {
+        if (msg.endsWith('any')) {
+          _learnTaps++;
+          _setLearn('Đã nhận cú chạm thứ $_learnTaps. Chạm tiếp vào nút toàn màn hình nếu chưa phải.');
+        } else if (msg.endsWith('big')) {
+          _setLearn('Cú chạm vừa rồi vào video/vùng rộng, chưa phải nút. Giờ chạm đúng nút toàn màn hình (nhỏ).');
+        } else {
+          _setLearn('Đã nhận cú chạm vào nút, đang ghi nhớ...');
+        }
+      }
       return true;
     }
     if (msg == '__cw:tap') {
@@ -447,6 +486,7 @@ class VideoCtl extends ChangeNotifier {
   }
   var learnTap = function (e) {
     if (!learning) return;
+    if (e.type === 'pointerdown') log('__cw:lt:any');
     // Cú chạm vào chính video hoặc vùng rộng (để hiện thanh nút của trình phát) thì cho qua và vẫn chờ chạm nút.
     try {
       var tg = e.target;
