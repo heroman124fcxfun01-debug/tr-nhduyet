@@ -317,10 +317,19 @@ class YtPlayerHost extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: YtPlayer.instance,
-      builder: (context, _) =>
-          YtPlayer.instance.active ? const _YtStage() : const SizedBox.shrink(),
+      builder: (context, _) => YtPlayer.instance.active
+          // Navigator riêng nằm cùng lớp với trình phát: bảng chọn (lưu, tải) hiện đè lên video mà không cần thu nhỏ.
+          ? Navigator(onGenerateRoute: (_) => _StageRoute())
+          : const SizedBox.shrink(),
     );
   }
+}
+
+/// Tuyến không có lớp chắn chạm: trình phát vẫn cho chạm xuyên xuống app phía dưới, còn bảng chọn đẩy lên sẽ nằm trên cùng.
+class _StageRoute extends OverlayRoute<void> {
+  @override
+  Iterable<OverlayEntry> createOverlayEntries() =>
+      [OverlayEntry(builder: (_) => const _YtStage(), opaque: false)];
 }
 
 class _YtStage extends StatefulWidget {
@@ -482,22 +491,13 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
   }
 
   Future<void> _save() async {
-    final ctx = appNavKey.currentContext;
-    if (ctx == null) return;
-    _settle(false);
-    await Future<void>.delayed(const Duration(milliseconds: 320));
-    if (!ctx.mounted) return;
-    await YtTools.saveSheet(ctx, _p.id, _p.title.value);
+    if (!mounted) return;
+    await YtTools.saveSheet(context, _p.id, _p.title.value);
   }
 
   Future<void> _download() async {
-    final ctx = appNavKey.currentContext;
-    if (ctx == null) return;
-    // Bảng chọn nằm dưới khung trình phát nên thu nhỏ trước, video vẫn phát.
-    _settle(false);
-    await Future<void>.delayed(const Duration(milliseconds: 320));
-    if (!ctx.mounted) return;
-    await YtTools.download(ctx, _p.id, _p.title.value);
+    if (!mounted) return;
+    await YtTools.download(context, _p.id, _p.title.value);
   }
 
   Widget _web() {

@@ -187,9 +187,26 @@ class _DlSheetState extends State<_DlSheet> {
 
   Future<void> _load() async {
     try {
-      final m = await _yt.videos.streams
-          .getManifest(widget.id, ytClients: _clients())
-          .timeout(const Duration(seconds: 30));
+      // Giống các trang tải: thử từng "máy khách" YouTube riêng, cái nào có link thì dùng; báo rõ lỗi từng cái.
+      yx.StreamManifest? m;
+      final errs = <String>[];
+      for (final c in _clients()) {
+        try {
+          final r = await _yt.videos.streams
+              .getManifest(widget.id, ytClients: [c])
+              .timeout(const Duration(seconds: 20));
+          if (r.streams.isNotEmpty) {
+            m = r;
+            break;
+          }
+          errs.add('một cách lấy link không trả được gì');
+        } catch (e) {
+          errs.add('${e.toString().split('\n').first}');
+        }
+      }
+      if (m == null) {
+        throw errs.isEmpty ? 'YouTube không trả link nào.' : errs.toSet().join(' | ');
+      }
       final out = <_Opt>[];
       final mux = m.muxed.toList()
         ..sort((a, b) => b.size.totalBytes.compareTo(a.size.totalBytes));
