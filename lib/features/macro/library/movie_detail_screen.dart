@@ -57,6 +57,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   /// Tùy chọn phát của trang (4K, 2K, VIETSUB 1080 V1...) và lựa chọn hiện tại.
   List<String> _options = [];
   bool _optionsLoading = false;
+  bool _optsOpen = true;
+  DateTime _openAt = DateTime.now();
   String _pick = '';
 
   /// Web chạy ẩn bên dưới giao diện: đã mở sẵn trang tập phim, chọn sẵn máy chủ.
@@ -369,6 +371,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _vcWaitT = Timer(const Duration(seconds: 45), () {
       if (mounted) setState(() => _vcWait = false);
     });
+    _openAt = DateTime.now();
     setState(() {
       _theater = true;
       _vcWait = true;
@@ -1336,9 +1339,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     children: [
                       const LumiaDots(),
                       const SizedBox(height: 18),
-                      Text('Đang mở tập ${_embedEp + 1}...',
-                          style: const TextStyle(
-                              color: Colors.white70, fontSize: 12.5)),
+                      _waitText(),
                     ],
                   ),
                 ),
@@ -1525,9 +1526,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                                   children: [
                                     const LumiaDots(),
                                     const SizedBox(height: 18),
-                                    Text('Đang mở tập ${_embedEp + 1}...',
-                                        style: const TextStyle(
-                                            color: Colors.white70, fontSize: 12.5)),
+                                    _waitText(),
                                   ],
                                 ),
                               ),
@@ -1851,33 +1850,64 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Text('Tùy chọn phát',
-                                style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: cs.onSurfaceVariant)),
-                            if (_optionsLoading) ...[
-                              const SizedBox(width: 8),
-                              const SizedBox(
-                                  width: 10,
-                                  height: 10,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 1.6)),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setState(() => _optsOpen = !_optsOpen),
+                          child: Row(
+                            children: [
+                              Text('Tùy chọn phát',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: cs.onSurfaceVariant)),
+                              if (_optionsLoading) ...[
+                                const SizedBox(width: 8),
+                                const SizedBox(
+                                    width: 10,
+                                    height: 10,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 1.6)),
+                              ],
+                              if (!_optsOpen) ...[
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(_pick.isEmpty ? 'Mặc định' : _pick,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800)),
+                                ),
+                                const Spacer(),
+                                Icon(Icons.keyboard_arrow_down_rounded,
+                                    size: 24, color: cs.onSurfaceVariant),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            if (_options.isNotEmpty)
-                              _optionChip('Mặc định', ''),
-                            for (final o in _options) _optionChip(o, o),
-                          ],
-                        ),
+                        if (_optsOpen) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              if (_options.isNotEmpty)
+                                _optionChip('Mặc định', ''),
+                              for (final o in _options) _optionChip(o, o),
+                            ],
+                          ),
+                          if (_options.isNotEmpty)
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => setState(() => _optsOpen = false),
+                              child: SizedBox(
+                                width: double.infinity,
+                                height: 30,
+                                child: Icon(Icons.keyboard_arrow_up_rounded,
+                                    size: 26, color: cs.onSurfaceVariant),
+                              ),
+                            ),
+                        ],
                       ],
                     ),
                   ),
@@ -1886,6 +1916,19 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       ),
     );
   }
+
+  /// Dòng chờ khi mở tập: kèm số giây và đang chờ gì, để biết chậm ở khâu nào.
+  Widget _waitText() => StreamBuilder<int>(
+        stream: Stream<int>.periodic(const Duration(seconds: 1), (i) => i),
+        builder: (_, __) {
+          final sec = DateTime.now().difference(_openAt).inSeconds;
+          final st = _pageBusy
+              ? 'đang nạp trang'
+              : (_playerMode ? 'chờ trình phát' : 'chờ khung video');
+          return Text('Đang mở tập ${_embedEp + 1}... ${sec}s · $st',
+              style: const TextStyle(color: Colors.white70, fontSize: 12.5));
+        },
+      );
 
   Widget _optionChip(String label, String value) {
     final selected = _pick == value;
