@@ -235,6 +235,7 @@ class _DlSheetState extends State<_DlSheet> {
       name,
       info.url,
       o.bytes,
+      sub: 'YouTube',
       // Nếu tải nhiều luồng bị từ chối thì quay về cách tải một luồng của thư viện.
       fallback: () async* {
         try {

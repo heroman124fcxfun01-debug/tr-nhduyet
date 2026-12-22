@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
-import 'dart:io' show File, HttpClient, Directory;
+import 'dart:io' show File, FileSystemEntity, HttpClient, Directory;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
@@ -20,6 +21,7 @@ import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../web/adblock.dart';
 import '../../web/web_state.dart';
+import '../../web/web_tools.dart' show DownloadCenter, DlState;
 import '../macro_mini.dart';
 import '../youtube_kara/kara_screen.dart';
 import 'yt_bg.dart';
@@ -216,6 +218,8 @@ class _YouTubeViewState extends State<YouTubeView> {
     _coverT?.cancel();
     _coverT = Timer(Duration(milliseconds: left > 0 ? left : 0), _coverHide);
   }
+  // Thư viện có hai mục: 0 = bộ sưu tập, 1 = video đã tải về.
+  static int _libTab = 0;
   static bool _syncing = false;
   static bool _autoDone = false;
   // Đang xem video hoặc Shorts: dock và thanh phụ ẩn hẳn, trang dùng hết chiều cao.
@@ -226,6 +230,10 @@ class _YouTubeViewState extends State<YouTubeView> {
   static bool handleBack() {
     final st = _active;
     if (st == null) return false;
+    if (_sub == 1 && _libTab == 1 && !_inColl) {
+      st.setState(() => _libTab = 0);
+      return true;
+    }
     if (_sub == 1) {
       st.setState(() {
         if (_inColl) {
@@ -1885,39 +1893,178 @@ class _YouTubeViewState extends State<YouTubeView> {
     });
   }
 
+  Widget _libTabBtn(String t, int i) {
+    final on = _libTab == i;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _libTab = i),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
+        child: Text(t,
+            style: TextStyle(
+                fontSize: on ? 16 : 14.5,
+                fontWeight: on ? FontWeight.w800 : FontWeight.w500,
+                color: on ? _fg : _subc)),
+      ),
+    );
+  }
+
+  /// Video YouTube đã tải về: tệp trong thư mục YouTube, kèm các lượt tải đang chạy.
+  Future<List<FileSystemEntity>> _dlFiles() async {
+    try {
+      final d = await DownloadCenter.instance.dirSub('YouTube');
+      final l = d.listSync().whereType<File>().toList()
+        ..sort((a, b) => b.statSync().modified.compareTo(a.statSync().modified));
+      return l;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  String _mbOf(int b) => '${(b / 1048576).toStringAsFixed(1)} MB';
+
+  Widget _dlView() {
+    return ListenableBuilder(
+      listenable: DownloadCenter.instance,
+      builder: (context, _) {
+        final live = [
+          for (final d in DownloadCenter.instance.items)
+            if (d.sub == 'YouTube' && d.state != DlState.done) d
+        ];
+        final liveNames = {for (final d in live) d.name};
+        return FutureBuilder<List<FileSystemEntity>>(
+          key: ValueKey('dl${DownloadCenter.instance.items.length}${live.length}'),
+          future: _dlFiles(),
+          builder: (context, snap) {
+            final files = [
+              for (final f in snap.data ?? <FileSystemEntity>[])
+                if (!liveNames.contains(f.uri.pathSegments.last)) f
+            ];
+            if (live.isEmpty && files.isEmpty) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Text(
+                      snap.connectionState == ConnectionState.done
+                          ? 'Chưa có video tải về.\nMở một video rồi bấm nút tải xuống ở thanh trên.'
+                          : '',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: _subc)),
+                ),
+              );
+            }
+            return ListView(
+              padding: EdgeInsets.fromLTRB(12, 4, 12, widget.bottomPad),
+              children: [
+                for (final d in live)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                        d.state == DlState.failed
+                            ? Icons.error_outline_rounded
+                            : Icons.downloading_rounded,
+                        color: _fg),
+                    title: Text(d.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: _fg, fontSize: 14)),
+                    subtitle: d.state == DlState.failed
+                        ? Text('Lỗi: ${d.error}',
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.redAccent, fontSize: 12))
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: LinearProgressIndicator(value: d.fraction),
+                          ),
+                    trailing: d.state == DlState.failed
+                        ? GestureDetector(
+                            onTap: () => DownloadCenter.instance.remove(d),
+                            child: Icon(Icons.close_rounded, color: _fg))
+                        : null,
+                  ),
+                for (final f in files)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                        RegExp(r'\.(m4a|mp3|opus|weba)$', caseSensitive: false)
+                                .hasMatch(f.path)
+                            ? Icons.music_note_rounded
+                            : Icons.movie_outlined,
+                        color: _fg),
+                    title: Text(f.uri.pathSegments.last,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: _fg, fontSize: 14)),
+                    subtitle: Text(_mbOf((f as File).lengthSync()),
+                        style: TextStyle(color: _subc, fontSize: 12)),
+                    trailing: GestureDetector(
+                      onTap: () => _dlMenu(f),
+                      child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(Icons.more_vert_rounded, color: _fg)),
+                    ),
+                    onTap: () => _dlOpen(f),
+                  ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _dlOpen(FileSystemEntity f) async {
+    final r = await OpenFilex.open(f.path);
+    if (r.type != ResultType.done && mounted) {
+      showToast(context, 'Không mở được tệp: ${r.message}');
+    }
+  }
+
+  void _dlMenu(FileSystemEntity f) {
+    showNeoMenu(context, [
+      NeoMenuItem('Mở', Icons.play_arrow_rounded, () => _dlOpen(f)),
+      NeoMenuItem('Xóa tệp', Icons.delete_outline_rounded, () {
+        try {
+          f.deleteSync();
+        } catch (_) {}
+        if (mounted) setState(() {});
+      }, color: Colors.redAccent),
+    ]);
+  }
+
   /// Danh sách các bộ sưu tập, cùng cách xem và sắp xếp như trong từng bộ.
   Widget _collList() {
     final order = _collOrder();
     return Column(
       children: [
         Row(children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 0, 10),
-              child: Text('Thư viện',
-                  style: TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w700, color: _fg)),
+          _libTabBtn('Thư viện', 0),
+          _libTabBtn('Tải xuống', 1),
+          const Spacer(),
+          if (_libTab == 0) ...[
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _newColl,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+                child: Icon(Icons.add_rounded, size: 26, color: _fg),
+              ),
             ),
-          ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _newColl,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
-              child: Icon(Icons.add_rounded, size: 26, color: _fg),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _collSheet,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
+                child: Icon(Icons.sort_rounded, size: 26, color: _fg),
+              ),
             ),
-          ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _collSheet,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
-              child: Icon(Icons.sort_rounded, size: 26, color: _fg),
-            ),
-          ),
+          ],
         ]),
         Expanded(
-          child: _mode == 1
+          child: _libTab == 1
+              ? _dlView()
+              : _mode == 1
               ? _collCarousel(order)
               : _mode == 2
                   ? GridView.builder(

@@ -29,6 +29,9 @@ class DownloadItem {
   String error = '';
   bool cancelled = false;
 
+  /// Thư mục con trong Download (ví dụ 'YouTube'); rỗng là thư mục chung.
+  String sub = '';
+
   double? get fraction => total > 0 ? (received / total).clamp(0.0, 1.0) : null;
 }
 
@@ -58,6 +61,14 @@ class DownloadCenter extends ChangeNotifier {
     } catch (_) {}
     base ??= await getApplicationDocumentsDirectory();
     final d = Directory('${base.path}/Download');
+    if (!d.existsSync()) d.createSync(recursive: true);
+    return d;
+  }
+
+  /// Thư mục con trong Download, tạo nếu chưa có.
+  Future<Directory> dirSub(String sub) async {
+    final root = await _dir();
+    final d = Directory('${root.path}/$sub');
     if (!d.existsSync()) d.createSync(recursive: true);
     return d;
   }
@@ -292,14 +303,14 @@ class DownloadCenter extends ChangeNotifier {
 
   /// Tải [uri] bằng nhiều luồng (video YouTube...). Lỗi thì quay về tải một luồng bằng [fallback].
   Future<DownloadItem> startMulti(String name, Uri uri, int total,
-      {Stream<List<int>> Function()? fallback}) async {
-    final item = DownloadItem('', _clean(name));
+      {Stream<List<int>> Function()? fallback, String sub = ''}) async {
+    final item = DownloadItem('', _clean(name))..sub = sub;
     item.total = total;
     items.insert(0, item);
     notifyListeners();
     unawaited(() async {
       try {
-        final dir = await _dir();
+        final dir = sub.isEmpty ? await _dir() : await dirSub(sub);
         final f = _unique(dir, item.name);
         item.path = f.path;
         item.name = f.uri.pathSegments.last;
