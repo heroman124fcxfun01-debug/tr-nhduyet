@@ -155,9 +155,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       _error = '';
     });
     try {
-      await _store.detail(ext, item);
-      if (!mounted) return;
-      setState(() {});
       final eps = await _store.toc(ext, item,
           refresh: refresh, stop: () => _stop);
       if (!mounted) return;
@@ -167,7 +164,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         _loading = false;
       });
       await _store.markLink(item, lost: false);
+      // Lấy link tập trước để trang phim bắt đầu nạp sớm; thông tin phim (bìa, mô tả) lấy sau cùng.
       _loadOptions();
+      _store.detail(ext, item).then((_) {
+        if (mounted) setState(() {});
+      }).catchError((Object _) {});
     } catch (e) {
       if (!mounted) return;
       setState(() {
