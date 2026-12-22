@@ -6,6 +6,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/bg_audio.dart';
+import '../../../core/widgets/floating_nav.dart' show NavController;
 import '../../../core/widgets/mini_disc.dart';
 import '../../web/adblock.dart';
 import '../../web/web_state.dart';
@@ -52,7 +53,11 @@ class YtSt {
 /// Mở lớn thì xem như YouTube thường; kéo xuống thì thu nhỏ đi theo ngón tay, video vẫn phát liền,
 /// còn trang YouTube phía sau tiếp tục lướt được.
 class YtPlayer extends ChangeNotifier {
-  YtPlayer._();
+  YtPlayer._() {
+    full.addListener(_syncDock);
+  }
+
+  void _syncDock() => NavController.playerFull.value = active && full.value;
 
   /// Khoảng trống (px) giữa mép trên trang và hình video thật, đo trong trang; xích trang lên đúng chừng đó.
   final ValueNotifier<double> gap = ValueNotifier<double>(0);
@@ -100,6 +105,7 @@ class YtPlayer extends ChangeNotifier {
     full.value = true;
     st.value = const YtSt(0, 0, true, false);
     active = true;
+    _syncDock();
     notifyListeners();
   }
 
@@ -123,6 +129,7 @@ class YtPlayer extends ChangeNotifier {
     ctrl = null;
     id = '';
     full.value = true;
+    _syncDock();
     miniCss = false;
     await YtDub.i.stop();
     BgAudio.instance.release(c);

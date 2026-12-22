@@ -128,6 +128,9 @@ class NavController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Trình phát YouTube đang mở lớn: dock và các nút nổi ẩn hẳn (thu nhỏ video thì hiện lại).
+  static final ValueNotifier<bool> playerFull = ValueNotifier(false);
+
   /// Thanh đang hiện không (lướt lên thì ẩn, lướt xuống thì hiện).
   bool visible = true;
 
@@ -326,6 +329,7 @@ class _CatDockState extends State<CatDock> {
       animation: Listenable.merge([
         nav,
         nav.immersive,
+        NavController.playerFull,
         nav.heavy,
         nav.canBack,
         nav.canForward,
@@ -334,7 +338,9 @@ class _CatDockState extends State<CatDock> {
         nav.tabCount,
       ]),
       builder: (context, _) {
-        if (nav.immersive.value) return const SizedBox.shrink();
+        if (nav.immersive.value || NavController.playerFull.value) {
+          return const SizedBox.shrink();
+        }
         // Có bàn phím thì dock nhích lên sát bàn phím (để gõ địa chỉ / tìm kiếm).
         // Gõ chữ: thanh lên đầu màn hình. Bàn phím mở vì ô nhập của trang thì dock tạm ẩn.
         // Dock đứng yên ở đáy; tìm kiếm mở thanh nổi riêng ở đầu màn hình.
@@ -657,9 +663,11 @@ class DockAddress extends StatelessWidget {
   Widget build(BuildContext context) {
     final inset = MediaQuery.paddingOf(context).bottom;
     return AnimatedBuilder(
-      animation: Listenable.merge([nav, nav.immersive]),
+      animation: Listenable.merge([nav, nav.immersive, NavController.playerFull]),
       builder: (context, _) {
-        if (nav.immersive.value) return const SizedBox.shrink();
+        if (nav.immersive.value || NavController.playerFull.value) {
+          return const SizedBox.shrink();
+        }
         final show = nav.visible && (always || nav.addressOpen);
         // Có bàn phím: thanh sát đáy (ngay trên bàn phím), không chừa chỗ dock.
         // Khung không co theo bàn phím nên thanh tự nhích lên theo chiều cao
