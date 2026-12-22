@@ -1461,7 +1461,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_theater) {
-          _toMini();
+          // Back là thoát hẳn (dừng phim); muốn thu nhỏ thì bấm nút thu nhỏ trên thanh trình phát.
+          _exitTheater();
         } else {
           _leave();
         }
@@ -1514,7 +1515,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     ? VideoOverlay(
                         ctl: VideoCtl.instance,
                         onCommand: (op, [v]) => VideoCtl.send(_wc, op, v),
-                        onExit: _toMini,
+                        onExit: _exitTheater,
+                        onMini: _toMini,
                         onRotate: () => _setLandscape(!_landscape),
                         topActions: [
                           // Dạy nút phóng to ngay khi đang xem: thoát phóng to giả, rồi chạm nút của trình phát.
