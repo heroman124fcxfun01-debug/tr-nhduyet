@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter/material.dart';
 
@@ -125,6 +126,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _ext = widget.ext ?? _store.extOf(item);
     _store.addListener(_changed);
     VideoCtl.instance.addListener(_vcTick);
+    _loadPick();
     _tickT = Timer.periodic(const Duration(milliseconds: 500), (_) => _tick.value++);
     // Đợi màn chuyển cảnh chạy xong rồi mới nạp trang và tạo WebView, để hiệu ứng không bị giật.
     Future<void>.delayed(const Duration(milliseconds: 160), () {
@@ -179,6 +181,28 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       _posAt = DateTime.now();
     }
     if (v.playing) _everPlayed = true;
+  }
+
+  /// Tùy chọn phát chọn gần nhất của nguồn này, dùng làm mặc định cho lần sau.
+  String get _pickKey => 'macro_pick_${item.extId}';
+
+  Future<void> _loadPick() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final v = p.getString(_pickKey) ?? '';
+      if (v.isNotEmpty && _pick.isEmpty && mounted) setState(() => _pick = v);
+    } catch (_) {}
+  }
+
+  Future<void> _savePick(String v) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (v.isEmpty) {
+        await p.remove(_pickKey);
+      } else {
+        await p.setString(_pickKey, v);
+      }
+    } catch (_) {}
   }
 
   /// Chấm Lumia giữa màn hình khi video chưa chạy lần nào hoặc đang đứng hình chờ nạp.
@@ -951,6 +975,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       }
       setState(() {
         _pick = name;
+        _savePick(name);
         _ready = false;
         _controls = true;
       });
@@ -2031,6 +2056,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       behavior: HitTestBehavior.opaque,
       onTap: () {
         setState(() => _pick = value);
+        _savePick(value);
         _wc?.reload();
       },
       child: AnimatedContainer(
