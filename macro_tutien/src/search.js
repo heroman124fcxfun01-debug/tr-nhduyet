@@ -1,26 +1,40 @@
-// Tìm kiếm (chưa kiểm chứng được địa chỉ tìm kiếm của trang): /tim-kiem?q=từ+khóa
-function parseCards(doc) {
-    var data = [], seen = {};
-    doc.select("a").forEach(function (a) {
-        var href = a.attr("abs:href");
-        if (!/^https?:\/\/[^\/]+\/phim\/[a-z0-9-]+\/?$/.test(href) || seen[href]) return;
-        var img = a.select("img");
-        if (img.size() === 0) img = a.parent().select("img");
-        var name = (a.attr("title") || (img.size() ? img.attr("alt") : "") || a.text() || "").trim();
-        if (!name) return;
-        var cover = img.size() ? (img.attr("data-src") || img.attr("abs:src") || img.attr("src")) : "";
-        if (/^data:/.test(cover)) cover = "";
-        seen[href] = true;
-        data.push({name: name, link: href, cover: cover, description: "", host: DOMAIN});
+// Tìm theo tên trong sitemap.
+function loadSitemap() {
+    var res = fetch(DOMAIN + "/sitemap.xml");
+    if (!res.ok) return null;
+    return res.text() || "";
+}
+function slugName(s) {
+    return s.split("-").map(function (w) { return w ? w.charAt(0).toUpperCase() + w.slice(1) : w; }).join(" ");
+}
+// Trang dùng JavaScript nên không có danh sách trong HTML; lấy danh sách phim từ sitemap.
+function seriesFromSitemap(xml) {
+    var re = /<loc>\s*https?:\/\/[^\/<]+\/phim\/([a-z0-9-]+)(\/tap-[^<\s]*)?\s*<\/loc>(?:\s*<lastmod>([^<]*)<\/lastmod>)?/g;
+    var m, map = {}, order = [];
+    while ((m = re.exec(xml)) !== null) {
+        var slug = m[1], d = m[3] || "";
+        if (!map.hasOwnProperty(slug)) { map[slug] = d; order.push(slug); }
+        else if (d > map[slug]) map[slug] = d;
+    }
+    order.sort(function (a, b) { return map[a] < map[b] ? 1 : (map[a] > map[b] ? -1 : 0); });
+    return order;
+}
+function toCards(slugs) {
+    return slugs.map(function (s) {
+        return {name: slugName(s), link: DOMAIN + "/phim/" + s, cover: "", description: "", host: DOMAIN};
     });
-    return data;
+}
+var PAGE = 30;
+function norm(s) {
+    return s.toLowerCase().replace(/đ/g, "d").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
 function execute(key, page) {
     page = parseInt(page || "1");
-    var u = DOMAIN + "/tim-kiem?q=" + encodeURIComponent(key) + (page > 1 ? "&page=" + page : "");
-    var res = fetch(u);
-    if (!res.ok) return null;
-    var data = parseCards(res.html());
-    if (data.length === 0) return null;
-    return Response.success(data, String(page + 1));
+    var xml = loadSitemap();
+    if (!xml) return null;
+    var k = norm(key);
+    var hit = seriesFromSitemap(xml).filter(function (s) { return s.indexOf(k) >= 0; });
+    var part = hit.slice((page - 1) * PAGE, page * PAGE);
+    if (part.length === 0) return null;
+    return Response.success(toCards(part), part.length === PAGE ? String(page + 1) : "");
 }
