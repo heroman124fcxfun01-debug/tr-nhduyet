@@ -590,29 +590,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 
   /// Thoát chế độ xem nhưng giữ phim chạy: chuyển thành trình phát nổi ở góc dưới.
-  Future<void> _toMini() async {
-    // Luôn thu nhỏ khi bấm nút (kể cả khi app chưa nhận ra video đang toàn màn hình): chỉ thoát hẳn nếu không còn WebView.
-    if (_wc == null) {
-      await _exitTheater();
-      return;
-    }
-    _playTimer?.cancel();
-    _vcWaitT?.cancel();
-    _vcWait = false;
-    MacroMini.instance
-        .start(keepAlive: _keep, title: item.title, url: _embedUrl);
-    setState(() {
-      _theater = false;
-      _ready = false;
-      _handed = true;
-      _wc = null;
-    });
-    await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    _landscape = false;
-    if (mounted) setState(() {});
-  }
-
   Future<void> _exitTheater() async {
     _playTimer?.cancel();
     _vcWaitT?.cancel();
@@ -1333,8 +1310,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       children: [
                         _theaterBtn(Icons.close_rounded, _exitTheater),
                         const SizedBox(width: 8),
-                        _theaterBtn(Icons.picture_in_picture_alt_rounded, _toMini),
-                        const SizedBox(width: 8),
                         _theaterBtn(Icons.ads_click_rounded, _startLearn),
                         const SizedBox(width: 8),
                         _theaterBtn(
@@ -1578,7 +1553,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                           VideoCtl.send(_wc, op, v);
                         },
                         onExit: _exitTheater,
-                        onMini: _toMini,
                         onRotate: () => _setLandscape(!_landscape),
                         topActions: [
                           // Dạy nút phóng to ngay khi đang xem: thoát phóng to giả, rồi chạm nút của trình phát.
