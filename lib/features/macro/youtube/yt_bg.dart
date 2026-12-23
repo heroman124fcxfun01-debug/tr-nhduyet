@@ -8,8 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'yt_sync.dart';
 import 'youtube_view.dart';
 
-/// Đồng bộ YouTube chạy nền: khi app xuống nền (chưa tắt hẳn) thì hiện thông báo và cứ vài phút
-/// đồng bộ một lần; vuốt tắt app thì dừng; mở lại có mạng thì tự đồng bộ.
+/// Đồng bộ YouTube chạy nền: khi thoát app (xuống nền) thì đồng bộ ngay một lần và chỉ giữ chạy ngầm
+/// 30 giây, sau đó tắt hẳn; vuốt tắt app thì dừng ngay; mở lại có mạng thì tự đồng bộ.
 // [KOTLIN-IOS-5] dịch vụ nền nằm ở android_native/SyncBg.kt
 class YtBg with WidgetsBindingObserver {
   YtBg._();
@@ -81,14 +81,14 @@ class YtBg with WidgetsBindingObserver {
       await _setLogged(true);
     }
     // Lỗi (thường do mất mạng): thử lại sau 1 phút, có mạng là tự đồng bộ.
-    if (msg.contains('lỗi') && auto) i._scheduleRetry();
+    if (msg.contains('lỗi') && auto && !i._bg) i._scheduleRetry();
     return msg;
   }
 
   void _scheduleRetry() {
     _retry?.cancel();
     _retry = Timer(const Duration(minutes: 1), () async {
-      if (!auto) return;
+      if (!auto || _bg) return;
       await runOnce();
     });
   }
@@ -100,18 +100,22 @@ class YtBg with WidgetsBindingObserver {
       await const MethodChannel('cubix/bgaudio').invokeMethod('requestNotif');
     } catch (_) {}
     try {
-      await _ch.invokeMethod('show', {'text': 'Thư viện YouTube, cứ 10 phút kiểm tra một lần'});
+      await _ch.invokeMethod('show', {'text': 'Thư viện YouTube, đang đồng bộ (tối đa 30 giây)'});
     } catch (_) {}
+    // Chỉ chạy nền đúng 30 giây sau khi thoát app: đồng bộ ngay một lần, hết 30 giây thì tắt hẳn
+    // (dịch vụ nền, hẹn giờ, thử lại), không còn gì chạy ẩn.
     _loop?.cancel();
-    _loop = Timer.periodic(const Duration(minutes: 10), (_) async {
-      if (!auto || !loggedIn) return;
-      final m = await runOnce();
-      if (_on) {
-        try {
-          await _ch.invokeMethod('show', {'text': m.length > 80 ? m.substring(0, 80) : m});
-        } catch (_) {}
-      }
+    _loop = Timer(const Duration(seconds: 30), () {
+      _retry?.cancel();
+      _retry = null;
+      _stopService();
     });
+    final m = await runOnce();
+    if (_on) {
+      try {
+        await _ch.invokeMethod('show', {'text': m.length > 80 ? m.substring(0, 80) : m});
+      } catch (_) {}
+    }
   }
 
   void _stopService() {
