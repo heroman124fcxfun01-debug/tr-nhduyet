@@ -591,6 +591,15 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   /// Thoát chế độ xem nhưng giữ phim chạy: chuyển thành trình phát nổi ở góc dưới.
   Future<void> _toMini() async {
+    // Chưa phóng to video thì phóng to trước (cửa sổ nhỏ chỉ hiện video), đợi tối đa 3 giây.
+    if (_wc != null && !VideoCtl.instance.fullscreen) {
+      VideoCtl.send(_wc, 'full');
+      for (var i = 0; i < 12 && mounted; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        if (VideoCtl.instance.fullscreen) break;
+      }
+    }
+    if (!mounted) return;
     if (!VideoCtl.instance.fullscreen || _wc == null) {
       await _exitTheater();
       return;
