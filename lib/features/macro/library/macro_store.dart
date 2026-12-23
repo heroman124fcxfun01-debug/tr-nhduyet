@@ -244,7 +244,7 @@ class MacroStore extends ChangeNotifier {
   /// Mở gói nguồn (.zip): plugin.json, src/*.js và icon.png. Nhận cả gói nén
   /// nguyên thư mục.
   ({Map<String, dynamic> manifest, Map<String, List<int>> scripts, List<int>? icon})
-      _unpack(Uint8List bytes) {
+      _unpack(Uint8List bytes, {String? folder}) {
     final entries = [
       for (final f in ZipDecoder().decodeBytes(bytes).files)
         if (f.isFile &&
@@ -252,11 +252,13 @@ class MacroStore extends ChangeNotifier {
             !f.name.startsWith('__MACOSX'))
           f,
     ];
-    String? prefix;
-    for (final f in entries) {
-      if (f.name != 'plugin.json' && !f.name.endsWith('/plugin.json')) continue;
-      final folder = f.name.substring(0, f.name.length - 'plugin.json'.length);
-      if (prefix == null || folder.length < prefix.length) prefix = folder;
+    String? prefix = folder;
+    if (prefix == null) {
+      for (final f in entries) {
+        if (f.name != 'plugin.json' && !f.name.endsWith('/plugin.json')) continue;
+        final fo = f.name.substring(0, f.name.length - 'plugin.json'.length);
+        if (prefix == null || fo.length < prefix.length) prefix = fo;
+      }
     }
     if (prefix == null) throw const MacroError('Gói nguồn thiếu plugin.json.');
 
@@ -299,9 +301,32 @@ class MacroStore extends ChangeNotifier {
     await _save(full, package.scripts);
   }
 
+  /// Nhập gói .zip có thể chứa nhiều nguồn (mỗi nguồn một thư mục có plugin.json).
+  /// Trả về tên các nguồn đã nhập và lỗi của nguồn nào hỏng (nếu có).
+  Future<({List<MacroInfo> ok, List<String> errors})> importLocalAll(
+      Uint8List bytes) async {
+    final folders = <String>[];
+    for (final f in ZipDecoder().decodeBytes(bytes).files) {
+      if (!f.isFile || f.name.startsWith('__MACOSX')) continue;
+      if (f.name != 'plugin.json' && !f.name.endsWith('/plugin.json')) continue;
+      folders.add(f.name.substring(0, f.name.length - 'plugin.json'.length));
+    }
+    if (folders.isEmpty) throw const MacroError('Gói nguồn thiếu plugin.json.');
+    final ok = <MacroInfo>[];
+    final errors = <String>[];
+    for (final fo in folders) {
+      try {
+        ok.add(await importLocal(bytes, folder: fo));
+      } catch (e) {
+        errors.add(fo.isEmpty ? '$e' : '${fo.replaceAll('/', '')}: $e');
+      }
+    }
+    return (ok: ok, errors: errors);
+  }
+
   /// Cài nguồn do người dùng tự làm từ tệp .zip trong máy.
-  Future<MacroInfo> importLocal(Uint8List bytes) async {
-    final package = _unpack(bytes);
+  Future<MacroInfo> importLocal(Uint8List bytes, {String? folder}) async {
+    final package = _unpack(bytes, folder: folder);
     final meta = _metadata(package.manifest);
     final name = '${meta['name'] ?? ''}'.trim();
     final source = '${meta['source'] ?? ''}'.trim();

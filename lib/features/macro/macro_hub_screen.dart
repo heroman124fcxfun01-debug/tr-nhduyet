@@ -113,8 +113,17 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     final bytes = res?.files.single.bytes;
     if (bytes == null) return;
     try {
-      final info = await _store.importLocal(bytes);
-      if (mounted) showToast(context, 'Đã nhập nguồn "${info.name}".');
+      final r = await _store.importLocalAll(bytes);
+      if (mounted) {
+        final names = r.ok.map((e) => e.name).join(', ');
+        showToast(
+            context,
+            r.errors.isEmpty
+                ? (r.ok.length == 1
+                    ? 'Đã nhập nguồn "$names".'
+                    : 'Đã nhập ${r.ok.length} nguồn: $names.')
+                : 'Nhập ${r.ok.length} nguồn${names.isEmpty ? '' : ' ($names)'}, lỗi: ${r.errors.join('; ')}');
+      }
     } catch (e) {
       if (mounted) showToast(context, '$e');
     }

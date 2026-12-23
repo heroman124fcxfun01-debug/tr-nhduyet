@@ -1,0 +1,6 @@
+{
+  "metadata": {"name": "TuTienTV", "author": "Catweb", "version": 1, "source": "https://tutien.com.vn", "type": "movie", "locale": "vi_VN",
+    "description": "Hoạt hình Trung Quốc tiên hiệp, kiếm hiệp vietsub từ tutien.com.vn. App chạy ẩn trang tập phim, lấy luồng phát và phát trong giao diện của app."},
+  "script": {"home": "home.js", "genre": "genre.js", "list": "list.js", "search": "search.js", "detail": "detail.js", "toc": "toc.js", "chap": "chap.js"},
+  "config": {"DOMAIN": {"type": "string", "default": "https://tutien.com.vn", "label": "Tên miền của trang"}}
+}

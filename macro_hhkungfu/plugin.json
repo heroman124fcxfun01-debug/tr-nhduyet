@@ -1,0 +1,6 @@
+{
+  "metadata": {"name": "HHKungfu", "author": "Catweb", "version": 1, "source": "https://hhkungfu.ee", "type": "movie", "locale": "vi_VN",
+    "description": "Hoạt hình Trung Quốc 3D vietsub/thuyết minh từ hhkungfu.ee. App chạy ẩn trang tập phim, lấy luồng phát và phát trong giao diện của app."},
+  "script": {"home": "home.js", "genre": "genre.js", "list": "list.js", "search": "search.js", "detail": "detail.js", "toc": "toc.js", "chap": "chap.js"},
+  "config": {"DOMAIN": {"type": "string", "default": "https://hhkungfu.ee", "label": "Tên miền của trang"}}
+}
