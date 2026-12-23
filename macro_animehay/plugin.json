@@ -1,0 +1,13 @@
+{
+  "metadata": {
+    "name": "AnimeHay",
+    "author": "Catweb",
+    "version": 1,
+    "source": "https://animehay18.site",
+    "type": "movie",
+    "locale": "vi_VN",
+    "description": "Anime, hoạt hình Trung Quốc vietsub từ animehay18.site. App chạy ẩn trang tập phim, lấy luồng phát và phát trong giao diện của app."
+  },
+  "script": {"home": "home.js", "genre": "genre.js", "list": "list.js", "search": "search.js", "detail": "detail.js", "toc": "toc.js", "chap": "chap.js"},
+  "config": {"DOMAIN": {"type": "string", "default": "https://animehay18.site", "label": "Tên miền của trang"}}
+}

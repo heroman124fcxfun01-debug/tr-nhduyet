@@ -1,0 +1,13 @@
+{
+  "metadata": {
+    "name": "VuiGhe",
+    "author": "Catweb",
+    "version": 1,
+    "source": "https://vuighe.onl",
+    "type": "movie",
+    "locale": "vi_VN",
+    "description": "Anime bộ, anime lẻ, hoạt hình Trung Quốc vietsub/lồng tiếng từ vuighe.onl. App chạy ẩn trang tập phim, lấy luồng phát và phát trong giao diện của app."
+  },
+  "script": {"home": "home.js", "genre": "genre.js", "list": "list.js", "search": "search.js", "detail": "detail.js", "toc": "toc.js", "chap": "chap.js"},
+  "config": {"DOMAIN": {"type": "string", "default": "https://vuighe.onl", "label": "Tên miền của trang"}}
+}
