@@ -591,7 +591,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   /// Thoát chế độ xem nhưng giữ phim chạy: chuyển thành trình phát nổi ở góc dưới.
   Future<void> _toMini() async {
-    if (!VideoCtl.instance.fullscreen || _wc == null) {
+    // Luôn thu nhỏ khi bấm nút (kể cả khi app chưa nhận ra video đang toàn màn hình): chỉ thoát hẳn nếu không còn WebView.
+    if (_wc == null) {
       await _exitTheater();
       return;
     }
