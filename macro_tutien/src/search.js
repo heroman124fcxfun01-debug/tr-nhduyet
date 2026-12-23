@@ -1,40 +1,25 @@
-// Tìm theo tên trong sitemap.
-function loadSitemap() {
-    var res = fetch(DOMAIN + "/sitemap.xml");
-    if (!res.ok) return null;
-    return res.text() || "";
+// Tìm kiếm qua API: /movies?search=từ+khóa (tìm được cả không dấu)
+var API = "https://api.tutien.com.vn";
+var IMG = "https://x3.tutien.com.vn";
+function getJson(u) {
+    var r = fetch(u);
+    if (!r.ok) return null;
+    try { return r.json(); } catch (e) { return null; }
 }
-function slugName(s) {
-    return s.split("-").map(function (w) { return w ? w.charAt(0).toUpperCase() + w.slice(1) : w; }).join(" ");
+// API trả về mảng, hoặc {data:[...], totalPages} khi lọc thể loại.
+function rows(j) {
+    if (!j) return [];
+    return Array.isArray(j) ? j : (j.data || []);
 }
-// Trang dùng JavaScript nên không có danh sách trong HTML; lấy danh sách phim từ sitemap.
-function seriesFromSitemap(xml) {
-    var re = /<loc>\s*https?:\/\/[^\/<]+\/phim\/([a-z0-9-]+)(\/tap-[^<\s]*)?\s*<\/loc>(?:\s*<lastmod>([^<]*)<\/lastmod>)?/g;
-    var m, map = {}, order = [];
-    while ((m = re.exec(xml)) !== null) {
-        var slug = m[1], d = m[3] || "";
-        if (!map.hasOwnProperty(slug)) { map[slug] = d; order.push(slug); }
-        else if (d > map[slug]) map[slug] = d;
-    }
-    order.sort(function (a, b) { return map[a] < map[b] ? 1 : (map[a] > map[b] ? -1 : 0); });
-    return order;
-}
-function toCards(slugs) {
-    return slugs.map(function (s) {
-        return {name: slugName(s), link: DOMAIN + "/phim/" + s, cover: "", description: "", host: DOMAIN};
-    });
-}
-var PAGE = 30;
-function norm(s) {
-    return s.toLowerCase().replace(/đ/g, "d").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+function toCard(m) {
+    var cov = m.thumbnailUrl2 || m.thumbnailUrl1 || "";
+    if (cov && cov.charAt(0) === "/") cov = IMG + cov;
+    var st = (m.complete ? "Hoàn thành" : "Đang chiếu") + " · " + m.episodeCount + " tập";
+    return {name: m.title, link: DOMAIN + "/phim/" + m.slug, cover: cov, description: st, host: DOMAIN};
 }
 function execute(key, page) {
     page = parseInt(page || "1");
-    var xml = loadSitemap();
-    if (!xml) return null;
-    var k = norm(key);
-    var hit = seriesFromSitemap(xml).filter(function (s) { return s.indexOf(k) >= 0; });
-    var part = hit.slice((page - 1) * PAGE, page * PAGE);
-    if (part.length === 0) return null;
-    return Response.success(toCards(part), part.length === PAGE ? String(page + 1) : "");
+    var rs = rows(getJson(API + "/movies?search=" + encodeURIComponent(key) + "&page=" + page));
+    if (rs.length === 0) return null;
+    return Response.success(rs.map(toCard), String(page + 1));
 }

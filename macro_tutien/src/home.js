@@ -1,3 +1,6 @@
 function execute() {
-    return Response.success([{title: "Tất cả phim (mới cập nhật trước)", input: DOMAIN + "/moi-cap-nhat", script: "list.js"}]);
+    return Response.success([
+        {title: "Mới cập nhật", input: "new", script: "list.js"},
+        {title: "Xem nhiều / đánh giá cao", input: "pop", script: "list.js"}
+    ]);
 }
