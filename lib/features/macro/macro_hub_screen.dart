@@ -24,6 +24,7 @@ import 'library/shelf_edit.dart';
 import '../../core/widgets/cat_route.dart';
 import '../../core/widgets/search_popup.dart';
 import 'library/movie_detail_screen.dart';
+import 'youtube/yt_fast.dart';
 import 'youtube/youtube_view.dart';
 import '../music/np_screen.dart';
 
@@ -69,6 +70,13 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     _store.addListener(_changed);
     _store.load().then((_) {
       if (mounted) setState(() {});
+    });
+    YtFast.init();
+    // Sau khi app đã hiện xong: nạp sẵn trang YouTube ở nền cho lúc mở mục YouTube khỏi phải đợi.
+    Timer(const Duration(seconds: 3), () {
+      if (!mounted || AppSettings.instance.ytNative) return;
+      final inset = MediaQuery.paddingOf(context).bottom;
+      YouTubeView.preheat(dockStackTop(inset) + 14 + kYtNavH);
     });
   }
 

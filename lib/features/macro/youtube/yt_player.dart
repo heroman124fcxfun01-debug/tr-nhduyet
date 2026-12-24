@@ -11,6 +11,7 @@ import '../../../core/widgets/mini_disc.dart';
 import '../../web/adblock.dart';
 import '../../web/web_state.dart';
 import '../macro_mini.dart';
+import 'yt_fast.dart';
 import 'yt_tools.dart';
 import 'youtube_view.dart' show YouTubeView;
 
@@ -63,8 +64,8 @@ class YtPlayer extends ChangeNotifier {
   final ValueNotifier<double> gap = ValueNotifier<double>(0);
   static final YtPlayer instance = YtPlayer._();
 
-  static const String ua =
-      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
+  /// UA điện thoại theo đúng phiên bản WebView của máy (xem YtFast).
+  static String get ua => YtFast.mobileUa;
 
   bool active = false;
   String id = '';
@@ -532,6 +533,13 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
         saveFormData: false,
       ),
       initialUserScripts: UnmodifiableListView([
+        // Phải chạy trước mã của trang: YouTube chỉ chọn luồng H.264 (giải mã bằng phần cứng, mượt hơn VP9/AV1).
+        if (YtFast.h264)
+          UserScript(
+            source: YtFast.h264Js,
+            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+            forMainFrameOnly: true,
+          ),
         UserScript(
           source: BgAudio.js,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,

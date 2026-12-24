@@ -26,6 +26,7 @@ import '../../web/web_tools.dart' show DownloadCenter, DlState;
 import '../macro_mini.dart';
 import '../youtube_kara/kara_screen.dart';
 import 'yt_bg.dart';
+import 'yt_fast.dart';
 import 'yt_player.dart';
 import 'yt_sync.dart';
 import 'yt_tools.dart';
@@ -154,6 +155,9 @@ class YouTubeView extends StatefulWidget {
   static void goTab(int i) => _YouTubeViewState.goTab(i);
   static Color get bgColor => _YouTubeViewState.bgColor;
 
+  /// Nạp sẵn trang YouTube ở nền để lúc mở mục này không phải đợi (gọi sau khi app mở).
+  static Future<void> preheat(double bottomPad) => _YouTubeViewState.preheat(bottomPad);
+
   @override
   State<YouTubeView> createState() => _YouTubeViewState();
 }
@@ -192,8 +196,14 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     });
   bool _barWas = false; // đích hiện tại của _barCtl (true = đang/đã ẩn)
   bool _barLay = false; // khung trang đã co về cỡ "thanh ẩn"
-  static bool _prefsLoaded = false;
   static String _start = 'https://m.youtube.com';
+  // Trang YouTube đã nạp xong ít nhất một lần (WebView giữ sống nên vào lại không có sự kiện nạp xong nữa).
+  static bool _everLoaded = false;
+  static bool _usedMarked = false;
+  // WebView nạp sẵn ở nền: vào mục YouTube lần đầu thì gắn thẳng vào, không phải nạp lại từ đầu.
+  static HeadlessInAppWebView? _pre;
+  static Timer? _preT;
+  static String _preUrl = '';
   static String _curId = '';
   static String _curTitle = '';
   static int _collIdx = 0;
@@ -210,15 +220,15 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
   DateTime _coverAt = DateTime.now();
   Timer? _coverT;
 
-  int _coverMin = 2600;
+  int _coverMin = 450;
   // Đang lùi ra khỏi Shorts: phủ chấm Lumia che đoạn trang giật, hết khi trang trước hiện lại.
   bool _coverBack = false;
 
-  void _coverShow({int min = 2600}) {
+  void _coverShow({int min = 450}) {
     _coverMin = min;
     _coverAt = DateTime.now();
     _coverT?.cancel();
-    _coverT = Timer(const Duration(seconds: 9), _coverHide);
+    _coverT = Timer(const Duration(seconds: 7), _coverHide);
     if (!_cover && mounted) setState(() => _cover = true);
   }
 
@@ -227,7 +237,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     if (mounted && _cover) setState(() => _cover = false);
   }
 
-  /// Trang đã nạp xong: đợi chạy hết một lượt chấm rồi mới mở màn phủ.
+  /// Trang đã lên hình: mở màn phủ ngay (chỉ giữ cho đủ thời gian tối thiểu để không chớp).
   void _coverLoaded() {
     final left = _coverMin - DateTime.now().difference(_coverAt).inMilliseconds;
     _coverT?.cancel();
@@ -270,7 +280,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     if (_atHome()) return false;
     if (YtUi.shorts) {
       st._coverBack = true;
-      st._coverShow(min: 700);
+      st._coverShow(min: 400);
     }
     c.canGoBack().then((ok) {
       if (ok) {
@@ -321,7 +331,11 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
   void initState() {
     super.initState();
     _active = this;
-    _coverT = Timer(const Duration(seconds: 9), _coverHide);
+    // Trang đã nạp sẵn (WebView giữ sống hoặc nạp trước ở nền): chỉ che thoáng qua cho khỏi chớp lúc gắn lại,
+    // không bắt đợi như lúc nạp trang mới.
+    _coverMin = _everLoaded ? 200 : 450;
+    _coverT = Timer(
+        _everLoaded ? const Duration(milliseconds: 260) : const Duration(seconds: 7), _coverHide);
     YtUi.i.bump();
     _qf.addListener(_onFocus);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -333,6 +347,11 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     lib.addListener(_r);
     lib.load();
     _loadPrefs();
+    if (!YtFast.ready) {
+      YtFast.init().then((_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   @override
@@ -384,9 +403,17 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     if (!silent || !quiet) showToast(context, msg);
   }
 
+  static Future<void>? _prefsF;
+
+  /// Đọc cài đặt mục YouTube một lần cho cả app (kể cả khi nạp sẵn ở nền chưa có màn hình nào).
+  static Future<void> _loadPrefsStatic() => _prefsF ??= _doLoadPrefs();
+
   Future<void> _loadPrefs() async {
-    if (_prefsLoaded) return;
-    _prefsLoaded = true;
+    await _loadPrefsStatic();
+    if (mounted) setState(() {});
+  }
+
+  static Future<void> _doLoadPrefs() async {
     final p = await SharedPreferences.getInstance();
     _desktop = false; // luôn bản điện thoại
     _clean = true; // Giao diện gọn luôn bật, không còn nút tắt.
@@ -400,7 +427,6 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     await YtBg.load();
     _ytDark = _ytTheme == 0;
     if (await _writeThemeCookie()) _c?.reload();
-    if (mounted) setState(() {});
   }
 
   Future<void> _savePrefs() async {
@@ -416,7 +442,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     await p.setBool('yt_auto', YtBg.auto);
   }
 
-  InAppWebViewSettings _settings() => InAppWebViewSettings(
+  static InAppWebViewSettings _settings() => InAppWebViewSettings(
         useHybridComposition: false,
         transparentBackground: _glass,
         javaScriptEnabled: true,
@@ -432,7 +458,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
         displayZoomControls: false,
         supportZoom: _zoomOk,
         // Bản máy tính nhưng khung nhìn đúng cỡ điện thoại (không thu nhỏ cả trang như chế độ máy tính thường).
-        userAgent: _desktop ? _uaDesktop : _uaMobile,
+        userAgent: _desktop ? _uaDesktop : YtFast.mobileUa,
         preferredContentMode: UserPreferredContentMode.RECOMMENDED,
         // Như "Trang web cho máy tính" của Chrome: bố cục rộng ~980 px thu vừa khít chiều ngang màn hình, không bị cắt mép.
         useWideViewPort: true,
@@ -441,8 +467,6 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
 
   static const _uaDesktop =
       'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
-  static const _uaMobile =
-      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
 
   // Gọn giao diện: ẩn Shorts, ô quảng cáo, thanh mời dùng thử.
   static const _cleanJs = r'''
@@ -1018,8 +1042,8 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
         _inColl = false;
       });
     } else {
-      // Đổi mục cần nạp trang: che bằng chấm Lumia tới khi nạp xong (tối thiểu 0,8 giây cho khỏi chớp).
-      _coverShow(min: 800);
+      // Đổi mục cần nạp trang: che bằng chấm Lumia tới khi trang lên hình (tối thiểu 0,45 giây cho khỏi chớp).
+      _coverShow(min: 450);
       _go(urls[i]);
     }
   }
@@ -1518,8 +1542,19 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
       NeoMenuItem('Xem YouTube', Icons.play_circle_outline_rounded,
           () => setState(() => _sub = 0),
           color: _sub == 0 ? blue : null, tintText: _sub == 0),
-      NeoMenuItem('Dùng YouTube kiểu NewPipe (không web)', Icons.smart_display_rounded,
-          () => AppSettings.instance.update(() => AppSettings.instance.ytNative = true)),
+      NeoMenuItem(YtFast.h264 ? 'Video H.264 mượt hơn: đang bật' : 'Video H.264 mượt hơn: đang tắt',
+          Icons.speed_rounded, () async {
+        await YtFast.setH264(!YtFast.h264);
+        if (mounted) setState(() {});
+        // Mã này chạy từ lúc trang bắt đầu tải nên cần nạp lại trang mới có hiệu lực.
+        await _applyMode();
+      }, color: YtFast.h264 ? blue : null, tintText: YtFast.h264),
+      NeoMenuItem(YtFast.preheat ? 'Nạp sẵn YouTube khi mở app: đang bật' : 'Nạp sẵn YouTube khi mở app: đang tắt',
+          Icons.bolt_rounded, () async {
+        await YtFast.setPreheat(!YtFast.preheat);
+        if (!YtFast.preheat) _dropPre();
+        if (mounted) setState(() {});
+      }, color: YtFast.preheat ? blue : null, tintText: YtFast.preheat),
       NeoMenuItem('YouTube + lời bài hát (mới)', Icons.lyrics_outlined,
           () => Navigator.of(context)
               .push(lumiaRoute<void>((_) => const KaraScreen()))),
@@ -1551,10 +1586,18 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     ]);
   }
 
-  List<UserScript> _scripts() {
+  List<UserScript> _scripts() => _scriptsFor(_pad);
+
+  static List<UserScript> _scriptsFor(double pad) {
     final web = WebState.instance;
     return [
-
+        // Phải chạy trước mọi mã của trang: báo chỉ có H.264 để YouTube chọn luồng giải mã bằng phần cứng.
+        if (YtFast.h264)
+          UserScript(
+            source: YtFast.h264Js,
+            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+            forMainFrameOnly: true,
+          ),
         UserScript(
           source: BgAudio.js,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
@@ -1571,7 +1614,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
           forMainFrameOnly: true,
         ),
         UserScript(
-          source: _desktop ? _fixJs(_vw, _zoomOk) : _fixLite(_pad),
+          source: _desktop ? _fixJs(_vw, _zoomOk) : _fixLite(pad),
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: true,
         ),
@@ -1596,11 +1639,95 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
           ];
   }
 
+  /// Việc cần làm khi trang vừa nạp xong (cũng chạy khi gắn lại WebView đã nạp sẵn, vì khi đó không có sự kiện nạp xong).
+  void _afterLoad(InAppWebViewController c, WebUri? u) {
+    _everLoaded = true;
+    _coverLoaded();
+    _ptr?.endRefreshing();
+    if (_barHide && mounted) setState(() => _barHide = false);
+    c
+        .evaluateJavascript(
+            source:
+                "(function(){var h=document.documentElement;if(h.hasAttribute('dark')||(document.body&&document.body.hasAttribute('dark')))return '1';var els=[document.body,h];for(var k=0;k<els.length;k++){if(!els[k])continue;var m=getComputedStyle(els[k]).backgroundColor.match(/[\\d.]+/g);if(m&&m.length>=3&&(m.length<4||+m[3]>0.5)){return (+m[0]+ +m[1]+ +m[2])<120?'1':'0';}}return '0'})()")
+        .then((r) {
+      final d = r.toString().replaceAll('"', '') == '1';
+      if (d != _ytDark && mounted) setState(() => _ytDark = d);
+    });
+    c.canGoBack().then((v) => _canBack = v);
+    _measureHdr(c);
+    Timer(const Duration(milliseconds: 900), () => _measureHdr(c));
+    // Tự đồng bộ một lần mỗi lần mở app, khi trang YouTube đã nạp xong.
+    if (YtBg.auto && !_autoDone && (u?.host ?? '').contains('youtube.com')) {
+      _autoDone = true;
+      Timer(const Duration(seconds: 3), () => _runSync(silent: true));
+    }
+    _sync(c, u?.toString() ?? '');
+  }
+
+  static NavigationActionPolicy _navPolicy(NavigationAction a) {
+    final s = a.request.url?.scheme ?? '';
+    return (s == 'http' || s == 'https' || s == 'about' || s == 'blob' || s == 'data')
+        ? NavigationActionPolicy.ALLOW
+        : NavigationActionPolicy.CANCEL;
+  }
+
+  /// Nạp sẵn trang YouTube ở nền (gọi từ Macro sau khi app mở): lúc bạn mở mục YouTube thì trang đã có sẵn,
+  /// không phải đợi tải. Chỉ làm khi bạn đã từng dùng mục YouTube và còn bật tùy chọn nạp sẵn.
+  static Future<void> preheat(double bottomPad) async {
+    try {
+      if (_pre != null || _c != null) return;
+      final p = await SharedPreferences.getInstance();
+      if (!(p.getBool('yt_used') ?? false)) return;
+      await YtFast.init();
+      if (!YtFast.preheat || AppSettings.instance.ytNative) return;
+      await _loadPrefsStatic();
+      if (_pre != null || _c != null) return;
+      _preUrl = _start;
+      final h = HeadlessInAppWebView(
+        initialUrlRequest: URLRequest(url: WebUri(_start)),
+        initialSettings: _settings(),
+        initialUserScripts: UnmodifiableListView(_scriptsFor(bottomPad)),
+        onLoadStop: (c, u) => _everLoaded = true,
+        shouldOverrideUrlLoading: (c, a) async => _navPolicy(a),
+      );
+      _pre = h;
+      await h.run();
+      // Trong lúc chạy nền mà mục YouTube đã tự mở WebView riêng thì bản nạp sẵn này thừa.
+      if (_c != null) {
+        _dropPre();
+        return;
+      }
+      // Không ai mở mục YouTube trong 20 phút thì giải phóng bộ nhớ.
+      _preT?.cancel();
+      _preT = Timer(const Duration(minutes: 20), _dropPre);
+    } catch (_) {
+      _dropPre();
+    }
+  }
+
+  static void _dropPre() {
+    _preT?.cancel();
+    _preT = null;
+    final h = _pre;
+    _pre = null;
+    if (h != null) {
+      try {
+        h.dispose().catchError((_) {});
+      } catch (_) {}
+      // Chưa có WebView của màn hình nào thì trang nạp sẵn đã bỏ, lần mở tới phải nạp mới từ đầu.
+      if (_c == null) _everLoaded = false;
+    }
+  }
+
   Widget _web() {
+    // Chờ đọc xong cài đặt tối ưu (UA, H.264) rồi mới tạo trang, để trang đầu tiên đã dùng đúng cấu hình.
+    if (!YtFast.ready) return ColoredBox(color: _bg);
     final web = WebState.instance;
+    final pre = (_pre != null && _pre!.isRunning()) ? _pre : null;
     return InAppWebView(
       key: const ValueKey('yt-web'),
       keepAlive: _keep,
+      headlessWebView: pre,
       initialUrlRequest: URLRequest(url: WebUri(_start)),
       initialSettings: _settings(),
       initialUserScripts: UnmodifiableListView(_scripts()),
@@ -1616,6 +1743,33 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
             return null;
           },
         );
+        if (!_usedMarked) {
+          _usedMarked = true;
+          SharedPreferences.getInstance().then((p) => p.setBool('yt_used', true));
+        }
+        final fromPre = pre != null;
+        if (fromPre) {
+          _preT?.cancel();
+          _preT = null;
+          _pre = null;
+        } else if (_pre != null) {
+          _dropPre();
+        }
+        if (fromPre && _start != _preUrl) {
+          c.loadUrl(urlRequest: URLRequest(url: WebUri(_start)));
+        } else if (_everLoaded || fromPre) {
+          // Trang đã có sẵn: không có sự kiện "nạp xong" nữa nên tự chạy phần việc sau khi nạp.
+          () async {
+            try {
+              final pr = await c.getProgress() ?? 0;
+              if (pr >= 100 && mounted) _afterLoad(c, await c.getUrl());
+            } catch (_) {}
+          }();
+        }
+      },
+      onProgressChanged: (c, pr) {
+        // Trang đã lên hình đủ xem thì mở màn phủ luôn, không đợi tải nốt ảnh và quảng cáo.
+        if (pr >= 85 && _cover) _coverLoaded();
       },
       onReceivedError: (c, req, err) => _ptr?.endRefreshing(),
       onScrollChanged: (c, x, y) {
@@ -1649,28 +1803,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
         // Lướt lên (nội dung cuộn xuống) thì ẩn dock; lướt xuống thì hiện lại. Gần đầu trang luôn hiện.
         nav.setVisible(!want);
       },
-      onLoadStop: (c, u) {
-        _coverLoaded();
-        _ptr?.endRefreshing();
-        if (_barHide && mounted) setState(() => _barHide = false);
-        c
-            .evaluateJavascript(
-                source:
-                    "(function(){var h=document.documentElement;if(h.hasAttribute('dark')||(document.body&&document.body.hasAttribute('dark')))return '1';var els=[document.body,h];for(var k=0;k<els.length;k++){if(!els[k])continue;var m=getComputedStyle(els[k]).backgroundColor.match(/[\\d.]+/g);if(m&&m.length>=3&&(m.length<4||+m[3]>0.5)){return (+m[0]+ +m[1]+ +m[2])<120?'1':'0';}}return '0'})()")
-            .then((r) {
-          final d = r.toString().replaceAll('"', '') == '1';
-          if (d != _ytDark && mounted) setState(() => _ytDark = d);
-        });
-        c.canGoBack().then((v) => _canBack = v);
-        _measureHdr(c);
-        Timer(const Duration(milliseconds: 900), () => _measureHdr(c));
-        // Tự đồng bộ một lần mỗi lần mở app, khi trang YouTube đã nạp xong.
-        if (YtBg.auto && !_autoDone && (u?.host ?? '').contains('youtube.com')) {
-          _autoDone = true;
-          Timer(const Duration(seconds: 3), () => _runSync(silent: true));
-        }
-        _sync(c, u?.toString() ?? '');
-      },
+      onLoadStop: (c, u) => _afterLoad(c, u),
       onUpdateVisitedHistory: (c, u, _) {
         c.canGoBack().then((v) => _canBack = v);
         if (_coverBack && !(u?.path ?? '').startsWith('/shorts')) {
@@ -1685,12 +1818,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
           BgAudio.instance.onMessage(c, m.message);
         }
       },
-      shouldOverrideUrlLoading: (c, a) async {
-        final s = a.request.url?.scheme ?? '';
-        return (s == 'http' || s == 'https' || s == 'about' || s == 'blob' || s == 'data')
-            ? NavigationActionPolicy.ALLOW
-            : NavigationActionPolicy.CANCEL;
-      },
+      shouldOverrideUrlLoading: (c, a) async => _navPolicy(a),
       onPermissionRequest: (c, r) async => PermissionResponse(
           resources: r.resources, action: PermissionResponseAction.DENY),
     );
