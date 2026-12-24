@@ -363,6 +363,60 @@ class VideoCtl extends ChangeNotifier {
     if (!silent) fireChange();
   }
 
+
+  function anyVideo() {
+    var best = null, area = -1;
+    var list = document.querySelectorAll('video');
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i].getBoundingClientRect();
+      var a = r.width * r.height;
+      if (a > area) { area = a; best = list[i]; }
+    }
+    return best;
+  }
+
+  // Bấm phát từ app: thử play() trực tiếp; trang đòi người dùng chạm vào nút "bắt đầu" của chính nó
+  // thì giả lập cú chạm vào nút đó (giữa khung video, hoặc nút phát quen thuộc của các trình phát).
+  var kickAt = 0;
+  function kickStart(v) {
+    var now = Date.now();
+    if (now - kickAt < 700) return;
+    kickAt = now;
+    try {
+      var p = v ? v.play() : null;
+      if (p && p.catch) p.catch(function () { setTimeout(tapStart, 60, v); });
+    } catch (e) {}
+    setTimeout(function () { if (!v || v.paused) tapStart(v); }, 600);
+  }
+  function tapStart(v) {
+    if (v && !v.paused) return;
+    var target = null;
+    try {
+      var r = v ? v.getBoundingClientRect()
+                : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      if (r.width > 0 && r.height > 0) {
+        var t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (t && t !== document.documentElement && t !== document.body) target = t;
+      }
+    } catch (e) {}
+    if (!target) {
+      var sels = ['.vjs-big-play-button', '.jw-display-icon-display', '.jw-icon-display', '.plyr__control--overlaid',
+        '.dplayer-mobile-play', '.art-state', '.btn-play', '.play-btn', '.play-button', '.start-btn', '[class*=big-play]',
+        '[aria-label*=Play]', '[aria-label*=Phát]', '[title*=Play]', '[title*=Phát]'];
+      for (var i = 0; i < sels.length && !target; i++) {
+        try { target = document.querySelector(sels[i]); } catch (e) {}
+      }
+    }
+    if (!target) return;
+    press(target);
+    try {
+      var rr = target.getBoundingClientRect();
+      var tt = new Touch({ identifier: 7, target: target, clientX: rr.left + rr.width / 2, clientY: rr.top + rr.height / 2 });
+      target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [tt], targetTouches: [tt], changedTouches: [tt] }));
+      target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [tt] }));
+    } catch (e) {}
+  }
+
   function apply(m) {
     if (m.op === 'exit') { exitFake(); return; }
     if (m.op === 'learn') { learning = !!m.v; return; }
@@ -398,7 +452,19 @@ class VideoCtl extends ChangeNotifier {
       return;
     }
     var v = mainVideo();
-    if (!v) return;
+    // Trình phát chưa bấm "bắt đầu" thì video chưa có thời lượng nên chưa là video chính:
+    // lệnh phát vẫn phải chạy được, dùng video lớn nhất trong khung này.
+    var starting = false;
+    if (!v && (m.op === 'play' || m.op === 'toggle')) {
+      v = anyVideo();
+      starting = true;
+    }
+    // Chưa có thẻ video nào: chỉ chạm thử trong khung con (trình phát nhúng), không chạm bậy trang ngoài.
+    if (!v) { if (!isTop && (m.op === 'play' || m.op === 'toggle')) kickStart(null); return; }
+    if (starting || ((m.op === 'play' || m.op === 'toggle') && v.paused)) {
+      kickStart(v);
+      return;
+    }
     try {
       if (m.op === 'play') v.play();
       else if (m.op === 'pause') v.pause();
