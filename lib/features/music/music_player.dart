@@ -274,7 +274,8 @@ class MusicPlayer extends ChangeNotifier {
         // Không có hoặc không mở được luồng hình + tiếng: quay về chỉ nghe, vẫn phát tiếp.
         video = false;
         muxList = [];
-        note = 'Không xem được hình ($e). Đang chuyển sang chỉ nghe.';
+        final why = '$e'.replaceFirst('Exception: ', '');
+        note = 'Không xem được hình (${why.length > 200 ? '${why.substring(0, 200)}…' : why}). Đang chuyển sang chỉ nghe.';
       }
     }
     final info = await _step('Đang lấy link âm thanh…', MusicYt.audio(id, forPlay: true));

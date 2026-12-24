@@ -21,87 +21,111 @@ class MuxOpt {
 class MusicYt {
   static final yx.YoutubeExplode _yt = yx.YoutubeExplode();
 
-  static List<yx.YoutubeApiClient> get _clients => [
-        yx.YoutubeApiClient.androidVr,
-        yx.YoutubeApiClient.ios,
-        yx.YoutubeApiClient.tvSimplyEmbedded,
+  /// Các "máy khách" YouTube để thử. YouTube hay chặn từng loại một nên thử nhiều loại cùng lúc, lấy cái nào ra trước.
+  static List<(String, yx.YoutubeApiClient)> get _clients => [
+        ('androidVr', yx.YoutubeApiClient.androidVr),
+        ('tv', yx.YoutubeApiClient.tv),
+        ('tvEmbedded', yx.YoutubeApiClient.tvSimplyEmbedded),
+        ('androidSdkless', yx.YoutubeApiClient.androidSdkless),
+        ('mweb', yx.YoutubeApiClient.mweb),
+        ('ios', yx.YoutubeApiClient.ios),
+        ('android', yx.YoutubeApiClient.android),
+        ('safari', yx.YoutubeApiClient.safari),
       ];
+
+  static String _short(Object e) {
+    var m = e.toString().split('\n').first.trim();
+    m = m.replaceAll(RegExp(r'^\w*Exception: '), '');
+    return m.length > 90 ? '${m.substring(0, 90)}…' : m;
+  }
+
+  /// Chạy mọi máy khách cùng lúc, trả kết quả của cái đầu tiên lấy được (hàm [pick] trả null là không dùng được).
+  static Future<T> _race<T>(String id, T? Function(yx.StreamManifest m) pick, String empty,
+      {int sec = 25}) {
+    final done = Completer<T>();
+    final errs = <String>[];
+    var left = _clients.length;
+    void fin() {
+      left--;
+      if (left == 0 && !done.isCompleted) {
+        done.completeError(errs.isEmpty ? empty : errs.join(' | '));
+      }
+    }
+
+    for (final (name, c) in _clients) {
+      _yt.videos.streams
+          .getManifest(id, ytClients: [c])
+          .timeout(Duration(seconds: sec))
+          .then((m) {
+        final r = pick(m);
+        if (r != null) {
+          if (!done.isCompleted) done.complete(r);
+        } else {
+          errs.add('$name: $empty');
+        }
+        fin();
+      }).catchError((Object e) {
+        errs.add('$name: ${_short(e)}');
+        fin();
+      });
+    }
+    return done.future;
+  }
 
   static String thumb(String id) => 'https://i.ytimg.com/vi/$id/mqdefault.jpg';
 
   /// Luồng chỉ có âm thanh của một video, ưu tiên mp4/m4a để máy phát chắc chắn mở được.
   /// [forPlay]: chọn bản bitrate không quá 160 kbps cho mở nhanh; không thì lấy bản lớn nhất (để tải).
-  static Future<yx.AudioOnlyStreamInfo> audio(String id, {bool forPlay = false}) async {
-    Object? last;
-    for (final c in _clients) {
-      try {
-        final m = await _yt.videos.streams
-            .getManifest(id, ytClients: [c])
-            .timeout(const Duration(seconds: 12));
-        final all = m.audioOnly.toList();
-        if (all.isEmpty) continue;
-        final mp4 = all.where((s) => s.container.name == 'mp4').toList();
-        final pool = mp4.isNotEmpty ? mp4 : all;
-        pool.sort((a, b) => b.size.totalBytes.compareTo(a.size.totalBytes));
-        if (forPlay) {
-          final fast = pool.where((s) => s.bitrate.bitsPerSecond <= 160000).toList();
-          if (fast.isNotEmpty) return fast.first;
-          return pool.last;
-        }
-        return pool.first;
-      } catch (e) {
-        last = e;
+  static Future<yx.AudioOnlyStreamInfo> audio(String id, {bool forPlay = false}) {
+    return _race<yx.AudioOnlyStreamInfo>(id, (m) {
+      final all = m.audioOnly.toList();
+      if (all.isEmpty) return null;
+      final mp4 = all.where((s) => s.container.name == 'mp4').toList();
+      final pool = mp4.isNotEmpty ? mp4 : all;
+      pool.sort((a, b) => b.size.totalBytes.compareTo(a.size.totalBytes));
+      if (forPlay) {
+        final fast = pool.where((s) => s.bitrate.bitsPerSecond <= 160000).toList();
+        if (fast.isNotEmpty) return fast.first;
+        return pool.last;
       }
-    }
-    throw last ?? 'YouTube không trả link âm thanh.';
+      return pool.first;
+    }, 'không có luồng âm thanh');
   }
 
   /// Các lựa chọn xem video, chất lượng cao xếp trước: luồng đã ghép tiếng (nếu YouTube còn đưa)
   /// cộng luồng chỉ-hình đi kèm tiếng riêng (phần lớn video hiện chỉ còn kiểu này).
-  static Future<List<MuxOpt>> muxed(String id) async {
-    final errs = <String>{};
-    for (final c in _clients) {
-      try {
-        final m = await _yt.videos.streams
-            .getManifest(id, ytClients: [c])
-            .timeout(const Duration(seconds: 12));
-        final out = <MuxOpt>[];
-        final heights = <int>{};
-        final mux = m.muxed.toList()
-          ..sort((a, b) => b.videoResolution.height.compareTo(a.videoResolution.height));
-        for (final s in mux) {
-          if (heights.add(s.videoResolution.height)) {
-            out.add(MuxOpt(s.videoQualityLabel, s.videoResolution.height, s));
-          }
+  static Future<List<MuxOpt>> muxed(String id) {
+    return _race<List<MuxOpt>>(id, (m) {
+      final out = <MuxOpt>[];
+      final heights = <int>{};
+      final mux = m.muxed.toList()
+        ..sort((a, b) => b.videoResolution.height.compareTo(a.videoResolution.height));
+      for (final s in mux) {
+        if (heights.add(s.videoResolution.height)) {
+          out.add(MuxOpt(s.videoQualityLabel, s.videoResolution.height, s));
         }
-        // Tiếng đi kèm: mp4 (m4a) bitrate không quá 160 kbps cho nhẹ.
-        final au = m.audioOnly.where((a) => a.container.name == 'mp4').toList()
-          ..sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
-        yx.AudioOnlyStreamInfo? a;
-        if (au.isNotEmpty) {
-          final ok = au.where((x) => x.bitrate.bitsPerSecond <= 160000).toList();
-          a = ok.isNotEmpty ? ok.first : au.last;
-        }
-        if (a != null) {
-          final vo = m.videoOnly.where((v) => v.container.name == 'mp4').toList()
-            ..sort((x, y) => y.videoResolution.height.compareTo(x.videoResolution.height));
-          for (final v in vo) {
-            final h = v.videoResolution.height;
-            if (h > 1080 || !heights.add(h)) continue;
-            out.add(MuxOpt(v.videoQualityLabel, h, v, audio: a));
-          }
-        }
-        if (out.isEmpty) {
-          errs.add('YouTube không đưa luồng hình cho video này');
-          continue;
-        }
-        out.sort((x, y) => y.height.compareTo(x.height));
-        return out;
-      } catch (e) {
-        errs.add(e.toString().split('\n').first);
       }
-    }
-    throw errs.isEmpty ? 'YouTube không đưa luồng hình cho video này.' : errs.join(' | ');
+      // Tiếng đi kèm: mp4 (m4a) bitrate không quá 160 kbps cho nhẹ.
+      final au = m.audioOnly.where((a) => a.container.name == 'mp4').toList()
+        ..sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
+      yx.AudioOnlyStreamInfo? a;
+      if (au.isNotEmpty) {
+        final ok = au.where((x) => x.bitrate.bitsPerSecond <= 160000).toList();
+        a = ok.isNotEmpty ? ok.first : au.last;
+      }
+      if (a != null) {
+        final vo = m.videoOnly.where((v) => v.container.name == 'mp4').toList()
+          ..sort((x, y) => y.videoResolution.height.compareTo(x.videoResolution.height));
+        for (final v in vo) {
+          final h = v.videoResolution.height;
+          if (h > 1080 || !heights.add(h)) continue;
+          out.add(MuxOpt(v.videoQualityLabel, h, v, audio: a));
+        }
+      }
+      if (out.isEmpty) return null;
+      out.sort((x, y) => y.height.compareTo(x.height));
+      return out;
+    }, 'không có luồng hình');
   }
 
   static Stream<List<int>> stream(yx.StreamInfo info) => _yt.videos.streams.get(info);
