@@ -66,7 +66,8 @@ class _SlideStackState extends State<SlideStack>
                           ? _dir * (1 - e)
                           : (i == _from ? -_dir * e : 0),
                     ),
-                    child: widget.children[i],
+                    // Mỗi trang vẽ sẵn thành một lớp riêng: lúc trượt chỉ dịch lớp, không vẽ lại cả trang.
+                    child: RepaintBoundary(child: widget.children[i]),
                   ),
                 ),
               ),
