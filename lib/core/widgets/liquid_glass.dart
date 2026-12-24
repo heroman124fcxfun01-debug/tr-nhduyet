@@ -185,10 +185,7 @@ class LiquidLens extends StatelessWidget {
           RawMagnifier(
             size: size,
             magnificationScale: magnify,
-            decoration: const MagnifierDecoration(
-              shape: StadiumBorder(),
-              filmColor: Colors.transparent,
-            ),
+            decoration: const MagnifierDecoration(shape: StadiumBorder()),
           ),
           CustomPaint(painter: _LensGlassPainter(dark, tint, press)),
         ],
