@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cubix/core/theme/app_theme.dart';
 import 'package:cubix/core/widgets/floating_nav.dart';
+import 'package:cubix/core/widgets/liquid_glass.dart';
 
 Future<void> _loadIcons() async {
   final p = Platform.environment['MATERIAL_ICONS'] ?? '';
@@ -105,14 +106,29 @@ Widget _scene(NavController nav, {required bool dark, required CustomPainter bg}
   );
 }
 
+/// Thanh phụ của tủ phim: tìm kiếm, bộ lọc, sắp xếp.
+Widget _macroBar(BuildContext c) {
+  final col = Theme.of(c).colorScheme.onSurface;
+  Widget ic(IconData d) => SizedBox(
+        width: 40,
+        height: 38,
+        child: Icon(d, size: 21, color: col),
+      );
+  return Row(mainAxisSize: MainAxisSize.min, children: [
+    ic(Icons.search_rounded),
+    ic(Icons.tune_rounded),
+    ic(Icons.sort_rounded),
+  ]);
+}
+
 void main() {
   setUpAll(_loadIcons);
 
-  Future<void> shot(WidgetTester t, String name) =>
+  Future<void> shot(String name) =>
       expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
 
   void size(WidgetTester t) {
-    t.view.physicalSize = const Size(1236, 540);
+    t.view.physicalSize = const Size(1236, 420);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
   }
@@ -127,17 +143,69 @@ void main() {
       final nav = NavController();
       nav.tab = AppTab.macro;
       nav.hubTab = 0; // Tủ phim
+      nav.hubSelect = nav.setHubTab;
+      nav.macroBar = _macroBar;
       await t.pumpWidget(_scene(nav, dark: c.$2, bg: c.$3));
-      await t.pump(const Duration(milliseconds: 400));
-      await shot(t, '${c.$1}_1_idle');
-      // Chuyển sang mục xa: chụp giữa chừng và lúc đã yên.
-      nav.goDock(DockId.youtube);
-      await t.pump(const Duration(milliseconds: 60));
-      await shot(t, '${c.$1}_2_move_a');
+      await t.pump(const Duration(milliseconds: 500));
+      await shot('${c.$1}_01_idle');
+
+      // Chuyển sang mục cách hai ô: chụp từng đoạn của cú trượt.
+      nav.goDock(DockId.music);
+      await t.pump(const Duration(milliseconds: 40));
+      await shot('${c.$1}_02_move');
+      await t.pump(const Duration(milliseconds: 50));
+      await shot('${c.$1}_03_move');
       await t.pump(const Duration(milliseconds: 70));
-      await shot(t, '${c.$1}_3_move_b');
+      await shot('${c.$1}_04_move');
+      await t.pump(const Duration(milliseconds: 150));
+      await shot('${c.$1}_05_move');
       await t.pump(const Duration(milliseconds: 900));
-      await shot(t, '${c.$1}_4_settled');
+      await shot('${c.$1}_06_settled');
+
+      // Nhấn giữ lên viên kính rồi kéo sang phải.
+      final centre = t.getCenter(find.byType(LiquidLens));
+      final g = await t.startGesture(centre);
+      await t.pump(const Duration(milliseconds: 250));
+      await shot('${c.$1}_07_press');
+      await g.moveBy(const Offset(70, 0));
+      await t.pump(const Duration(milliseconds: 50));
+      await shot('${c.$1}_08_drag');
+      await g.moveBy(const Offset(70, 0));
+      await t.pump(const Duration(milliseconds: 90));
+      await shot('${c.$1}_09_drag');
+      await g.up();
+      await t.pump(const Duration(milliseconds: 60));
+      await shot('${c.$1}_10_release');
+      await t.pump(const Duration(milliseconds: 900));
+      await shot('${c.$1}_11_final');
+
+      // Sang tab Web: thanh phụ của web hiện phía trên dock.
+      nav.goDock(DockId.web);
+      await t.pump(const Duration(milliseconds: 900));
+      nav.setTools(true);
+      await t.pump(const Duration(milliseconds: 900));
+      await shot('${c.$1}_12_web');
+    });
+  }
+
+  for (final c in [
+    ('yt_dark', true, _PageBg(true) as CustomPainter),
+    ('yt_light', false, _PageBg(false)),
+  ]) {
+    testWidgets('dock ${c.$1}', (t) async {
+      size(t);
+      final nav = NavController();
+      nav.tab = AppTab.macro;
+      nav.hubTab = 2; // YouTube: dock thu thành một nút
+      nav.hubSelect = nav.setHubTab;
+      await t.pumpWidget(_scene(nav, dark: c.$2, bg: c.$3));
+      await t.pump(const Duration(milliseconds: 500));
+      await shot('${c.$1}_01_button');
+      nav.setYtDock(true);
+      await t.pump(const Duration(milliseconds: 600));
+      await shot('${c.$1}_02_open');
+      nav.setYtDock(false);
+      await t.pump(const Duration(milliseconds: 600));
     });
   }
 }

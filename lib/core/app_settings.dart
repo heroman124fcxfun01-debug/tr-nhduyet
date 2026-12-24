@@ -52,6 +52,8 @@ class AppSettings extends ChangeNotifier {
   int transStyle = 0;
   // Mục YouTube dùng giao diện tự vẽ kiểu NewPipe (true) hay trang web YouTube (false, mặc định).
   bool ytNative = false;
+  // Kính của dock và các thanh nổi làm mờ cả khi phía sau là trang web / YouTube (đẹp hơn, nặng hơn một chút).
+  bool glassWebBlur = true;
 
   bool loaded = false;
 
@@ -86,6 +88,7 @@ class AppSettings extends ChangeNotifier {
     coverStyle = (p.getInt('as_cover') ?? 0).clamp(0, 40).toInt();
     transStyle = (p.getInt('as_trans') ?? 0).clamp(0, 4).toInt();
     ytNative = p.getBool('as_ytnp2') ?? false;
+    glassWebBlur = p.getBool('as_gwb') ?? true;
     if (bgPath.isNotEmpty && !File(bgPath).existsSync()) bgPath = '';
     loaded = true;
     notifyListeners();
@@ -106,6 +109,7 @@ class AppSettings extends ChangeNotifier {
     await p.setInt('as_cover', coverStyle);
     await p.setInt('as_trans', transStyle);
     await p.setBool('as_ytnp2', ytNative);
+    await p.setBool('as_gwb', glassWebBlur);
   }
 
   /// Đổi một giá trị rồi lưu và báo cho giao diện vẽ lại.
@@ -126,6 +130,7 @@ class AppSettings extends ChangeNotifier {
     autoRotate = true;
     nativePlayer = false;
     ytNative = false;
+    glassWebBlur = true;
     coverStyle = 0;
     transStyle = 0;
     await clearBackground();

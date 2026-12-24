@@ -231,6 +231,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       // Xem trước ngay khi chỉnh.
       Center(
         child: GlassBox(
+          liquid: true,
           height: 42,
           width: 220,
           child: const Text('Xem trước thanh',
@@ -272,6 +273,24 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           ),
         ),
       ),
+      const SizedBox(height: 10),
+      Row(
+        children: [
+          const Expanded(
+            child: Text('Làm mờ kính cả trên trang web',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          ),
+          Switch(
+            value: st.glassWebBlur,
+            onChanged: (v) => st.update(() => st.glassWebBlur = v),
+          ),
+        ],
+      ),
+      Text(
+          'Bật: nền dock và các thanh nổi mờ như kính iPhone ngay cả khi nằm trên trang web hay YouTube. Tắt nếu máy bị giật khi cuộn trang.',
+          style: TextStyle(
+              fontSize: 11.5,
+              color: Theme.of(context).colorScheme.onSurfaceVariant)),
     ]);
   }
 

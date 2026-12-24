@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
 
-import 'package:flutter/physics.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
+import '../app_settings.dart';
 import '../theme/neo_shapes.dart';
 import 'glass.dart';
+import 'liquid_glass.dart';
 
 /// Ba mục của ứng dụng.
 enum AppTab {
@@ -340,6 +343,7 @@ class _CatDockState extends State<CatDock> {
         nav.bookmarked,
         nav.barTick,
         nav.tabCount,
+        AppSettings.instance,
       ]),
       builder: (context, _) {
         if (nav.immersive.value || NavController.playerFull.value) {
@@ -392,6 +396,10 @@ class _CatDockState extends State<CatDock> {
     );
   }
 
+  /// Độ mờ nền của kính trong dock. Phía sau là WebView mà người dùng tắt tuỳ chọn thì không mờ (nhẹ máy hơn).
+  double get _glassBlur =>
+      (nav.overWebView && !AppSettings.instance.glassWebBlur) ? 0.0 : 12.0;
+
   /// Bung ra / thu vào có hiệu ứng, chiếm chỗ phía trên dock khi mở.
   Widget _pop({required bool open, required Alignment alignment, required Widget child}) {
     return AnimatedSize(
@@ -435,7 +443,8 @@ class _CatDockState extends State<CatDock> {
         alignment: Alignment.centerRight,
         child: GlassBox(
           height: kSubBarH,
-          blur: 0,
+          liquid: true,
+          blur: _glassBlur,
           shrink: true,
           padding: const EdgeInsets.symmetric(horizontal: 2),
           child: AnimatedSize(
@@ -466,7 +475,8 @@ class _CatDockState extends State<CatDock> {
       child: IntrinsicWidth(
         child: GlassBox(
           height: kSubBarH,
-          blur: 0,
+          liquid: true,
+          blur: _glassBlur,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: nav.macroBar?.call(context) ?? const SizedBox.shrink(),
         ),
@@ -504,12 +514,14 @@ class _CatDockState extends State<CatDock> {
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => nav.setYtDock(!open),
-          child: Container(
+          child: GlassBox(
             width: kDockHeight,
             height: kDockHeight,
-            decoration: raisedPill(cs, tint: const Color(0xFFE53935)),
+            liquid: true,
+            blur: _glassBlur,
+            tint: const Color(0xFFE53935),
             child: const Icon(Icons.smart_display_rounded,
-                size: 28, color: Color(0xFFE53935)),
+                size: 27, color: Colors.white),
           ),
         ),
       ],
@@ -522,16 +534,28 @@ class _CatDockState extends State<CatDock> {
     return GlassBox(
       key: const ValueKey('dock-main'),
       height: kDockHeight,
-      blur: (nav.tab == AppTab.web || nav.heavy.value) ? 0 : 22,
+      liquid: true,
+      blur: _glassBlur,
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: _ElasticDock(
         index: sel,
         itemW: 46,
-        sizes: [for (final d in ids) d == DockId.web ? 40.0 : 36.0],
-        bubble: raisedPill(cs, tint: cs.primary),
+        dark: cs.brightness == Brightness.dark,
+        tint: cs.primary,
+        onSelect: (i) => _tapDock(ids[i]),
         children: [for (final d in ids) _dockItem(cs, d)],
       ),
     );
+  }
+
+  /// Bấm hoặc kéo viên kính tới một mục của dock.
+  void _tapDock(DockId d) {
+    if (d == DockId.youtube && nav.dockId == DockId.youtube) {
+      nav.setYtDock(false);
+    } else {
+      nav.goDock(d);
+      if (d == DockId.youtube) nav.setYtDock(false);
+    }
   }
 
   Widget _dockItem(ColorScheme cs, DockId d) {
@@ -539,21 +563,14 @@ class _CatDockState extends State<CatDock> {
     final big = d == DockId.web;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () {
-        if (d == DockId.youtube && nav.dockId == DockId.youtube) {
-          nav.setYtDock(false);
-        } else {
-          nav.goDock(d);
-          if (d == DockId.youtube) nav.setYtDock(false);
-        }
-      },
+      onTap: () => _tapDock(d),
       child: SizedBox(
         width: 46,
         height: kDockHeight,
         child: Center(
-          // Biểu tượng của mục đang chọn nảy to lên rồi về, đi cùng viên kính trượt phía sau.
+          // Biểu tượng của mục đang chọn nảy nhẹ khi viên kính trượt tới (viên kính còn phóng to thêm).
           child: AnimatedScale(
-            scale: on ? 1.16 : 1.0,
+            scale: on ? 1.08 : 1.0,
             duration: const Duration(milliseconds: 520),
             curve: Curves.elasticOut,
             child: Icon(d.icon,
@@ -576,7 +593,8 @@ class _CatDockState extends State<CatDock> {
       alignment: Alignment.centerRight,
       child: GlassBox(
         radius: 20,
-        blur: 0,
+        liquid: true,
+        blur: _glassBlur,
         width: 150,
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(
@@ -714,23 +732,29 @@ class DockAddress extends StatelessWidget {
 }
 
 
-/// Hàng mục của dock với một viên kính trượt dưới biểu tượng đang chọn.
-/// Hai mép viên kính chạy theo hai lò xo khác nhau: mép đi trước nhanh, mép đi sau chậm,
-/// nên viên kính kéo giãn ra khi di chuyển rồi co lại và nảy nhẹ khi tới nơi (như giọt nước).
+/// Hàng mục của dock với viên kính "giọt nước" soi phóng to biểu tượng nằm dưới nó.
+///
+/// Viên kính có một lò xo ở tâm; khi chạy nó giãn dài theo vận tốc (mép sau chậm hơn mép trước)
+/// rồi co lại và nảy nhẹ khi tới nơi, như một giọt thạch. Nhấn giữ lên viên kính thì nó phồng lên,
+/// kéo ngang thì viên kính bám theo ngón tay, thả ra thì dính vào mục gần nhất.
 class _ElasticDock extends StatefulWidget {
   const _ElasticDock({
     required this.index,
     required this.itemW,
-    required this.sizes,
-    required this.bubble,
+    required this.onSelect,
+    required this.dark,
+    required this.tint,
     required this.children,
   });
 
-  /// Mục đang chọn; -1 = không có (viên kính mờ đi tại chỗ).
+  /// Mục đang chọn; -1 = không có (viên kính thu nhỏ lại rồi ẩn).
   final int index;
   final double itemW;
-  final List<double> sizes;
-  final BoxDecoration bubble;
+
+  /// Người dùng kéo viên kính thả lên mục thứ i.
+  final ValueChanged<int> onSelect;
+  final bool dark;
+  final Color tint;
   final List<Widget> children;
 
   @override
@@ -738,62 +762,209 @@ class _ElasticDock extends StatefulWidget {
 }
 
 class _ElasticDockState extends State<_ElasticDock>
-    with TickerProviderStateMixin {
-  static const _lead = SpringDescription(mass: 1, stiffness: 560, damping: 25);
-  static const _trail = SpringDescription(mass: 1, stiffness: 230, damping: 17);
+    with SingleTickerProviderStateMixin {
+  // Lò xo của tâm viên kính (khối lượng 1): nảy khoảng 9% quãng đường rồi yên trong ~0,35 giây.
+  static const double _k = 420;
+  static const double _c = 25;
+  // Mỗi px/giây vận tốc làm viên kính giãn thêm chừng này px.
+  static const double _stretch = 0.045;
+  static const double _h0 = 38;
 
-  late final AnimationController _l = AnimationController.unbounded(vsync: this);
-  late final AnimationController _r = AnimationController.unbounded(vsync: this);
+  late final Ticker _ticker;
+  final ValueNotifier<int> _frame = ValueNotifier<int>(0);
+  Duration _last = Duration.zero;
+
   double _w = 0;
-  int _shown = -1;
+  double _x = 0; // tâm viên kính
+  double _v = 0; // vận tốc (px/giây)
+  double _tx = 0; // tâm đích
+  double _pr = 0; // độ phồng khi nhấn (0..1)
+  double _prT = 0;
+  double _sc = 1; // độ hiện (0 ẩn .. 1 hiện)
+  double _scT = 1;
+  bool _grab = false; // ngón tay đang đặt lên viên kính
+  bool _dragging = false;
+  double _grabDx = 0;
 
-  (double, double) _target(int i, double w) {
-    final n = widget.children.length;
-    final gap = (w - n * widget.itemW) / (n + 1);
-    final c = gap * (i + 1) + widget.itemW * i + widget.itemW / 2;
-    final h = widget.sizes[i] / 2;
-    return (c - h, c + h);
+  int get _n => widget.children.length;
+  double get _gap => (_w - _n * widget.itemW) / (_n + 1);
+  double get _pitch => widget.itemW + _gap;
+  // Viên kính dẹt và rộng gần bằng một ô mục, không còn tròn như cục bi.
+  double get _bw0 => (_pitch * 0.84).clamp(widget.itemW + 8, 66.0).toDouble();
+
+  double _centre(int i) =>
+      _gap * (i + 1) + widget.itemW * i + widget.itemW / 2;
+
+  int _nearest(double x) {
+    var best = 0;
+    var bd = double.infinity;
+    for (var i = 0; i < _n; i++) {
+      final d = (x - _centre(i)).abs();
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
+    }
+    return best;
   }
 
-  void _move(int i) {
-    final t = _target(i, _w);
-    final cur = (_l.value + _r.value) / 2;
-    final right = (t.$1 + t.$2) / 2 >= cur;
-    _l.animateWith(SpringSimulation(
-        right ? _trail : _lead, _l.value, t.$1, _l.velocity));
-    _r.animateWith(SpringSimulation(
-        right ? _lead : _trail, _r.value, t.$2, _r.velocity));
+  void _wake() {
+    if (!mounted) return;
+    if (!_ticker.isActive) {
+      _last = Duration.zero;
+      _ticker.start();
+    }
+  }
+
+  void _tick(Duration now) {
+    var dt = (now - _last).inMicroseconds / 1e6;
+    _last = now;
+    if (dt <= 0) return;
+    if (dt > 0.05) dt = 0.05;
+    var rem = dt;
+    const step = 1 / 240;
+    while (rem > 1e-6) {
+      final h = rem > step ? step : rem;
+      rem -= h;
+      _v += (-_k * (_x - _tx) - _c * _v) * h;
+      _x += _v * h;
+    }
+    _pr += (_prT - _pr) * (1 - math.exp(-dt * 16));
+    _sc += (_scT - _sc) * (1 - math.exp(-dt * 14));
+    _frame.value++;
+    if ((_x - _tx).abs() < 0.04 &&
+        _v.abs() < 0.6 &&
+        (_pr - _prT).abs() < 0.004 &&
+        (_sc - _scT).abs() < 0.004) {
+      _x = _tx;
+      _v = 0;
+      _pr = _prT;
+      _sc = _scT;
+      _frame.value++;
+      _ticker.stop();
+    }
   }
 
   @override
   void initState() {
     super.initState();
-    _shown = widget.index;
+    _ticker = createTicker(_tick);
+    _sc = _scT = widget.index >= 0 ? 1 : 0;
   }
 
   @override
   void didUpdateWidget(_ElasticDock old) {
     super.didUpdateWidget(old);
-    if (widget.index >= 0 && widget.index != _shown) {
-      final first = _shown < 0;
-      _shown = widget.index;
-      if (_w > 0) {
-        if (first) {
-          final t = _target(_shown, _w);
-          _l.value = t.$1;
-          _r.value = t.$2;
-        } else {
-          _move(_shown);
+    if (old.index != widget.index) {
+      final want = widget.index;
+      _scT = want >= 0 ? 1 : 0;
+      if (want >= 0 && _w > 0 && !_dragging) {
+        if (old.index < 0 && _sc < 0.05) {
+          _x = _centre(want);
+          _v = 0;
         }
+        _tx = _centre(want);
       }
+      _wake();
     }
   }
 
   @override
   void dispose() {
-    _l.dispose();
-    _r.dispose();
+    _ticker.dispose();
+    _frame.dispose();
     super.dispose();
+  }
+
+  // ---- Chạm và kéo ----
+
+  void _down(PointerDownEvent e) {
+    final lx = e.localPosition.dx;
+    if (_sc > 0.5 && (lx - _x).abs() <= _bw0 / 2 + 6) {
+      _grab = true;
+      _grabDx = lx - _x;
+      _prT = 1;
+      _wake();
+    } else {
+      _grab = false;
+    }
+  }
+
+  void _release() {
+    _prT = 0;
+    if (!_dragging) _grab = false;
+    _wake();
+  }
+
+  void _dragStart(DragStartDetails d) {
+    if (_grab) _dragging = true;
+  }
+
+  void _dragUpdate(DragUpdateDetails d) {
+    if (!_dragging || _w <= 0) return;
+    final lo = _centre(0), hi = _centre(_n - 1);
+    // Kéo quá hai đầu thì chỉ nhích thêm một chút (như cao su).
+    _tx = (d.localPosition.dx - _grabDx).clamp(lo - 10, hi + 10).toDouble();
+    _wake();
+  }
+
+  void _dragEnd(DragEndDetails d) {
+    if (!_dragging) return;
+    _dragging = false;
+    _grab = false;
+    _prT = 0;
+    final i = _nearest(_x + _v * 0.12);
+    _tx = _centre(i);
+    if (i != widget.index) widget.onSelect(i);
+    _wake();
+    // Mục được chọn có thể không đổi (ví dụ thả lên Cài đặt): sau khung hình tới thì về đúng mục đang chọn.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _dragging || widget.index < 0) return;
+      final want = _centre(widget.index);
+      if ((_tx - want).abs() > 0.5) {
+        _tx = want;
+        _wake();
+      }
+    });
+  }
+
+  void _dragCancel() {
+    _dragging = false;
+    _grab = false;
+    _prT = 0;
+    if (widget.index >= 0 && _w > 0) _tx = _centre(widget.index);
+    _wake();
+  }
+
+  Widget _lens() {
+    if (_w <= 0 || _sc <= 0.01) return const SizedBox.shrink();
+    final bw0 = _bw0;
+    final press = _pr;
+    // Giãn theo vận tốc: mép đi trước giữ nguyên, mép đi sau bị kéo lê theo.
+    final ext = (_v * _stretch).clamp(-bw0 * 1.5, bw0 * 1.5).toDouble();
+    final base = bw0 * (1 + 0.10 * press);
+    final l = _x - base / 2 - math.max(0.0, ext);
+    final r = _x + base / 2 - math.min(0.0, ext);
+    // Giãn ra thì mỏng đi (thể tích gần như giữ nguyên), nhưng không bao giờ hẹp hơn cao.
+    final squash = math.sqrt(base / (r - l)).clamp(0.74, 1.0).toDouble();
+    final w = (r - l) * _sc;
+    final h = _h0 * (1 + 0.10 * press) * squash * _sc;
+    if (w < 2 || h < 2) return const SizedBox.shrink();
+    return Positioned(
+      left: (l + r) / 2 - w / 2,
+      top: (kDockHeight - h) / 2,
+      width: w,
+      height: h,
+      child: IgnorePointer(
+        child: LiquidLens(
+          size: Size(w, h),
+          dark: widget.dark,
+          tint: widget.tint,
+          press: press,
+          magnify: 1.16 + 0.12 * press,
+        ),
+      ),
+    );
   }
 
   @override
@@ -802,39 +973,39 @@ class _ElasticDockState extends State<_ElasticDock>
       final w = box.maxWidth;
       if (w != _w) {
         _w = w;
-        if (_shown >= 0) {
-          final t = _target(_shown, w);
-          _l.value = t.$1;
-          _r.value = t.$2;
+        if (widget.index >= 0) {
+          _x = _tx = _centre(widget.index);
+          _v = 0;
         }
       }
       return SizedBox(
         height: kDockHeight,
-        child: Stack(
-          children: [
-            AnimatedBuilder(
-              animation: Listenable.merge([_l, _r]),
-              builder: (context, _) {
-                final l = _l.value;
-                final bw = (_r.value - l).clamp(24.0, 220.0).toDouble();
-                return Positioned(
-                  left: l,
-                  top: (kDockHeight - 38) / 2,
-                  width: bw,
-                  height: 38,
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 200),
-                    opacity: widget.index >= 0 ? 1 : 0,
-                    child: DecoratedBox(decoration: widget.bubble),
-                  ),
-                );
-              },
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: _down,
+          onPointerUp: (_) => _release(),
+          onPointerCancel: (_) => _release(),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragStart: _dragStart,
+            onHorizontalDragUpdate: _dragUpdate,
+            onHorizontalDragEnd: _dragEnd,
+            onHorizontalDragCancel: _dragCancel,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: widget.children,
+                ),
+                // Viên kính nằm trên các biểu tượng để soi phóng to chúng; chạm xuyên qua nó.
+                AnimatedBuilder(
+                  animation: _frame,
+                  builder: (context, _) => _lens(),
+                ),
+              ],
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: widget.children,
-            ),
-          ],
+          ),
         ),
       );
     });

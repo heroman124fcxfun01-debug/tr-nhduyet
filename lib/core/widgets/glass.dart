@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../app_settings.dart';
 import '../theme/neo_shapes.dart';
+import 'liquid_glass.dart';
 
 /// Khối kính lỏng trong suốt kiểu iPhone: làm mờ nền phía sau, phủ lớp trắng
 /// mỏng có vệt sáng ở mép trên. Lưu ý: nền là trang web (WebView) thì Android
@@ -21,6 +22,7 @@ class GlassBox extends StatelessWidget {
     this.blur = 22,
     this.tint,
     this.shrink = false,
+    this.liquid = false,
   });
 
   final Widget child;
@@ -37,6 +39,10 @@ class GlassBox extends StatelessWidget {
 
   /// true = ôm vừa nội dung (không căn giữa nên không phình ra hết chỗ trống), dùng cho menu xổ.
   final bool shrink;
+
+  /// true = kính lỏng kiểu iPhone (iOS 26): làm mờ kèm tăng độ đậm màu nền, mép sáng bắt ánh
+  /// theo hướng, bóng chỉ đổ ra phía ngoài. false = kiểu kính cũ của app.
+  final bool liquid;
 
   /// Màu mặt kính một lớp theo đúng độ trong suốt đã chỉnh trong Cài đặt.
   /// Mọi thẻ, nút, hộp thoại, bảng dùng chung màu này để cả app đồng nhất.
@@ -62,6 +68,17 @@ class GlassBox extends StatelessWidget {
   Widget _build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final r = BorderRadius.circular(radius);
+    if (liquid) {
+      return CustomPaint(
+        painter: _GlassShadowPainter(radius, dark),
+        child: ClipRRect(
+          borderRadius: r,
+          child: blur > 0
+              ? BackdropFilter(filter: liquidBackdrop(blur), child: _body(dark, r))
+              : _body(dark, r),
+        ),
+      );
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: r,
@@ -95,8 +112,13 @@ class GlassBox extends StatelessWidget {
     // Độ đục chỉnh trong cài đặt: 0.5 là mức mặc định; có thể pha màu kính.
     final st = AppSettings.instance;
     final f = st.glassOpacity * 2;
-    final top = ((dark ? 0.20 : 0.62) * f).clamp(0.0, 0.97).toDouble();
-    final bot = ((dark ? 0.07 : 0.30) * f).clamp(0.0, 0.97).toDouble();
+    // Kính lỏng mỏng và trong hơn: phần lớn độ "kính" đến từ nền mờ phía sau và viền sáng.
+    final top = ((dark ? (liquid ? 0.12 : 0.20) : (liquid ? 0.42 : 0.62)) * f)
+        .clamp(0.0, 0.97)
+        .toDouble();
+    final bot = ((dark ? (liquid ? 0.04 : 0.07) : (liquid ? 0.20 : 0.30)) * f)
+        .clamp(0.0, 0.97)
+        .toDouble();
     final mix = st.glassTint == 0 ? null : Color(st.glassTint);
     // Pha màu kiểu nhỏ mực vào nước: kính vẫn trong như cũ, màu chỉ loang nhẹ thành mảng và sóng.
     final base = [Colors.white.withValues(alpha: top), Colors.white.withValues(alpha: bot)];
@@ -121,7 +143,9 @@ class GlassBox extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: t == null
               ? shown
-              : [t.withValues(alpha: 0.55), t.withValues(alpha: 0.25)],
+              : liquid
+                  ? [t.withValues(alpha: 0.50), t.withValues(alpha: 0.22)]
+                  : [t.withValues(alpha: 0.55), t.withValues(alpha: 0.25)],
         ),
       ),
       child: CustomPaint(
@@ -130,8 +154,9 @@ class GlassBox extends StatelessWidget {
             : _InkPainter(mix, dark ? 1.25 : 1.0, st.glassOpacity),
         child: CustomPaint(
           // Vệt sáng cong ở nửa trên nằm dưới nội dung; viền sáng bóng nằm trên cùng.
-          painter: _LiquidSheenPainter(radius, dark),
-          foregroundPainter: _LiquidRimPainter(radius, dark),
+          painter: liquid ? _LiquidGlossPainter(radius, dark) : _LiquidSheenPainter(radius, dark),
+          foregroundPainter:
+              liquid ? _GlassEdgePainter(radius, dark) : _LiquidRimPainter(radius, dark),
           child: Container(
             padding: padding,
             alignment: shrink ? null : Alignment.center,
@@ -148,6 +173,92 @@ RRect _liquidFace(Size size, double radius) {
   final half = size.shortestSide / 2;
   return RRect.fromRectAndRadius(
       Offset.zero & size, Radius.circular(radius < half ? radius : half));
+}
+
+/// Bóng của khối kính lỏng: chỉ đổ ra phía ngoài (không làm bẩn bên trong lớp kính trong suốt).
+class _GlassShadowPainter extends CustomPainter {
+  _GlassShadowPainter(this.radius, this.dark);
+  final double radius;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final face = _liquidFace(size, radius);
+    paintOuterShadow(canvas, face,
+        color: Colors.black.withValues(alpha: dark ? 0.36 : 0.13),
+        sigma: 10,
+        offset: const Offset(0, 6));
+    paintOuterShadow(canvas, face,
+        color: Colors.black.withValues(alpha: dark ? 0.30 : 0.10),
+        sigma: 2,
+        offset: const Offset(0, 1.5));
+  }
+
+  @override
+  bool shouldRepaint(_GlassShadowPainter o) => o.radius != radius || o.dark != dark;
+}
+
+/// Ánh sáng trên mặt kính lỏng: dải sáng rộng hắt từ trái, nửa trên sáng hơn nửa dưới.
+class _LiquidGlossPainter extends CustomPainter {
+  _LiquidGlossPainter(this.radius, this.dark);
+  final double radius;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    canvas.save();
+    canvas.clipRRect(_liquidFace(size, radius));
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: dark ? 0.14 : 0.34),
+            Colors.white.withValues(alpha: 0),
+            Colors.white.withValues(alpha: dark ? 0.05 : 0.12),
+          ],
+          stops: const [0, 0.42, 1],
+        ).createShader(rect),
+    );
+    final upper = Rect.fromLTWH(0, 0, size.width, size.height * 0.5);
+    canvas.drawRect(
+      upper,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: dark ? 0.12 : 0.26),
+            Colors.white.withValues(alpha: 0),
+          ],
+        ).createShader(upper),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LiquidGlossPainter o) => o.radius != radius || o.dark != dark;
+}
+
+/// Mép kính lỏng (xem [paintGlassEdge]).
+class _GlassEdgePainter extends CustomPainter {
+  _GlassEdgePainter(this.radius, this.dark);
+  final double radius;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    paintGlassEdge(canvas, Offset.zero & size, radius, dark: dark);
+  }
+
+  @override
+  bool shouldRepaint(_GlassEdgePainter o) => o.radius != radius || o.dark != dark;
 }
 
 /// Vệt sáng trên mặt kính lỏng: dải sáng cong ở nửa trên, ánh phản chiếu nhẹ ở đáy.
