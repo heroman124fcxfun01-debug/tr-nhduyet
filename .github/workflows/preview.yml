@@ -1,0 +1,29 @@
+name: Ảnh xem trước giao diện (không build APK)
+
+# Chỉ chạy khi bấm tay: vẽ thử các khối giao diện ra ảnh để xem bằng mắt.
+on:
+  workflow_dispatch:
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Lấy gói
+        run: flutter pub get
+      - name: Tìm phông biểu tượng
+        run: |
+          ROOT="${FLUTTER_ROOT:-$(dirname $(dirname $(readlink -f $(which flutter))))}"
+          F=$(find "$ROOT" "$HOME/.pub-cache" -name 'MaterialIcons-Regular*' 2>/dev/null | head -1)
+          echo "Phông: $F"
+          echo "MATERIAL_ICONS=$F" >> "$GITHUB_ENV"
+      - name: Vẽ ảnh
+        run: flutter test test/preview_test.dart --update-goldens 2>&1 | tail -40
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview
+          path: test/goldens/
