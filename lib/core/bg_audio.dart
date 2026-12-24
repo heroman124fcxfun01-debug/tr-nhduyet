@@ -30,11 +30,42 @@ class BgAudio with WidgetsBindingObserver {
   bool _want = false;
   int _retry = 0;
 
+  /// Trình phát nhạc riêng của mục Music mượn thông báo nền này: khi có, các nút trên thông báo
+  /// (phát/dừng, tua, tắt) chuyển cho nó thay vì cho trang web.
+  Future<void> Function(String action)? external;
+
+  /// Gọi khi một trang web bắt đầu phát tiếng, để trình phát nhạc nhường chỗ.
+  VoidCallback? onWebAudio;
+  bool _askedExt = false;
+
+  /// Hiện/cập nhật thông báo nền cho trình phát nhạc.
+  Future<void> showExternal(String title, bool playing, int pos, int dur) async {
+    try {
+      if (!_askedExt) {
+        _askedExt = true;
+        await _ch.invokeMethod('requestNotif');
+      }
+      await _ch.invokeMethod('show',
+          {'title': title, 'playing': playing, 'pos': pos, 'dur': dur});
+    } catch (_) {}
+  }
+
+  Future<void> stopExternal() async {
+    try {
+      await _ch.invokeMethod('stop');
+    } catch (_) {}
+  }
+
   void init() {
     WidgetsBinding.instance.addObserver(this);
     _ch.setMethodCallHandler((call) async {
       if (call.method != 'action') return;
       final a = '${call.arguments}';
+      final ex = external;
+      if (ex != null) {
+        await ex(a);
+        return;
+      }
       if (a == 'toggle') {
         await _toggle();
       } else if (a == 'back') {
@@ -55,6 +86,12 @@ class BgAudio with WidgetsBindingObserver {
   Future<void> onMessage(InAppWebViewController c, String msg) async {
     if (!msg.startsWith(prefix) || !enabled) return;
     final playing = msg.substring(prefix.length) == 'play';
+    if (playing && external != null) {
+      // Trang web bắt đầu phát tiếng: nhạc trong app nhường chỗ.
+      final h = onWebAudio;
+      external = null;
+      if (h != null) h();
+    }
     if (!playing && _ctrl != c) return;
     _ctrl = c;
     if (playing) {

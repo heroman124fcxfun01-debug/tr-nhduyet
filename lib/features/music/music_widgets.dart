@@ -1,0 +1,566 @@
+import 'package:flutter/material.dart';
+
+import '../../core/toast.dart';
+import '../../core/widgets/glass.dart';
+import '../../core/widgets/neo_controls.dart';
+import 'music_models.dart';
+import 'music_player.dart';
+import 'music_store.dart';
+
+/// Ảnh bìa vuông; không có ảnh thì hiện biểu tượng của nguồn.
+class TrackCover extends StatelessWidget {
+  const TrackCover(this.t, {super.key, this.size = 46});
+  final Track t;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final src = musicSrc(t.source);
+    final fallback = Container(
+      width: size,
+      height: size,
+      color: src.color.withValues(alpha: 0.22),
+      child: Icon(src.icon, color: src.color, size: size * 0.5),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.22),
+      child: t.cover.isEmpty
+          ? fallback
+          : Image.network(
+              t.cover,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              errorBuilder: (_, __, ___) => fallback,
+            ),
+    );
+  }
+}
+
+/// Nút tải cạnh mỗi bài: tải / đang tải (vòng tiến độ) / đã tải / thử lại. Bài không tải được thì không hiện.
+class DlButton extends StatelessWidget {
+  const DlButton(this.t, {super.key});
+  final Track t;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final store = MusicStore.instance;
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final item = store.downloads[t.key];
+        if (item != null) {
+          return IconButton(
+            tooltip: 'Đang tải, bấm để hủy',
+            onPressed: () => store.cancelDownload(t.key),
+            icon: SizedBox(
+              width: 26,
+              height: 26,
+              child: CircularProgressIndicator(
+                value: item.fraction,
+                strokeWidth: 3,
+                color: cs.primary,
+              ),
+            ),
+          );
+        }
+        if (t.hasFile && t.source != 'local') {
+          return IconButton(
+            tooltip: 'Đã tải về máy',
+            onPressed: () => showToast(context, 'Đã tải về máy, nghe được không cần mạng.'),
+            icon: const Icon(Icons.download_done_rounded, size: 26, color: Color(0xFF16A34A)),
+          );
+        }
+        if (store.failed.containsKey(t.key) && t.canDownload) {
+          return IconButton(
+            tooltip: 'Tải lỗi, bấm để thử lại',
+            onPressed: () async {
+              final e = await store.download(t);
+              if (e != null && context.mounted) showToast(context, 'Không tải được: $e');
+            },
+            icon: const Icon(Icons.refresh_rounded, size: 26, color: Colors.redAccent),
+          );
+        }
+        if (!t.canDownload) return const SizedBox.shrink();
+        return IconButton(
+          tooltip: 'Tải về máy',
+          onPressed: () async {
+            showToast(context, 'Đang tải "${t.title}"…');
+            final e = await store.download(t);
+            if (e != null && context.mounted) showToast(context, 'Không tải được: $e');
+          },
+          icon: Icon(Icons.download_rounded, size: 26, color: cs.onSurface),
+        );
+      },
+    );
+  }
+}
+
+/// Nút lưu vào thư viện riêng.
+class SaveButton extends StatelessWidget {
+  const SaveButton(this.t, {super.key});
+  final Track t;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final store = MusicStore.instance;
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final on = store.isSaved(t.key);
+        return IconButton(
+          tooltip: on ? 'Bỏ khỏi thư viện' : 'Lưu vào thư viện riêng',
+          onPressed: () {
+            if (on) {
+              store.unsave(t.key);
+            } else {
+              store.save(t);
+              showToast(context, 'Đã lưu vào thư viện riêng.');
+            }
+          },
+          icon: Icon(on ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
+              size: 26, color: on ? cs.primary : cs.onSurface),
+        );
+      },
+    );
+  }
+}
+
+/// Một dòng bài hát: ảnh bìa, tên, nghệ sĩ + nhãn nguồn, nút lưu / tải / menu.
+class TrackTile extends StatelessWidget {
+  const TrackTile({
+    super.key,
+    required this.t,
+    required this.onTap,
+    this.showSave = false,
+    this.onRemove,
+    this.removeLabel = 'Xóa khỏi danh sách này',
+  });
+
+  final Track t;
+  final VoidCallback onTap;
+  final bool showSave;
+  final VoidCallback? onRemove;
+  final String removeLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final src = musicSrc(t.source);
+    return ListenableBuilder(
+      listenable: MusicPlayer.instance,
+      builder: (context, _) {
+        final now = MusicPlayer.instance.current;
+        final on = now != null && now.key == t.key;
+        return InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Row(
+              children: [
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    TrackCover(t),
+                    if (on && MusicPlayer.instance.playing)
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 26),
+                      ),
+                  ],
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: on ? cs.primary : cs.onSurface)),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Icon(src.icon, size: 14, color: src.color),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              t.artist.isEmpty ? src.name : '${t.artist} · ${src.name}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 13, color: cs.onSurface.withValues(alpha: 0.65)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (showSave) SaveButton(t),
+                DlButton(t),
+                IconButton(
+                  tooltip: 'Thêm',
+                  onPressed: () => trackMenu(context, t, onRemove: onRemove, removeLabel: removeLabel),
+                  icon: Icon(Icons.more_vert_rounded, size: 26, color: cs.onSurface),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Menu của một bài.
+void trackMenu(BuildContext context, Track t,
+    {VoidCallback? onRemove, String removeLabel = 'Xóa khỏi danh sách này'}) {
+  final store = MusicStore.instance;
+  showNeoMenu(context, [
+    NeoMenuItem('Phát tiếp', Icons.queue_music_rounded, () {
+      MusicPlayer.instance.enqueue(t);
+      showToast(context, 'Đã thêm vào hàng đợi.');
+    }),
+    NeoMenuItem('Thêm vào danh sách phát', Icons.playlist_add_rounded,
+        () => pickPlaylist(context, t)),
+    if (!store.isSaved(t.key))
+      NeoMenuItem('Lưu vào thư viện riêng', Icons.bookmark_add_rounded, () {
+        store.save(t);
+        showToast(context, 'Đã lưu vào thư viện riêng.');
+      })
+    else
+      NeoMenuItem('Bỏ khỏi thư viện riêng', Icons.bookmark_remove_rounded, () => store.unsave(t.key)),
+    if (onRemove != null) NeoMenuItem(removeLabel, Icons.remove_circle_outline_rounded, onRemove),
+    if (t.hasFile && t.source != 'local')
+      NeoMenuItem('Xóa tệp đã tải', Icons.delete_outline_rounded, () => store.deleteFile(t),
+          color: Colors.redAccent),
+  ]);
+}
+
+/// Chọn danh sách phát của mình để thêm bài vào (hoặc tạo mới).
+Future<void> pickPlaylist(BuildContext context, Track t) async {
+  final store = MusicStore.instance;
+  final mine = store.playlists.where((p) => p.mine).toList();
+  final r = await showDialog<String>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: const Text('Thêm vào danh sách phát'),
+      children: [
+        for (final p in mine)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, p.id),
+            child: Text(p.name, style: const TextStyle(fontSize: 16)),
+          ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(ctx, '__new'),
+          child: const Row(children: [
+            Icon(Icons.add_rounded),
+            SizedBox(width: 8),
+            Text('Danh sách mới', style: TextStyle(fontSize: 16)),
+          ]),
+        ),
+      ],
+    ),
+  );
+  if (r == null) return;
+  MusicPlaylist? p;
+  if (r == '__new') {
+    if (!context.mounted) return;
+    final name = await askText(context, 'Tên danh sách phát', '');
+    if (name == null) return;
+    p = store.createPlaylist(name);
+  } else {
+    p = mine.firstWhere((x) => x.id == r);
+  }
+  store.addToPlaylist(p, t);
+  if (context.mounted) showToast(context, 'Đã thêm vào "${p.name}".');
+}
+
+/// Hộp nhập một dòng chữ.
+Future<String?> askText(BuildContext context, String title, String initial,
+    {String hint = ''}) async {
+  final c = TextEditingController(text: initial);
+  final r = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        controller: c,
+        autofocus: true,
+        style: const TextStyle(fontSize: 16),
+        decoration: InputDecoration(hintText: hint),
+        onSubmitted: (v) => Navigator.pop(ctx, v),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+        TextButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Xong')),
+      ],
+    ),
+  );
+  c.dispose();
+  return r;
+}
+
+/// Thanh phát nhỏ ở đáy màn Music.
+class MiniPlayer extends StatelessWidget {
+  const MiniPlayer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final p = MusicPlayer.instance;
+    return ListenableBuilder(
+      listenable: p,
+      builder: (context, _) {
+        final t = p.current;
+        if (t == null) return const SizedBox.shrink();
+        final frac = p.duration.inMilliseconds > 0
+            ? (p.position.inMilliseconds / p.duration.inMilliseconds).clamp(0.0, 1.0)
+            : 0.0;
+        return GestureDetector(
+          onTap: () => showNowPlaying(context),
+          child: GlassBox(
+            radius: 22,
+            blur: 0,
+            padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    TrackCover(t, size: 44),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(t.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                          Text(
+                            p.error.isNotEmpty
+                                ? p.error
+                                : p.loading
+                                    ? 'Đang chuẩn bị…'
+                                    : (t.artist.isEmpty ? musicSrc(t.source).name : t.artist),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 12.5,
+                                color: p.error.isNotEmpty
+                                    ? Colors.redAccent
+                                    : cs.onSurface.withValues(alpha: 0.65)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: p.prev,
+                      icon: Icon(Icons.skip_previous_rounded, size: 30, color: cs.onSurface),
+                    ),
+                    p.loading
+                        ? const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(strokeWidth: 3)),
+                          )
+                        : IconButton(
+                            onPressed: p.toggle,
+                            icon: Icon(
+                                p.playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
+                                size: 40,
+                                color: cs.primary),
+                          ),
+                    IconButton(
+                      onPressed: p.next,
+                      icon: Icon(Icons.skip_next_rounded, size: 30, color: cs.onSurface),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: frac,
+                    minHeight: 3,
+                    backgroundColor: cs.onSurface.withValues(alpha: 0.12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+Future<void> showNowPlaying(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => const _NowPlaying(),
+  );
+}
+
+class _NowPlaying extends StatefulWidget {
+  const _NowPlaying();
+
+  @override
+  State<_NowPlaying> createState() => _NowPlayingState();
+}
+
+class _NowPlayingState extends State<_NowPlaying> {
+  double? _drag;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final p = MusicPlayer.instance;
+    return ListenableBuilder(
+      listenable: p,
+      builder: (context, _) {
+        final t = p.current;
+        if (t == null) {
+          return const SizedBox(height: 120);
+        }
+        final total = p.duration.inMilliseconds.toDouble();
+        final pos = (_drag ?? p.position.inMilliseconds.toDouble()).clamp(0.0, total <= 0 ? 1.0 : total);
+        final w = MediaQuery.sizeOf(context).width;
+        return Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          padding: const EdgeInsets.fromLTRB(22, 10, 22, 22),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 44,
+                  height: 5,
+                  decoration: BoxDecoration(
+                      color: cs.onSurface.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(3)),
+                ),
+                const SizedBox(height: 18),
+                TrackCover(t, size: (w - 90).clamp(180.0, 320.0)),
+                const SizedBox(height: 18),
+                Text(t.title,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(t.artist.isEmpty ? musicSrc(t.source).name : '${t.artist} · ${musicSrc(t.source).name}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15, color: cs.onSurface.withValues(alpha: 0.65))),
+                if (p.error.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(p.error,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.redAccent, fontSize: 14)),
+                  ),
+                const SizedBox(height: 10),
+                Slider(
+                  value: pos,
+                  max: total <= 0 ? 1.0 : total,
+                  onChanged: total <= 0 ? null : (v) => setState(() => _drag = v),
+                  onChangeEnd: (v) {
+                    p.seek(Duration(milliseconds: v.round()));
+                    setState(() => _drag = null);
+                  },
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(fmtDur(Duration(milliseconds: pos.round())), style: const TextStyle(fontSize: 13)),
+                    Text(fmtDur(p.duration), style: const TextStyle(fontSize: 13)),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    IconButton(
+                      onPressed: p.toggleShuffle,
+                      icon: Icon(Icons.shuffle_rounded,
+                          size: 28, color: p.shuffle ? cs.primary : cs.onSurface.withValues(alpha: 0.6)),
+                    ),
+                    IconButton(
+                        onPressed: p.prev,
+                        icon: Icon(Icons.skip_previous_rounded, size: 40, color: cs.onSurface)),
+                    p.loading
+                        ? const Padding(
+                            padding: EdgeInsets.all(14),
+                            child: SizedBox(
+                                width: 34, height: 34, child: CircularProgressIndicator(strokeWidth: 3.5)),
+                          )
+                        : IconButton(
+                            onPressed: p.toggle,
+                            icon: Icon(
+                                p.playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
+                                size: 64,
+                                color: cs.primary),
+                          ),
+                    IconButton(
+                        onPressed: p.next,
+                        icon: Icon(Icons.skip_next_rounded, size: 40, color: cs.onSurface)),
+                    IconButton(
+                      onPressed: p.cycleRepeat,
+                      icon: Icon(p.repeat == 2 ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+                          size: 28, color: p.repeat == 0 ? cs.onSurface.withValues(alpha: 0.6) : cs.primary),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SaveButton(t),
+                    const SizedBox(width: 18),
+                    DlButton(t),
+                    const SizedBox(width: 18),
+                    IconButton(
+                      tooltip: 'Thêm vào danh sách phát',
+                      onPressed: () => pickPlaylist(context, t),
+                      icon: Icon(Icons.playlist_add_rounded, size: 28, color: cs.onSurface),
+                    ),
+                    const SizedBox(width: 18),
+                    IconButton(
+                      tooltip: 'Tắt trình phát',
+                      onPressed: () {
+                        p.stop();
+                        Navigator.pop(context);
+                      },
+                      icon: Icon(Icons.stop_circle_outlined, size: 28, color: cs.onSurface),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

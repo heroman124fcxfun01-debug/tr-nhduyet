@@ -1,0 +1,346 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+
+import '../web/web_tools.dart';
+import 'music_models.dart';
+import 'music_yt.dart';
+
+/// Thư viện riêng: bài đã lưu, danh sách phát (của mình và đồng bộ từ nền tảng), bài đã tải.
+/// Lưu thành một tệp JSON trong bộ nhớ của app.
+class MusicStore extends ChangeNotifier {
+  MusicStore._();
+  static final MusicStore instance = MusicStore._();
+
+  /// Mọi bài đã biết, theo khóa `nguồn:mã`.
+  final Map<String, Track> tracks = {};
+
+  /// Khóa các bài trong "Thư viện riêng".
+  final Set<String> saved = {};
+  final List<MusicPlaylist> playlists = [];
+
+  /// Bài đang tải (khóa → mục tải).
+  final Map<String, DownloadItem> downloads = {};
+
+  /// Bài tải lỗi (khóa → lý do), để hiện nút thử lại.
+  final Map<String, String> failed = {};
+
+  bool _loaded = false;
+  Timer? _saveT;
+
+  Future<File> _file() async {
+    final d = await getApplicationDocumentsDirectory();
+    return File('${d.path}/music_library.json');
+  }
+
+  Future<Directory> musicDir() async {
+    final d = await getApplicationDocumentsDirectory();
+    final m = Directory('${d.path}/Music');
+    if (!m.existsSync()) m.createSync(recursive: true);
+    return m;
+  }
+
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final f = await _file();
+      if (f.existsSync()) {
+        final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+        for (final e in (j['tracks'] as List? ?? const [])) {
+          final t = Track.fromJson(Map<String, dynamic>.from(e as Map));
+          tracks[t.key] = t;
+        }
+        for (final k in (j['saved'] as List? ?? const [])) {
+          saved.add('$k');
+        }
+        for (final e in (j['playlists'] as List? ?? const [])) {
+          playlists.add(MusicPlaylist.fromJson(Map<String, dynamic>.from(e as Map)));
+        }
+      }
+    } catch (_) {}
+    DownloadCenter.instance.addListener(_onDl);
+    notifyListeners();
+  }
+
+  void _persist() {
+    _saveT?.cancel();
+    _saveT = Timer(const Duration(milliseconds: 400), () async {
+      try {
+        final keep = <String>{...saved};
+        for (final p in playlists) {
+          keep.addAll(p.keys);
+        }
+        final out = {
+          'tracks': [
+            for (final t in tracks.values)
+              if (keep.contains(t.key) || t.localPath.isNotEmpty) t.toJson()
+          ],
+          'saved': saved.toList(),
+          'playlists': [for (final p in playlists) p.toJson()],
+        };
+        final f = await _file();
+        await f.writeAsString(jsonEncode(out));
+      } catch (_) {}
+    });
+  }
+
+  /// Báo đã đổi (từ chỗ khác sửa trực tiếp một bài, ví dụ lưu mã bản YouTube tìm được).
+  void touch() {
+    _persist();
+    notifyListeners();
+  }
+
+  /// Thêm bài vào danh sách đã biết; bài đã có thì bổ sung chỗ còn thiếu và trả bài đang có.
+  Track upsert(Track t) {
+    final old = tracks[t.key];
+    if (old == null) {
+      tracks[t.key] = t;
+      return t;
+    }
+    if (old.artist.isEmpty) old.artist = t.artist;
+    if (old.cover.isEmpty) old.cover = t.cover;
+    if (old.durationMs == 0) old.durationMs = t.durationMs;
+    if (old.album.isEmpty) old.album = t.album;
+    return old;
+  }
+
+  bool isSaved(String key) => saved.contains(key);
+
+  Track save(Track t) {
+    final x = upsert(t);
+    saved.add(x.key);
+    touch();
+    return x;
+  }
+
+  int saveAll(Iterable<Track> list) {
+    var n = 0;
+    for (final t in list) {
+      final x = upsert(t);
+      if (saved.add(x.key)) n++;
+    }
+    touch();
+    return n;
+  }
+
+  void unsave(String key) {
+    saved.remove(key);
+    touch();
+  }
+
+  // ---------------------------------------------------------------- danh sách phát
+
+  MusicPlaylist createPlaylist(String name) {
+    final p = MusicPlaylist(
+        id: 'pl${DateTime.now().microsecondsSinceEpoch}', name: name.trim().isEmpty ? 'Danh sách mới' : name.trim());
+    playlists.add(p);
+    touch();
+    return p;
+  }
+
+  void addToPlaylist(MusicPlaylist p, Track t) {
+    final x = upsert(t);
+    if (!p.keys.contains(x.key)) p.keys.add(x.key);
+    touch();
+  }
+
+  void removeFromPlaylist(MusicPlaylist p, String key) {
+    p.keys.remove(key);
+    touch();
+  }
+
+  void deletePlaylist(MusicPlaylist p) {
+    playlists.remove(p);
+    touch();
+  }
+
+  void rename(MusicPlaylist p, String name) {
+    if (name.trim().isEmpty) return;
+    p.name = name.trim();
+    touch();
+  }
+
+  List<Track> tracksOf(MusicPlaylist p) =>
+      [for (final k in p.keys) if (tracks[k] != null) tracks[k]!];
+
+  /// Nhận một danh sách phát đồng bộ từ nền tảng. Đã có (cùng nguồn, cùng link hoặc tên) thì cập nhật.
+  MusicPlaylist importPlaylist(
+      {required String source,
+      required String name,
+      required String remote,
+      required List<Track> list}) {
+    MusicPlaylist? p;
+    for (final x in playlists) {
+      if (x.source == source && ((remote.isNotEmpty && x.remote == remote) || x.name == name)) {
+        p = x;
+        break;
+      }
+    }
+    if (p == null) {
+      p = MusicPlaylist(
+          id: 'pl${DateTime.now().microsecondsSinceEpoch}', name: name, source: source, remote: remote);
+      playlists.add(p);
+    }
+    p.name = name;
+    p.keys
+      ..clear()
+      ..addAll([for (final t in list) upsert(t).key]);
+    p.syncedAt = DateTime.now().millisecondsSinceEpoch;
+    touch();
+    return p;
+  }
+
+  // ---------------------------------------------------------------- thêm từ máy / link
+
+  static const _audioExt = {'mp3', 'm4a', 'aac', 'flac', 'ogg', 'opus', 'wav', 'wma', 'amr'};
+
+  /// Chọn tệp nhạc trong máy, chép vào thư mục Music của app và lưu vào thư viện. Trả số bài thêm.
+  Future<int> addLocalFiles() async {
+    final res = await FilePicker.platform.pickFiles(type: FileType.audio, allowMultiple: true);
+    if (res == null) return 0;
+    final dir = await musicDir();
+    var n = 0;
+    for (final pf in res.files) {
+      final p = pf.path;
+      if (p == null) continue;
+      try {
+        final name = p.split('/').last;
+        var dst = File('${dir.path}/$name');
+        var i = 1;
+        while (dst.existsSync()) {
+          final dot = name.lastIndexOf('.');
+          final stem = dot > 0 ? name.substring(0, dot) : name;
+          final ext = dot > 0 ? name.substring(dot) : '';
+          dst = File('${dir.path}/$stem ($i)$ext');
+          i++;
+        }
+        final dot = name.lastIndexOf('.');
+        final ext = dot > 0 ? name.substring(dot + 1).toLowerCase() : '';
+        if (ext.isNotEmpty && !_audioExt.contains(ext)) continue;
+        await File(p).copy(dst.path);
+        var stem = dot > 0 ? name.substring(0, dot) : name;
+        var artist = '';
+        final cut = stem.indexOf(' - ');
+        if (cut > 0) {
+          artist = stem.substring(0, cut).trim();
+          stem = stem.substring(cut + 3).trim();
+        }
+        final t = Track(
+            source: 'local',
+            sourceId: dst.path,
+            title: stem,
+            artist: artist,
+            localPath: dst.path);
+        saved.add(upsert(t).key);
+        n++;
+      } catch (_) {}
+    }
+    touch();
+    return n;
+  }
+
+  /// Thêm một link âm thanh trực tiếp (mp3, m4a, m3u8...).
+  Track addUrl(String url, String title) {
+    final u = url.trim();
+    var name = title.trim();
+    if (name.isEmpty) {
+      final seg = Uri.tryParse(u)?.pathSegments;
+      name = (seg != null && seg.isNotEmpty && seg.last.isNotEmpty) ? Uri.decodeComponent(seg.last) : u;
+    }
+    return save(Track(source: 'url', sourceId: u, title: name));
+  }
+
+  // ---------------------------------------------------------------- tải xuống
+
+  /// Bắt đầu tải một bài. Trả lỗi (chữ) nếu không bắt đầu được, hoặc null.
+  Future<String?> download(Track t) async {
+    final x = upsert(t);
+    if (!x.canDownload) return 'Bài này không có nguồn tải.';
+    if (downloads.containsKey(x.key)) return null;
+    failed.remove(x.key);
+    saved.add(x.key);
+    final base = x.artist.isEmpty ? x.title : '${x.artist} - ${x.title}';
+    try {
+      DownloadItem item;
+      if (x.isYoutube) {
+        final info = await MusicYt.audio(x.sourceId);
+        item = await DownloadCenter.instance.startMulti(
+          '$base.${MusicYt.extOf(info)}',
+          info.url,
+          info.size.totalBytes,
+          sub: 'Nhạc',
+          fallback: () => MusicYt.stream(info),
+        );
+      } else {
+        final uri = Uri.parse(x.sourceId);
+        final last = uri.pathSegments.isEmpty ? '' : uri.pathSegments.last;
+        final dot = last.lastIndexOf('.');
+        final ext = dot > 0 && last.length - dot <= 5 ? last.substring(dot + 1) : 'mp3';
+        item = await DownloadCenter.instance.startMulti(
+          '$base.$ext',
+          uri,
+          -1,
+          sub: 'Nhạc',
+          fallback: () async* {
+            final c = http.Client();
+            try {
+              final r = await c.send(http.Request('GET', uri));
+              yield* r.stream;
+            } finally {
+              c.close();
+            }
+          },
+        );
+      }
+      downloads[x.key] = item;
+      touch();
+      return null;
+    } catch (e) {
+      failed[x.key] = '$e';
+      notifyListeners();
+      return '$e';
+    }
+  }
+
+  void _onDl() {
+    var changed = false;
+    for (final k in downloads.keys.toList()) {
+      final item = downloads[k]!;
+      if (item.state == DlState.done && item.path.isNotEmpty) {
+        tracks[k]?.localPath = item.path;
+        downloads.remove(k);
+        changed = true;
+      } else if (item.state == DlState.failed) {
+        failed[k] = item.error.isEmpty ? 'Tải lỗi' : item.error;
+        downloads.remove(k);
+        changed = true;
+      }
+    }
+    if (changed) _persist();
+    if (downloads.isNotEmpty || changed) notifyListeners();
+  }
+
+  /// Hủy một bài đang tải.
+  void cancelDownload(String key) {
+    final item = downloads[key];
+    if (item == null) return;
+    item.cancelled = true;
+    downloads.remove(key);
+    notifyListeners();
+  }
+
+  /// Xóa tệp đã tải (bài vẫn ở trong thư viện).
+  Future<void> deleteFile(Track t) async {
+    try {
+      if (t.localPath.isNotEmpty) await File(t.localPath).delete();
+    } catch (_) {}
+    t.localPath = '';
+    touch();
+  }
+}
