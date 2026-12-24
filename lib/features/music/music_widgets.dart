@@ -482,6 +482,60 @@ class MiniPlayer extends StatelessWidget {
   }
 }
 
+/// Những thứ làm thay đổi bố cục màn "đang phát". Vị trí bài không nằm ở đây, nên nhịp chạy
+/// nhạc chỉ vẽ lại thanh tua chứ không vẽ lại cả màn.
+Object npLayoutKey() {
+  final p = MusicPlayer.instance;
+  final t = p.current;
+  final c = p.videoCtl;
+  return (
+    (t, t?.title, t?.artist, t?.cover, p.index, p.queue.length),
+    (p.loading, p.playing, p.error, p.note, p.step, p.shuffle, p.repeat),
+    (p.video, p.hasVideo, c, c?.value.aspectRatio, p.muxList.length, p.qIdx),
+  );
+}
+
+/// Phần thanh tua: tự nghe trình phát, giữ vị trí đang kéo, vẽ thành lớp riêng.
+class SeekArea extends StatefulWidget {
+  const SeekArea({super.key, required this.builder, this.onSeeked});
+  final Widget Function(BuildContext context, double pos, double max,
+      ValueChanged<double>? onChanged, ValueChanged<double> onChangeEnd) builder;
+  final VoidCallback? onSeeked;
+
+  @override
+  State<SeekArea> createState() => _SeekAreaState();
+}
+
+class _SeekAreaState extends State<SeekArea> {
+  double? _drag;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = MusicPlayer.instance;
+    return RepaintBoundary(
+      child: ListenableBuilder(
+        listenable: p,
+        builder: (context, _) {
+          final total = p.duration.inMilliseconds.toDouble();
+          final max = total <= 0 ? 1.0 : total;
+          final pos = (_drag ?? p.position.inMilliseconds.toDouble()).clamp(0.0, max).toDouble();
+          return widget.builder(
+            context,
+            pos,
+            max,
+            total <= 0 ? null : (v) => setState(() => _drag = v),
+            (v) {
+              p.seek(Duration(milliseconds: v.round()));
+              setState(() => _drag = null);
+              widget.onSeeked?.call();
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
 Future<void> showNowPlaying(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -500,21 +554,18 @@ class _NowPlaying extends StatefulWidget {
 }
 
 class _NowPlayingState extends State<_NowPlaying> {
-  double? _drag;
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final p = MusicPlayer.instance;
-    return ListenableBuilder(
+    return Select<Object>(
       listenable: p,
+      select: npLayoutKey,
       builder: (context, _) {
         final t = p.current;
         if (t == null) {
           return const SizedBox(height: 120);
         }
-        final total = p.duration.inMilliseconds.toDouble();
-        final pos = (_drag ?? p.position.inMilliseconds.toDouble()).clamp(0.0, total <= 0 ? 1.0 : total);
         final w = MediaQuery.sizeOf(context).width;
         return Container(
           decoration: BoxDecoration(
