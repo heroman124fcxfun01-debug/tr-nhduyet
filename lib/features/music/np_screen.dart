@@ -10,6 +10,7 @@ import '../../core/toast.dart';
 import '../../core/widgets/cat_route.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_controls.dart';
+import '../../core/widgets/select.dart';
 import 'music_models.dart';
 import 'music_player.dart';
 import 'music_store.dart';
@@ -504,7 +505,6 @@ class _NpWatchState extends State<NpWatch> {
   bool _full = false;
   bool _ctl = true;
   Timer? _hide;
-  double? _drag;
 
   @override
   void initState() {
@@ -550,8 +550,9 @@ class _NpWatchState extends State<NpWatch> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _full) _setFull(false);
       },
-      child: ListenableBuilder(
+      child: Select<Object>(
         listenable: p,
+        select: npLayoutKey,
         builder: (context, _) {
           final t = p.current;
           if (t == null) {
@@ -585,8 +586,6 @@ class _NpWatchState extends State<NpWatch> {
     final cs = Theme.of(context).colorScheme;
     final c = p.videoCtl;
     final showVideo = p.hasVideo && c != null;
-    final total = p.duration.inMilliseconds.toDouble();
-    final pos = (_drag ?? p.position.inMilliseconds.toDouble()).clamp(0.0, total <= 0 ? 1.0 : total);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _tapVideo,
@@ -687,30 +686,24 @@ class _NpWatchState extends State<NpWatch> {
                         left: 4,
                         right: 4,
                         bottom: 0,
-                        child: Row(
-                          children: [
-                            const SizedBox(width: 8),
-                            Text(fmtDur(Duration(milliseconds: pos.round())),
-                                style: const TextStyle(color: Colors.white, fontSize: 13)),
-                            Expanded(
-                              child: Slider(
-                                value: pos,
-                                max: total <= 0 ? 1.0 : total,
-                                onChanged: total <= 0 ? null : (v) => setState(() => _drag = v),
-                                onChangeEnd: (v) {
-                                  p.seek(Duration(milliseconds: v.round()));
-                                  setState(() => _drag = null);
-                                  _autoHide();
-                                },
+                        child: SeekArea(
+                          onSeeked: _autoHide,
+                          builder: (context, pos, max, onChanged, onChangeEnd) => Row(
+                            children: [
+                              const SizedBox(width: 8),
+                              Text(fmtDur(Duration(milliseconds: pos.round())),
+                                  style: const TextStyle(color: Colors.white, fontSize: 13)),
+                              Expanded(
+                                child: Slider(value: pos, max: max, onChanged: onChanged, onChangeEnd: onChangeEnd),
                               ),
-                            ),
-                            Text(fmtDur(p.duration), style: const TextStyle(color: Colors.white, fontSize: 13)),
-                            IconButton(
-                              onPressed: () => _setFull(!_full),
-                              icon: Icon(_full ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
-                                  size: 30, color: Colors.white),
-                            ),
-                          ],
+                              Text(fmtDur(p.duration), style: const TextStyle(color: Colors.white, fontSize: 13)),
+                              IconButton(
+                                onPressed: () => _setFull(!_full),
+                                icon: Icon(_full ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+                                    size: 30, color: Colors.white),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
