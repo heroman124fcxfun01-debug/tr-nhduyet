@@ -603,21 +603,20 @@ class _NowPlayingState extends State<_NowPlaying> {
                         style: const TextStyle(color: Colors.redAccent, fontSize: 14)),
                   ),
                 const SizedBox(height: 10),
-                Slider(
-                  value: pos,
-                  max: total <= 0 ? 1.0 : total,
-                  onChanged: total <= 0 ? null : (v) => setState(() => _drag = v),
-                  onChangeEnd: (v) {
-                    p.seek(Duration(milliseconds: v.round()));
-                    setState(() => _drag = null);
-                  },
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(fmtDur(Duration(milliseconds: pos.round())), style: const TextStyle(fontSize: 13)),
-                    Text(fmtDur(p.duration), style: const TextStyle(fontSize: 13)),
-                  ],
+                SeekArea(
+                  builder: (context, pos, max, onChanged, onChangeEnd) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Slider(value: pos, max: max, onChanged: onChanged, onChangeEnd: onChangeEnd),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(fmtDur(Duration(milliseconds: pos.round())), style: const TextStyle(fontSize: 13)),
+                          Text(fmtDur(p.duration), style: const TextStyle(fontSize: 13)),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Row(
