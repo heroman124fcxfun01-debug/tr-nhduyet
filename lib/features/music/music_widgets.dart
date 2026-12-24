@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/toast.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_controls.dart';
+import '../../core/widgets/select.dart';
 import 'music_models.dart';
 import 'music_player.dart';
 import 'music_store.dart';
+import 'online/platform_api.dart';
 
 /// Ảnh bìa vuông; không có ảnh thì hiện biểu tượng của nguồn.
 class TrackCover extends StatelessWidget {
@@ -30,6 +33,8 @@ class TrackCover extends StatelessWidget {
               t.cover,
               width: size,
               height: size,
+              // Giải mã đúng cỡ cần vẽ, ảnh lớn không làm khựng khi cuộn.
+              cacheHeight: (size * MediaQuery.devicePixelRatioOf(context)).round(),
               fit: BoxFit.cover,
               gaplessPlayback: true,
               errorBuilder: (_, __, ___) => fallback,
@@ -47,8 +52,12 @@ class DlButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final store = MusicStore.instance;
-    return ListenableBuilder(
+    return Select<(bool, double?, bool, bool, bool)>(
       listenable: store,
+      select: () {
+        final d = store.downloads[t.key];
+        return (d != null, d?.fraction, t.hasFile, t.canDownload, store.failed.containsKey(t.key));
+      },
       builder: (context, _) {
         final item = store.downloads[t.key];
         if (item != null) {
@@ -107,10 +116,10 @@ class SaveButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final store = MusicStore.instance;
-    return ListenableBuilder(
+    return Select<bool>(
       listenable: store,
-      builder: (context, _) {
-        final on = store.isSaved(t.key);
+      select: () => store.isSaved(t.key),
+      builder: (context, on) {
         return IconButton(
           tooltip: on ? 'Bỏ khỏi thư viện' : 'Lưu vào thư viện riêng',
           onPressed: () {
@@ -150,11 +159,15 @@ class TrackTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final src = musicSrc(t.source);
-    return ListenableBuilder(
+    return Select<(bool, bool)>(
       listenable: MusicPlayer.instance,
-      builder: (context, _) {
-        final now = MusicPlayer.instance.current;
-        final on = now != null && now.key == t.key;
+      select: () {
+        final p = MusicPlayer.instance;
+        final on = p.current?.key == t.key;
+        return (on, on && p.playing);
+      },
+      builder: (context, state) {
+        final (on, playing) = state;
         return InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(14),
@@ -166,7 +179,7 @@ class TrackTile extends StatelessWidget {
                   alignment: Alignment.center,
                   children: [
                     TrackCover(t),
-                    if (on && MusicPlayer.instance.playing)
+                    if (playing)
                       Container(
                         width: 46,
                         height: 46,
@@ -230,6 +243,7 @@ void trackMenu(BuildContext context, Track t,
     {VoidCallback? onRemove, String removeLabel = 'Xóa khỏi danh sách này'}) {
   final store = MusicStore.instance;
   showNeoMenu(context, [
+    NeoMenuItem('Thông tin bài', Icons.info_outline_rounded, () => showTrackInfo(context, t)),
     NeoMenuItem('Phát tiếp', Icons.queue_music_rounded, () {
       MusicPlayer.instance.enqueue(t);
       showToast(context, 'Đã thêm vào hàng đợi.');
@@ -248,6 +262,56 @@ void trackMenu(BuildContext context, Track t,
       NeoMenuItem('Xóa tệp đã tải', Icons.delete_outline_rounded, () => store.deleteFile(t),
           color: Colors.redAccent),
   ]);
+}
+
+/// Bảng thông tin bài: bìa, nghệ sĩ, album, độ dài, thông tin thêm của nền tảng.
+Future<void> showTrackInfo(BuildContext context, Track t) {
+  final more = PlatformApi.details(t).catchError((Object _) => <String, String>{});
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (ctx) {
+      final src = musicSrc(t.source);
+      final url = t.webUrl;
+      Widget row(String k, String v) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 110, child: Text(k, style: const TextStyle(fontWeight: FontWeight.w700))),
+              Expanded(child: Text(v)),
+            ]),
+          );
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TrackCover(t, size: 160),
+          const SizedBox(height: 12),
+          Text(t.title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 12),
+          if (t.artist.isNotEmpty) row('Nghệ sĩ', t.artist),
+          if (t.album.isNotEmpty) row('Album', t.album),
+          if (t.durationMs > 0) row('Độ dài', fmtDur(Duration(milliseconds: t.durationMs))),
+          row('Nguồn', src.name),
+          for (final e in t.extra.entries) row(e.key, e.value),
+          FutureBuilder<Map<String, String>>(
+            future: more,
+            builder: (_, s) => Column(children: [
+              for (final e in (s.data ?? const <String, String>{}).entries) row(e.key, e.value),
+            ]),
+          ),
+          if (url.isNotEmpty)
+            TextButton.icon(
+              onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+              icon: const Icon(Icons.open_in_new_rounded),
+              label: Text('Mở trên ${src.name}'),
+            ),
+        ]),
+      );
+    },
+  );
 }
 
 /// Chọn danh sách phát của mình để thêm bài vào (hoặc tạo mới).
@@ -325,7 +389,8 @@ class MiniPlayer extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final p = MusicPlayer.instance;
-    return ListenableBuilder(
+    // Lớp vẽ riêng: thanh tiến độ nhích không làm vẽ lại cả trang phía sau.
+    return RepaintBoundary(child: ListenableBuilder(
       listenable: p,
       builder: (context, _) {
         final t = p.current;
@@ -334,7 +399,8 @@ class MiniPlayer extends StatelessWidget {
             ? (p.position.inMilliseconds / p.duration.inMilliseconds).clamp(0.0, 1.0)
             : 0.0;
         return GestureDetector(
-          onTap: onTap ?? () => showNowPlaying(context),
+          // Bài nhúng đã có khung phát ngay phía trên, bấm vào thanh thì xem thông tin bài.
+          onTap: onTap ?? () => p.embed ? showTrackInfo(context, t) : showNowPlaying(context),
           child: GlassBox(
             radius: 22,
             blur: 0,
@@ -350,7 +416,7 @@ class MiniPlayer extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(t.title,
+                          Text(p.embed && p.embedTitle.isNotEmpty ? p.embedTitle : t.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
@@ -359,7 +425,9 @@ class MiniPlayer extends StatelessWidget {
                                 ? p.error
                                 : p.loading
                                     ? 'Đang chuẩn bị…'
-                                    : (t.artist.isEmpty ? musicSrc(t.source).name : t.artist),
+                                    : p.embed && p.embedArtist.isNotEmpty
+                                        ? p.embedArtist
+                                        : (t.artist.isEmpty ? musicSrc(t.source).name : t.artist),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -410,7 +478,7 @@ class MiniPlayer extends StatelessWidget {
           ),
         );
       },
-    );
+    ));
   }
 }
 

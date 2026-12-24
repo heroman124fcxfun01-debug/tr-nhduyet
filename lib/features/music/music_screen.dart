@@ -5,14 +5,15 @@ import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_controls.dart';
 import 'music_models.dart';
-import 'music_link_page.dart';
+import 'online/embed_player.dart';
+import 'online/platform_page.dart';
 import 'music_player.dart';
 import 'music_store.dart';
 import 'music_widgets.dart';
 import 'music_yt.dart';
 
-/// Mục Music: thư viện riêng + 5 mục nền tảng (YouTube Music, Spotify, Zing MP3, SoundCloud, Deezer).
-/// Các mục nền tảng (lấy trực tiếp trong app bằng link).
+/// Mục Music: thư viện riêng + 4 mục nền tảng (YouTube Music, Spotify, SoundCloud, Deezer),
+/// mỗi mục là một trang duyệt nhạc (`online/platform_page.dart`).
 const List<String> _kPlat = ['ytmusic', 'spotify', 'soundcloud', 'deezer'];
 
 class MusicScreen extends StatefulWidget {
@@ -77,11 +78,9 @@ class _MusicScreenState extends State<MusicScreen> {
         const GlassBackdrop(),
         SafeArea(
           bottom: false,
-          child: ListenableBuilder(
-            listenable: MusicPlayer.instance,
-            builder: (context, _) {
-              final mini = MusicPlayer.instance.current != null;
-              final bottom = dock + (mini ? 92 : 12);
+          child: _PlayerInset(
+            builder: (extra) {
+              final bottom = dock + extra;
               return Column(
                 children: [
                   _header(),
@@ -94,10 +93,19 @@ class _MusicScreenState extends State<MusicScreen> {
           ),
         ),
         Positioned(
+          key: const ValueKey('music-player'),
           left: 12,
           right: 12,
           bottom: dock + 6,
-          child: const MiniPlayer(),
+          child: const Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              EmbedHost(),
+              SizedBox(height: 4),
+              MiniPlayer(),
+            ],
+          ),
         ),
       ],
     );
@@ -177,7 +185,7 @@ class _MusicScreenState extends State<MusicScreen> {
     }
     if (_sec == 0) return _library(bottom);
     final p = _kPlat[_sec - 1];
-    return LinkPage(
+    return PlatformPage(
       key: ValueKey(p),
       platform: p,
       bottom: bottom,
@@ -221,6 +229,7 @@ class _MusicScreenState extends State<MusicScreen> {
                   tab(1, 'Danh sách (${st.playlists.length})'),
                   tab(2, 'Tìm kiếm'),
                   tab(3, 'Đã tải ($off)'),
+                  tab(4, 'Gần đây'),
                 ]),
               ),
             ),
@@ -229,6 +238,7 @@ class _MusicScreenState extends State<MusicScreen> {
                 0 => _songs(bottom),
                 1 => _lists(bottom),
                 2 => _searchTab(bottom),
+                4 => _recent(bottom),
                 _ => _offline(bottom),
               },
             ),
@@ -307,6 +317,19 @@ class _MusicScreenState extends State<MusicScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _recent(double bottom) {
+    final st = MusicStore.instance;
+    final list = st.recentOf();
+    if (list.isEmpty) return _empty('Chưa nghe bài nào.');
+    return ListView.builder(
+      padding: EdgeInsets.fromLTRB(8, 0, 8, bottom),
+      itemCount: list.length + 1,
+      itemBuilder: (_, i) => i == list.length
+          ? TextButton(onPressed: st.clearRecent, child: const Text('Xóa lịch sử nghe'))
+          : TrackTile(t: list[i], showSave: true, onTap: () => MusicPlayer.instance.playQueue(list, i)),
     );
   }
 
@@ -426,7 +449,7 @@ class _MusicScreenState extends State<MusicScreen> {
     ]..sort((a, b) => b.addedAt.compareTo(a.addedAt));
     if (list.isEmpty) {
       return _empty(
-          'Chưa có bài nào nghe được không cần mạng.\n\nBấm biểu tượng mũi tên xuống cạnh bài YouTube hoặc link âm thanh để tải về máy. Bài từ Spotify, Zing, SoundCloud, Deezer chỉ nghe online vì có bảo vệ bản quyền.');
+          'Chưa có bài nào nghe được không cần mạng.\n\nBấm biểu tượng mũi tên xuống cạnh bài YouTube hoặc link âm thanh để tải về máy. Bài SoundCloud tải được khi nghệ sĩ bật cho tải. YouTube Music, Spotify, Deezer chỉ nghe online.');
     }
     return Column(
       children: [
@@ -483,6 +506,47 @@ class _MusicScreenState extends State<MusicScreen> {
       }),
     ]);
   }
+}
+
+/// Chừa chỗ cuối trang cho trình phát. Chỉ dựng lại trang khi chiều cao trình phát đổi, không phải
+/// mỗi lần thanh tiến độ nhích (trước đây cả màn Music bị dựng lại liên tục khi đang phát).
+class _PlayerInset extends StatefulWidget {
+  const _PlayerInset({required this.builder});
+  final Widget Function(double extra) builder;
+
+  @override
+  State<_PlayerInset> createState() => _PlayerInsetState();
+}
+
+class _PlayerInsetState extends State<_PlayerInset> {
+  double _extra = _measure();
+
+  static double _measure() {
+    final p = MusicPlayer.instance;
+    final t = p.current;
+    if (t == null) return 12;
+    return 92 + (p.embed ? embedHeight(t.source) + 4 : 0);
+  }
+
+  void _changed() {
+    final v = _measure();
+    if (v != _extra) setState(() => _extra = v);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    MusicPlayer.instance.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    MusicPlayer.instance.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_extra);
 }
 
 /// Chi tiết một danh sách phát (của mình hoặc đồng bộ từ nền tảng).

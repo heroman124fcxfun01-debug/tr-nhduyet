@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../web/web_tools.dart';
 import 'music_models.dart';
+import 'online/platform_api.dart';
 import 'music_yt.dart';
 
 /// Thư viện riêng: bài đã lưu, danh sách phát (của mình và đồng bộ từ nền tảng), bài đã tải.
@@ -23,6 +24,9 @@ class MusicStore extends ChangeNotifier {
   /// Khóa các bài trong "Thư viện riêng".
   final Set<String> saved = {};
   final List<MusicPlaylist> playlists = [];
+
+  /// Khóa các bài vừa nghe, mới nhất đứng đầu.
+  final List<String> recent = [];
 
   /// Bài đang tải (khóa → mục tải).
   final Map<String, DownloadItem> downloads = {};
@@ -59,6 +63,9 @@ class MusicStore extends ChangeNotifier {
         for (final k in (j['saved'] as List? ?? const [])) {
           saved.add('$k');
         }
+        for (final k in (j['recent'] as List? ?? const [])) {
+          if (!recent.contains('$k')) recent.add('$k');
+        }
         for (final e in (j['playlists'] as List? ?? const [])) {
           playlists.add(MusicPlaylist.fromJson(Map<String, dynamic>.from(e as Map)));
         }
@@ -72,7 +79,7 @@ class MusicStore extends ChangeNotifier {
     _saveT?.cancel();
     _saveT = Timer(const Duration(milliseconds: 400), () async {
       try {
-        final keep = <String>{...saved};
+        final keep = <String>{...saved, ...recent};
         for (final p in playlists) {
           keep.addAll(p.keys);
         }
@@ -82,6 +89,7 @@ class MusicStore extends ChangeNotifier {
               if (keep.contains(t.key) || t.localPath.isNotEmpty) t.toJson()
           ],
           'saved': saved.toList(),
+          'recent': recent,
           'playlists': [for (final p in playlists) p.toJson()],
         };
         final f = await _file();
@@ -107,7 +115,29 @@ class MusicStore extends ChangeNotifier {
     if (old.cover.isEmpty) old.cover = t.cover;
     if (old.durationMs == 0) old.durationMs = t.durationMs;
     if (old.album.isEmpty) old.album = t.album;
+    if (t.downloadUrl.isNotEmpty) old.downloadUrl = t.downloadUrl;
+    old.extra.addAll(t.extra);
     return old;
+  }
+
+  /// Ghi vào "Nghe gần đây" (giữ 60 bài).
+  void markPlayed(Track t) {
+    final x = upsert(t);
+    recent
+      ..remove(x.key)
+      ..insert(0, x.key);
+    if (recent.length > 60) recent.removeRange(60, recent.length);
+    touch();
+  }
+
+  List<Track> recentOf([String? source]) => [
+        for (final k in recent)
+          if (tracks[k] != null && (source == null || tracks[k]!.source == source)) tracks[k]!
+      ];
+
+  void clearRecent() {
+    recent.clear();
+    touch();
   }
 
   bool isSaved(String key) => saved.contains(key);
@@ -268,7 +298,9 @@ class MusicStore extends ChangeNotifier {
     final base = x.artist.isEmpty ? x.title : '${x.artist} - ${x.title}';
     try {
       DownloadItem item;
-      if (x.isYoutube) {
+      if (x.source == 'soundcloud') {
+        item = await _downloadSoundCloud(x, base);
+      } else if (x.isYoutube) {
         final info = await MusicYt.audio(x.sourceId);
         item = await DownloadCenter.instance.startMulti(
           '$base.${MusicYt.extOf(info)}',
@@ -305,6 +337,38 @@ class MusicStore extends ChangeNotifier {
       failed[x.key] = '$e';
       notifyListeners();
       return '$e';
+    }
+  }
+
+  /// Tải bài SoundCloud mà nghệ sĩ bật cho tải, qua địa chỉ tải chính thức của API.
+  Future<DownloadItem> _downloadSoundCloud(Track x, String base) async {
+    final c = http.Client();
+    try {
+      final req = http.Request('GET', Uri.parse(x.downloadUrl))
+        ..headers.addAll(await PlatformApi.soundcloudHeaders());
+      final r = await c.send(req).timeout(const Duration(seconds: 30));
+      if (r.statusCode != 200) throw 'SoundCloud không cho tải (lỗi ${r.statusCode}).';
+      final cd = r.headers['content-disposition'] ?? '';
+      final named = RegExp(r'\.(mp3|wav|flac|m4a|aac|ogg|opus|aiff?)', caseSensitive: false).firstMatch(cd);
+      final type = r.headers['content-type'] ?? '';
+      final ext = named?.group(1)?.toLowerCase() ??
+          (type.contains('wav') ? 'wav' : (type.contains('flac') ? 'flac' : 'mp3'));
+      return await DownloadCenter.instance.startMulti(
+        '$base.$ext',
+        r.request!.url,
+        -1,
+        sub: 'Nhạc',
+        fallback: () async* {
+          try {
+            yield* r.stream;
+          } finally {
+            c.close();
+          }
+        },
+      );
+    } catch (_) {
+      c.close();
+      rethrow;
     }
   }
 

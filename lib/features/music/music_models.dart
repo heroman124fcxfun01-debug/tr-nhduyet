@@ -41,7 +41,10 @@ class Track {
     this.localPath = '',
     this.matchId = '',
     int? addedAt,
-  }) : addedAt = addedAt ?? DateTime.now().millisecondsSinceEpoch;
+    this.downloadUrl = '',
+    Map<String, String>? extra,
+  })  : extra = extra ?? {},
+        addedAt = addedAt ?? DateTime.now().millisecondsSinceEpoch;
 
   final String source;
   final String sourceId;
@@ -57,6 +60,29 @@ class Track {
   /// Mã video YouTube tìm được cho bài chỉ có thông tin.
   String matchId;
   int addedAt;
+
+  /// Địa chỉ tải do nền tảng cấp khi nghệ sĩ cho phép (SoundCloud); rỗng là không cho tải.
+  String downloadUrl;
+
+  /// Thông tin thêm để hiện (nhãn → giá trị): ngày phát hành, thể loại, lượt nghe...
+  final Map<String, String> extra;
+
+  /// Phát bằng trình phát nhúng chính thức của nền tảng (không có tệp trong máy).
+  bool get isEmbed =>
+      !hasFile && (source == 'ytmusic' || source == 'spotify' || source == 'soundcloud');
+
+  /// Trang của bài trên nền tảng gốc; rỗng nếu không có.
+  String get webUrl => switch (source) {
+        'youtube' => 'https://www.youtube.com/watch?v=$sourceId',
+        'ytmusic' => sourceId.startsWith('list:')
+            ? 'https://music.youtube.com/playlist?list=${sourceId.substring(5)}'
+            : 'https://music.youtube.com/watch?v=$sourceId',
+        'spotify' =>
+          'https://open.spotify.com/${sourceId.contains('/') ? sourceId : 'track/$sourceId'}',
+        'deezer' => 'https://www.deezer.com/track/$sourceId',
+        'soundcloud' => sourceId.startsWith('http') ? sourceId : '',
+        _ => '',
+      };
 
   String get key => '$source:$sourceId';
 
@@ -77,9 +103,13 @@ class Track {
     }
   }
 
-  /// Chỉ bài có nguồn tải hợp lệ mới có nút tải: YouTube, link âm thanh trực tiếp.
-  /// Spotify, Zing, SoundCloud, Deezer chỉ giữ thông tin (có bảo vệ bản quyền), không tải.
-  bool get canDownload => !hasFile && (isYoutube || source == 'url');
+  /// Nút tải chỉ hiện khi có nguồn tải hợp lệ: tìm kiếm YouTube trong Thư viện, link âm thanh
+  /// trực tiếp, và bài SoundCloud mà nghệ sĩ bật cho tải. YouTube Music, Spotify, Deezer không cho tải.
+  bool get canDownload =>
+      !hasFile &&
+      ((source == 'youtube' && isYoutube) ||
+          source == 'url' ||
+          (source == 'soundcloud' && downloadUrl.isNotEmpty));
 
   String get line => artist.isEmpty ? musicSrc(source).name : artist;
 
@@ -94,6 +124,8 @@ class Track {
         'p': localPath,
         'm': matchId,
         'at': addedAt,
+        if (downloadUrl.isNotEmpty) 'dl': downloadUrl,
+        if (extra.isNotEmpty) 'x': extra,
       };
 
   factory Track.fromJson(Map<String, dynamic> j) => Track(
@@ -107,6 +139,8 @@ class Track {
         localPath: '${j['p'] ?? ''}',
         matchId: '${j['m'] ?? ''}',
         addedAt: (j['at'] as num?)?.toInt(),
+        downloadUrl: '${j['dl'] ?? ''}',
+        extra: {for (final e in ((j['x'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
       );
 }
 

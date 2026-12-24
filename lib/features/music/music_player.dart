@@ -12,10 +12,19 @@ import 'vision_yt.dart';
 import 'music_models.dart';
 import 'music_store.dart';
 import 'music_yt.dart';
+import 'online/platform_api.dart';
+
+/// Điều khiển trình phát nhúng chính thức đang hiện trên màn hình.
+abstract class EmbedBridge {
+  Future<void> play();
+  Future<void> pause();
+  Future<void> seek(Duration d);
+  Future<void> skip(int i);
+}
 
 /// Trình phát nhạc dùng chung của mục Music: hàng đợi, phát nền, hiện thông báo có nút.
-/// Bài trong máy / đã tải phát từ tệp; bài YouTube phát trực tiếp; bài chỉ có thông tin
-/// (Spotify, Zing...) được ghép với bản YouTube tương ứng rồi phát.
+/// Bài trong máy / đã tải phát từ tệp; bài YouTube của Thư viện phát trực tiếp; Deezer phát đoạn
+/// nghe thử 30 giây; YouTube Music, Spotify, SoundCloud phát bằng trình phát nhúng của họ ([embed]).
 class MusicPlayer extends ChangeNotifier {
   MusicPlayer._();
   static final MusicPlayer instance = MusicPlayer._();
@@ -45,6 +54,19 @@ class MusicPlayer extends ChangeNotifier {
   Duration duration = Duration.zero;
 
   VideoPlayerController? _c;
+
+  /// Bài hiện tại đang chạy trong trình phát nhúng.
+  bool embed = false;
+  EmbedBridge? bridge;
+
+  /// Tên bài đang chạy bên trong một album / danh sách nhúng, và cả danh sách nếu nền tảng cho biết.
+  String embedTitle = '';
+  String embedArtist = '';
+  int embedIndex = 0;
+  List<(String, String)> embedItems = [];
+
+  /// Số thứ tự lần mở bài, để khung nhúng biết khi nào phải nạp lại.
+  int get openSerial => _gen;
 
   /// Luồng chỉ-hình (tắt tiếng) chạy song song với luồng tiếng [_c] khi xem video kiểu tách luồng.
   VideoPlayerController? _v;
@@ -144,6 +166,25 @@ class MusicPlayer extends ChangeNotifier {
     _pendingV = null;
     if (oldV != null) unawaited(oldV.dispose());
     final t = queue[i];
+    embed = t.isEmbed;
+    embedTitle = '';
+    embedArtist = '';
+    embedIndex = 0;
+    embedItems = [];
+    MusicStore.instance.markPlayed(t);
+    if (embed) {
+      // Trình phát nhúng tự tải và báo lại qua embedState / embedEnded / embedError.
+      step = 'Đang mở trình phát…';
+      notifyListeners();
+      if (t.source == 'ytmusic') {
+        // YouTube không cho phát nền nên không hiện thông báo phát nền.
+        unawaited(BgAudio.instance.stopExternal());
+      } else {
+        _notif();
+        _ensureTick();
+      }
+      return;
+    }
     VideoPlayerController? c;
     try {
       c = await _create(t, gen);
@@ -173,9 +214,58 @@ class MusicPlayer extends ChangeNotifier {
     }
     notifyListeners();
     _notif();
+    _ensureTick();
+  }
+
+  void _ensureTick() {
     _tick ??= Timer.periodic(const Duration(seconds: 5), (_) {
       if (playing) _notif();
     });
+  }
+
+  // ---------------------------------------------------------------- báo về từ trình phát nhúng
+
+  void embedState(int serial,
+      {bool? playing, int? posMs, int? durMs, String? title, String? artist, int? index}) {
+    if (serial != _gen || !embed) return;
+    loading = false;
+    step = '';
+    error = '';
+    if (posMs != null) position = Duration(milliseconds: posMs);
+    if (durMs != null && durMs > 0) duration = Duration(milliseconds: durMs);
+    if (title != null && title.isNotEmpty) embedTitle = title;
+    if (artist != null) embedArtist = artist;
+    if (index != null && index >= 0) embedIndex = index;
+    if (playing != null && playing != this.playing) {
+      this.playing = playing;
+      _notif();
+    }
+    notifyListeners();
+  }
+
+  void embedList(int serial, List<(String, String)> items) {
+    if (serial != _gen) return;
+    embedItems = items;
+    notifyListeners();
+  }
+
+  void embedEnded(int serial) {
+    if (serial != _gen || !embed) return;
+    if (repeat == 2) {
+      final b = bridge;
+      if (b != null) unawaited(b.seek(Duration.zero).then((_) => b.play()));
+      return;
+    }
+    unawaited(next(auto: true));
+  }
+
+  void embedError(int serial, String message) {
+    if (serial != _gen || !embed) return;
+    loading = false;
+    playing = false;
+    step = '';
+    error = message;
+    notifyListeners();
   }
 
   /// Chờ một bước tối đa [sec] giây; quá hạn thì báo lỗi chữ rõ ràng (nói bước nào) thay vì quay vòng mãi.
@@ -253,6 +343,18 @@ class MusicPlayer extends ChangeNotifier {
       return c;
     }
     if (t.source == 'local') throw 'Không thấy tệp nhạc "${t.title}" trong máy.';
+    if (t.source == 'deezer') {
+      final url = await _step('Đang lấy đoạn nghe thử…', PlatformApi.deezerPreview(t.sourceId));
+      final c = VideoPlayerController.networkUrl(Uri.parse(url));
+      try {
+        await _step('Đang mở đoạn nghe thử…', c.initialize());
+      } catch (_) {
+        await c.dispose();
+        rethrow;
+      }
+      note = 'Deezer chỉ cho nghe thử 30 giây.';
+      return c;
+    }
     if (t.source == 'url') {
       final c = VideoPlayerController.networkUrl(Uri.parse(t.sourceId));
       try {
@@ -427,6 +529,7 @@ class MusicPlayer extends ChangeNotifier {
           if (auto) {
             playing = false;
             position = Duration.zero;
+            if (embed) await bridge?.pause();
             await _c?.seekTo(Duration.zero);
             await _c?.pause();
             notifyListeners();
@@ -453,6 +556,18 @@ class MusicPlayer extends ChangeNotifier {
   }
 
   Future<void> toggle() async {
+    if (embed) {
+      final b = bridge;
+      if (b == null || error.isNotEmpty) {
+        if (current != null) await _open(index);
+      } else if (playing) {
+        await b.pause();
+      } else {
+        _hook();
+        await b.play();
+      }
+      return;
+    }
     final c = _c;
     if (c == null) {
       if (current != null && !loading) await _open(index);
@@ -471,17 +586,19 @@ class MusicPlayer extends ChangeNotifier {
   }
 
   Future<void> pause() async {
+    if (embed) await bridge?.pause();
     await _c?.pause();
   }
 
   Future<void> seek(Duration d) async {
     final c = _c;
-    if (c == null) return;
+    if (c == null && !embed) return;
     var t = d;
     if (t < Duration.zero) t = Duration.zero;
     if (duration > Duration.zero && t > duration) t = duration;
     _ended = false;
-    await c.seekTo(t);
+    if (embed) await bridge?.seek(t);
+    await c?.seekTo(t);
     await _v?.seekTo(t);
     position = t;
     notifyListeners();
@@ -527,6 +644,8 @@ class MusicPlayer extends ChangeNotifier {
     await oldV?.dispose();
     queue.clear();
     index = -1;
+    embed = false;
+    embedItems = [];
     playing = false;
     loading = false;
     position = Duration.zero;
@@ -545,7 +664,7 @@ class MusicPlayer extends ChangeNotifier {
 
   void _notif() {
     final t = current;
-    if (t == null) return;
+    if (t == null || (embed && t.source == 'ytmusic')) return;
     final title = t.artist.isEmpty ? t.title : '${t.title} · ${t.artist}';
     BgAudio.instance.showExternal(
         title, playing, position.inMilliseconds, duration.inMilliseconds);

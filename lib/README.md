@@ -41,15 +41,21 @@ dock chính thu thành một nút bên phải; nút nhỏ bên trái dock chính
 Trang chủ (trang tab trống của Web, `web/start_page.dart`): thẻ YouTube xem gần nhất, tủ phim xem tiếp, ô tìm kiếm, yêu thích nhỏ.
 
 
-## music (thư viện riêng + 5 nền tảng)
-Không có Kotlin. Phát bằng `video_player` (ExoPlayer, phát được tệp âm thanh), nghe nền mượn thông báo của `core/bg_audio.dart`
-(`BgAudio.external` / `showExternal` / `stopExternal`; trang web phát tiếng thì `onWebAudio` làm nhạc nhường chỗ).
-- `music_models.dart` — `Track` (mọi nguồn quy về một kiểu), `MusicPlaylist`, danh sách nguồn (`kMusicSrcs`).
-- `music_store.dart` — `MusicStore`: bài đã biết, thư viện riêng (`saved`), danh sách phát, tải xuống; lưu JSON `music_library.json`.
-  Tải dùng lại `DownloadCenter` (thư mục con `Nhạc`); chỉ bài YouTube và link âm thanh trực tiếp mới tải được (`Track.canDownload`).
-- `music_yt.dart` — YouTube: tìm, lấy link âm thanh, đọc danh sách phát, ghép bài chỉ có thông tin với bản YouTube.
-- `music_player.dart` — `MusicPlayer`: hàng đợi, ngẫu nhiên/lặp, phát nền. Bài Spotify/Zing/SoundCloud/Deezer chỉ là thông tin:
-  khi phát, app tìm bản YouTube tương ứng (lưu vào `Track.matchId`).
-- `music_import.dart` — `MusicImport`: lấy danh sách bài từ link ngay trong app (YouTube / YouTube Music đọc thẳng bằng youtube_explode; Spotify qua trang nhúng, Deezer qua API công khai, SoundCloud qua dữ liệu trang: chỉ lấy tên bài + ca sĩ, phát bằng bản tìm trên YouTube).
-- `music_link_page.dart` — `LinkPage`: mục mỗi nền tảng, dán link / tìm bài, không mở web.
-- `music_widgets.dart` — dòng bài hát, nút lưu / tải, thanh phát nhỏ, màn đang phát. `music_screen.dart` — màn chính.
+## music (thư viện riêng + 4 nền tảng)
+Không có Kotlin mới. Nghe nền mượn thông báo của `core/bg_audio.dart`.
+- `music_models.dart`: `Track`, `MusicPlaylist`, danh sách nguồn.
+- `music_store.dart`: thư viện riêng, danh sách phát, nghe gần đây, tải xuống; lưu `music_library.json`.
+- `music_yt.dart`: YouTube cho mục Thư viện và màn YouTube tự vẽ (youtube_explode, **không phải API chính thức**).
+- `music_player.dart`: hàng đợi chung. Deezer phát đoạn thử 30 giây; YouTube Music / Spotify / SoundCloud
+  phát trong trình phát nhúng (`embed`, `EmbedBridge`).
+- `online/platform_api.dart`: chỉ gọi API chính thức (Deezer không cần khóa; YouTube Data API, Spotify Web API,
+  SoundCloud API cần khóa người dùng nhập) và oEmbed cho link dán vào.
+- `online/embed_player.dart`: trình phát chính thức trong WebView. Trang chứa đặt gốc `https://com.cubix.cubix`
+  (YouTube bắt buộc Referer). YouTube tạm dừng khi rời mục Music hoặc app xuống nền.
+- `online/platform_page.dart`: trang duyệt nhạc của mỗi nền tảng.
+- Tải về: chỉ link âm thanh trực tiếp, tìm kiếm YouTube của Thư viện, và bài SoundCloud có `downloadable`.
+
+## Độ mượt
+Đối tượng báo thay đổi liên tục (trình phát, kho nhạc) thì dùng `core/widgets/select.dart` thay cho
+`ListenableBuilder` để chỉ vẽ lại khi giá trị cần dùng đổi. `DownloadCenter` báo tối đa 5 lần mỗi giây.
+Ảnh mạng nên đặt `cacheWidth` / `cacheHeight` theo cỡ hiển thị.
