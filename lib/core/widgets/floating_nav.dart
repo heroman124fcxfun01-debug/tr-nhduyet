@@ -362,11 +362,12 @@ class _CatDockState extends State<CatDock> {
               child: IgnorePointer(
             ignoring: !show,
             child: AnimatedSlide(
-              duration: const Duration(milliseconds: 260),
+              duration: const Duration(milliseconds: 340),
               curve: Curves.easeOutCubic,
               offset: show ? Offset.zero : const Offset(0, 1.8),
               child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 200),
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOut,
                 opacity: show ? 1 : 0,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

@@ -177,6 +177,8 @@ class _YouTubeViewState extends State<YouTubeView> {
   static Color get bgColor => _ytDark ? const Color(0xFF0F0F0F) : Colors.white;
   static PullToRefreshController? _ptr;
   static int _lastY = 0;
+  int _barAcc = 0;
+  DateTime _barLock = DateTime(2000);
   static bool _prefsLoaded = false;
   static String _start = 'https://m.youtube.com';
   static String _curId = '';
@@ -1587,17 +1589,34 @@ class _YouTubeViewState extends State<YouTubeView> {
       onReceivedError: (c, req, err) => _ptr?.endRefreshing(),
       onScrollChanged: (c, x, y) {
         final nav = widget.nav;
+        final now = DateTime.now();
+        // Thanh ẩn/hiện làm khung trang đổi cỡ nên trang tự nhích và sinh thêm sự kiện cuộn;
+        // nếu nghe luôn thì giữ ngón tay là thanh ẩn rồi hiện liên tục. Sau mỗi lần đổi, bỏ qua
+        // các sự kiện cuộn trong lúc khung ổn định lại.
+        if (now.isBefore(_barLock)) {
+          _lastY = y;
+          _barAcc = 0;
+          return;
+        }
         final d = y - _lastY;
         _lastY = y;
-        final hide = (d > 8 && y > 60) ? true : ((d < -8 || y <= 60) ? false : _barHide);
-        if (hide != _barHide && mounted) setState(() => _barHide = hide);
+        // Phải lướt liên tục một đoạn mới đổi, tránh giật vì vài điểm cuộn lẻ.
+        _barAcc = (d > 0) == (_barAcc > 0) ? _barAcc + d : d;
+        bool? want;
+        if (y <= 60) {
+          want = false;
+        } else if (_barAcc > 28) {
+          want = true;
+        } else if (_barAcc < -28) {
+          want = false;
+        }
+        if (want == null || want == _barHide) return;
+        _barAcc = 0;
+        _barLock = now.add(const Duration(milliseconds: 650));
+        if (mounted) setState(() => _barHide = want!);
         if (nav == null || _focusMode) return;
         // Lướt lên (nội dung cuộn xuống) thì ẩn dock; lướt xuống thì hiện lại. Gần đầu trang luôn hiện.
-        if (d > 8 && y > 60) {
-          nav.setVisible(false);
-        } else if (d < -8 || y <= 60) {
-          nav.setVisible(true);
-        }
+        nav.setVisible(!want);
       },
       onLoadStop: (c, u) {
         _coverLoaded();
@@ -2575,7 +2594,7 @@ class _YouTubeViewState extends State<YouTubeView> {
                     // Trang đẩy lên cho thanh đầu trang gốc của YouTube nằm khuất dưới thanh của app.
                     AnimatedPositioned(
                       key: const ValueKey('yt-page'),
-                      duration: const Duration(milliseconds: 180),
+                      duration: const Duration(milliseconds: 300),
                       curve: Curves.easeOutCubic,
                       left: 0,
                       right: 0,
@@ -2597,15 +2616,20 @@ class _YouTubeViewState extends State<YouTubeView> {
                     if (_showTop)
                       AnimatedPositioned(
                         key: const ValueKey('yt-top'),
-                        duration: const Duration(milliseconds: 180),
+                        duration: const Duration(milliseconds: 300),
                         curve: Curves.easeOutCubic,
                         left: 0,
                         right: 0,
                         top: _barOut ? -kYtTopH : 0,
                         height: kYtTopH,
-                        child: ColoredBox(
-                          color: _ytDark ? const Color(0xFF0F0F0F) : Colors.white,
-                          child: _topBar(),
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 240),
+                          curve: Curves.easeOut,
+                          opacity: _barOut ? 0 : 1,
+                          child: ColoredBox(
+                            color: _ytDark ? const Color(0xFF0F0F0F) : Colors.white,
+                            child: _topBar(),
+                          ),
                         ),
                       ),
                     if (_showTop && _qf.hasFocus)
