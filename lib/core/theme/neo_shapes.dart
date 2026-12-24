@@ -25,23 +25,43 @@ void paintLiquidRim(Canvas canvas, RRect face, Color color, double width) {
   if (rect.isEmpty) return;
   final a = color.a;
   final bright = (a * 1.25).clamp(0.0, 1.0).toDouble();
-  final shader = LinearGradient(
+  // Mép sáng ở góc trên trái (ánh sáng bắt vào cạnh nổi).
+  final lit = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [
       color.withValues(alpha: bright),
-      color.withValues(alpha: a * 0.16),
-      color.withValues(alpha: a * 0.16),
-      color.withValues(alpha: a * 0.85),
+      color.withValues(alpha: a * 0.12),
+      color.withValues(alpha: 0),
     ],
-    stops: const [0, 0.32, 0.68, 1],
+    stops: const [0, 0.38, 0.62],
   ).createShader(rect);
   canvas.drawRRect(
     face.deflate(width / 2),
     Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = width
-      ..shader = shader,
+      ..shader = lit,
+  );
+  // Đường khuyết vào ở góc dưới phải: màu đen và dày hơn để nhìn ra khối nổi.
+  final darkA = (a * 1.4 + 0.3).clamp(0.5, 0.9).toDouble();
+  final darkW = width * 1.9 < 2.2 ? 2.2 : width * 1.9;
+  final shade = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Colors.black.withValues(alpha: 0),
+      Colors.black.withValues(alpha: darkA * 0.35),
+      Colors.black.withValues(alpha: darkA),
+    ],
+    stops: const [0.4, 0.62, 1],
+  ).createShader(rect);
+  canvas.drawRRect(
+    face.deflate(darkW / 2),
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = darkW
+      ..shader = shade,
   );
   final glow = LinearGradient(
     begin: Alignment.topCenter,
