@@ -913,7 +913,8 @@ class _ElasticDockState extends State<_ElasticDock>
     _dragging = false;
     _grab = false;
     _prT = 0;
-    final i = _nearest(_x + _v * 0.12);
+    // Chọn mục gần viên kính nhất theo chỗ ngón tay thả (không đoán theo đà để khỏi nhảy quá một ô).
+    final i = _nearest(_tx);
     _tx = _centre(i);
     if (i != widget.index) widget.onSelect(i);
     _wake();

@@ -208,9 +208,9 @@ class _LensShadowPainter extends CustomPainter {
     paintOuterShadow(
       canvas,
       face,
-      color: Colors.black.withValues(alpha: (dark ? 0.40 : 0.18) * (1 + 0.4 * press)),
-      sigma: 5 + 2 * press,
-      offset: Offset(0, 3 + 2 * press),
+      color: Colors.black.withValues(alpha: (dark ? 0.30 : 0.14) * (1 + 0.4 * press)),
+      sigma: 4 + 2 * press,
+      offset: Offset(0, 2.5 + 2 * press),
     );
   }
 
@@ -240,8 +240,8 @@ class _LensGlassPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Colors.white.withValues(alpha: (dark ? 0.20 : 0.42) + lift * 0.10),
-            Colors.white.withValues(alpha: (dark ? 0.07 : 0.16) + lift * 0.05),
+            Colors.white.withValues(alpha: (dark ? 0.20 : 0.26) + lift * 0.10),
+            Colors.white.withValues(alpha: (dark ? 0.07 : 0.08) + lift * 0.05),
           ],
         ).createShader(rect),
     );
@@ -257,7 +257,7 @@ class _LensGlassPainter extends CustomPainter {
           center: const Alignment(-0.55, -0.8),
           radius: 0.95,
           colors: [
-            Colors.white.withValues(alpha: (dark ? 0.34 : 0.55) + lift * 0.10),
+            Colors.white.withValues(alpha: (dark ? 0.34 : 0.40) + lift * 0.10),
             Colors.white.withValues(alpha: 0),
           ],
         ).createShader(rect),
@@ -275,7 +275,7 @@ class _LensGlassPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Colors.white.withValues(alpha: dark ? 0.30 : 0.50),
+            Colors.white.withValues(alpha: dark ? 0.30 : 0.36),
             Colors.white.withValues(alpha: 0),
           ],
         ).createShader(streak.outerRect),
@@ -288,7 +288,7 @@ class _LensGlassPainter extends CustomPainter {
           begin: Alignment.bottomCenter,
           end: Alignment.topCenter,
           colors: [
-            Colors.white.withValues(alpha: dark ? 0.16 : 0.26),
+            Colors.white.withValues(alpha: dark ? 0.16 : 0.20),
             Colors.white.withValues(alpha: 0),
           ],
           stops: const [0, 0.38],
