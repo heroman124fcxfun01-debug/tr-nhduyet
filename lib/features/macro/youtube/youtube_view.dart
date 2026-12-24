@@ -157,7 +157,7 @@ class YouTubeView extends StatefulWidget {
   State<YouTubeView> createState() => _YouTubeViewState();
 }
 
-class _YouTubeViewState extends State<YouTubeView> {
+class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStateMixin {
   // Giữ trạng thái khi chuyển qua lại giữa các mục.
   static final InAppWebViewKeepAlive _keep = InAppWebViewKeepAlive();
   static InAppWebViewController? _c;
@@ -179,6 +179,18 @@ class _YouTubeViewState extends State<YouTubeView> {
   static int _lastY = 0;
   int _barAcc = 0;
   DateTime _barLock = DateTime(2000);
+  // Một nhịp chung cho cả thanh tìm kiếm trên, khung trang và dock dưới: 0 = hiện, 1 = ẩn.
+  late final AnimationController _barCtl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+  )..addStatusListener((st) {
+      // Ẩn xong mới đổi cỡ khung trang (một lần), trong lúc chạy chỉ dịch chuyển nên không giật.
+      if (st == AnimationStatus.completed && _barWas && !_barLay && mounted) {
+        setState(() => _barLay = true);
+      }
+    });
+  bool _barWas = false; // đích hiện tại của _barCtl (true = đang/đã ẩn)
+  bool _barLay = false; // khung trang đã co về cỡ "thanh ẩn"
   static bool _prefsLoaded = false;
   static String _start = 'https://m.youtube.com';
   static String _curId = '';
@@ -332,6 +344,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     }
     YtUi.i.bump();
     _autoT?.cancel();
+    _barCtl.dispose();
     _cpage.dispose();
     _coverT?.cancel();
     _sugT?.cancel();
@@ -508,11 +521,20 @@ class _YouTubeViewState extends State<YouTubeView> {
     };
     if (document.body) walk(document.body, 0);
   }
+  // Quét cả cây trang rất nặng: không quét lúc đang lướt (gây giật), đợi tay dừng rồi mới quét.
+  var lastScroll = 0;
+  window.addEventListener('scroll', function () { lastScroll = Date.now(); }, { passive: true, capture: true });
+  window.addEventListener('touchmove', function () { lastScroll = Date.now(); }, { passive: true, capture: true });
   var t = null;
-  function later() { if (t) return; t = setTimeout(function () { t = null; try { pass(); } catch (e) {} }, 700); }
+  function run() {
+    t = null;
+    if (Date.now() - lastScroll < 600) { t = setTimeout(run, 700); return; }
+    try { pass(); } catch (e) {}
+  }
+  function later() { if (t) return; t = setTimeout(run, 900); }
   new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true });
   window.addEventListener('load', later);
-  setInterval(function () { try { pass(); } catch (e) {} }, 3000);
+  setInterval(function () { if (Date.now() - lastScroll >= 600) { try { pass(); } catch (e) {} } }, 5000);
 })();
 ''';
 
@@ -554,7 +576,13 @@ class _YouTubeViewState extends State<YouTubeView> {
   meta();
   if (!window.__cwYtFix) {
     window.__cwYtFix = true;
-    new MutationObserver(meta).observe(document.documentElement, { childList: true, subtree: true });
+    // Gom các lần đổi DOM (cuộn thêm video) thành một lần mỗi khung hình thay vì chạy từng lần.
+    var mq = false;
+    new MutationObserver(function () {
+      if (mq) return;
+      mq = true;
+      requestAnimationFrame(function () { mq = false; meta(); });
+    }).observe(document.documentElement, { childList: true, subtree: true });
   }
   var st = document.getElementById('__cwYtCss');
   if (!st) {
@@ -597,7 +625,7 @@ class _YouTubeViewState extends State<YouTubeView> {
     });
   }
   tidy();
-  if (!window.__cwTidy) { window.__cwTidy = setInterval(tidy, 1500); }
+  if (!window.__cwTidy) { window.__cwTidy = setInterval(tidy, 4000); }
 })();
 ''';
   }
@@ -1612,7 +1640,7 @@ class _YouTubeViewState extends State<YouTubeView> {
         }
         if (want == null || want == _barHide) return;
         _barAcc = 0;
-        _barLock = now.add(const Duration(milliseconds: 650));
+        _barLock = now.add(const Duration(milliseconds: 800));
         if (mounted) setState(() => _barHide = want!);
         if (nav == null || _focusMode) return;
         // Lướt lên (nội dung cuộn xuống) thì ẩn dock; lướt xuống thì hiện lại. Gần đầu trang luôn hiện.
@@ -2579,6 +2607,15 @@ class _YouTubeViewState extends State<YouTubeView> {
 
   @override
   Widget build(BuildContext context) {
+    final out = _barOut;
+    if (out != _barWas) {
+      _barWas = out;
+      if (!out) _barLay = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _barCtl.animateTo(_barWas ? 1.0 : 0.0, curve: Curves.easeInOutCubic);
+      });
+    }
     return Column(
       children: [
         Expanded(
@@ -2592,17 +2629,27 @@ class _YouTubeViewState extends State<YouTubeView> {
                   clipBehavior: Clip.hardEdge,
                   children: [
                     // Trang đẩy lên cho thanh đầu trang gốc của YouTube nằm khuất dưới thanh của app.
-                    AnimatedPositioned(
+                    // Lúc thanh ẩn/hiện chỉ dịch chuyển trang (không đổi cỡ WebView từng khung hình).
+                    Positioned(
                       key: const ValueKey('yt-page'),
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeOutCubic,
                       left: 0,
                       right: 0,
                       bottom: 0,
                       top: _showTop
-                          ? (_barOut ? 0.0 : kYtTopH) - _hdr
+                          ? (_barLay && out ? 0.0 : kYtTopH) - _hdr
                           : (_watchBarOn ? kWatchBarH : 0),
-                      child: _web(),
+                      child: AnimatedBuilder(
+                        animation: _barCtl,
+                        child: _web(),
+                        builder: (context, child) => Transform.translate(
+                          offset: Offset(
+                              0,
+                              _showTop && !(_barLay && out)
+                                  ? -kYtTopH * _barCtl.value
+                                  : 0),
+                          child: child,
+                        ),
+                      ),
                     ),
                     if (_watchBarOn)
                       Positioned(
@@ -2614,21 +2661,29 @@ class _YouTubeViewState extends State<YouTubeView> {
                         child: ColoredBox(color: _bg, child: _watchBar()),
                       ),
                     if (_showTop)
-                      AnimatedPositioned(
+                      Positioned(
                         key: const ValueKey('yt-top'),
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOutCubic,
                         left: 0,
                         right: 0,
-                        top: _barOut ? -kYtTopH : 0,
+                        top: 0,
                         height: kYtTopH,
-                        child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 240),
-                          curve: Curves.easeOut,
-                          opacity: _barOut ? 0 : 1,
-                          child: ColoredBox(
-                            color: _ytDark ? const Color(0xFF0F0F0F) : Colors.white,
-                            child: _topBar(),
+                        child: AnimatedBuilder(
+                          animation: _barCtl,
+                          child: RepaintBoundary(
+                            child: ColoredBox(
+                              color: _ytDark ? const Color(0xFF0F0F0F) : Colors.white,
+                              child: _topBar(),
+                            ),
+                          ),
+                          builder: (context, child) => IgnorePointer(
+                            ignoring: _barCtl.value > 0.6,
+                            child: Transform.translate(
+                              offset: Offset(0, -kYtTopH * _barCtl.value),
+                              child: Opacity(
+                                opacity: (1 - _barCtl.value).clamp(0.0, 1.0),
+                                child: child,
+                              ),
+                            ),
                           ),
                         ),
                       ),

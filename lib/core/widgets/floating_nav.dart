@@ -361,13 +361,14 @@ class _CatDockState extends State<CatDock> {
               alignment: Alignment.bottomCenter,
               child: IgnorePointer(
             ignoring: !show,
+            // Cùng thời lượng và đường cong với thanh trên của YouTube để hai thanh ẩn/hiện cùng nhịp.
             child: AnimatedSlide(
-              duration: const Duration(milliseconds: 340),
-              curve: Curves.easeOutCubic,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeInOutCubic,
               offset: show ? Offset.zero : const Offset(0, 1.8),
               child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOut,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeInOutCubic,
                 opacity: show ? 1 : 0,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
