@@ -468,7 +468,9 @@ class EmbedResolver {
       final isMedia = _mediaRe.hasMatch(u) || u.endsWith('#ct.m3u8');
       if (!isMedia) return;
       final now = DateTime.now();
-      if (out.options.isNotEmpty && clickedAt == null) return;
+      // Người xem chưa chọn máy chủ thì nhận luôn luồng của máy chủ mặc định
+      // (khỏi bấm lại làm trang tải lần hai); đã chọn thì chờ bấm đúng nút.
+      if (pick.isNotEmpty && out.options.isNotEmpty && clickedAt == null) return;
       if (clickedAt != null && now.isBefore(clickedAt!)) return;
       final clean = u.endsWith('#ct.m3u8') ? u.substring(0, u.length - 8) : u;
       if (out.hits.any((h) => h.url == clean)) return;
@@ -493,6 +495,8 @@ class EmbedResolver {
         mediaPlaybackRequiresUserGesture: false,
         allowsInlineMediaPlayback: true,
         useOnLoadResource: true,
+        // Trang ẩn chỉ cần lấy link video: không tải ảnh (poster, banner, ảnh bình luận) cho nhanh.
+        blockNetworkImage: true,
         contentBlockers: WebState.instance.rules,
       ),
       initialUserScripts: UnmodifiableListView<UserScript>([
@@ -582,7 +586,7 @@ class EmbedResolver {
           if (wantMedia && out.options.isNotEmpty) {
             final stale = clickedAt != null &&
                 out.hits.isEmpty &&
-                now.difference(clickedAt!) > const Duration(seconds: 11);
+                now.difference(clickedAt!) > const Duration(seconds: 8);
             if (clickedAt == null || stale) {
               final next = _nextOption(out.options, pick, out.clicked);
               if (next != null) {
