@@ -124,6 +124,13 @@ Widget _macroBar(BuildContext c) {
 void main() {
   setUpAll(_loadIcons);
 
+  // Chạy từng khung 16 ms như máy thật (một lần pump dài chỉ là một khung hình dài).
+  Future<void> run(WidgetTester t, int ms) async {
+    for (var i = 0; i < ms; i += 16) {
+      await t.pump(const Duration(milliseconds: 16));
+    }
+  }
+
   Future<void> shot(String name) =>
       expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
 
@@ -146,44 +153,44 @@ void main() {
       nav.hubSelect = nav.setHubTab;
       nav.macroBar = _macroBar;
       await t.pumpWidget(_scene(nav, dark: c.$2, bg: c.$3));
-      await t.pump(const Duration(milliseconds: 500));
+      await run(t, 500);
       await shot('${c.$1}_01_idle');
 
       // Chuyển sang mục cách hai ô: chụp từng đoạn của cú trượt.
       nav.goDock(DockId.music);
-      await t.pump(const Duration(milliseconds: 40));
+      await run(t, 48);
       await shot('${c.$1}_02_move');
-      await t.pump(const Duration(milliseconds: 50));
+      await run(t, 48);
       await shot('${c.$1}_03_move');
-      await t.pump(const Duration(milliseconds: 70));
+      await run(t, 64);
       await shot('${c.$1}_04_move');
-      await t.pump(const Duration(milliseconds: 150));
+      await run(t, 128);
       await shot('${c.$1}_05_move');
-      await t.pump(const Duration(milliseconds: 900));
+      await run(t, 1000);
       await shot('${c.$1}_06_settled');
 
       // Nhấn giữ lên viên kính rồi kéo sang phải.
       final centre = t.getCenter(find.byType(LiquidLens));
       final g = await t.startGesture(centre);
-      await t.pump(const Duration(milliseconds: 250));
+      await run(t, 256);
       await shot('${c.$1}_07_press');
       await g.moveBy(const Offset(70, 0));
-      await t.pump(const Duration(milliseconds: 50));
+      await run(t, 48);
       await shot('${c.$1}_08_drag');
       await g.moveBy(const Offset(70, 0));
-      await t.pump(const Duration(milliseconds: 90));
+      await run(t, 96);
       await shot('${c.$1}_09_drag');
       await g.up();
-      await t.pump(const Duration(milliseconds: 60));
+      await run(t, 64);
       await shot('${c.$1}_10_release');
-      await t.pump(const Duration(milliseconds: 900));
+      await run(t, 1000);
       await shot('${c.$1}_11_final');
 
       // Sang tab Web: thanh phụ của web hiện phía trên dock.
       nav.goDock(DockId.web);
-      await t.pump(const Duration(milliseconds: 900));
+      await run(t, 900);
       nav.setTools(true);
-      await t.pump(const Duration(milliseconds: 900));
+      await run(t, 900);
       await shot('${c.$1}_12_web');
     });
   }
@@ -199,13 +206,13 @@ void main() {
       nav.hubTab = 2; // YouTube: dock thu thành một nút
       nav.hubSelect = nav.setHubTab;
       await t.pumpWidget(_scene(nav, dark: c.$2, bg: c.$3));
-      await t.pump(const Duration(milliseconds: 500));
+      await run(t, 500);
       await shot('${c.$1}_01_button');
       nav.setYtDock(true);
-      await t.pump(const Duration(milliseconds: 600));
+      await run(t, 700);
       await shot('${c.$1}_02_open');
       nav.setYtDock(false);
-      await t.pump(const Duration(milliseconds: 600));
+      await run(t, 700);
     });
   }
 }

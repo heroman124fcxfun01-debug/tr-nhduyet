@@ -767,7 +767,7 @@ class _ElasticDockState extends State<_ElasticDock>
   static const double _k = 420;
   static const double _c = 25;
   // Mỗi px/giây vận tốc làm viên kính giãn thêm chừng này px.
-  static const double _stretch = 0.045;
+  static const double _stretch = 0.04;
   static const double _h0 = 38;
 
   late final Ticker _ticker;

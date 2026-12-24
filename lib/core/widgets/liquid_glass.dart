@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 /// Bộ lọc nền của kính lỏng kiểu iPhone: làm mờ rồi đẩy màu phía sau đậm lên một chút,
 /// nên cảnh nhìn xuyên qua kính trông "sống" chứ không phải một lớp mờ xám.
-ui.ImageFilter liquidBackdrop(double blur, {double saturation = 1.5}) {
+ui.ImageFilter liquidBackdrop(double blur, {double saturation = 1.25}) {
   final s = saturation;
   const lr = 0.2126, lg = 0.7152, lb = 0.0722;
   return ui.ImageFilter.compose(
@@ -130,13 +130,14 @@ void paintGlassEdge(
   void corner(Offset c, double fromDeg, Rect clip) {
     const n = 6;
     final colors = <Color>[for (var k = 0; k <= n; k++) rimColor(fromDeg + 90 * k / n)];
+    final stops = <double>[for (var k = 0; k <= n; k++) k / n];
     piece(
       clip,
       stroke()
         ..shader = ui.Gradient.sweep(
           c,
           colors,
-          null,
+          stops,
           TileMode.clamp,
           fromDeg * math.pi / 180,
           (fromDeg + 90) * math.pi / 180,
