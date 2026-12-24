@@ -1,0 +1,19 @@
+name: Kiểm tra mã (không build APK)
+
+# Chỉ chạy khi bấm tay: kiểm tra mã biên dịch được, không tạo bản phát hành.
+on:
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Lấy gói
+        run: flutter pub get
+      - name: Phân tích mã
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee /tmp/an.txt; grep -E "^\s*error •" /tmp/an.txt && exit 1 || exit 0
