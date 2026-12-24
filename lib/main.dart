@@ -166,6 +166,27 @@ class _ShellState extends State<Shell>
 
   AppTab _shownTab = AppTab.web;
 
+  // Ba màn chỉ tạo một lần: chuyển mục không dựng lại cả màn Web / Tủ phim ngay khung hình đầu của hiệu ứng.
+  // (Mỗi màn tự nghe những gì nó cần.)
+  late final List<Widget> _pages = [
+    // Web tự vẽ nút điều hướng cùng thanh địa chỉ của nó.
+    WebScreen(nav: _nav),
+    MacroHubScreen(nav: _nav),
+    const MusicScreen(),
+  ];
+
+  ThemeData? _darkTheme;
+  String? _darkFont;
+
+  ThemeData _privateTheme() {
+    final font = AppSettings.instance.fontFamily;
+    if (_darkTheme == null || _darkFont != font) {
+      _darkFont = font;
+      _darkTheme = AppTheme.dark(font: font);
+    }
+    return _darkTheme!;
+  }
+
   // Chỉ vẽ lại khung khi đổi mục; ẩn/hiện thanh khi lướt web đã có dock và
   // thanh địa chỉ tự lắng nghe, vẽ lại cả khung ở đây sẽ làm lướt web giật.
   void _changed() {
@@ -214,9 +235,7 @@ class _ShellState extends State<Shell>
           final dark = _nav.private.value && _nav.tab == AppTab.web;
           // Cấu trúc luôn giữ nguyên để không dựng lại các trang web khi đổi chế độ.
           return Theme(
-            data: dark
-                ? AppTheme.dark(font: AppSettings.instance.fontFamily)
-                : Theme.of(context),
+            data: dark ? _privateTheme() : Theme.of(context),
             child: ColoredBox(
                 color: dark ? const Color(0xFF15111F) : Colors.transparent,
                 child: child!),
@@ -252,12 +271,7 @@ class _ShellState extends State<Shell>
               child: SlideStack(
                 index: tab.index,
                 dir: _nav.slideDir,
-                children: [
-                  // Web tự vẽ nút điều hướng cùng thanh địa chỉ của nó.
-                  WebScreen(nav: _nav),
-                  MacroHubScreen(nav: _nav),
-                  const MusicScreen(),
-                ],
+                children: _pages,
               ),
             ),
             // Dock dùng chung cho cả ba mục; thanh phía trên dock do từng mục tự vẽ.

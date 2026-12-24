@@ -68,6 +68,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     widget.nav.macroBack = _back;
     widget.nav.hubSelect = (i) => _selectTab(_HubTab.values[i.clamp(0, 2).toInt()]);
     _store.addListener(_changed);
+    AppSettings.instance.addListener(_changed);
     _store.load().then((_) {
       if (mounted) setState(() {});
     });
@@ -89,6 +90,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     widget.nav.typing = false;
     widget.nav.removeListener(_navChanged);
     _store.removeListener(_changed);
+    AppSettings.instance.removeListener(_changed);
+    _enterT?.cancel();
     _focus.dispose();
     _search.dispose();
     super.dispose();
@@ -105,13 +108,24 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     widget.nav.bump();
   }
 
+  Timer? _enterT;
+  AppTab _lastNavTab = AppTab.web;
+
+  /// Dock báo đổi trạng thái rất thường (ẩn/hiện khi lướt, xổ công cụ...): không dựng lại cả màn vì thế.
   void _navChanged() {
     if (!mounted) return;
-    // Xổ ba mục hoặc chuyển sang mục khác thì đóng bảng sắp xếp.
-    if (_sortOpen && widget.nav.tab != AppTab.macro) {
-      _sortOpen = false;
+    final tab = widget.nav.tab;
+    // Chuyển sang mục khác thì đóng bảng sắp xếp.
+    if (_sortOpen && tab != AppTab.macro) setState(() => _sortOpen = false);
+    if (tab == _lastNavTab) return;
+    _lastNavTab = tab;
+    _enterT?.cancel();
+    if (tab == AppTab.macro) {
+      // Làm mới sau khi trang đã trượt vào xong, để hiệu ứng chuyển mục không bị khựng.
+      _enterT = Timer(const Duration(milliseconds: 420), () {
+        if (mounted) setState(() {});
+      });
     }
-    setState(() {});
   }
 
   // ---------------------------------------------------------------- hành động

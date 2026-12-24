@@ -40,7 +40,9 @@ class _MiniDiscState extends State<MiniDisc> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // Đĩa quay liên tục: tách lớp để không kéo phần xung quanh vẽ lại theo.
+    return RepaintBoundary(
+        child: Container(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: const Color(0xFF111111),
@@ -64,7 +66,7 @@ class _MiniDiscState extends State<MiniDisc> with SingleTickerProviderStateMixin
           ],
         ),
       ),
-    );
+    ));
   }
 }
 

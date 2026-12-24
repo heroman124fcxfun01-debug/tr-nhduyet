@@ -570,7 +570,7 @@ class _CatDockState extends State<CatDock> {
         child: Center(
           // Biểu tượng của mục đang chọn nảy nhẹ khi viên kính trượt tới (viên kính còn phóng to thêm).
           child: AnimatedScale(
-            scale: on ? 1.08 : 1.0,
+            scale: on ? 1.16 : 1.0,
             duration: const Duration(milliseconds: 520),
             curve: Curves.elasticOut,
             child: Icon(d.icon,
@@ -951,18 +951,25 @@ class _ElasticDockState extends State<_ElasticDock>
     final w = (r - l) * _sc;
     final h = _h0 * (1 + 0.10 * press) * squash * _sc;
     if (w < 2 || h < 2) return const SizedBox.shrink();
+    // 0 = đứng yên, 1 = đang chạy hoặc đang bị nhấn: chỉ khi đó mới phóng to phần nằm dưới.
+    final motion = math
+        .max(press, math.max(_v.abs() / 260, (_x - _tx).abs() / 22))
+        .clamp(0.0, 1.0)
+        .toDouble();
     return Positioned(
       left: (l + r) / 2 - w / 2,
       top: (kDockHeight - h) / 2,
       width: w,
       height: h,
       child: IgnorePointer(
-        child: LiquidLens(
-          size: Size(w, h),
-          dark: widget.dark,
-          tint: widget.tint,
-          press: press,
-          magnify: 1.16 + 0.12 * press,
+        child: RepaintBoundary(
+          child: LiquidLens(
+            size: Size(w, h),
+            dark: widget.dark,
+            tint: widget.tint,
+            press: press,
+            magnify: 1 + (0.16 + 0.12 * press) * motion,
+          ),
         ),
       ),
     );
@@ -995,9 +1002,12 @@ class _ElasticDockState extends State<_ElasticDock>
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: widget.children,
+                // Hàng biểu tượng vẽ thành lớp riêng: viên kính chạy không làm vẽ lại biểu tượng.
+                RepaintBoundary(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: widget.children,
+                  ),
                 ),
                 // Viên kính nằm trên các biểu tượng để soi phóng to chúng; chạm xuyên qua nó.
                 AnimatedBuilder(

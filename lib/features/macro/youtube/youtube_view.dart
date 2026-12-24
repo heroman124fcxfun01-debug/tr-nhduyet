@@ -1877,7 +1877,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     if (c.cover.startsWith('f:')) {
       final f = File(c.cover.substring(2));
       if (f.existsSync()) {
-        return Image.file(f, fit: BoxFit.cover, errorBuilder: (_, __, ___) => empty());
+        return Image.file(f, fit: BoxFit.cover, cacheWidth: 720, errorBuilder: (_, __, ___) => empty());
       }
     } else if (c.cover.startsWith('v:')) {
       return _img(YtItem(c.cover.substring(2), ''), hi: hi);

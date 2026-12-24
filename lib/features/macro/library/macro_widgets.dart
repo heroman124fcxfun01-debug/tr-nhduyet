@@ -269,6 +269,7 @@ class CoverImage extends StatelessWidget {
             : url.startsWith('/')
                 ? Image.file(
                     File(url),
+                    cacheWidth: ((width ?? 180) * MediaQuery.devicePixelRatioOf(context)).round(),
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => fallback,
                   )

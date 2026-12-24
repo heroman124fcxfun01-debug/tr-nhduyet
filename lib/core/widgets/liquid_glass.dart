@@ -183,11 +183,15 @@ class LiquidLens extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           CustomPaint(painter: _LensShadowPainter(dark, press)),
-          RawMagnifier(
-            size: size,
-            magnificationScale: magnify,
-            decoration: const MagnifierDecoration(shape: StadiumBorder()),
-          ),
+          // Kính lúp phải đọc lại hình phía sau ở mỗi khung nên chỉ bật khi viên kính đang chạy / bị nhấn.
+          if (magnify > 1.005)
+            RawMagnifier(
+              size: size,
+              magnificationScale: magnify,
+              decoration: const MagnifierDecoration(shape: StadiumBorder()),
+            )
+          else
+            const SizedBox.shrink(),
           CustomPaint(painter: _LensGlassPainter(dark, tint, press)),
         ],
       ),

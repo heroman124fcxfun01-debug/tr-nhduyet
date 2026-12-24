@@ -607,7 +607,7 @@ class _NpWatchState extends State<NpWatch> {
                 fit: StackFit.expand,
                 children: [
                   if (t.cover.isNotEmpty)
-                    Image.network(t.cover, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox()),
+                    Image.network(t.cover, fit: BoxFit.cover, cacheWidth: 720, errorBuilder: (_, __, ___) => const SizedBox()),
                   Container(color: Colors.black.withValues(alpha: 0.45)),
                   Center(
                     child: Icon(Icons.headphones_rounded, size: 52, color: Colors.white.withValues(alpha: 0.85)),
