@@ -28,16 +28,19 @@ jobs:
           echo "Phông chọn: $F"
           echo "MATERIAL_ICONS=$F" >> "$GITHUB_ENV"
       - name: Vẽ ảnh
-        run: flutter test test/preview_test.dart --update-goldens 2>&1 | tail -40
+        run: |
+          mkdir -p test/goldens
+          flutter test test/preview_test.dart --update-goldens > test/goldens/log.txt 2>&1 || true
+          grep -nE "Exception|Error|error|══╡" test/goldens/log.txt | head -40
       - name: Đẩy ảnh lên nhánh preview-images
         run: |
-          rm -rf /tmp/pv && mkdir -p /tmp/pv && cp test/goldens/*.png /tmp/pv/
+          rm -rf /tmp/pv && mkdir -p /tmp/pv && cp test/goldens/*.png test/goldens/log.txt /tmp/pv/
           git config user.name "preview-bot"
           git config user.email "preview-bot@users.noreply.github.com"
           git checkout -q --orphan preview-images
           git rm -rq --cached . || true
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp /tmp/pv/*.png .
-          git add ./*.png
+          git add ./*.png ./log.txt
           git commit -qm "Ảnh xem trước ${GITHUB_SHA::7}"
           git push -qf origin preview-images
