@@ -44,7 +44,32 @@ class VisionYt {
   static const String ua =
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15';
 
-  static Future<VisionInfo> get(String id) async {
+  static String? _vd;
+
+  /// Mã khách (visitorData): YouTube đòi mã này, thiếu là báo "Sign in to confirm you're not a bot".
+  /// Lấy từ trang xem video, giữ lại dùng cho các video sau.
+  static Future<String> _visitor(String id, {bool fresh = false}) async {
+    if (!fresh && _vd != null) return _vd!;
+    for (final url in ['https://www.youtube.com/watch?v=$id', 'https://www.youtube.com/']) {
+      try {
+        final r = await http.get(Uri.parse(url), headers: {
+          'User-Agent': ua,
+          'Accept-Language': 'en-US,en;q=0.9',
+          'Cookie': 'CONSENT=YES+1; SOCS=CAI',
+        }).timeout(const Duration(seconds: 15));
+        final t = utf8.decode(r.bodyBytes, allowMalformed: true);
+        final m = RegExp(r'"visitorData":"([^"]+)"').firstMatch(t) ??
+            RegExp(r'"VISITOR_DATA":"([^"]+)"').firstMatch(t);
+        if (m != null) {
+          _vd = m.group(1)!;
+          return _vd!;
+        }
+      } catch (_) {}
+    }
+    throw 'không lấy được mã khách (visitorData) từ YouTube';
+  }
+
+  static Future<Map<String, dynamic>> _player(String id, String vd) async {
     final body = jsonEncode({
       'context': {
         'client': {
@@ -57,6 +82,7 @@ class VisionYt {
           'userAgent': ua,
           'hl': 'en',
           'gl': 'US',
+          'visitorData': vd,
         },
       },
       'videoId': id,
@@ -66,29 +92,46 @@ class VisionYt {
         'contentPlaybackContext': {'html5Preference': 'HTML5_PREF_WANTS'},
       },
     });
-    final r = await http.post(
-      Uri.parse('https://www.youtube.com/youtubei/v1/player?prettyPrint=false'),
-      headers: {
-        'Content-Type': 'application/json',
-        'User-Agent': ua,
-        'X-YouTube-Client-Name': '101',
-        'X-YouTube-Client-Version': '1.02',
-        'Origin': 'https://www.youtube.com',
-        'Accept-Language': 'en-US,en;q=0.9',
-      },
-      body: body,
-    );
+    final r = await http
+        .post(
+          Uri.parse('https://www.youtube.com/youtubei/v1/player?prettyPrint=false'),
+          headers: {
+            'Content-Type': 'application/json',
+            'User-Agent': ua,
+            'X-YouTube-Client-Name': '101',
+            'X-YouTube-Client-Version': '1.02',
+            'X-Goog-Visitor-Id': vd,
+            'Origin': 'https://www.youtube.com',
+            'Accept-Language': 'en-US,en;q=0.9',
+          },
+          body: body,
+        )
+        .timeout(const Duration(seconds: 20));
     if (r.statusCode != 200) throw 'visionOS: YouTube trả HTTP ${r.statusCode}';
-    final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
-    final ps = j['playabilityStatus'] as Map? ?? {};
+    return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+  }
+
+  static Future<VisionInfo> get(String id) async {
+    var vd = await _visitor(id);
+    var j = await _player(id, vd);
+    var ps = j['playabilityStatus'] as Map? ?? {};
+    if (ps['status'] == 'LOGIN_REQUIRED') {
+      // Mã khách cũ có thể đã hết hạn: lấy mã mới rồi thử lại một lần.
+      vd = await _visitor(id, fresh: true);
+      j = await _player(id, vd);
+      ps = j['playabilityStatus'] as Map? ?? {};
+    }
     if (ps['status'] != 'OK') {
-      throw 'visionOS: ${ps['status']} ${ps['reason'] ?? ''}'.trim();
+      final why = '${ps['reason'] ?? ''}';
+      throw 'visionOS: ${ps['status']} $why${ps['status'] == 'LOGIN_REQUIRED' ? ' (YouTube đang chặn địa chỉ mạng này, thử tắt VPN/đổi mạng)' : ''}'.trim();
     }
     final sd = j['streamingData'] as Map? ?? {};
     final hls = sd['hlsManifestUrl'];
     if (hls is! String || hls.isEmpty) throw 'visionOS: không có danh sách HLS';
     final master = Uri.parse(hls);
-    final m = await http.get(master, headers: {'User-Agent': ua, 'Origin': 'https://www.youtube.com'});
+    final m = await http
+        .get(master, headers: {'User-Agent': ua, 'Origin': 'https://www.youtube.com'})
+        .timeout(const Duration(seconds: 20));
     if (m.statusCode != 200) throw 'visionOS: danh sách HLS trả HTTP ${m.statusCode}';
     return parse(master, utf8.decode(m.bodyBytes));
   }
