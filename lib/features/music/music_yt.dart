@@ -6,12 +6,15 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yx;
 
 import 'music_models.dart';
 
-/// Một lựa chọn chất lượng video đã ghép sẵn tiếng.
+/// Một lựa chọn chất lượng video: hoặc luồng đã ghép sẵn tiếng ([audio] == null),
+/// hoặc luồng chỉ có hình ([info]) đi kèm luồng tiếng riêng ([audio]), app phát hai luồng song song.
 class MuxOpt {
-  MuxOpt(this.label, this.height, this.info);
+  MuxOpt(this.label, this.height, this.info, {this.audio});
   final String label;
   final int height;
-  final yx.MuxedStreamInfo info;
+  final yx.StreamInfo info;
+  final yx.AudioOnlyStreamInfo? audio;
+  bool get split => audio != null;
 }
 
 /// Phần nói chuyện với YouTube cho mục Music: tìm bài, lấy link âm thanh, đọc danh sách phát.
@@ -53,23 +56,52 @@ class MusicYt {
     throw last ?? 'YouTube không trả link âm thanh.';
   }
 
-  /// Các luồng hình + tiếng đã ghép (phát luôn không cần ghép), chất lượng cao xếp trước.
+  /// Các lựa chọn xem video, chất lượng cao xếp trước: luồng đã ghép tiếng (nếu YouTube còn đưa)
+  /// cộng luồng chỉ-hình đi kèm tiếng riêng (phần lớn video hiện chỉ còn kiểu này).
   static Future<List<MuxOpt>> muxed(String id) async {
-    Object? last;
+    final errs = <String>{};
     for (final c in _clients) {
       try {
         final m = await _yt.videos.streams
             .getManifest(id, ytClients: [c])
             .timeout(const Duration(seconds: 12));
-        final list = m.muxed.toList();
-        if (list.isEmpty) continue;
-        list.sort((a, b) => b.videoResolution.height.compareTo(a.videoResolution.height));
-        return [for (final s in list) MuxOpt(s.videoQualityLabel, s.videoResolution.height, s)];
+        final out = <MuxOpt>[];
+        final heights = <int>{};
+        final mux = m.muxed.toList()
+          ..sort((a, b) => b.videoResolution.height.compareTo(a.videoResolution.height));
+        for (final s in mux) {
+          if (heights.add(s.videoResolution.height)) {
+            out.add(MuxOpt(s.videoQualityLabel, s.videoResolution.height, s));
+          }
+        }
+        // Tiếng đi kèm: mp4 (m4a) bitrate không quá 160 kbps cho nhẹ.
+        final au = m.audioOnly.where((a) => a.container.name == 'mp4').toList()
+          ..sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
+        yx.AudioOnlyStreamInfo? a;
+        if (au.isNotEmpty) {
+          final ok = au.where((x) => x.bitrate.bitsPerSecond <= 160000).toList();
+          a = ok.isNotEmpty ? ok.first : au.last;
+        }
+        if (a != null) {
+          final vo = m.videoOnly.where((v) => v.container.name == 'mp4').toList()
+            ..sort((x, y) => y.videoResolution.height.compareTo(x.videoResolution.height));
+          for (final v in vo) {
+            final h = v.videoResolution.height;
+            if (h > 1080 || !heights.add(h)) continue;
+            out.add(MuxOpt(v.videoQualityLabel, h, v, audio: a));
+          }
+        }
+        if (out.isEmpty) {
+          errs.add('YouTube không đưa luồng hình cho video này');
+          continue;
+        }
+        out.sort((x, y) => y.height.compareTo(x.height));
+        return out;
       } catch (e) {
-        last = e;
+        errs.add(e.toString().split('\n').first);
       }
     }
-    throw last ?? 'YouTube không đưa luồng hình + tiếng cho video này.';
+    throw errs.isEmpty ? 'YouTube không đưa luồng hình cho video này.' : errs.join(' | ');
   }
 
   static Stream<List<int>> stream(yx.StreamInfo info) => _yt.videos.streams.get(info);

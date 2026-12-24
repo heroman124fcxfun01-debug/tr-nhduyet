@@ -582,7 +582,7 @@ class _NpWatchState extends State<NpWatch> {
 
   Widget _player(MusicPlayer p, Track t, {required bool full}) {
     final cs = Theme.of(context).colorScheme;
-    final c = p.controller;
+    final c = p.videoCtl;
     final showVideo = p.hasVideo && c != null;
     final total = p.duration.inMilliseconds.toDouble();
     final pos = (_drag ?? p.position.inMilliseconds.toDouble()).clamp(0.0, total <= 0 ? 1.0 : total);
@@ -862,14 +862,14 @@ class _NpWatchState extends State<NpWatch> {
           final e = await st.download(t);
           if (e != null && mounted) showToast(context, 'Không tải được: $e');
         }),
-      for (final o in p.muxList)
-        NeoMenuItem('Tải video ${o.label}', Icons.movie_rounded, () async {
+      for (final o in p.muxList.where((x) => !x.split))
+        NeoMenuItem('Tải video ${o.label} (có tiếng)', Icons.movie_rounded, () async {
           showToast(context, 'Đang tải video ${o.label}…');
           final e = await st.downloadVideo(t, o);
           if (e != null && mounted) showToast(context, 'Không tải được: $e');
         }),
-      if (p.muxList.isEmpty)
-        NeoMenuItem('Tải video (bật chế độ Xem trước để có danh sách chất lượng)', Icons.info_outline_rounded, () {}),
+      if (!p.muxList.any((x) => !x.split))
+        NeoMenuItem('Video này chỉ có luồng hình rời nên chưa tải được (tải âm thanh thì được)', Icons.info_outline_rounded, () {}),
     ];
     showNeoMenu(context, items);
   }

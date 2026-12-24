@@ -311,6 +311,7 @@ class MusicStore extends ChangeNotifier {
   /// Tải một luồng video đã ghép tiếng (bài YouTube) về thư mục YouTube trong Download.
   Future<String?> downloadVideo(Track t, MuxOpt o) async {
     final key = 'v:${t.key}';
+    if (o.split) return 'Mức ${o.label} là luồng hình riêng, chưa tải được trong bản thử. Chọn mức có chữ "(có tiếng)" nếu có, hoặc tải âm thanh.';
     if (downloads.containsKey(key)) return null;
     failed.remove(key);
     try {

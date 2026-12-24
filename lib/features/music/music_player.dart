@@ -43,6 +43,11 @@ class MusicPlayer extends ChangeNotifier {
   Duration duration = Duration.zero;
 
   VideoPlayerController? _c;
+
+  /// Luồng chỉ-hình (tắt tiếng) chạy song song với luồng tiếng [_c] khi xem video kiểu tách luồng.
+  VideoPlayerController? _v;
+  VideoPlayerController? _pendingV;
+  DateTime _lastSync = DateTime(2000);
   int _gen = 0;
   bool _ended = false;
   Timer? _tick;
@@ -50,7 +55,8 @@ class MusicPlayer extends ChangeNotifier {
   final math.Random _rnd = math.Random();
 
   /// Có luồng hình đang phát để vẽ không.
-  bool get hasVideo => _vidOk && _c != null && _c!.value.isInitialized;
+  VideoPlayerController? get videoCtl => _v ?? _c;
+  bool get hasVideo => _vidOk && videoCtl != null && videoCtl!.value.isInitialized;
   VideoPlayerController? get controller => _c;
 
   Track? get current => index >= 0 && index < queue.length ? queue[index] : null;
@@ -131,18 +137,30 @@ class MusicPlayer extends ChangeNotifier {
       old.removeListener(_onTick);
       unawaited(old.dispose());
     }
+    final oldV = _v;
+    _v = null;
+    _pendingV = null;
+    if (oldV != null) unawaited(oldV.dispose());
     final t = queue[i];
     VideoPlayerController? c;
     try {
       c = await _create(t, gen);
       if (gen != _gen) {
         await c.dispose();
+        await _pendingV?.dispose();
+        _pendingV = null;
         return;
       }
       _c = c;
+      _v = _pendingV;
+      _pendingV = null;
       c.addListener(_onTick);
-      if (at != null && at > Duration.zero) await c.seekTo(at);
+      if (at != null && at > Duration.zero) {
+        await c.seekTo(at);
+        await _v?.seekTo(at);
+      }
       await c.play();
+      await _v?.play();
       loading = false;
       step = '';
       _onTick();
@@ -229,10 +247,26 @@ class MusicPlayer extends ChangeNotifier {
         if (gen != _gen) throw 'huy';
         muxList = opts;
         if (qIdx < 0 || qIdx >= opts.length) qIdx = _defaultQ(opts);
-        final c = await _tryOpen(opts[qIdx].info.url);
-        if (c != null) {
-          _vidOk = true;
-          return c;
+        final o = opts[qIdx];
+        if (o.split) {
+          // Tiếng chạy ở bộ phát chính, hình chạy ở bộ phát phụ tắt tiếng, tự canh cho khớp nhau.
+          final ac = await _tryOpen(o.audio!.url);
+          if (ac != null) {
+            final vc = await _tryOpen(o.info.url);
+            if (vc != null) {
+              await vc.setVolume(0);
+              _pendingV = vc;
+              _vidOk = true;
+              return ac;
+            }
+            await ac.dispose();
+          }
+        } else {
+          final c = await _tryOpen(o.info.url);
+          if (c != null) {
+            _vidOk = true;
+            return c;
+          }
         }
         throw _lastTry.isEmpty ? 'không mở được luồng hình' : _lastTry;
       } catch (e) {
@@ -262,6 +296,7 @@ class MusicPlayer extends ChangeNotifier {
     if (v.duration > Duration.zero) duration = v.duration;
     final was = playing;
     playing = v.isPlaying;
+    _syncV(v);
     if (v.hasError && error.isEmpty) error = v.errorDescription ?? 'Lỗi khi phát';
     final atEnd = v.duration > Duration.zero &&
         v.position >= v.duration - const Duration(milliseconds: 300) &&
@@ -281,6 +316,24 @@ class MusicPlayer extends ChangeNotifier {
       }
     }
     notifyListeners();
+  }
+
+  /// Giữ luồng hình khớp luồng tiếng: cùng chạy / dừng, lệch quá nửa giây thì kéo lại.
+  void _syncV(VideoPlayerValue m) {
+    final vc = _v;
+    if (vc == null || !vc.value.isInitialized) return;
+    if (m.isPlaying != vc.value.isPlaying) {
+      if (m.isPlaying) {
+        unawaited(vc.play());
+      } else {
+        unawaited(vc.pause());
+      }
+    }
+    final now = DateTime.now();
+    if (now.difference(_lastSync) < const Duration(seconds: 2)) return;
+    _lastSync = now;
+    final d = (vc.value.position - m.position).inMilliseconds.abs();
+    if (d > 500) unawaited(vc.seekTo(m.position));
   }
 
   void _onEnd() {
@@ -363,6 +416,7 @@ class MusicPlayer extends ChangeNotifier {
     if (duration > Duration.zero && t > duration) t = duration;
     _ended = false;
     await c.seekTo(t);
+    await _v?.seekTo(t);
     position = t;
     notifyListeners();
     _notif();
@@ -402,6 +456,9 @@ class MusicPlayer extends ChangeNotifier {
       old.removeListener(_onTick);
       await old.dispose();
     }
+    final oldV = _v;
+    _v = null;
+    await oldV?.dispose();
     queue.clear();
     index = -1;
     playing = false;
