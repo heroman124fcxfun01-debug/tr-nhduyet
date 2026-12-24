@@ -346,6 +346,7 @@ class NpHitTile extends StatelessWidget {
                     if (h.cover.isNotEmpty)
                       Image.network(h.cover,
                           fit: BoxFit.cover,
+                          cacheWidth: 720,
                           gaplessPlayback: true,
                           errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black26))
                     else

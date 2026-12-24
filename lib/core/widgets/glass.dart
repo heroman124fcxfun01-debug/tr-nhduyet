@@ -408,9 +408,12 @@ class GlassBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: AppSettings.instance,
-      builder: (context, _) => _build(context),
+    // Nền đứng yên: vẽ một lần thành lớp riêng, nội dung phía trên đổi không phải vẽ lại nền.
+    return RepaintBoundary(
+      child: ListenableBuilder(
+        listenable: AppSettings.instance,
+        builder: (context, _) => _build(context),
+      ),
     );
   }
 

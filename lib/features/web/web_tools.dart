@@ -49,6 +49,27 @@ class DownloadItem {
 
 /// Trình tải xuống riêng của app: tải bằng đúng cookie và User-Agent của trang.
 class DownloadCenter extends ChangeNotifier {
+  DateTime _toldAt = DateTime(2000);
+  Timer? _tellLater;
+
+  /// Đang tải thì dữ liệu về hàng trăm mẩu mỗi giây; chỉ báo giao diện tối đa 5 lần mỗi giây
+  /// (lần cuối luôn được gửi) để cuộn và chuyển trang không bị giật.
+  @override
+  void notifyListeners() {
+    if (_tellLater != null) return;
+    final wait = 200 - DateTime.now().difference(_toldAt).inMilliseconds;
+    if (wait <= 0) {
+      _toldAt = DateTime.now();
+      super.notifyListeners();
+    } else {
+      _tellLater = Timer(Duration(milliseconds: wait), () {
+        _tellLater = null;
+        _toldAt = DateTime.now();
+        super.notifyListeners();
+      });
+    }
+  }
+
   DownloadCenter._();
   static final DownloadCenter instance = DownloadCenter._();
 

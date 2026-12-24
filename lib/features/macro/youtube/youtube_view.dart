@@ -1834,10 +1834,10 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     Widget ph() => ColoredBox(
         color: _chip, child: Icon(Icons.play_circle_outline_rounded, color: _subc));
     Widget norm() => Image.network(it.thumb,
-        fit: BoxFit.cover, errorBuilder: (_, __, ___) => ph());
+        fit: BoxFit.cover, cacheWidth: 720, errorBuilder: (_, __, ___) => ph());
     if (!hi) return norm();
     return Image.network('https://i.ytimg.com/vi/${it.id}/maxresdefault.jpg',
-        fit: BoxFit.cover, errorBuilder: (_, __, ___) => norm());
+        fit: BoxFit.cover, cacheWidth: 1280, errorBuilder: (_, __, ___) => norm());
   }
 
   /// Vào Thư viện: danh sách bộ sưu tập (từ dưới lên); chạm một bộ mới thấy video trong đó.

@@ -77,6 +77,7 @@ class _StartPageState extends State<StartPage> {
           width: w,
           height: h,
           fit: BoxFit.cover,
+          cacheWidth: 480,
           errorBuilder: (_, __, ___) => ph()),
     );
   }

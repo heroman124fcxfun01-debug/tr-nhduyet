@@ -1305,7 +1305,7 @@ class _WebScreenState extends State<WebScreen> {
         t.progress = p / 100;
       },
       onTitleChanged: (c, title) {
-        if (!mounted) return;
+        if (!mounted || t.title == (title ?? '')) return;
         setState(() => t.title = title ?? '');
       },
       onLoadStop: (c, url) async {
