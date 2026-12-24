@@ -1722,7 +1722,6 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
   Widget _web() {
     // Chờ đọc xong cài đặt tối ưu (UA, H.264) rồi mới tạo trang, để trang đầu tiên đã dùng đúng cấu hình.
     if (!YtFast.ready) return ColoredBox(color: _bg);
-    final web = WebState.instance;
     final pre = (_pre != null && _pre!.isRunning()) ? _pre : null;
     return InAppWebView(
       key: const ValueKey('yt-web'),
