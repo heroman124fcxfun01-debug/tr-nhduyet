@@ -17,6 +17,161 @@ void _softShadow(Canvas canvas, Rect rect, RRect face, Color color) {
   canvas.restore();
 }
 
+
+/// Viền kính lỏng: ánh sáng bắt vào mép kính nên sáng rõ ở góc trên trái và
+/// góc dưới phải, mờ dần ở giữa; thêm một đường sáng mảnh chạy trong mép trên.
+void paintLiquidRim(Canvas canvas, RRect face, Color color, double width) {
+  final rect = face.outerRect;
+  if (rect.isEmpty) return;
+  final a = color.a;
+  final bright = (a * 1.25).clamp(0.0, 1.0).toDouble();
+  final shader = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      color.withValues(alpha: bright),
+      color.withValues(alpha: a * 0.16),
+      color.withValues(alpha: a * 0.16),
+      color.withValues(alpha: a * 0.85),
+    ],
+    stops: const [0, 0.32, 0.68, 1],
+  ).createShader(rect);
+  canvas.drawRRect(
+    face.deflate(width / 2),
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..shader = shader,
+  );
+  final glow = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      Colors.white.withValues(alpha: (a * 0.5).clamp(0.0, 0.6).toDouble()),
+      Colors.white.withValues(alpha: 0),
+    ],
+    stops: const [0, 0.42],
+  ).createShader(rect);
+  canvas.drawRRect(
+    face.deflate(width + 1.1),
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1
+      ..shader = glow,
+  );
+}
+
+/// Viền kính lỏng dùng cho `foregroundDecoration` của hộp bất kỳ (thẻ, nút tròn, viên thuốc).
+class LiquidRimDecoration extends Decoration {
+  const LiquidRimDecoration({
+    required this.color,
+    this.radius = 14,
+    this.circle = false,
+    this.width = 1,
+  });
+
+  final Color color;
+  final double radius;
+  final bool circle;
+  final double width;
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
+      _LiquidRimBoxPainter(this);
+
+  @override
+  bool operator ==(Object other) =>
+      other is LiquidRimDecoration &&
+      other.color == color &&
+      other.radius == radius &&
+      other.circle == circle &&
+      other.width == width;
+
+  @override
+  int get hashCode => Object.hash(color, radius, circle, width);
+}
+
+class _LiquidRimBoxPainter extends BoxPainter {
+  _LiquidRimBoxPainter(this.d);
+  final LiquidRimDecoration d;
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final size = configuration.size;
+    if (size == null || size.isEmpty) return;
+    final half = size.shortestSide / 2;
+    final r = d.circle ? half : (d.radius < half ? d.radius : half);
+    paintLiquidRim(
+      canvas,
+      RRect.fromRectAndRadius(offset & size, Radius.circular(r)),
+      d.color,
+      d.width,
+    );
+  }
+}
+
+
+/// Vệt sáng mờ ở nửa trên của khối kính lỏng (đặt làm `gradient`, nằm dưới chữ và biểu tượng).
+LinearGradient liquidSheen(bool dark) => LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        Colors.white.withValues(alpha: dark ? 0.12 : 0.34),
+        Colors.white.withValues(alpha: 0),
+      ],
+      stops: const [0, 0.6],
+    );
+
+/// Viền kính lỏng dùng được ngay trong `BoxDecoration(border: ...)`.
+class LiquidBoxBorder extends BoxBorder {
+  const LiquidBoxBorder({required this.color, this.width = 1});
+
+  final Color color;
+  final double width;
+
+  @override
+  BorderSide get top => BorderSide(color: color, width: width);
+
+  @override
+  BorderSide get bottom => BorderSide(color: color, width: width);
+
+  @override
+  bool get isUniform => true;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(width);
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    TextDirection? textDirection,
+    BoxShape shape = BoxShape.rectangle,
+    BorderRadius? borderRadius,
+  }) {
+    if (rect.isEmpty) return;
+    final half = rect.shortestSide / 2;
+    final RRect face;
+    if (shape == BoxShape.circle) {
+      face = RRect.fromRectAndRadius(rect, Radius.circular(half));
+    } else {
+      final br = borderRadius ?? BorderRadius.zero;
+      face = br.toRRect(rect);
+    }
+    paintLiquidRim(canvas, face, color, width);
+  }
+
+  @override
+  ShapeBorder scale(double t) => LiquidBoxBorder(color: color, width: width * t);
+
+  @override
+  bool operator ==(Object other) =>
+      other is LiquidBoxBorder && other.color == color && other.width == width;
+
+  @override
+  int get hashCode => Object.hash(color, width);
+}
+
 /// Viền mực kèm bóng cứng lệch xuống phải, dùng chung cho nút, chip, thẻ, menu.
 class NeoRaisedBorder extends OutlinedBorder {
   const NeoRaisedBorder({
@@ -46,8 +201,7 @@ class NeoRaisedBorder extends OutlinedBorder {
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
     _softShadow(canvas, rect, radius.toRRect(rect), shadow);
     if (side.style != BorderStyle.none) {
-      canvas.drawRRect(
-          radius.toRRect(rect).deflate(side.width / 2), side.toPaint());
+      paintLiquidRim(canvas, radius.toRRect(rect), side.color, side.width);
     }
   }
 
@@ -118,8 +272,13 @@ class NeoInputBorder extends InputBorder {
     TextDirection? textDirection,
   }) {
     _softShadow(canvas, rect, _face(rect), shadow);
-    canvas.drawRRect(
-        _face(rect).deflate(borderSide.width / 2), borderSide.toPaint());
+    if (borderSide.width >= 1.5) {
+      // Ô đang chọn / báo lỗi: giữ viền liền một màu cho dễ thấy.
+      canvas.drawRRect(
+          _face(rect).deflate(borderSide.width / 2), borderSide.toPaint());
+    } else {
+      paintLiquidRim(canvas, _face(rect), borderSide.color, borderSide.width);
+    }
   }
 
   @override

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../theme/neo_shapes.dart';
 
 /// Tactile 3D Swiss Neo-Brutalist pressable surface.
 /// Stationary hard-edge offset shadow with physical translate depression on tap.
@@ -97,14 +98,20 @@ class _NeoBrutalistPressBoxState extends State<NeoBrutalistPressBox> {
                   alignment: widget.alignment,
                   decoration: BoxDecoration(
                     color: bg,
+                    gradient: liquidSheen(neo.isDark),
                     shape: widget.isCircle ? BoxShape.circle : BoxShape.rectangle,
                     borderRadius: widget.isCircle
                         ? null
                         : BorderRadius.circular(effectiveRadius),
-                    border: Border.all(color: border, width: 1),
                     boxShadow: [
-                      BoxShadow(color: shadow, blurRadius: 9, offset: const Offset(0, 3)),
+                      BoxShadow(color: shadow, blurRadius: 3, offset: const Offset(0, 1)),
+                      BoxShadow(color: shadow, blurRadius: 12, offset: const Offset(0, 4)),
                     ],
+                  ),
+                  foregroundDecoration: LiquidRimDecoration(
+                    color: border,
+                    radius: effectiveRadius,
+                    circle: widget.isCircle,
                   ),
                   child: widget.child,
                 ),
@@ -146,15 +153,24 @@ class NeoCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: backgroundColor ?? neo.paperSurface,
+          gradient: liquidSheen(neo.isDark),
           borderRadius: BorderRadius.circular(cornerRadius),
-          border: Border.all(color: borderColor ?? neo.inkBorder, width: 1),
           boxShadow: [
             BoxShadow(
               color: shadowColor ?? neo.hardShadow,
-              offset: const Offset(0, 3),
-              blurRadius: 10,
+              offset: const Offset(0, 1),
+              blurRadius: 3,
+            ),
+            BoxShadow(
+              color: shadowColor ?? neo.hardShadow,
+              offset: const Offset(0, 4),
+              blurRadius: 12,
             ),
           ],
+        ),
+        foregroundDecoration: LiquidRimDecoration(
+          color: borderColor ?? neo.inkBorder,
+          radius: cornerRadius,
         ),
         padding: padding,
         child: child,

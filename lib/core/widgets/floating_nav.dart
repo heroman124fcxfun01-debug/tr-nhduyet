@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../theme/neo_shapes.dart';
 import 'glass.dart';
 
 /// Ba mục của ứng dụng.
@@ -295,8 +296,10 @@ BoxDecoration raisedPill(ColorScheme cs, {Color? tint, double radius = 99}) {
   if (tint != null) base = Color.alphaBlend(tint.withValues(alpha: 0.22), base);
   return BoxDecoration(
     color: base,
+    gradient: liquidSheen(dark),
     borderRadius: BorderRadius.circular(radius),
-    border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1),
+    border: LiquidBoxBorder(
+        color: Colors.white.withValues(alpha: dark ? 0.5 : 0.85), width: 1),
     boxShadow: [
       BoxShadow(
           color: Colors.black.withValues(alpha: 0.22),

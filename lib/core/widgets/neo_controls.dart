@@ -6,6 +6,7 @@ import 'floating_nav.dart';
 import 'glass.dart';
 import 'neo_components.dart';
 import 'neo_liquid_droplet.dart';
+import '../theme/neo_shapes.dart';
 
 /// Bộ điều khiển khối nổi + giọt nước giống giao diện Kotlin cũ.
 
@@ -16,8 +17,9 @@ BoxDecoration neoRaised(BuildContext context,
       enabled ? neo.inkBorder : neo.inkBorder.withValues(alpha: 0.25);
   return BoxDecoration(
     color: color?.withValues(alpha: 0.88) ?? GlassBox.fill(neo.isDark),
+    gradient: liquidSheen(neo.isDark),
     borderRadius: BorderRadius.circular(radius),
-    border: Border.all(color: ink, width: 1),
+    border: LiquidBoxBorder(color: ink, width: 1),
     boxShadow: enabled
         ? [
             BoxShadow(
@@ -790,8 +792,9 @@ BoxDecoration neoCapsuleDecoration(BuildContext context,
   final neo = context.neo;
   return BoxDecoration(
     color: GlassBox.fill(neo.isDark),
+    gradient: liquidSheen(neo.isDark),
     borderRadius: BorderRadius.circular(999),
-    border: Border.all(color: neo.inkBorder, width: 1),
+    border: LiquidBoxBorder(color: neo.inkBorder, width: 1),
     boxShadow: [
       BoxShadow(color: neo.hardShadow, offset: const Offset(0, 3), blurRadius: 10),
     ],

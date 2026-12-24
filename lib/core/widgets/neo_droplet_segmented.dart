@@ -1,3 +1,4 @@
+import '../theme/neo_shapes.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'neo_liquid_droplet.dart';
@@ -29,8 +30,9 @@ class NeoDropletSegmented<T> extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: neo.paperSurface,
+        gradient: liquidSheen(neo.isDark),
         borderRadius: BorderRadius.circular(height),
-        border: Border.all(color: neo.inkBorder, width: 1),
+        border: LiquidBoxBorder(color: neo.inkBorder, width: 1),
         boxShadow: [
           BoxShadow(color: neo.dropInk, blurRadius: 10, offset: const Offset(0, 3)),
         ],
