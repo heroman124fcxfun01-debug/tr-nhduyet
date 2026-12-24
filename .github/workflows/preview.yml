@@ -4,6 +4,9 @@ name: Ảnh xem trước giao diện (không build APK)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   preview:
     runs-on: ubuntu-latest
@@ -18,12 +21,23 @@ jobs:
       - name: Tìm phông biểu tượng
         run: |
           ROOT="${FLUTTER_ROOT:-$(dirname $(dirname $(readlink -f $(which flutter))))}"
-          F=$(find "$ROOT" "$HOME/.pub-cache" -name 'MaterialIcons-Regular*' 2>/dev/null | head -1)
-          echo "Phông: $F"
+          ALL=$(find "$ROOT" "$HOME/.pub-cache" -name "MaterialIcons-Regular*" 2>/dev/null | sort)
+          echo "$ALL"
+          F=$(echo "$ALL" | grep material_fonts | head -1)
+          [ -z "$F" ] && F=$(echo "$ALL" | head -1)
+          echo "Phông chọn: $F"
           echo "MATERIAL_ICONS=$F" >> "$GITHUB_ENV"
       - name: Vẽ ảnh
         run: flutter test test/preview_test.dart --update-goldens 2>&1 | tail -40
-      - uses: actions/upload-artifact@v4
-        with:
-          name: preview
-          path: test/goldens/
+      - name: Đẩy ảnh lên nhánh preview-images
+        run: |
+          rm -rf /tmp/pv && mkdir -p /tmp/pv && cp test/goldens/*.png /tmp/pv/
+          git config user.name "preview-bot"
+          git config user.email "preview-bot@users.noreply.github.com"
+          git checkout -q --orphan preview-images
+          git rm -rq --cached . || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp /tmp/pv/*.png .
+          git add ./*.png
+          git commit -qm "Ảnh xem trước ${GITHUB_SHA::7}"
+          git push -qf origin preview-images
