@@ -54,6 +54,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     ),
                     const SizedBox(height: 14),
                     RiseIn(index: n++, child: _mode()),
+                    RiseIn(index: n++, child: _transition()),
                     const SizedBox(height: 12),
                     RiseIn(index: n++, child: _glass()),
                     const SizedBox(height: 12),
@@ -200,6 +201,26 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           ])
             _chip(e.$2, st.themeMode == e.$1,
                 () => st.update(() => st.themeMode = e.$1)),
+        ],
+      ),
+    ]);
+  }
+
+  Widget _transition() {
+    return _card('Chuyển cảnh', [
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final e in const [
+            (0, 'Mặc định'),
+            (1, 'Lò xo'),
+            (2, 'Trục chung'),
+            (3, 'Lật 3D'),
+            (4, 'Phóng sâu'),
+          ])
+            _chip(e.$2, st.transStyle == e.$1,
+                () => st.update(() => st.transStyle = e.$1)),
         ],
       ),
     ]);

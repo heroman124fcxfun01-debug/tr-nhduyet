@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+
+import '../app_settings.dart';
 
 /// Chuyển cảnh mượt: màn mới mờ dần hiện ra, nhích từ dưới lên và phóng nhẹ; lúc quay lại thì ngược lại.
 /// Màn cũ lùi nhẹ ra sau, không đứng im.
@@ -34,6 +37,9 @@ Route<T> catRoute<T>(WidgetBuilder builder) {
 /// Chuyển trang trượt ngang: trang mới trượt từ cạnh phải vào, trang cũ lùi nhẹ sang trái.
 /// Lùi lại thì trượt ngược. Dùng cho các màn không có WebView.
 Route<T> lumiaRoute<T>(WidgetBuilder builder) {
+  if (AppSettings.instance.transStyle != 0) {
+    return styledRoute<T>(builder, AppSettings.instance.transStyle);
+  }
   return PageRouteBuilder<T>(
     transitionDuration: const Duration(milliseconds: 260),
     reverseTransitionDuration: const Duration(milliseconds: 220),
@@ -66,6 +72,9 @@ class _CurtainCurve extends Curve {
 /// Chuyển cảnh kéo rèm: màn mới nhảy từ dưới lên, vọt quá một chút rồi nảy xuống khớp chỗ.
 /// Màn cũ chìm xuống nhẹ và tối đi. Lùi lại thì trượt xuống gọn, không nảy.
 Route<T> curtainRoute<T>(WidgetBuilder builder) {
+  if (AppSettings.instance.transStyle != 0) {
+    return styledRoute<T>(builder, AppSettings.instance.transStyle);
+  }
   return PageRouteBuilder<T>(
     transitionDuration: const Duration(milliseconds: 640),
     reverseTransitionDuration: const Duration(milliseconds: 260),
@@ -87,6 +96,131 @@ Route<T> curtainRoute<T>(WidgetBuilder builder) {
           ),
         ),
       );
+    },
+  );
+}
+
+/// Đường cong lò xo: vọt quá đích rồi nảy lại và đứng yên (mềm hơn kéo rèm).
+class _SpringCurve extends Curve {
+  const _SpringCurve({this.damping = 17, this.stiffness = 210});
+  final double damping;
+  final double stiffness;
+
+  @override
+  double transformInternal(double t) {
+    final sim = SpringSimulation(
+        SpringDescription(mass: 1, stiffness: stiffness, damping: damping),
+        0,
+        1,
+        0);
+    // Thời gian mô phỏng ~0,9 giây ứng với cả đoạn animation.
+    return sim.x(t * 0.9);
+  }
+}
+
+/// Các kiểu chuyển cảnh chọn trong Cài đặt (1 lò xo, 2 trục chung, 3 lật 3D, 4 phóng sâu).
+/// Mọi kiểu đều chỉ dùng dịch, xoay, phóng và mờ: không làm mờ nền nên không giật trên máy yếu.
+Route<T> styledRoute<T>(WidgetBuilder builder, int style) {
+  final dur = switch (style) {
+    1 => 620,
+    3 => 520,
+    _ => 420,
+  };
+  return PageRouteBuilder<T>(
+    transitionDuration: Duration(milliseconds: dur),
+    reverseTransitionDuration: const Duration(milliseconds: 280),
+    pageBuilder: (context, _, __) => builder(context),
+    transitionsBuilder: (context, anim, secondary, child) {
+      final page = RepaintBoundary(child: child);
+      final out = CurvedAnimation(parent: secondary, curve: Curves.easeInOutCubic);
+      switch (style) {
+        case 1: // Lò xo: bật lên từ dưới, phóng nhẹ rồi nảy về đúng chỗ.
+          final k = CurvedAnimation(
+              parent: anim,
+              curve: const _SpringCurve(),
+              reverseCurve: Curves.easeInCubic);
+          final f = CurvedAnimation(
+              parent: anim, curve: const Interval(0, 0.3, curve: Curves.easeOut));
+          return ScaleTransition(
+            scale: Tween<double>(begin: 1, end: 0.95).animate(out),
+            child: FadeTransition(
+              opacity: f,
+              child: SlideTransition(
+                position:
+                    Tween<Offset>(begin: const Offset(0, 0.14), end: Offset.zero)
+                        .animate(k),
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 0.88, end: 1).animate(k),
+                  child: page,
+                ),
+              ),
+            ),
+          );
+        case 2: // Trục chung: trang mới trượt ngang một đoạn ngắn và hiện dần, trang cũ mờ đi.
+          final k = CurvedAnimation(
+              parent: anim,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic);
+          final f = CurvedAnimation(
+              parent: anim, curve: const Interval(0.15, 1, curve: Curves.easeOut));
+          return FadeTransition(
+            opacity: Tween<double>(begin: 1, end: 0.0).animate(
+                CurvedAnimation(parent: secondary, curve: const Interval(0, 0.6))),
+            child: SlideTransition(
+              position: Tween<Offset>(begin: Offset.zero, end: const Offset(-0.08, 0))
+                  .animate(out),
+              child: FadeTransition(
+                opacity: f,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                          begin: const Offset(0.12, 0), end: Offset.zero)
+                      .animate(k),
+                  child: page,
+                ),
+              ),
+            ),
+          );
+        case 3: // Lật 3D: trang mới xoay vào quanh trục dọc như lật thẻ.
+          final k = CurvedAnimation(
+              parent: anim,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic);
+          return AnimatedBuilder(
+            animation: k,
+            child: page,
+            builder: (context, c) {
+              final t = 1 - k.value;
+              return Opacity(
+                opacity: (1 - t * 1.4).clamp(0.0, 1.0).toDouble(),
+                child: Transform(
+                  alignment: Alignment.centerLeft,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.0012)
+                    ..rotateY(-0.9 * t),
+                  child: c,
+                ),
+              );
+            },
+          );
+        default: // 4. Phóng sâu: trang mới từ xa lao tới, trang cũ lùi sâu ra sau.
+          final k = CurvedAnimation(
+              parent: anim,
+              curve: Curves.easeOutQuart,
+              reverseCurve: Curves.easeInCubic);
+          return ScaleTransition(
+            scale: Tween<double>(begin: 1, end: 0.86).animate(out),
+            child: FadeTransition(
+              opacity: Tween<double>(begin: 1, end: 0.5).animate(out),
+              child: FadeTransition(
+                opacity: k,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 1.18, end: 1).animate(k),
+                  child: page,
+                ),
+              ),
+            ),
+          );
+      }
     },
   );
 }

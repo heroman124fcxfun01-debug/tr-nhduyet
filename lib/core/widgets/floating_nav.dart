@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/physics.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/neo_shapes.dart';
@@ -514,14 +515,19 @@ class _CatDockState extends State<CatDock> {
   }
 
   Widget _mainBar(ColorScheme cs) {
+    final ids = DockId.values;
+    final sel = nav.dockId == DockId.settings ? -1 : ids.indexOf(nav.dockId);
     return GlassBox(
       key: const ValueKey('dock-main'),
       height: kDockHeight,
       blur: (nav.tab == AppTab.web || nav.heavy.value) ? 0 : 22,
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [for (final d in DockId.values) _dockItem(cs, d)],
+      child: _ElasticDock(
+        index: sel,
+        itemW: 46,
+        sizes: [for (final d in ids) d == DockId.web ? 40.0 : 36.0],
+        bubble: raisedPill(cs, tint: cs.primary),
+        children: [for (final d in ids) _dockItem(cs, d)],
       ),
     );
   }
@@ -543,13 +549,11 @@ class _CatDockState extends State<CatDock> {
         width: 46,
         height: kDockHeight,
         child: Center(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            width: big ? 40 : 36,
-            height: big ? 40 : 36,
-            decoration: on
-                ? raisedPill(cs, tint: cs.primary)
-                : const BoxDecoration(shape: BoxShape.circle),
+          // Biểu tượng của mục đang chọn nảy to lên rồi về, đi cùng viên kính trượt phía sau.
+          child: AnimatedScale(
+            scale: on ? 1.16 : 1.0,
+            duration: const Duration(milliseconds: 520),
+            curve: Curves.elasticOut,
             child: Icon(d.icon,
                 size: big ? 26 : 23, color: on ? cs.primary : cs.onSurface),
           ),
@@ -704,5 +708,133 @@ class DockAddress extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+
+/// Hàng mục của dock với một viên kính trượt dưới biểu tượng đang chọn.
+/// Hai mép viên kính chạy theo hai lò xo khác nhau: mép đi trước nhanh, mép đi sau chậm,
+/// nên viên kính kéo giãn ra khi di chuyển rồi co lại và nảy nhẹ khi tới nơi (như giọt nước).
+class _ElasticDock extends StatefulWidget {
+  const _ElasticDock({
+    required this.index,
+    required this.itemW,
+    required this.sizes,
+    required this.bubble,
+    required this.children,
+  });
+
+  /// Mục đang chọn; -1 = không có (viên kính mờ đi tại chỗ).
+  final int index;
+  final double itemW;
+  final List<double> sizes;
+  final BoxDecoration bubble;
+  final List<Widget> children;
+
+  @override
+  State<_ElasticDock> createState() => _ElasticDockState();
+}
+
+class _ElasticDockState extends State<_ElasticDock>
+    with TickerProviderStateMixin {
+  static const _lead = SpringDescription(mass: 1, stiffness: 560, damping: 25);
+  static const _trail = SpringDescription(mass: 1, stiffness: 230, damping: 17);
+
+  late final AnimationController _l = AnimationController.unbounded(vsync: this);
+  late final AnimationController _r = AnimationController.unbounded(vsync: this);
+  double _w = 0;
+  int _shown = -1;
+
+  (double, double) _target(int i, double w) {
+    final n = widget.children.length;
+    final gap = (w - n * widget.itemW) / (n + 1);
+    final c = gap * (i + 1) + widget.itemW * i + widget.itemW / 2;
+    final h = widget.sizes[i] / 2;
+    return (c - h, c + h);
+  }
+
+  void _move(int i) {
+    final t = _target(i, _w);
+    final cur = (_l.value + _r.value) / 2;
+    final right = (t.$1 + t.$2) / 2 >= cur;
+    _l.animateWith(SpringSimulation(
+        right ? _trail : _lead, _l.value, t.$1, _l.velocity));
+    _r.animateWith(SpringSimulation(
+        right ? _lead : _trail, _r.value, t.$2, _r.velocity));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = widget.index;
+  }
+
+  @override
+  void didUpdateWidget(_ElasticDock old) {
+    super.didUpdateWidget(old);
+    if (widget.index >= 0 && widget.index != _shown) {
+      final first = _shown < 0;
+      _shown = widget.index;
+      if (_w > 0) {
+        if (first) {
+          final t = _target(_shown, _w);
+          _l.value = t.$1;
+          _r.value = t.$2;
+        } else {
+          _move(_shown);
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _l.dispose();
+    _r.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final w = box.maxWidth;
+      if (w != _w) {
+        _w = w;
+        if (_shown >= 0) {
+          final t = _target(_shown, w);
+          _l.value = t.$1;
+          _r.value = t.$2;
+        }
+      }
+      return SizedBox(
+        height: kDockHeight,
+        child: Stack(
+          children: [
+            AnimatedBuilder(
+              animation: Listenable.merge([_l, _r]),
+              builder: (context, _) {
+                final l = _l.value;
+                final bw = (_r.value - l).clamp(24.0, 220.0).toDouble();
+                return Positioned(
+                  left: l,
+                  top: (kDockHeight - 38) / 2,
+                  width: bw,
+                  height: 38,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 200),
+                    opacity: widget.index >= 0 ? 1 : 0,
+                    child: DecoratedBox(decoration: widget.bubble),
+                  ),
+                );
+              },
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: widget.children,
+            ),
+          ],
+        ),
+      );
+    });
   }
 }

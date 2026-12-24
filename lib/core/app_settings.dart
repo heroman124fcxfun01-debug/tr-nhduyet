@@ -48,6 +48,8 @@ class AppSettings extends ChangeNotifier {
   bool nativePlayer = false;
   // Kiểu khung bìa phim: 0 = kiểu hiện tại (giữ nguyên), 1.. = thư viện kiểu mới.
   int coverStyle = 0;
+  // Kiểu chuyển cảnh: 0 = mặc định, 1 = lò xo, 2 = trục chung, 3 = lật 3D, 4 = phóng sâu.
+  int transStyle = 0;
 
   bool loaded = false;
 
@@ -80,6 +82,7 @@ class AppSettings extends ChangeNotifier {
     autoRotate = p.getBool('as_rotate') ?? true;
     nativePlayer = p.getBool('as_native2') ?? false;
     coverStyle = (p.getInt('as_cover') ?? 0).clamp(0, 40).toInt();
+    transStyle = (p.getInt('as_trans') ?? 0).clamp(0, 4).toInt();
     if (bgPath.isNotEmpty && !File(bgPath).existsSync()) bgPath = '';
     loaded = true;
     notifyListeners();
@@ -98,6 +101,7 @@ class AppSettings extends ChangeNotifier {
     await p.setBool('as_rotate', autoRotate);
     await p.setBool('as_native2', nativePlayer);
     await p.setInt('as_cover', coverStyle);
+    await p.setInt('as_trans', transStyle);
   }
 
   /// Đổi một giá trị rồi lưu và báo cho giao diện vẽ lại.
@@ -118,6 +122,7 @@ class AppSettings extends ChangeNotifier {
     autoRotate = true;
     nativePlayer = false;
     coverStyle = 0;
+    transStyle = 0;
     await clearBackground();
   }
 
