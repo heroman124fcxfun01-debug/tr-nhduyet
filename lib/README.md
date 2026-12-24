@@ -9,7 +9,7 @@ Ba mục chính của app, mỗi mục một thư mục riêng. Còn vài chỗ 
   - `macro_mini.dart` — cửa sổ phát nổi dùng chung.
   - `library/` — **Tủ phim và Nguồn trang**: kho, nguồn VBook `.zip`, chi tiết phim, trình phát.
   - `youtube/` — **YouTube**: trang xem, thư viện bộ sưu tập, đồng bộ.
-- `features/music/` — **Music** (chưa làm).
+- `features/music/` — **Music**: thư viện riêng + 5 mục nền tảng (xem mục "music" bên dưới).
 - `features/settings/` — màn cài đặt chung.
 - `core/` — phần dùng chung: giao diện kính (`widgets/`, `theme/`), âm thanh nền, điều khiển video, đo khung hình.
 
@@ -39,3 +39,18 @@ Ghi chú học từ cách làm của app KaraTool (chỉ học cách làm, code 
 Dock mới: `DockId` (YouTube, Nhạc, Duyệt web, Tủ phim, Cài đặt) trong `core/widgets/floating_nav.dart`; bấm mục thì mở dock phụ (công cụ của mục) thay chỗ dock chính,
 dock chính thu thành một nút bên phải; nút nhỏ bên trái dock chính mở lại dock phụ. Trang đổi mục trượt bằng `core/widgets/slide_stack.dart`.
 Trang chủ (trang tab trống của Web, `web/start_page.dart`): thẻ YouTube xem gần nhất, tủ phim xem tiếp, ô tìm kiếm, yêu thích nhỏ.
+
+
+## music (thư viện riêng + 5 nền tảng)
+Không có Kotlin. Phát bằng `video_player` (ExoPlayer, phát được tệp âm thanh), nghe nền mượn thông báo của `core/bg_audio.dart`
+(`BgAudio.external` / `showExternal` / `stopExternal`; trang web phát tiếng thì `onWebAudio` làm nhạc nhường chỗ).
+- `music_models.dart` — `Track` (mọi nguồn quy về một kiểu), `MusicPlaylist`, danh sách nguồn (`kMusicSrcs`).
+- `music_store.dart` — `MusicStore`: bài đã biết, thư viện riêng (`saved`), danh sách phát, tải xuống; lưu JSON `music_library.json`.
+  Tải dùng lại `DownloadCenter` (thư mục con `Nhạc`); chỉ bài YouTube và link âm thanh trực tiếp mới tải được (`Track.canDownload`).
+- `music_yt.dart` — YouTube: tìm, lấy link âm thanh, đọc danh sách phát, ghép bài chỉ có thông tin với bản YouTube.
+- `music_player.dart` — `MusicPlayer`: hàng đợi, ngẫu nhiên/lặp, phát nền. Bài Spotify/Zing/SoundCloud/Deezer chỉ là thông tin:
+  khi phát, app tìm bản YouTube tương ứng (lưu vào `Track.matchId`).
+- `music_platforms.dart` — `kMusicPlatforms` (YouTube Music, Spotify, Zing MP3, SoundCloud, Deezer) và `PlatformPage`: trang web của
+  nền tảng trong app (người dùng tự đăng nhập), nút Đồng bộ chạy JS (`_listJs`, `_scrapeJs`) đọc link danh sách phát và các bài rồi
+  đưa vào thư viện. Cách đọc dựa vào mẫu link (`trackHref`, `artistHref`) hoặc bộ chọn CSS nên trang đổi cấu trúc thì chỉnh ở đây.
+- `music_widgets.dart` — dòng bài hát, nút lưu / tải, thanh phát nhỏ, màn đang phát. `music_screen.dart` — màn chính.
