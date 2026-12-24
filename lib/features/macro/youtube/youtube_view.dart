@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
+import '../../../core/app_settings.dart';
 import '../../../core/bg_audio.dart';
 import '../../../core/text_utils.dart';
 import '../../../core/widgets/lumia_dots.dart';
@@ -1517,6 +1518,8 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
       NeoMenuItem('Xem YouTube', Icons.play_circle_outline_rounded,
           () => setState(() => _sub = 0),
           color: _sub == 0 ? blue : null, tintText: _sub == 0),
+      NeoMenuItem('Dùng YouTube kiểu NewPipe (không web)', Icons.smart_display_rounded,
+          () => AppSettings.instance.update(() => AppSettings.instance.ytNative = true)),
       NeoMenuItem('YouTube + lời bài hát (mới)', Icons.lyrics_outlined,
           () => Navigator.of(context)
               .push(lumiaRoute<void>((_) => const KaraScreen()))),

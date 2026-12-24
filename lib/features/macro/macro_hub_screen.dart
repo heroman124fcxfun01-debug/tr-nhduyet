@@ -25,6 +25,7 @@ import '../../core/widgets/cat_route.dart';
 import '../../core/widgets/search_popup.dart';
 import 'library/movie_detail_screen.dart';
 import 'youtube/youtube_view.dart';
+import '../music/np_screen.dart';
 
 enum _HubTab { shelf, mine, youtube }
 
@@ -767,7 +768,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       setState(() => _sortOpen = false);
       return true;
     }
-    if (_tab == _HubTab.youtube && YouTubeView.handleBack()) return true;
+    if (_tab == _HubTab.youtube && !AppSettings.instance.ytNative && YouTubeView.handleBack()) return true;
     if (_search.text.isNotEmpty) {
       _closeSearch();
       return true;
@@ -809,7 +810,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           ),
         ),
         // Mục YouTube: dải trạng thái cùng màu nền YouTube, không lộ hình nền app.
-        if (_tab == _HubTab.youtube)
+        if (_tab == _HubTab.youtube && !AppSettings.instance.ytNative)
           Positioned(
             key: const ValueKey('yt-status'),
             left: 0,
@@ -843,8 +844,10 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           key: const ValueKey('yt-nav'),
           listenable: widget.nav,
           builder: (context, _) {
-            final yt =
-                _tab == _HubTab.youtube && widget.nav.visible && !widget.nav.watching;
+            final yt = _tab == _HubTab.youtube &&
+                !AppSettings.instance.ytNative &&
+                widget.nav.visible &&
+                !widget.nav.watching;
             // Dock chính thu thành nút YouTube: thanh YouTube xuống đúng chỗ dock, chừa chỗ cho nút bên phải.
             final open = widget.nav.ytDockOpen;
             return AnimatedPositioned(
@@ -889,8 +892,12 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   }
 
   /// Mục YouTube: xem như trình duyệt, thư viện riêng theo bộ sưu tập, cửa sổ phát nhỏ.
-  Widget _youtube(double inset) =>
-      YouTubeView(bottomPad: dockStackTop(inset) + 14 + kYtNavH, nav: widget.nav);
+  Widget _youtube(double inset) => ListenableBuilder(
+        listenable: AppSettings.instance,
+        builder: (_, __) => AppSettings.instance.ytNative
+            ? NpYouTube(bottomPad: dockStackTop(inset) + 14)
+            : YouTubeView(bottomPad: dockStackTop(inset) + 14 + kYtNavH, nav: widget.nav),
+      );
 
   Widget _glassIcon(IconData icon, VoidCallback onTap) {
     return GestureDetector(

@@ -50,6 +50,8 @@ class AppSettings extends ChangeNotifier {
   int coverStyle = 0;
   // Kiểu chuyển cảnh: 0 = mặc định, 1 = lò xo, 2 = trục chung, 3 = lật 3D, 4 = phóng sâu.
   int transStyle = 0;
+  // Mục YouTube dùng giao diện tự vẽ kiểu NewPipe (true) hay trang web YouTube (false).
+  bool ytNative = true;
 
   bool loaded = false;
 
@@ -83,6 +85,7 @@ class AppSettings extends ChangeNotifier {
     nativePlayer = p.getBool('as_native2') ?? false;
     coverStyle = (p.getInt('as_cover') ?? 0).clamp(0, 40).toInt();
     transStyle = (p.getInt('as_trans') ?? 0).clamp(0, 4).toInt();
+    ytNative = p.getBool('as_ytnp') ?? true;
     if (bgPath.isNotEmpty && !File(bgPath).existsSync()) bgPath = '';
     loaded = true;
     notifyListeners();
@@ -102,6 +105,7 @@ class AppSettings extends ChangeNotifier {
     await p.setBool('as_native2', nativePlayer);
     await p.setInt('as_cover', coverStyle);
     await p.setInt('as_trans', transStyle);
+    await p.setBool('as_ytnp', ytNative);
   }
 
   /// Đổi một giá trị rồi lưu và báo cho giao diện vẽ lại.
@@ -121,6 +125,7 @@ class AppSettings extends ChangeNotifier {
     zoom = 1.15;
     autoRotate = true;
     nativePlayer = false;
+    ytNative = true;
     coverStyle = 0;
     transStyle = 0;
     await clearBackground();

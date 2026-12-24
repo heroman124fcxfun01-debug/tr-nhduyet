@@ -308,6 +308,31 @@ class MusicStore extends ChangeNotifier {
     }
   }
 
+  /// Tải một luồng video đã ghép tiếng (bài YouTube) về thư mục YouTube trong Download.
+  Future<String?> downloadVideo(Track t, MuxOpt o) async {
+    final key = 'v:${t.key}';
+    if (downloads.containsKey(key)) return null;
+    failed.remove(key);
+    try {
+      final info = o.info;
+      final base = t.title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      final item = await DownloadCenter.instance.startMulti(
+        '$base ${o.label}.${info.container.name}',
+        info.url,
+        info.size.totalBytes,
+        sub: 'YouTube',
+        fallback: () => MusicYt.stream(info),
+      );
+      downloads[key] = item;
+      notifyListeners();
+      return null;
+    } catch (e) {
+      failed[key] = '$e';
+      notifyListeners();
+      return '$e';
+    }
+  }
+
   void _onDl() {
     var changed = false;
     for (final k in downloads.keys.toList()) {

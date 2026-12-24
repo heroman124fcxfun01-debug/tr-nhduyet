@@ -6,6 +6,14 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yx;
 
 import 'music_models.dart';
 
+/// Một lựa chọn chất lượng video đã ghép sẵn tiếng.
+class MuxOpt {
+  MuxOpt(this.label, this.height, this.info);
+  final String label;
+  final int height;
+  final yx.MuxedStreamInfo info;
+}
+
 /// Phần nói chuyện với YouTube cho mục Music: tìm bài, lấy link âm thanh, đọc danh sách phát.
 class MusicYt {
   static final yx.YoutubeExplode _yt = yx.YoutubeExplode();
@@ -18,25 +26,50 @@ class MusicYt {
 
   static String thumb(String id) => 'https://i.ytimg.com/vi/$id/mqdefault.jpg';
 
-  /// Luồng chỉ có âm thanh tốt nhất của một video (ưu tiên mp4/m4a để máy phát chắc chắn mở được).
-  static Future<yx.AudioOnlyStreamInfo> audio(String id) async {
+  /// Luồng chỉ có âm thanh của một video, ưu tiên mp4/m4a để máy phát chắc chắn mở được.
+  /// [forPlay]: chọn bản bitrate không quá 160 kbps cho mở nhanh; không thì lấy bản lớn nhất (để tải).
+  static Future<yx.AudioOnlyStreamInfo> audio(String id, {bool forPlay = false}) async {
     Object? last;
     for (final c in _clients) {
       try {
         final m = await _yt.videos.streams
             .getManifest(id, ytClients: [c])
-            .timeout(const Duration(seconds: 20));
+            .timeout(const Duration(seconds: 12));
         final all = m.audioOnly.toList();
         if (all.isEmpty) continue;
         final mp4 = all.where((s) => s.container.name == 'mp4').toList();
         final pool = mp4.isNotEmpty ? mp4 : all;
         pool.sort((a, b) => b.size.totalBytes.compareTo(a.size.totalBytes));
+        if (forPlay) {
+          final fast = pool.where((s) => s.bitrate.bitsPerSecond <= 160000).toList();
+          if (fast.isNotEmpty) return fast.first;
+          return pool.last;
+        }
         return pool.first;
       } catch (e) {
         last = e;
       }
     }
     throw last ?? 'YouTube không trả link âm thanh.';
+  }
+
+  /// Các luồng hình + tiếng đã ghép (phát luôn không cần ghép), chất lượng cao xếp trước.
+  static Future<List<MuxOpt>> muxed(String id) async {
+    Object? last;
+    for (final c in _clients) {
+      try {
+        final m = await _yt.videos.streams
+            .getManifest(id, ytClients: [c])
+            .timeout(const Duration(seconds: 12));
+        final list = m.muxed.toList();
+        if (list.isEmpty) continue;
+        list.sort((a, b) => b.videoResolution.height.compareTo(a.videoResolution.height));
+        return [for (final s in list) MuxOpt(s.videoQualityLabel, s.videoResolution.height, s)];
+      } catch (e) {
+        last = e;
+      }
+    }
+    throw last ?? 'YouTube không đưa luồng hình + tiếng cho video này.';
   }
 
   static Stream<List<int>> stream(yx.StreamInfo info) => _yt.videos.streams.get(info);
@@ -117,4 +150,125 @@ class MusicYt {
     }
     return first?.id.value ?? '';
   }
+
+  // ---------------------------------------------------------------- tìm kiếm kiểu NewPipe
+
+  static int _ms(dynamic d) {
+    try {
+      if (d is Duration) return d.inMilliseconds;
+      if (d is String && d.contains(':')) {
+        final parts = d.split(':').map((x) => int.tryParse(x.trim()) ?? 0).toList();
+        var sec = 0;
+        for (final x in parts) {
+          sec = sec * 60 + x;
+        }
+        return sec * 1000;
+      }
+    } catch (_) {}
+    return 0;
+  }
+
+  static String durText(int ms) => ms <= 0 ? '' : _fmt(Duration(milliseconds: ms));
+
+  static String _fmt(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes % 60;
+    final s = d.inSeconds % 60;
+    final ss = s.toString().padLeft(2, '0');
+    return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:$ss' : '${d.inMinutes}:$ss';
+  }
+
+  static List<NpHit> _hits(Iterable<dynamic> list) {
+    final out = <NpHit>[];
+    for (final dynamic r in list) {
+      try {
+        if (r is yx.SearchVideo) {
+          final dynamic d = r;
+          var live = false;
+          try {
+            live = d.isLive == true;
+          } catch (_) {}
+          if (live) continue;
+          final id = '${r.id}';
+          final ms = _ms(d.duration);
+          out.add(NpHit(
+            track: Track(
+              source: 'youtube',
+              sourceId: id,
+              title: r.title,
+              artist: r.author,
+              durationMs: ms,
+              cover: 'https://i.ytimg.com/vi/$id/hqdefault.jpg',
+            ),
+            title: r.title,
+            sub: r.author,
+            cover: 'https://i.ytimg.com/vi/$id/hqdefault.jpg',
+            dur: durText(ms),
+          ));
+        } else if (r is yx.SearchPlaylist) {
+          final dynamic d = r;
+          var n = '';
+          try {
+            n = ' · ${d.videoCount} video';
+          } catch (_) {}
+          out.add(NpHit(
+            plId: '${r.id}',
+            title: r.title,
+            sub: 'Danh sách phát$n',
+            cover: '',
+            dur: '',
+          ));
+        }
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  /// Tìm kiếm (video và danh sách phát). [page] dùng cho [nextPage].
+  static Future<({List<NpHit> items, dynamic page})> searchContent(String q) async {
+    dynamic list;
+    try {
+      list = await _yt.search.searchContent(q);
+    } catch (_) {
+      list = null;
+    }
+    if (list != null) {
+      return (items: _hits(list as Iterable<dynamic>), page: list);
+    }
+    final r = await _yt.search.search(q);
+    final items = <NpHit>[
+      for (final v in r)
+        if (!v.isLive)
+          NpHit(
+            track: _track(v, 'youtube'),
+            title: v.title,
+            sub: v.author,
+            cover: 'https://i.ytimg.com/vi/${v.id.value}/hqdefault.jpg',
+            dur: durText(v.duration?.inMilliseconds ?? 0),
+          )
+    ];
+    return (items: items, page: r);
+  }
+
+  /// Trang kế của kết quả tìm kiếm; null khi hết.
+  static Future<({List<NpHit> items, dynamic page})?> nextPage(dynamic page) async {
+    try {
+      final dynamic next = await page.nextPage();
+      if (next == null) return null;
+      return (items: _hits(next as Iterable<dynamic>), page: next);
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// Một kết quả tìm kiếm: video ([track]) hoặc danh sách phát ([plId]).
+class NpHit {
+  NpHit({this.track, this.plId, required this.title, required this.sub, required this.cover, required this.dur});
+  final Track? track;
+  final String? plId;
+  final String title;
+  final String sub;
+  final String cover;
+  final String dur;
 }

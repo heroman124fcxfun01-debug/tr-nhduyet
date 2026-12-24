@@ -316,7 +316,10 @@ Future<String?> askText(BuildContext context, String title, String initial,
 
 /// Thanh phát nhỏ ở đáy màn Music.
 class MiniPlayer extends StatelessWidget {
-  const MiniPlayer({super.key});
+  const MiniPlayer({super.key, this.onTap});
+
+  /// Bấm vào thanh: mặc định mở màn đang phát; mục YouTube mở trang xem.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -331,7 +334,7 @@ class MiniPlayer extends StatelessWidget {
             ? (p.position.inMilliseconds / p.duration.inMilliseconds).clamp(0.0, 1.0)
             : 0.0;
         return GestureDetector(
-          onTap: () => showNowPlaying(context),
+          onTap: onTap ?? () => showNowPlaying(context),
           child: GlassBox(
             radius: 22,
             blur: 0,
