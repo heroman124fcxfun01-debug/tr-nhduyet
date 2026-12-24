@@ -33,14 +33,17 @@ jobs:
           flutter test test/preview_test.dart --update-goldens > test/goldens/log.txt 2>&1 || true
           grep -nE "Exception|Error|error|══╡" test/goldens/log.txt | head -40
       - name: Đẩy ảnh lên nhánh preview-images
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          rm -rf /tmp/pv && mkdir -p /tmp/pv && cp test/goldens/*.png test/goldens/log.txt /tmp/pv/
+          rm -rf /tmp/pv /tmp/pvrepo && mkdir -p /tmp/pv /tmp/pvrepo
+          cp test/goldens/*.png test/goldens/log.txt /tmp/pv/
+          cd /tmp/pvrepo
+          git init -q -b preview-images
           git config user.name "preview-bot"
           git config user.email "preview-bot@users.noreply.github.com"
-          git checkout -q --orphan preview-images
-          git rm -rq --cached . || true
-          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp /tmp/pv/*.png .
-          git add ./*.png ./log.txt
+          cp /tmp/pv/* .
+          git add -A
           git commit -qm "Ảnh xem trước ${GITHUB_SHA::7}"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git push -qf origin preview-images
