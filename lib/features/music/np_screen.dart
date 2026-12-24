@@ -862,14 +862,14 @@ class _NpWatchState extends State<NpWatch> {
           final e = await st.download(t);
           if (e != null && mounted) showToast(context, 'Không tải được: $e');
         }),
-      for (final o in p.muxList.where((x) => !x.split))
+      for (final o in p.muxList.where((x) => x.downloadable))
         NeoMenuItem('Tải video ${o.label} (có tiếng)', Icons.movie_rounded, () async {
           showToast(context, 'Đang tải video ${o.label}…');
           final e = await st.downloadVideo(t, o);
           if (e != null && mounted) showToast(context, 'Không tải được: $e');
         }),
-      if (!p.muxList.any((x) => !x.split))
-        NeoMenuItem('Video này chỉ có luồng hình rời nên chưa tải được (tải âm thanh thì được)', Icons.info_outline_rounded, () {}),
+      if (!p.muxList.any((x) => x.downloadable))
+        NeoMenuItem('Video này phát kiểu HLS nên chưa tải được video (bản thử)', Icons.info_outline_rounded, () {}),
     ];
     showNeoMenu(context, items);
   }

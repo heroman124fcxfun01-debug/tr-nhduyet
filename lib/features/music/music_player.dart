@@ -4,9 +4,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:video_player/video_player.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yx;
 
 import '../../core/bg_audio.dart';
 import 'local_proxy.dart';
+import 'vision_yt.dart';
 import 'music_models.dart';
 import 'music_store.dart';
 import 'music_yt.dart';
@@ -189,6 +191,33 @@ class MusicPlayer extends ChangeNotifier {
 
   String _lastTry = '';
 
+  VisionInfo? _vis;
+  String _visId = '';
+
+  Future<VisionInfo> _vision(String id) async {
+    if (_vis != null && _visId == id) return _vis!;
+    final v = await _step('Đang lấy luồng YouTube (máy khách visionOS)…', VisionYt.get(id));
+    _vis = v;
+    _visId = id;
+    return v;
+  }
+
+  /// Mở một link HLS đã qua cầu nối cục bộ.
+  Future<VideoPlayerController?> _openHls(Uri local) async {
+    VideoPlayerController? c;
+    try {
+      c = VideoPlayerController.networkUrl(local, formatHint: VideoFormat.hls);
+      await _step('Đang mở luồng HLS…', c.initialize());
+      return c;
+    } catch (e) {
+      _lastTry = '$e'.replaceFirst('Exception: ', '');
+      try {
+        await c?.dispose();
+      } catch (_) {}
+      return null;
+    }
+  }
+
   /// Mở một link luồng: thử qua cầu nối cục bộ (có User-Agent, Range) trước, rồi mở trực tiếp.
   Future<VideoPlayerController?> _tryOpen(Uri real) async {
     for (final via in const ['bridge', 'direct']) {
@@ -241,9 +270,38 @@ class MusicPlayer extends ChangeNotifier {
       t.matchId = id;
       MusicStore.instance.touch();
     }
+    // Cách 1 (chạy được khi YouTube chặn các cách cũ): máy khách visionOS, HLS không cần PO Token.
+    var visErr = '';
+    try {
+      final vi = await _vision(id);
+      if (gen != _gen) throw 'huy';
+      if (video && vi.vars.isNotEmpty) {
+        final opts = [for (final v in vi.vars) MuxOpt(v.label, v.height, null, hls: v)];
+        muxList = opts;
+        if (qIdx < 0 || qIdx >= opts.length) qIdx = _defaultQ(opts);
+        final u = await LocalProxy.serveText(vi.masterFor(opts[qIdx].hls!));
+        final c = await _openHls(u);
+        if (c != null) {
+          _vidOk = true;
+          return c;
+        }
+        visErr = _lastTry;
+      } else if (!video && vi.audio != null) {
+        final c = await _openHls(await LocalProxy.hls(vi.audio!));
+        if (c != null) return c;
+        visErr = _lastTry;
+      } else {
+        visErr = 'không có luồng phù hợp';
+      }
+    } catch (e) {
+      if (gen != _gen) rethrow;
+      visErr = '$e'.replaceFirst('Exception: ', '');
+    }
+    muxList = [];
+    qIdx = -1;
     if (video) {
       try {
-        final opts = await _step('Đang lấy link hình + tiếng…', MusicYt.muxed(id));
+        final opts = await _step('Đang lấy link hình + tiếng (cách dự phòng)…', MusicYt.muxed(id));
         if (gen != _gen) throw 'huy';
         muxList = opts;
         if (qIdx < 0 || qIdx >= opts.length) qIdx = _defaultQ(opts);
@@ -252,7 +310,7 @@ class MusicPlayer extends ChangeNotifier {
           // Tiếng chạy ở bộ phát chính, hình chạy ở bộ phát phụ tắt tiếng, tự canh cho khớp nhau.
           final ac = await _tryOpen(o.audio!.url);
           if (ac != null) {
-            final vc = await _tryOpen(o.info.url);
+            final vc = await _tryOpen(o.info!.url);
             if (vc != null) {
               await vc.setVolume(0);
               _pendingV = vc;
@@ -262,7 +320,7 @@ class MusicPlayer extends ChangeNotifier {
             await ac.dispose();
           }
         } else {
-          final c = await _tryOpen(o.info.url);
+          final c = await _tryOpen(o.info!.url);
           if (c != null) {
             _vidOk = true;
             return c;
@@ -275,10 +333,17 @@ class MusicPlayer extends ChangeNotifier {
         video = false;
         muxList = [];
         final why = '$e'.replaceFirst('Exception: ', '');
-        note = 'Không xem được hình (${why.length > 200 ? '${why.substring(0, 200)}…' : why}). Đang chuyển sang chỉ nghe.';
+        final all = 'visionOS: $visErr | dự phòng: $why';
+        note = 'Không xem được hình (${all.length > 260 ? '${all.substring(0, 260)}…' : all}). Đang chuyển sang chỉ nghe.';
       }
     }
-    final info = await _step('Đang lấy link âm thanh…', MusicYt.audio(id, forPlay: true));
+    yx.AudioOnlyStreamInfo info;
+    try {
+      info = await _step('Đang lấy link âm thanh (cách dự phòng)…', MusicYt.audio(id, forPlay: true));
+    } catch (e) {
+      if (gen != _gen) rethrow;
+      throw 'visionOS: $visErr | dự phòng: $e';
+    }
     if (gen != _gen) throw 'huy';
     final c = await _tryOpen(info.url);
     if (c != null) return c;

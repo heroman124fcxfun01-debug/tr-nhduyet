@@ -5,16 +5,21 @@ import 'package:path_provider/path_provider.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yx;
 
 import 'music_models.dart';
+import 'vision_yt.dart';
 
 /// Một lựa chọn chất lượng video: hoặc luồng đã ghép sẵn tiếng ([audio] == null),
 /// hoặc luồng chỉ có hình ([info]) đi kèm luồng tiếng riêng ([audio]), app phát hai luồng song song.
 class MuxOpt {
-  MuxOpt(this.label, this.height, this.info, {this.audio});
+  MuxOpt(this.label, this.height, this.info, {this.audio, this.hls});
   final String label;
   final int height;
-  final yx.StreamInfo info;
+  final yx.StreamInfo? info;
   final yx.AudioOnlyStreamInfo? audio;
+
+  /// Mức chất lượng lấy từ danh sách HLS của máy khách visionOS (hình + tiếng đã ghép, phát qua cầu nối cục bộ).
+  final HlsVar? hls;
   bool get split => audio != null;
+  bool get downloadable => info != null && audio == null;
 }
 
 /// Phần nói chuyện với YouTube cho mục Music: tìm bài, lấy link âm thanh, đọc danh sách phát.
