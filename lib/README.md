@@ -50,7 +50,6 @@ Không có Kotlin. Phát bằng `video_player` (ExoPlayer, phát được tệp 
 - `music_yt.dart` — YouTube: tìm, lấy link âm thanh, đọc danh sách phát, ghép bài chỉ có thông tin với bản YouTube.
 - `music_player.dart` — `MusicPlayer`: hàng đợi, ngẫu nhiên/lặp, phát nền. Bài Spotify/Zing/SoundCloud/Deezer chỉ là thông tin:
   khi phát, app tìm bản YouTube tương ứng (lưu vào `Track.matchId`).
-- `music_platforms.dart` — `kMusicPlatforms` (YouTube Music, Spotify, Zing MP3, SoundCloud, Deezer) và `PlatformPage`: trang web của
-  nền tảng trong app (người dùng tự đăng nhập), nút Đồng bộ chạy JS (`_listJs`, `_scrapeJs`) đọc link danh sách phát và các bài rồi
-  đưa vào thư viện. Cách đọc dựa vào mẫu link (`trackHref`, `artistHref`) hoặc bộ chọn CSS nên trang đổi cấu trúc thì chỉnh ở đây.
+- `music_import.dart` — `MusicImport`: lấy danh sách bài từ link ngay trong app (YouTube / YouTube Music đọc thẳng bằng youtube_explode; Spotify qua trang nhúng, Deezer qua API công khai, SoundCloud qua dữ liệu trang: chỉ lấy tên bài + ca sĩ, phát bằng bản tìm trên YouTube).
+- `music_link_page.dart` — `LinkPage`: mục mỗi nền tảng, dán link / tìm bài, không mở web.
 - `music_widgets.dart` — dòng bài hát, nút lưu / tải, thanh phát nhỏ, màn đang phát. `music_screen.dart` — màn chính.

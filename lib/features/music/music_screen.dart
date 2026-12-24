@@ -5,13 +5,16 @@ import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_controls.dart';
 import 'music_models.dart';
-import 'music_platforms.dart';
+import 'music_link_page.dart';
 import 'music_player.dart';
 import 'music_store.dart';
 import 'music_widgets.dart';
 import 'music_yt.dart';
 
 /// Mục Music: thư viện riêng + 5 mục nền tảng (YouTube Music, Spotify, Zing MP3, SoundCloud, Deezer).
+/// Các mục nền tảng (lấy trực tiếp trong app bằng link).
+const List<String> _kPlat = ['ytmusic', 'spotify', 'soundcloud', 'deezer'];
+
 class MusicScreen extends StatefulWidget {
   const MusicScreen({super.key});
 
@@ -20,7 +23,7 @@ class MusicScreen extends StatefulWidget {
 }
 
 class _MusicScreenState extends State<MusicScreen> {
-  // 0 = thư viện riêng, 1.. = nền tảng theo kMusicPlatforms.
+  // 0 = thư viện riêng, 1.. = nền tảng theo _kPlat.
   int _sec = 0;
   // Trong thư viện: 0 bài hát, 1 danh sách phát, 2 tìm kiếm, 3 đã tải.
   int _tab = 0;
@@ -106,13 +109,13 @@ class _MusicScreenState extends State<MusicScreen> {
       padding: const EdgeInsets.fromLTRB(18, 8, 10, 4),
       child: Row(
         children: [
-          Text('Music', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: cs.onSurface)),
+          Text('Music', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: cs.onSurface)),
           const Spacer(),
           if (_sec == 0 && _open == null)
             IconButton(
               tooltip: 'Thêm',
               onPressed: _addMenu,
-              icon: Icon(Icons.add_circle_rounded, size: 34, color: cs.primary),
+              icon: Icon(Icons.add_circle_rounded, size: 28, color: cs.primary),
             ),
         ],
       ),
@@ -134,14 +137,14 @@ class _MusicScreenState extends State<MusicScreen> {
             radius: 99,
             blur: 0,
             tint: on ? color.withValues(alpha: 0.55) : null,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 21, color: on ? cs.onSurface : color),
-                const SizedBox(width: 6),
+                Icon(icon, size: 17, color: on ? cs.onSurface : color),
+                const SizedBox(width: 5),
                 Text(label,
-                    style: TextStyle(fontSize: 15, fontWeight: on ? FontWeight.w800 : FontWeight.w600)),
+                    style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w800 : FontWeight.w600)),
               ],
             ),
           ),
@@ -150,15 +153,14 @@ class _MusicScreenState extends State<MusicScreen> {
     }
 
     return SizedBox(
-      height: 50,
+      height: 38,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         children: [
           chip(0, 'Thư viện', Icons.library_music_rounded, cs.primary),
-          for (var i = 0; i < kMusicPlatforms.length; i++)
-            chip(i + 1, kMusicPlatforms[i].src.name, kMusicPlatforms[i].src.icon,
-                kMusicPlatforms[i].src.color),
+          for (var i = 0; i < _kPlat.length; i++)
+            chip(i + 1, musicSrc(_kPlat[i]).name, musicSrc(_kPlat[i]).icon, musicSrc(_kPlat[i]).color),
         ],
       ),
     );
@@ -174,9 +176,9 @@ class _MusicScreenState extends State<MusicScreen> {
       );
     }
     if (_sec == 0) return _library(bottom);
-    final p = kMusicPlatforms[_sec - 1];
-    return PlatformPage(
-      key: ValueKey(p.id),
+    final p = _kPlat[_sec - 1];
+    return LinkPage(
+      key: ValueKey(p),
       platform: p,
       bottom: bottom,
       onOpen: (pl) => setState(() => _open = pl),
@@ -201,7 +203,7 @@ class _MusicScreenState extends State<MusicScreen> {
               onTap: () => setState(() => _tab = i),
               child: Text(label,
                   style: TextStyle(
-                      fontSize: 16.5,
+                      fontSize: 14.5,
                       fontWeight: on ? FontWeight.w900 : FontWeight.w600,
                       color: on ? cs.primary : cs.onSurface.withValues(alpha: 0.6))),
             ),
@@ -257,11 +259,11 @@ class _MusicScreenState extends State<MusicScreen> {
             child: GlassBox(
               radius: 99,
               blur: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(i, size: 22, color: cs.primary),
+                Icon(i, size: 19, color: cs.primary),
                 const SizedBox(width: 6),
-                Text(t, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
               ]),
             ),
           ),
@@ -507,11 +509,11 @@ class _PlaylistDetail extends StatelessWidget {
                 child: GlassBox(
                   radius: 99,
                   blur: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(i, size: 22, color: cs.primary),
-                    const SizedBox(width: 6),
-                    Text(t, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                    Icon(i, size: 19, color: cs.primary),
+                    const SizedBox(width: 5),
+                    Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
                   ]),
                 ),
               ),

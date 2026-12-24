@@ -164,6 +164,12 @@ class MusicYt {
     return (name: p.title, tracks: out);
   }
 
+  /// Đọc một video YouTube từ link hoặc mã.
+  static Future<Track> video(String urlOrId, {String source = 'youtube'}) async {
+    final v = await _yt.videos.get(urlOrId);
+    return _track(v, source);
+  }
+
   /// Tìm bản YouTube tương ứng cho bài chỉ có thông tin (Spotify, Zing...). Trả mã video, rỗng nếu không thấy.
   static Future<String> match(Track t) async {
     final q = '${t.artist} ${t.title}'.trim();
