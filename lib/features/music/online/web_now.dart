@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../../core/bg_audio.dart';
+import '../../../core/media_busy.dart';
 import '../../../core/widgets/glass.dart';
 import '../music_player.dart';
 
@@ -29,6 +30,12 @@ class WebNow extends ChangeNotifier with WidgetsBindingObserver {
   bool playing = false;
   bool get active => _c != null;
   int _pos = 0, _dur = 0;
+
+  @override
+  void notifyListeners() {
+    MediaBusy.set('webmusic', playing);
+    super.notifyListeners();
+  }
 
   void onMessage(InAppWebViewController c, String platform, String msg) {
     if (!msg.startsWith(prefix)) return;

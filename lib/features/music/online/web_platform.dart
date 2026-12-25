@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/material.dart';
@@ -100,6 +101,19 @@ class MusicWebHostState extends State<MusicWebHost> {
             _desktop.contains(p) ? UserPreferredContentMode.DESKTOP : UserPreferredContentMode.MOBILE,
       );
 
+  String? _pending;
+  Timer? _openT;
+
+  void _openLater(String p) {
+    if (_pending == p) return;
+    _pending = p;
+    _openT?.cancel();
+    _openT = Timer(const Duration(milliseconds: 340), () {
+      _pending = null;
+      if (mounted) setState(() => _opened.add(p));
+    });
+  }
+
   Widget _view(String p) {
     final progress = _progress.putIfAbsent(p, () => ValueNotifier<double>(0));
     return Stack(
@@ -147,6 +161,7 @@ class MusicWebHostState extends State<MusicWebHost> {
 
   @override
   void dispose() {
+    _openT?.cancel();
     for (final n in _progress.values) {
       n.dispose();
     }
@@ -156,9 +171,13 @@ class MusicWebHostState extends State<MusicWebHost> {
   @override
   Widget build(BuildContext context) {
     final p = widget.platform;
-    if (p != null && kMusicWeb.containsKey(p)) _opened.add(p);
+    // Tạo WebView rất nặng: đợi thanh và trang trượt xong rồi mới tạo, để chuyển mục không khựng.
+    if (p != null && kMusicWeb.containsKey(p) && !_opened.contains(p)) _openLater(p);
     final list = _opened.toList();
     final at = p == null ? -1 : list.indexOf(p);
+    if (p != null && kMusicWeb.containsKey(p) && at < 0) {
+      return const Center(child: CircularProgressIndicator(strokeWidth: 2.4));
+    }
     if (list.isEmpty) return const SizedBox.shrink();
     return Offstage(
       offstage: at < 0,

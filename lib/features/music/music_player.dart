@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yx;
 
 import '../../core/bg_audio.dart';
+import '../../core/media_busy.dart';
 import 'local_proxy.dart';
 import 'vision_yt.dart';
 import 'music_models.dart';
@@ -26,6 +27,13 @@ abstract class EmbedBridge {
 /// Bài trong máy / đã tải phát từ tệp; bài YouTube của Thư viện phát trực tiếp; Deezer phát đoạn
 /// nghe thử 30 giây; YouTube Music, Spotify, SoundCloud phát bằng trình phát nhúng của họ ([embed]).
 class MusicPlayer extends ChangeNotifier {
+  @override
+  void notifyListeners() {
+    // Bài nhúng hoặc có hình mới làm màn hình vẽ lại liên tục.
+    MediaBusy.set('lib', playing && (embed || _v != null));
+    super.notifyListeners();
+  }
+
   MusicPlayer._();
   static final MusicPlayer instance = MusicPlayer._();
 

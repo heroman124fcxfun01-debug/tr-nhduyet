@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../app_settings.dart';
+import '../media_busy.dart';
 import '../theme/neo_shapes.dart';
 import 'liquid_glass.dart';
 
@@ -64,7 +65,8 @@ class GlassBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: AppSettings.instance,
+      // Thẻ không làm nhòe thì không cần biết có đang phát hay không.
+      listenable: blur > 0 ? Listenable.merge([AppSettings.instance, MediaBusy.on]) : AppSettings.instance,
       builder: (context, _) => _build(context),
     );
   }
@@ -110,12 +112,15 @@ class GlassBox extends StatelessWidget {
   /// Làm nhòe nền, tạm tắt khi trang / menu chứa nó đang chuyển cảnh (tính lại mỗi khung rất nặng).
   Widget _blurred(BuildContext context, ui.ImageFilter filter, Widget body) {
     final anim = ModalRoute.of(context)?.animation;
-    if (anim == null) return BackdropFilter(filter: filter, child: body);
+    final busy = MediaBusy.on.value;
+    if (anim == null) return BackdropFilter(enabled: !busy, filter: filter, child: body);
     return AnimatedBuilder(
       animation: anim,
       child: body,
       builder: (_, child) => BackdropFilter(
-        enabled: anim.status != AnimationStatus.forward && anim.status != AnimationStatus.reverse,
+        enabled: !busy &&
+            anim.status != AnimationStatus.forward &&
+            anim.status != AnimationStatus.reverse,
         filter: filter,
         child: child,
       ),
@@ -129,7 +134,9 @@ class GlassBox extends StatelessWidget {
     // Pha màu kiểu nhỏ mực vào nước: kính vẫn trong như cũ, màu chỉ loang nhẹ thành mảng và sóng.
     final mid = density ?? (liquid ? 0.76 : 0.80);
     // Mép trên sáng hơn một chút cho ra khối kính.
-    final face = frost(dark, mid);
+    var face = frost(dark, mid);
+    // Không làm nhòe được thì mặt kính phải đục hơn để chữ vẫn đọc rõ.
+    if (blur > 0 && MediaBusy.on.value && face.a < 0.9) face = face.withValues(alpha: 0.9);
     final shown = [Color.lerp(face, Colors.white.withValues(alpha: face.a), dark ? 0.05 : 0.35)!, face];
     final t = tint;
     return Container(
