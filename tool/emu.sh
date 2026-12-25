@@ -12,7 +12,7 @@ echo no | avdmanager create avd -n t -k "$IMG" --force
 CFG=$(find "$HOME" -path '*t.avd/config.ini' | head -1)
 printf 'hw.lcd.width=1080\nhw.lcd.height=2340\nhw.lcd.density=420\nhw.ramSize=4096\ndisk.dataPartition.size=4G\n' >> "$CFG"
 export ANDROID_AVD_HOME=$(dirname $(dirname "$CFG"))
-emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > /tmp/shots/emulator.log 2>&1 &
+emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -cores 4 -memory 4096 -no-snapshot > /tmp/shots/emulator.log 2>&1 &
 adb wait-for-device
 for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done
 adb root; sleep 3; adb wait-for-device
@@ -29,10 +29,11 @@ OWN=$(adb shell stat -c %U /data/data/$P | tr -d '\r')
 adb shell chown -R $OWN:$OWN /data/data/$P/app_flutter
 adb shell restorecon -R /data/data/$P
 adb logcat -c
+"$SDK/platform-tools/adb" logcat > /tmp/logcat.txt &
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
 shot() { timeout 30 adb exec-out screencap -p > /tmp/shots/$1.png; echo "$(date +%T) $1" >> /tmp/shots/steps.txt; }
 adb() { timeout 60 "$SDK/platform-tools/adb" "$@"; }
 source tool/emu_steps.sh
-adb logcat -d > /tmp/logcat.txt
+adb devices > /tmp/shots/devices.txt 2>&1
 grep -nE "flutter *:|E/flutter|Exception|══|FATAL|AndroidRuntime" /tmp/logcat.txt | head -400 > /tmp/shots/errors.txt
 adb emu kill || true

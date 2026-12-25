@@ -153,6 +153,9 @@ jobs:
       - name: Kiểm tra mã Dart
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      - name: Tắt Impeller cho máy ảo
+        run: sed -i "s#</application>#<meta-data android:name=\"io.flutter.embedding.android.EnableImpeller\" android:value=\"false\" /></application>#" android/app/src/main/AndroidManifest.xml
+
       - name: Build APK thử
         run: flutter build apk --debug --target-platform android-x64 --dart-define=BUILD_NUMBER=emu
 

@@ -1,5 +1,5 @@
 tap(){ adb shell input tap $1 $2; sleep ${3:-2}; }
-sleep 12; shot a1-home
+sleep 45; shot a1-home
 tap 900 1275 0.3; shot a2-xemtiep-300ms; sleep 4; shot a3-xemtiep-4s
 adb shell input keyevent 4; sleep 2; shot a4-back
 tap 724 2244 3; shot b1-filmtab
