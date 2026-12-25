@@ -23,7 +23,11 @@ class GlassBox extends StatelessWidget {
     this.tint,
     this.shrink = false,
     this.liquid = false,
+    this.density,
   });
+
+  /// Độ đục của mặt kính ở mức cài đặt mặc định (bỏ trống = theo loại kính). Menu cần đục hơn để đọc rõ.
+  final double? density;
 
   final Widget child;
   final double radius;
@@ -46,15 +50,15 @@ class GlassBox extends StatelessWidget {
 
   /// Màu mặt kính một lớp theo đúng độ trong suốt đã chỉnh trong Cài đặt.
   /// Mọi thẻ, nút, hộp thoại, bảng dùng chung màu này để cả app đồng nhất.
-  static Color fill(bool dark) {
-    final st = AppSettings.instance;
-    final f = st.glassOpacity * 2;
-    final top = ((dark ? 0.20 : 0.62) * f).clamp(0.0, 0.97).toDouble();
-    final bot = ((dark ? 0.07 : 0.30) * f).clamp(0.0, 0.97).toDouble();
-    final base = Colors.white.withValues(alpha: (top + bot) / 2);
-    final k = ((st.glassOpacity - 0.5) * 2).clamp(0.0, 1.0).toDouble();
-    final solid = dark ? const Color(0xFF202028) : Colors.white;
-    return k <= 0 ? base : Color.lerp(base, solid, k)!;
+  static Color fill(bool dark) => frost(dark, 0.80);
+
+  /// Kính mờ xám kiểu iPhone: đủ đục để chữ và biểu tượng đọc rõ cả khi phía sau không làm nhòe được
+  /// (trang web). [mid] là độ đục ở mức mặc định; thanh trong Cài đặt chỉnh nhạt đi hoặc đặc hẳn.
+  static Color frost(bool dark, double mid) {
+    final v = AppSettings.instance.glassOpacity;
+    final a = v <= 0.5 ? mid - 0.25 * (1 - v * 2) : mid + (1 - mid) * (v - 0.5) * 2;
+    return (dark ? const Color(0xFF2A2A31) : const Color(0xFFEDEDF1))
+        .withValues(alpha: a.clamp(0.0, 1.0).toDouble());
   }
 
   @override
@@ -111,28 +115,13 @@ class GlassBox extends StatelessWidget {
   Widget _body(bool dark, BorderRadius r) {
     // Độ đục chỉnh trong cài đặt: 0.5 là mức mặc định; có thể pha màu kính.
     final st = AppSettings.instance;
-    final f = st.glassOpacity * 2;
-    // Kính lỏng mỏng và trong hơn: phần lớn độ "kính" đến từ nền mờ phía sau và viền sáng.
-    final top = ((dark ? (liquid ? 0.12 : 0.20) : (liquid ? 0.42 : 0.62)) * f)
-        .clamp(0.0, 0.97)
-        .toDouble();
-    final bot = ((dark ? (liquid ? 0.04 : 0.07) : (liquid ? 0.20 : 0.30)) * f)
-        .clamp(0.0, 0.97)
-        .toDouble();
     final mix = st.glassTint == 0 ? null : Color(st.glassTint);
     // Pha màu kiểu nhỏ mực vào nước: kính vẫn trong như cũ, màu chỉ loang nhẹ thành mảng và sóng.
-    final base = [Colors.white.withValues(alpha: top), Colors.white.withValues(alpha: bot)];
+    final mid = density ?? (liquid ? 0.76 : 0.80);
+    // Mép trên sáng hơn một chút cho ra khối kính.
+    final face = frost(dark, mid);
+    final shown = [Color.lerp(face, Colors.white.withValues(alpha: face.a), dark ? 0.05 : 0.35)!, face];
     final t = tint;
-    // Quá nửa thanh: đẩy dần tới đặc hoàn toàn (trắng ở nền sáng, xám đen ở
-    // nền tối, hoặc đúng màu đã pha) để chọn được kính đục hết mức.
-    final k = ((st.glassOpacity - 0.5) * 2).clamp(0.0, 1.0).toDouble();
-    final solid = dark ? const Color(0xFF202028) : Colors.white;
-    final shown = k <= 0 || t != null
-        ? base
-        : [
-            Color.lerp(base[0], solid, k)!,
-            Color.lerp(base[1], solid, k)!,
-          ];
     return Container(
       height: height,
       width: width,

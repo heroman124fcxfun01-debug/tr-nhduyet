@@ -596,7 +596,9 @@ class _GlassMenuPage extends StatelessWidget {
             ),
             child: GlassBox(
             radius: 26,
-            blur: 0,
+            // Nhòe nền phía sau và đục như menu iPhone.
+            blur: 24,
+            density: 0.93,
             shrink: true,
             child: Material(
               type: MaterialType.transparency,
