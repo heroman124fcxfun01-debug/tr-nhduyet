@@ -2214,7 +2214,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 }
 
-/// Hiện dần từ dưới lên một quãng ngắn, không nảy.
+/// Hiện dần, hạ từ trên xuống một quãng ngắn, không nảy.
 class _Reveal extends StatelessWidget {
   const _Reveal({required this.child});
 
@@ -2228,7 +2228,7 @@ class _Reveal extends StatelessWidget {
         child: RepaintBoundary(child: child),
         builder: (_, t, c) => Opacity(
           opacity: t,
-          child: Transform.translate(offset: Offset(0, (1 - t) * 24), child: c),
+          child: Transform.translate(offset: Offset(0, (t - 1) * 24), child: c),
         ),
       );
 }

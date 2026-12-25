@@ -21,7 +21,7 @@ Route<T> catRoute<T>(WidgetBuilder builder) {
         opacity: curved,
         child: SlideTransition(
           position:
-              Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero).animate(curved),
+              Tween<Offset>(begin: const Offset(0, -0.05), end: Offset.zero).animate(curved),
           child: ScaleTransition(
             scale: Tween<double>(begin: 0.94, end: 1).animate(curved),
             child: ScaleTransition(
@@ -90,7 +90,7 @@ Route<T> curtainRoute<T>(WidgetBuilder builder) {
         // Màn cũ lún xuống một chút khi màn mới lên.
         position: Tween<Offset>(begin: Offset.zero, end: const Offset(0, 0.02)).animate(back),
         child: SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero).animate(rise),
+          position: Tween<Offset>(begin: const Offset(0, -1), end: Offset.zero).animate(rise),
           child: FadeTransition(
             opacity: fade,
             child: MotionSnapshot(motions: [anim, secondary], child: child),
@@ -152,7 +152,7 @@ Route<T> styledRoute<T>(WidgetBuilder builder, int style) {
                   opacity = 1;
                 } else {
                   final k = spring.transform(v);
-                  dy = 0.14 * (1 - k);
+                  dy = -0.14 * (1 - k);
                   scale = 0.88 + 0.12 * k;
                   opacity = (v / 0.3).clamp(0.0, 1.0).toDouble();
                 }
