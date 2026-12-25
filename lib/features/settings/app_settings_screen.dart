@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_settings.dart';
 import '../macro/youtube/yt_bg.dart';
+import 'accounts_card.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/rise_in.dart';
@@ -66,6 +67,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     const SizedBox(height: 12),
                     RiseIn(index: n++, child: _play()),
                     RiseIn(index: n++, child: _ytSync()),
+                    const SizedBox(height: 12),
+                    RiseIn(index: n++, child: const AccountsCard()),
                     const SizedBox(height: 16),
                     Center(
                       child: GestureDetector(
