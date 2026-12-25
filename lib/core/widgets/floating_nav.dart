@@ -502,7 +502,8 @@ class _CatDockState extends State<CatDock> {
       children: [
         Expanded(
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 240),
+            // Phía sau là trang web: phóng / mờ kính mỗi khung hình rất giật, đổi ngay.
+            duration: nav.overWebView ? Duration.zero : const Duration(milliseconds: 240),
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
             transitionBuilder: (c, a) => FadeTransition(

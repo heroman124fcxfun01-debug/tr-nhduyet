@@ -875,7 +875,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             // Dock chính thu thành nút YouTube: thanh YouTube xuống đúng chỗ dock, chừa chỗ cho nút bên phải.
             final open = widget.nav.ytDockOpen;
             return AnimatedPositioned(
-              duration: const Duration(milliseconds: 240),
+              duration: Duration.zero, // đổi ngay: trượt kính mờ trên trang web rất giật
               curve: Curves.easeOutCubic,
               left: 0,
               right: open ? 0 : kDockHeight + 20,
