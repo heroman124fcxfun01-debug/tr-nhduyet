@@ -22,7 +22,7 @@ import 'library/macro_models.dart';
 import 'library/macro_store.dart';
 import 'library/macro_store_screen.dart';
 import 'library/macro_widgets.dart';
-import 'library/shelf_edit.dart';
+import 'library/shelf_edit.dart' hide importCoverImage;
 import '../../core/widgets/cat_route.dart';
 import '../../core/widgets/search_popup.dart';
 import 'library/movie_detail_screen.dart';
