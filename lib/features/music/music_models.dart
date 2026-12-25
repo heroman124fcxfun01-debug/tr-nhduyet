@@ -18,6 +18,7 @@ const List<MusicSrc> kMusicSrcs = [
   MusicSrc('ytmusic', 'YouTube Music', Color(0xFFFF0033), Icons.library_music_rounded),
   MusicSrc('spotify', 'Spotify', Color(0xFF1DB954), Icons.graphic_eq_rounded),
   MusicSrc('zing', 'Zing MP3', Color(0xFF8D22C3), Icons.album_rounded),
+  MusicSrc('nct', 'NhacCuaTui', Color(0xFF00A8FF), Icons.headphones_rounded),
   MusicSrc('soundcloud', 'SoundCloud', Color(0xFFFF5500), Icons.cloud_rounded),
   MusicSrc('deezer', 'Deezer', Color(0xFFA238FF), Icons.equalizer_rounded),
 ];

@@ -12,9 +12,9 @@ import 'music_store.dart';
 import 'music_widgets.dart';
 import 'music_yt.dart';
 
-/// Mục Music: thư viện riêng + 3 mục nền tảng (Zing MP3, YouTube Music, Spotify),
+/// Mục Music: thư viện riêng + 4 mục nền tảng (Zing MP3, NhacCuaTui, YouTube Music, Spotify),
 /// mỗi mục mở thẳng trang web chính thức của nền tảng (`online/web_platform.dart`).
-const List<String> _kPlat = ['zing', 'ytmusic', 'spotify'];
+const List<String> _kPlat = ['zing', 'nct', 'ytmusic', 'spotify'];
 
 class MusicScreen extends StatefulWidget {
   const MusicScreen({super.key, required this.nav});
