@@ -1467,16 +1467,10 @@ class _WebScreenState extends State<WebScreen> {
 
   Widget _body(BrowserTab t) {
     if (t.isStart) {
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          const GlassBackdrop(),
-          StartPage(
-            onOpen: (url) => _openInCurrent(url),
-            onFocusAddress: _openSearch,
-            onSubmit: _go,
-          ),
-        ],
+      return StartPage(
+        onOpen: (url) => _openInCurrent(url),
+        onFocusAddress: _openSearch,
+        onSubmit: _go,
       );
     }
     final view = _webView(t);
@@ -1782,6 +1776,9 @@ class _WebScreenState extends State<WebScreen> {
         resizeToAvoidBottomInset: !_addrFocused,
         body: Stack(
           children: [
+            // Trang chủ: hình nền phủ kín cả màn, kể cả phần trên cùng.
+            if (t.isStart && !immersive)
+              const Positioned.fill(key: ValueKey('start-bg'), child: GlassBackdrop()),
             Positioned.fill(
               key: const ValueKey('page'),
               child: SafeArea(

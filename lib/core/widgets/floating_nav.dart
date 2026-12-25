@@ -300,7 +300,7 @@ BoxDecoration raisedPill(ColorScheme cs, {Color? tint, double radius = 99}) {
   if (tint != null) base = Color.alphaBlend(tint.withValues(alpha: 0.22), base);
   return BoxDecoration(
     color: base,
-    gradient: liquidSheen(dark),
+    gradient: liquidSheen(dark, base),
     borderRadius: BorderRadius.circular(radius),
     border: LiquidBoxBorder(
         color: Colors.white.withValues(alpha: dark ? 0.5 : 0.85), width: 1),

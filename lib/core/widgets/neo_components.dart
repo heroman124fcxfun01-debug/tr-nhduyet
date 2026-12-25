@@ -98,7 +98,7 @@ class _NeoBrutalistPressBoxState extends State<NeoBrutalistPressBox> {
                   alignment: widget.alignment,
                   decoration: BoxDecoration(
                     color: bg,
-                    gradient: liquidSheen(neo.isDark),
+                    gradient: liquidSheen(neo.isDark, bg),
                     shape: widget.isCircle ? BoxShape.circle : BoxShape.rectangle,
                     borderRadius: widget.isCircle
                         ? null
@@ -153,7 +153,7 @@ class NeoCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: backgroundColor ?? neo.paperSurface,
-          gradient: liquidSheen(neo.isDark),
+          gradient: liquidSheen(neo.isDark, backgroundColor ?? neo.paperSurface),
           borderRadius: BorderRadius.circular(cornerRadius),
           boxShadow: [
             BoxShadow(

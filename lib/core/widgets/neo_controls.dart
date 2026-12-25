@@ -17,7 +17,7 @@ BoxDecoration neoRaised(BuildContext context,
       enabled ? neo.inkBorder : neo.inkBorder.withValues(alpha: 0.25);
   return BoxDecoration(
     color: color?.withValues(alpha: 0.88) ?? GlassBox.fill(neo.isDark),
-    gradient: liquidSheen(neo.isDark),
+    gradient: liquidSheen(neo.isDark, color),
     borderRadius: BorderRadius.circular(radius),
     border: LiquidBoxBorder(color: ink, width: 1),
     boxShadow: enabled

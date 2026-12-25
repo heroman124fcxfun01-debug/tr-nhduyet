@@ -1,4 +1,10 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../widgets/glass.dart';
 
 /// Bóng mềm chỉ vẽ phía ngoài mặt kính (không đè lên nền trong suốt).
 void _softShadow(Canvas canvas, Rect rect, RRect face, Color color) {
@@ -132,15 +138,22 @@ class _LiquidRimBoxPainter extends BoxPainter {
 
 
 /// Vệt sáng mờ ở nửa trên của khối kính lỏng (đặt làm `gradient`, nằm dưới chữ và biểu tượng).
-LinearGradient liquidSheen(bool dark) => LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [
-        Colors.white.withValues(alpha: dark ? 0.12 : 0.34),
-        Colors.white.withValues(alpha: 0),
-      ],
-      stops: const [0, 0.6],
-    );
+///
+/// Trong `BoxDecoration`, gradient THAY hẳn màu nền, nên phải pha sẵn vệt sáng lên nền kính đục
+/// ([base] là màu riêng của ô, nếu có). Không pha thì ô trong suốt, khác với thanh dock.
+LinearGradient liquidSheen(bool dark, [Color? base]) {
+  var face = GlassBox.fill(dark);
+  if (base != null) face = Color.alphaBlend(base, face);
+  return LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      Color.alphaBlend(Colors.white.withValues(alpha: dark ? 0.12 : 0.34), face),
+      face,
+    ],
+    stops: const [0, 0.6],
+  );
+}
 
 /// Viền kính lỏng dùng được ngay trong `BoxDecoration(border: ...)`.
 class LiquidBoxBorder extends BoxBorder {
@@ -178,6 +191,7 @@ class LiquidBoxBorder extends BoxBorder {
       final br = borderRadius ?? BorderRadius.zero;
       face = br.toRRect(rect);
     }
+    Grain.paint(canvas, face); // cùng mặt nhám với GlassBox
     paintLiquidRim(canvas, face, color, width);
   }
 
@@ -304,4 +318,40 @@ class NeoInputBorder extends InputBorder {
   @override
   ShapeBorder scale(double t) => NeoInputBorder(
       shadow: shadow, radius: radius * t, borderSide: borderSide.scale(t));
+}
+
+/// Hạt nhám trên mặt kính: một ô nhiễu nhỏ tạo một lần rồi lát lại, vẽ gần như không tốn.
+class Grain {
+  static final ValueNotifier<ui.Image?> image = ValueNotifier(null);
+  static bool _asked = false;
+
+  static void load() {
+    if (_asked) return;
+    _asked = true;
+    const n = 96;
+    final rnd = math.Random(7);
+    final px = Uint8List(n * n * 4);
+    for (var i = 0; i < n * n; i++) {
+      final a = rnd.nextInt(22);
+      final c = rnd.nextBool() ? a : 0; // điểm sáng hoặc tối (màu đã nhân sẵn độ đục)
+      px
+        ..[i * 4] = c
+        ..[i * 4 + 1] = c
+        ..[i * 4 + 2] = c
+        ..[i * 4 + 3] = a;
+    }
+    ui.decodeImageFromPixels(px, n, n, ui.PixelFormat.rgba8888, (img) => image.value = img);
+  }
+
+  static ui.ImageShader? _shader;
+
+  /// Rắc hạt lên mặt [face]; ảnh hạt chưa tạo xong thì bỏ qua.
+  static void paint(Canvas canvas, RRect face) {
+    load();
+    final img = image.value;
+    if (img == null) return;
+    _shader ??= ui.ImageShader(img, TileMode.repeated, TileMode.repeated,
+        Float64List.fromList([0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
+    canvas.drawRRect(face, Paint()..shader = _shader);
+  }
 }

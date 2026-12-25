@@ -30,7 +30,7 @@ class NeoDropletSegmented<T> extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: neo.paperSurface,
-        gradient: liquidSheen(neo.isDark),
+        gradient: liquidSheen(neo.isDark, neo.paperSurface),
         borderRadius: BorderRadius.circular(height),
         border: LiquidBoxBorder(color: neo.inkBorder, width: 1),
         boxShadow: [
