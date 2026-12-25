@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
@@ -42,15 +43,44 @@ class _MusicScreenState extends State<MusicScreen> {
 
   final GlobalKey<MusicWebHostState> _web = GlobalKey<MusicWebHostState>();
 
+  // Đang xem một trang nhạc: tràn viền (ẩn thanh trạng thái và thanh điều hướng của máy).
+  bool _fullOn = false;
+  bool get _full => widget.nav.tab == AppTab.music && _sec > 0 && _open == null;
+
+  void _applyUi() {
+    if (_full == _fullOn) return;
+    _fullOn = _full;
+    SystemChrome.setEnabledSystemUIMode(_fullOn ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+  }
+
+  // Vuốt lên trên trang thì ẩn thanh, vuốt xuống thì hiện (như YouTube). Đo ngón tay nên đúng cả với
+  // trang cuộn trong khung riêng.
+  int _fingers = 0;
+  double _drag = 0;
+
+  void _onDrag(PointerMoveEvent e) {
+    final dy = e.delta.dy;
+    if (_fingers != 1 || dy.abs() <= e.delta.dx.abs()) return;
+    _drag = (dy > 0) == (_drag > 0) ? _drag + dy : dy;
+    if (_drag < -28) widget.nav.setVisible(false);
+    if (_drag > 28) widget.nav.setVisible(true);
+  }
+
+  void _onUp(PointerEvent _) {
+    if (_fingers > 0) _fingers--;
+  }
+
   @override
   void initState() {
     super.initState();
+    widget.nav.addListener(_applyUi);
     MusicStore.instance.load();
     MusicScreen.back = () async => _sec > 0 && (await _web.currentState?.back() ?? false);
   }
 
   @override
   void dispose() {
+    widget.nav.removeListener(_applyUi);
     MusicScreen.back = null;
     _q.dispose();
     super.dispose();
@@ -88,15 +118,24 @@ class _MusicScreenState extends State<MusicScreen> {
         const GlassBackdrop(),
         SafeArea(
           bottom: false,
+          top: !_full,
+          left: !_full,
+          right: !_full,
           child: _PlayerInset(
             builder: (extra) => Stack(
               fit: StackFit.expand,
               children: [
                 if (_sec == 0 || _open != null) _body(barTop + extra),
                 // Luôn nằm trong cây để trang đang phát không bị tắt khi đổi mục.
-                Padding(
-                  // Không đổi theo dock chính đóng / mở: đổi cỡ WebView giữa chừng rất giật.
-                  padding: EdgeInsets.only(bottom: barTop + (extra > 12 ? extra : 6)),
+                // Trang web chiếm trọn màn hình, thanh chọn nguồn nổi lên trên và tự ẩn khi vuốt.
+                Listener(
+                  onPointerDown: (_) {
+                    _fingers++;
+                    _drag = 0;
+                  },
+                  onPointerMove: _onDrag,
+                  onPointerUp: _onUp,
+                  onPointerCancel: _onUp,
                   child: MusicWebHost(
                       key: _web, platform: _sec > 0 && _open == null ? _kPlat[_sec - 1] : null),
                 ),
@@ -111,6 +150,7 @@ class _MusicScreenState extends State<MusicScreen> {
           builder: (context, _) {
             final open = widget.nav.ytDockOpen;
             final base = inset + kDockBottom + (open ? kDockHeight + 8 : 0);
+            final away = !widget.nav.visible;
             final show = !widget.nav.keyboard;
             return Stack(
               fit: StackFit.expand,
@@ -121,7 +161,7 @@ class _MusicScreenState extends State<MusicScreen> {
                   curve: Curves.easeOutCubic,
                   left: 12,
                   right: 12,
-                  bottom: base + kDockHeight + 6,
+                  bottom: away ? inset + 6 : base + kDockHeight + 6,
                   child: const Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -140,7 +180,18 @@ class _MusicScreenState extends State<MusicScreen> {
                   // Chừa chỗ bên phải cho nút mở dock chính.
                   right: open ? 12 : 12 + kDockHeight + 8,
                   bottom: base,
-                  child: Offstage(offstage: !show, child: _navBar()),
+                  child: Offstage(
+                    offstage: !show,
+                    child: IgnorePointer(
+                      ignoring: away,
+                      child: AnimatedSlide(
+                        duration: const Duration(milliseconds: 280),
+                        curve: Curves.easeInOutCubic,
+                        offset: away ? const Offset(0, 2.2) : Offset.zero,
+                        child: _navBar(),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             );
@@ -160,10 +211,14 @@ class _MusicScreenState extends State<MusicScreen> {
           message: tip,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() {
-              _sec = i;
-              _open = null;
-            }),
+            onTap: () {
+              setState(() {
+                _sec = i;
+                _open = null;
+              });
+              widget.nav.setVisible(true);
+              _applyUi();
+            },
             child: Center(
               child: Container(
                 width: 38,
