@@ -12,8 +12,6 @@ const Map<String, String> kMusicWeb = {
   'zing': 'https://zingmp3.vn/',
   'ytmusic': 'https://music.youtube.com/',
   'spotify': 'https://open.spotify.com/',
-  'soundcloud': 'https://soundcloud.com/',
-  'deezer': 'https://www.deezer.com/',
 };
 
 // Zing tự khai bề ngang bằng màn điện thoại nên bản máy tính bị phóng to, mất nửa bên phải.
@@ -124,7 +122,7 @@ class MusicWebHostState extends State<MusicWebHost> {
                 : NavigationActionPolicy.CANCEL;
           },
           onCreateWindow: (c, a) async => false,
-          // Cho phép phát nội dung có bản quyền (DRM) mà Spotify / Deezer cần.
+          // Cho phép phát nội dung có bản quyền (DRM) mà Spotify cần.
           onPermissionRequest: (c, req) =>
               handleWebPermission(context, req.origin.host, req),
         ),
