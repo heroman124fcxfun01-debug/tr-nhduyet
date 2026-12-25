@@ -407,6 +407,8 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
 
   Timer? _coverT;
   bool _coverOff = false;
+  // Tạo khung trang một lần: kéo thu nhỏ / phóng to chỉ dịch và co nó, không dựng lại mỗi khung hình.
+  Widget? _webW;
 
   @override
   void dispose() {
@@ -832,7 +834,7 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
                   right: 0,
                   top: fullTop - _p.gap.value,
                   bottom: 0,
-                  child: ColoredBox(color: Colors.black, child: _web()),
+                  child: ColoredBox(color: Colors.black, child: _webW ??= _web()),
                 ),
                 Positioned(
                   key: const ValueKey('ytp-cover'),

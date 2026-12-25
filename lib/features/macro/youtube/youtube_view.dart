@@ -887,6 +887,9 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
         qp.host.endsWith('youtube.com') &&
         qp.path == '/watch' &&
         id.isNotEmpty) {
+      // Trang phía sau sắp lùi và vẽ lại: phủ màn chờ để lúc thu video xuống không thấy trang trắng.
+      _coverShow(min: 700);
+      Timer(const Duration(milliseconds: 1500), _coverLoaded);
       YtPlayer.instance.open(id, '');
       try {
         await c.evaluateJavascript(
