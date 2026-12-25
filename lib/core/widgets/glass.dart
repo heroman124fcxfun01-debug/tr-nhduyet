@@ -1,17 +1,16 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
 import '../app_settings.dart';
-import '../media_busy.dart';
 import '../theme/neo_shapes.dart';
 import 'liquid_glass.dart';
 
-/// Khối kính lỏng trong suốt kiểu iPhone: làm mờ nền phía sau, phủ lớp trắng
-/// mỏng có vệt sáng ở mép trên. Lưu ý: nền là trang web (WebView) thì Android
-/// có thể không làm mờ được, khi đó vẫn thấy lớp kính mờ trong suốt.
+/// Khối kính mờ đục, mặt nhám: không nhìn xuyên và không làm nhòe nền (làm nhòe là phép vẽ nặng
+/// nhất, gây giật khi đang phát video / nhạc). Viền sáng và bóng đổ giữ cảm giác khối kính.
 class GlassBox extends StatelessWidget {
   const GlassBox({
     super.key,
@@ -36,7 +35,7 @@ class GlassBox extends StatelessWidget {
   final double? height;
   final double? width;
 
-  /// 0 = không làm mờ nền (rẻ hơn, dùng cho các thẻ trong danh sách).
+  /// Không còn làm nhòe nền; chỉ còn dùng để chọn bóng đổ đậm / nhạt ở kiểu kính cũ.
   final double blur;
 
   /// Màu nhấn nhẹ phủ lên kính (ví dụ ô đang chọn).
@@ -53,20 +52,18 @@ class GlassBox extends StatelessWidget {
   /// Mọi thẻ, nút, hộp thoại, bảng dùng chung màu này để cả app đồng nhất.
   static Color fill(bool dark) => frost(dark, 0.80);
 
-  /// Kính mờ xám kiểu iPhone: đủ đục để chữ và biểu tượng đọc rõ cả khi phía sau không làm nhòe được
-  /// (trang web). [mid] là độ đục ở mức mặc định; thanh trong Cài đặt chỉnh nhạt đi hoặc đặc hẳn.
+  /// Kính đục: [mid] là độ đục mong muốn, không bao giờ dưới 0.9 vì phía sau không được làm nhòe.
+  /// Thanh trong Cài đặt chỉ chỉnh được trong khoảng đục.
   static Color frost(bool dark, double mid) {
     final v = AppSettings.instance.glassOpacity;
-    final a = v <= 0.5 ? mid - 0.25 * (1 - v * 2) : mid + (1 - mid) * (v - 0.5) * 2;
-    return (dark ? const Color(0xFF2A2A31) : const Color(0xFFEDEDF1))
-        .withValues(alpha: a.clamp(0.0, 1.0).toDouble());
+    final a = (0.9 + 0.1 * v + (mid - 0.8) * 0.2).clamp(0.9, 1.0).toDouble();
+    return (dark ? const Color(0xFF2A2A31) : const Color(0xFFEDEDF1)).withValues(alpha: a);
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      // Thẻ không làm nhòe thì không cần biết có đang phát hay không.
-      listenable: blur > 0 ? Listenable.merge([AppSettings.instance, MediaBusy.on]) : AppSettings.instance,
+      listenable: AppSettings.instance,
       builder: (context, _) => _build(context),
     );
   }
@@ -79,7 +76,7 @@ class GlassBox extends StatelessWidget {
         painter: _GlassShadowPainter(radius, dark),
         child: ClipRRect(
           borderRadius: r,
-          child: blur > 0 ? _blurred(context, liquidBackdrop(blur), _body(dark, r)) : _body(dark, r),
+          child: _body(dark, r),
         ),
       );
     }
@@ -102,27 +99,7 @@ class GlassBox extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: r,
-        child: blur > 0
-            ? _blurred(context, ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur), _body(dark, r))
-            : _body(dark, r),
-      ),
-    );
-  }
-
-  /// Làm nhòe nền, tạm tắt khi trang / menu chứa nó đang chuyển cảnh (tính lại mỗi khung rất nặng).
-  Widget _blurred(BuildContext context, ui.ImageFilter filter, Widget body) {
-    final anim = ModalRoute.of(context)?.animation;
-    final busy = MediaBusy.on.value;
-    if (anim == null) return BackdropFilter(enabled: !busy, filter: filter, child: body);
-    return AnimatedBuilder(
-      animation: anim,
-      child: body,
-      builder: (_, child) => BackdropFilter(
-        enabled: !busy &&
-            anim.status != AnimationStatus.forward &&
-            anim.status != AnimationStatus.reverse,
-        filter: filter,
-        child: child,
+        child: _body(dark, r),
       ),
     );
   }
@@ -134,9 +111,7 @@ class GlassBox extends StatelessWidget {
     // Pha màu kiểu nhỏ mực vào nước: kính vẫn trong như cũ, màu chỉ loang nhẹ thành mảng và sóng.
     final mid = density ?? (liquid ? 0.76 : 0.80);
     // Mép trên sáng hơn một chút cho ra khối kính.
-    var face = frost(dark, mid);
-    // Không làm nhòe được thì mặt kính phải đục hơn để chữ vẫn đọc rõ.
-    if (blur > 0 && MediaBusy.on.value && face.a < 0.9) face = face.withValues(alpha: 0.9);
+    final face = frost(dark, mid);
     final shown = [Color.lerp(face, Colors.white.withValues(alpha: face.a), dark ? 0.05 : 0.35)!, face];
     final t = tint;
     return Container(
@@ -149,12 +124,16 @@ class GlassBox extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: t == null
               ? shown
-              : liquid
-                  ? [t.withValues(alpha: 0.50), t.withValues(alpha: 0.22)]
-                  : [t.withValues(alpha: 0.55), t.withValues(alpha: 0.25)],
+              : [
+                  // Màu nhấn pha trên nền đục, không để lộ phía sau.
+                  Color.alphaBlend(t.withValues(alpha: 0.50), face),
+                  Color.alphaBlend(t.withValues(alpha: 0.22), face),
+                ],
         ),
       ),
       child: CustomPaint(
+        painter: _GrainPainter(),
+        child: CustomPaint(
         painter: mix == null || t != null
             ? null
             : _InkPainter(mix, dark ? 1.25 : 1.0, st.glassOpacity),
@@ -170,8 +149,53 @@ class GlassBox extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
+}
+
+/// Hạt nhám trên mặt kính: một ô nhiễu nhỏ tạo một lần rồi lát lại, vẽ gần như không tốn.
+class _Grain {
+  static final ValueNotifier<ui.Image?> image = ValueNotifier(null);
+  static bool _asked = false;
+
+  static void load() {
+    if (_asked) return;
+    _asked = true;
+    const n = 96;
+    final rnd = math.Random(7);
+    final px = Uint8List(n * n * 4);
+    for (var i = 0; i < n * n; i++) {
+      final a = rnd.nextInt(22);
+      final c = rnd.nextBool() ? a : 0; // điểm sáng hoặc tối (màu đã nhân sẵn độ đục)
+      px
+        ..[i * 4] = c
+        ..[i * 4 + 1] = c
+        ..[i * 4 + 2] = c
+        ..[i * 4 + 3] = a;
+    }
+    ui.decodeImageFromPixels(px, n, n, ui.PixelFormat.rgba8888, (img) => image.value = img);
+  }
+}
+
+class _GrainPainter extends CustomPainter {
+  _GrainPainter() : super(repaint: _Grain.image) {
+    _Grain.load();
+  }
+
+  static ui.ImageShader? _shader;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final img = _Grain.image.value;
+    if (img == null || size.isEmpty) return;
+    _shader ??= ui.ImageShader(img, TileMode.repeated, TileMode.repeated,
+        Float64List.fromList([0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
+    canvas.drawRect(Offset.zero & size, Paint()..shader = _shader);
+  }
+
+  @override
+  bool shouldRepaint(_GrainPainter o) => false;
 }
 
 

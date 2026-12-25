@@ -3,22 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-/// Bộ lọc nền của kính lỏng kiểu iPhone: làm mờ rồi đẩy màu phía sau đậm lên một chút,
-/// nên cảnh nhìn xuyên qua kính trông "sống" chứ không phải một lớp mờ xám.
-ui.ImageFilter liquidBackdrop(double blur, {double saturation = 1.25}) {
-  final s = saturation;
-  const lr = 0.2126, lg = 0.7152, lb = 0.0722;
-  return ui.ImageFilter.compose(
-    outer: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-    inner: ui.ColorFilter.matrix(<double>[
-      lr * (1 - s) + s, lg * (1 - s), lb * (1 - s), 0, 0,
-      lr * (1 - s), lg * (1 - s) + s, lb * (1 - s), 0, 0,
-      lr * (1 - s), lg * (1 - s), lb * (1 - s) + s, 0, 0,
-      0, 0, 0, 1, 0,
-    ]),
-  );
-}
-
 /// Bóng mềm chỉ ở phía ngoài mặt kính: không lọt vào trong làm đục lớp kính trong suốt.
 void paintOuterShadow(
   Canvas canvas,

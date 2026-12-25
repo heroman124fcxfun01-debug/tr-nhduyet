@@ -4,8 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
-import 'media_busy.dart';
-
 /// Nghe nền cho tiếng của trang web (YouTube...): trang báo "đang phát" qua console,
 /// app bật dịch vụ chạy nền kèm thông báo có nút, và giữ WebView không bị ngưng.
 // [KOTLIN-IOS-3] dịch vụ nền nằm ở android_native/BgAudio.kt
@@ -86,10 +84,8 @@ class BgAudio with WidgetsBindingObserver {
 
   /// Nhận tin từ trang: `__cw:media:play` hoặc `__cw:media:pause`.
   Future<void> onMessage(InAppWebViewController c, String msg) async {
-    if (!msg.startsWith(prefix)) return;
+    if (!msg.startsWith(prefix) || !enabled) return;
     final playing = msg.substring(prefix.length) == 'play';
-    if (playing || identical(_ctrl, c) || _ctrl == null) MediaBusy.set('web', playing);
-    if (!enabled) return;
     if (playing && external != null) {
       // Trang web bắt đầu phát tiếng: nhạc trong app nhường chỗ.
       final h = onWebAudio;
@@ -183,7 +179,6 @@ class BgAudio with WidgetsBindingObserver {
   }
 
   void _shutdown({bool native = true}) {
-    MediaBusy.set('web', false);
     _active = false;
     _playing = false;
     _idle?.cancel();
