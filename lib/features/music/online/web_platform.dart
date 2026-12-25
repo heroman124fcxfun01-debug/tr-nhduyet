@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
@@ -11,6 +13,20 @@ const Map<String, String> kMusicWeb = {
   'soundcloud': 'https://soundcloud.com/',
   'deezer': 'https://www.deezer.com/',
 };
+
+// Zing tự khai bề ngang bằng màn điện thoại nên bản máy tính bị phóng to, mất nửa bên phải.
+// Ép bề ngang 900 điểm để WebView thu cả trang cho vừa màn (vẫn phóng được bằng hai ngón).
+const String _kZingFit = '''
+(function(){
+  function fit(){
+    var m=document.querySelector('meta[name="viewport"]');
+    if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}
+    if(m.getAttribute('content')!=='width=900')m.setAttribute('content','width=900');
+  }
+  fit();
+  new MutationObserver(fit).observe(document.head,{childList:true,subtree:true,attributes:true,attributeFilter:['content']});
+})();
+''';
 
 /// Các trang nhạc chạy ngay trong mục Music. Trang đã mở được giữ nguyên (chuyển mục vẫn phát tiếp,
 /// đăng nhập được nhớ); trang chưa chọn lần nào thì chưa tải.
@@ -27,7 +43,7 @@ class MusicWebHost extends StatefulWidget {
 class MusicWebHostState extends State<MusicWebHost> {
   final Map<String, InAppWebViewController> _ctl = {};
   final Set<String> _opened = {};
-  // Zing MP3 bản điện thoại đẩy sang app riêng nên mở sẵn kiểu máy tính.
+  // Zing MP3 luôn xem kiểu máy tính (bản điện thoại đẩy sang app riêng), không có nút đổi lại.
   final Set<String> _desktop = {'zing'};
   final Map<String, ValueNotifier<double>> _progress = {};
 
@@ -72,6 +88,8 @@ class MusicWebHostState extends State<MusicWebHost> {
         allowFileAccess: false,
         allowContentAccess: false,
         safeBrowsingEnabled: true,
+        useWideViewPort: true,
+        loadWithOverviewMode: true,
         preferredContentMode:
             _desktop.contains(p) ? UserPreferredContentMode.DESKTOP : UserPreferredContentMode.MOBILE,
       );
@@ -84,6 +102,10 @@ class MusicWebHostState extends State<MusicWebHost> {
         InAppWebView(
           initialUrlRequest: URLRequest(url: WebUri(kMusicWeb[p]!)),
           initialSettings: _settings(p),
+          initialUserScripts: UnmodifiableListView<UserScript>([
+            if (p == 'zing')
+              UserScript(source: _kZingFit, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END),
+          ]),
           onWebViewCreated: (c) => _ctl[p] = c,
           onProgressChanged: (c, v) => progress.value = v / 100,
           // Trang hay đòi mở app riêng (spotify:, intent:...): chặn lại, ở yên trong web.

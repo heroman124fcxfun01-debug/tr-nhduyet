@@ -144,7 +144,8 @@ class _MusicScreenState extends State<MusicScreen> {
             _webBtn('Lùi', Icons.arrow_back_rounded, () => _web.currentState?.back()),
             _webBtn('Trang chủ', Icons.home_rounded, () => _web.currentState?.home()),
             _webBtn('Tải lại', Icons.refresh_rounded, () => _web.currentState?.reload()),
-            _webBtn('Chế độ máy tính', Icons.desktop_windows_rounded, () async {
+            if (_kPlat[_sec - 1] != 'zing')
+              _webBtn('Chế độ máy tính', Icons.desktop_windows_rounded, () async {
               await _web.currentState?.toggleDesktop();
               if (mounted) {
                 showToast(context,
