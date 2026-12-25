@@ -153,6 +153,7 @@ class MusicPlaylist {
     List<String>? keys,
     this.remote = '',
     this.syncedAt = 0,
+    this.cover = '',
   }) : keys = keys ?? [];
 
   final String id;
@@ -161,6 +162,9 @@ class MusicPlaylist {
   final List<String> keys;
   final String remote;
   int syncedAt;
+
+  /// Ảnh bìa: rỗng = bìa bài đầu tiên; 'f:<đường dẫn>' = ảnh từ máy; 't:n' / 'o:n' = mẫu.
+  String cover;
 
   bool get mine => source == 'mine';
 
@@ -171,6 +175,7 @@ class MusicPlaylist {
         'k': keys,
         'r': remote,
         'at': syncedAt,
+        if (cover.isNotEmpty) 'cv': cover,
       };
 
   factory MusicPlaylist.fromJson(Map<String, dynamic> j) => MusicPlaylist(
@@ -180,6 +185,7 @@ class MusicPlaylist {
         keys: [for (final k in (j['k'] as List? ?? const [])) '$k'],
         remote: '${j['r'] ?? ''}',
         syncedAt: (j['at'] as num?)?.toInt() ?? 0,
+        cover: '${j['cv'] ?? ''}',
       );
 }
 

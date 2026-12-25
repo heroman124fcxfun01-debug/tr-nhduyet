@@ -400,15 +400,7 @@ class _MusicScreenState extends State<MusicScreen> {
           for (final l in st.playlists)
             ListTile(
               onTap: () => setState(() => _open = l),
-              leading: Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                    color: (l.mine ? cs.primary : musicSrc(l.source).color).withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(12)),
-                child: Icon(l.mine ? Icons.queue_music_rounded : musicSrc(l.source).icon,
-                    color: l.mine ? cs.primary : musicSrc(l.source).color),
-              ),
+              leading: PlaylistCover(l),
               title: Text(l.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -632,6 +624,11 @@ class _PlaylistDetail extends StatelessWidget {
                   IconButton(
                       onPressed: onBack,
                       icon: Icon(Icons.arrow_back_rounded, size: 28, color: cs.onSurface)),
+                  GestureDetector(
+                    onTap: () => pickPlaylistCover(context, pl),
+                    child: PlaylistCover(pl, size: 56),
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -648,6 +645,7 @@ class _PlaylistDetail extends StatelessWidget {
                   if (pl.mine)
                     IconButton(
                       onPressed: () => showNeoMenu(context, [
+                        NeoMenuItem('Đổi ảnh bìa', Icons.image_rounded, () => pickPlaylistCover(context, pl)),
                         NeoMenuItem('Đổi tên', Icons.edit_rounded, () async {
                           final n = await askText(context, 'Tên danh sách phát', pl.name);
                           if (n != null) st.rename(pl, n);

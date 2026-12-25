@@ -21,6 +21,7 @@ import '../../../core/widgets/floating_nav.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../web/adblock.dart';
+import '../../../core/widgets/cover_art.dart';
 import '../../web/web_state.dart';
 import '../../web/web_tools.dart' show DownloadCenter, DlState;
 import '../macro_mini.dart';
@@ -1874,6 +1875,10 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
   Widget _collPic(YtColl c, bool hi) {
     Widget empty() => ColoredBox(
         color: _chip, child: Icon(Icons.video_library_outlined, color: _subc));
+    if (CoverTemplate.isTemplate(c.cover)) {
+      return CoverTemplate(c.cover,
+          original: c.items.isEmpty ? null : _img(c.items.first, hi: hi));
+    }
     if (c.cover.startsWith('f:')) {
       final f = File(c.cover.substring(2));
       if (f.existsSync()) {
@@ -2697,8 +2702,23 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     if (mounted) setState(() {});
   }
 
+  Future<void> _coverTemplates(YtColl c) async {
+    final r = await showCoverPicker(context,
+        original: c.items.isEmpty ? null : _img(c.items.first), current: c.cover);
+    if (r == null || !mounted) return;
+    if (r == 'import') {
+      await _coverFromDevice(c);
+      return;
+    }
+    _dropCoverFile(c);
+    c.cover = r;
+    lib.changed();
+    if (mounted) setState(() {});
+  }
+
   void _coverMenu(YtColl c) {
     showNeoMenu(context, [
+      NeoMenuItem('Mẫu ảnh bìa', Icons.auto_awesome_rounded, () => _coverTemplates(c)),
       NeoMenuItem('Ảnh từ máy', Icons.photo_library_outlined, () => _coverFromDevice(c)),
       if (c.items.isNotEmpty)
         NeoMenuItem('Ảnh của một video trong bộ', Icons.video_library_outlined,

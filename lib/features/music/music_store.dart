@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../web/web_tools.dart';
+import '../../core/widgets/cover_art.dart';
 import 'music_models.dart';
 import 'online/platform_api.dart';
 import 'music_yt.dart';
@@ -185,7 +186,14 @@ class MusicStore extends ChangeNotifier {
     touch();
   }
 
+  void setCover(MusicPlaylist p, String cover) {
+    dropCoverImage(p.cover);
+    p.cover = cover;
+    touch();
+  }
+
   void deletePlaylist(MusicPlaylist p) {
+    dropCoverImage(p.cover);
     playlists.remove(p);
     touch();
   }

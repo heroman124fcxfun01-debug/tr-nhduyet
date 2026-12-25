@@ -3,6 +3,8 @@ import 'dart:collection';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../../web/adblock.dart';
+import '../../web/web_state.dart';
 import '../../web/web_tools.dart';
 
 /// Địa chỉ trang web chính thức của từng nguồn nhạc.
@@ -88,6 +90,8 @@ class MusicWebHostState extends State<MusicWebHost> {
         supportMultipleWindows: false,
         allowFileAccess: false,
         allowContentAccess: false,
+        // Cùng bộ chặn quảng cáo của mục Web (tắt / bật chung trong cài đặt chặn quảng cáo).
+        contentBlockers: WebState.instance.rules,
         safeBrowsingEnabled: true,
         useWideViewPort: true,
         loadWithOverviewMode: true,
@@ -104,6 +108,9 @@ class MusicWebHostState extends State<MusicWebHost> {
           initialUrlRequest: URLRequest(url: WebUri(kMusicWeb[p]!)),
           initialSettings: _settings(p),
           initialUserScripts: UnmodifiableListView<UserScript>([
+            // YouTube Music: dùng lại đúng đoạn bỏ quảng cáo của mục YouTube.
+            if (p == 'ytmusic' && WebState.instance.adblock && WebState.instance.youtubeAds)
+              UserScript(source: AdBlock.youtubeScript, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START),
             if (p == 'zing')
               UserScript(source: _kZingFit, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END),
           ]),

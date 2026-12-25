@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/toast.dart';
+import '../../core/widgets/cover_art.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_controls.dart';
 import '../../core/widgets/select.dart';
@@ -683,5 +686,58 @@ class _NowPlayingState extends State<_NowPlaying> {
         );
       },
     );
+  }
+}
+
+/// Ảnh bìa một danh sách phát: mẫu, ảnh nhập từ máy, hoặc bìa bài đầu tiên.
+class PlaylistCover extends StatelessWidget {
+  const PlaylistCover(this.pl, {super.key, this.size = 46});
+  final MusicPlaylist pl;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = MusicStore.instance.tracksOf(pl);
+    final Widget? original = list.isEmpty || list.first.cover.isEmpty ? null : TrackCover(list.first, size: size);
+    final color = pl.mine ? Theme.of(context).colorScheme.primary : musicSrc(pl.source).color;
+    final plain = original ??
+        ColoredBox(
+          color: color.withValues(alpha: 0.2),
+          child: Center(
+              child: Icon(pl.mine ? Icons.queue_music_rounded : musicSrc(pl.source).icon,
+                  color: color, size: size * 0.5)),
+        );
+    Widget child = plain;
+    if (CoverTemplate.isTemplate(pl.cover)) {
+      child = CoverTemplate(pl.cover, original: original);
+    } else if (pl.cover.startsWith('f:')) {
+      child = Image.file(File(pl.cover.substring(2)),
+          fit: BoxFit.cover,
+          cacheWidth: (size * MediaQuery.devicePixelRatioOf(context) * 1.5).round(),
+          errorBuilder: (_, __, ___) => plain);
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.22),
+      child: SizedBox(width: size, height: size, child: child),
+    );
+  }
+}
+
+/// Mở bảng đổi ảnh bìa cho một danh sách phát.
+Future<void> pickPlaylistCover(BuildContext context, MusicPlaylist pl) async {
+  final list = MusicStore.instance.tracksOf(pl);
+  final r = await showCoverPicker(context,
+      original: list.isEmpty || list.first.cover.isEmpty ? null : TrackCover(list.first, size: 90),
+      current: pl.cover);
+  if (r == null) return;
+  if (r != 'import') {
+    MusicStore.instance.setCover(pl, r);
+    return;
+  }
+  try {
+    final f = await importCoverImage('music_cov');
+    if (f != null) MusicStore.instance.setCover(pl, f);
+  } catch (_) {
+    if (context.mounted) showToast(context, 'Không đặt được ảnh bìa này.');
   }
 }
