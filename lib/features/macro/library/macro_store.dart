@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../core/text_utils.dart';
 import 'macro_health.dart';
+import '../../../core/widgets/cover_art.dart';
 import 'macro_models.dart';
 
 /// Đổi HTML (mô tả phim) thành chữ thường, giữ xuống dòng giữa các đoạn.
@@ -54,6 +55,10 @@ class MacroStore extends ChangeNotifier {
 
   /// Số cột của kiểu lưới (2 đến 5).
   int gridCols = 3;
+
+  /// Nguồn trang: 0 = danh sách, 1 = lưới bìa; [mineCols] là số cột của lưới.
+  int mineView = 0;
+  int mineCols = 3;
 
   /// Nguồn được ghim lên đầu.
   final Set<String> pinned = {};
@@ -103,6 +108,8 @@ class MacroStore extends ChangeNotifier {
         showAdult = j['showAdult'] == true;
         viewMode = ((j['viewMode'] as num?)?.toInt() ?? 0).clamp(0, 2);
         gridCols = ((j['gridCols'] as num?)?.toInt() ?? 3).clamp(2, 5);
+        mineView = ((j['mineView'] as num?)?.toInt() ?? 0).clamp(0, 1);
+        mineCols = ((j['mineCols'] as num?)?.toInt() ?? 3).clamp(2, 5);
         pinned.addAll([for (final id in j['pinned'] as List? ?? []) '$id']);
         broken.addAll(Map<String, String>.from(j['broken'] as Map? ?? const {}));
         for (final raw in j['items'] as List? ?? const []) {
@@ -403,7 +410,21 @@ class MacroStore extends ChangeNotifier {
     await _clearBroken(ext.id);
   }
 
+  /// Đổi ảnh bìa một nguồn (nằm trong cấu hình nên cập nhật nguồn vẫn giữ).
+  Future<void> setCover(MacroInfo ext, String cover) async {
+    dropCoverImage(ext.userConfig['_cover'] ?? '');
+    if (cover.isEmpty) {
+      ext.userConfig.remove('_cover');
+    } else {
+      ext.userConfig['_cover'] = cover;
+    }
+    final dir = '${(await _root()).path}/${ext.id}';
+    await File('$dir/meta.json').writeAsString(jsonEncode(ext.toJson()));
+    notifyListeners();
+  }
+
   Future<void> uninstall(MacroInfo ext) async {
+    dropCoverImage(ext.userConfig['_cover'] ?? '');
     final dir = Directory('${(await _root()).path}/${ext.id}');
     if (await dir.exists()) await dir.delete(recursive: true);
     installed.removeWhere((e) => e.id == ext.id);
@@ -445,6 +466,8 @@ class MacroStore extends ChangeNotifier {
       'showAdult': showAdult,
       'viewMode': viewMode,
       'gridCols': gridCols,
+      'mineView': mineView,
+      'mineCols': mineCols,
       'pinned': pinned.toList(),
       'broken': broken,
       'items': [

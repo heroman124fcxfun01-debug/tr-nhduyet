@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import '../../core/text_utils.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
+import '../../core/widgets/cover_art.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
@@ -943,7 +945,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       children: [
         _barIcon(Icons.search_rounded, _openSearch, _search.text.isNotEmpty),
         _barIcon(Icons.settings_outlined, _gearMenu, false),
-        if (shelf) _barIcon(Icons.sort_rounded, _toggleSort, _sortOpen),
+        _barIcon(shelf ? Icons.sort_rounded : Icons.grid_view_rounded, _toggleSort, _sortOpen),
         // Gộp nguồn: bật rồi chọn các phim cùng tên, bấm Xong ở góc phải.
         if (shelf) _barIcon(Icons.merge_type_rounded, _toggleMerge, _mergeMode),
         // Nguồn trang: bấm để sang, bấm lần nữa để về Tủ phim.
@@ -1047,7 +1049,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                   child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+                children: _tab == _HubTab.mine ? _mineViewSheet(open) : [
                   _sheetGroup(0, open, 'Cách xem', [
                     for (final m in const [0, 1, 2])
                       _chip(
@@ -1250,6 +1252,26 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     return list;
   }
 
+  List<Widget> _mineViewSheet(bool open) => [
+        _sheetGroup(0, open, 'Cách xem', [
+          for (final m in const [0, 1])
+            _chip(m == 0 ? 'Danh sách' : 'Lưới bìa', _store.mineView == m, () {
+              setState(() => _store.mineView = m);
+              _store.saveShelf();
+            }),
+        ]),
+        if (_store.mineView == 1) ...[
+          const SizedBox(height: 10),
+          _sheetGroup(0, open, 'Số cột', [
+            for (final c in const [2, 3, 4, 5])
+              _chip('$c cột', _store.mineCols == c, () {
+                setState(() => _store.mineCols = c);
+                _store.saveShelf();
+              }),
+          ]),
+        ],
+      ];
+
   Widget _shelf(double inset) {
     final items = _shelfItems();
     if (items.isEmpty) {
@@ -1355,6 +1377,23 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     }
     final bad = list.where((e) => _store.broken.containsKey(e.id)).toList();
     final good = list.where((e) => !_store.broken.containsKey(e.id)).toList();
+    if (_store.mineView == 1) {
+      final cols = _store.mineCols.clamp(2, 5);
+      final all = [...good, ...bad];
+      return GridView.builder(
+        key: ValueKey('mine-grid$cols'),
+        reverse: true,
+        padding: EdgeInsets.fromLTRB(12, 6, 12, _bottomPad(inset)),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: cols,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: cols >= 4 ? 0.56 : 0.64,
+        ),
+        itemCount: all.length,
+        itemBuilder: (_, i) => _RiseIn(index: i ~/ cols, child: _mineTile(all[i], cols >= 4)),
+      );
+    }
     // Danh sách mọc từ dưới lên: nguồn tốt trước, rồi nguồn hết hạn, tiêu đề
     // của nhóm hết hạn nằm sau cùng (tức là ở phía trên các dòng của nó).
     final rows = <Widget>[
@@ -1378,6 +1417,109 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     );
   }
 
+  /// Bìa một nguồn: ảnh đã đổi (mẫu / ảnh từ máy), mặc định là biểu tượng của nguồn trên nền nhạt.
+  Widget _sourceCover(MacroInfo e) {
+    final cover = e.userConfig['_cover'] ?? '';
+    final plain = ColoredBox(
+      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+      child: Center(
+        child: FractionallySizedBox(
+          widthFactor: 0.62,
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: LayoutBuilder(
+                builder: (_, box) => CoverImage(e.icon,
+                    width: box.maxWidth, height: box.maxWidth, radius: box.maxWidth * 0.24)),
+          ),
+        ),
+      ),
+    );
+    if (CoverTemplate.isTemplate(cover)) {
+      return CoverTemplate(cover, original: _iconFill(e));
+    }
+    if (cover.startsWith('f:')) {
+      return Image.file(File(cover.substring(2)),
+          fit: BoxFit.cover, cacheWidth: 720, errorBuilder: (_, __, ___) => plain);
+    }
+    return plain;
+  }
+
+  Widget _iconFill(MacroInfo e) => LayoutBuilder(
+      builder: (_, box) => CoverImage(e.icon, width: box.maxWidth, height: box.maxHeight, radius: 0));
+
+  Widget _mineTile(MacroInfo e, bool dense) {
+    final broken = _store.broken[e.id] != null;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => Navigator.of(context)
+          .push(curtainRoute<void>((_) => MacroBrowseScreen(ext: e))),
+      onLongPress: () => _mineMenu(e),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ClipRRect(borderRadius: BorderRadius.circular(12), child: _sourceCover(e)),
+                if (_store.pinned.contains(e.id))
+                  const Positioned(
+                      left: 4, top: 4, child: Icon(Icons.push_pin_rounded, size: 16, color: Colors.white)),
+                Positioned(
+                  right: 2,
+                  top: 2,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _mineMenu(e),
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: const BoxDecoration(color: Colors.black45, shape: BoxShape.circle),
+                      child: const Icon(Icons.more_vert_rounded, size: 16, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(e.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: dense ? 10.5 : 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: broken ? AppColors.coralRedText : null)),
+        ],
+      ),
+    );
+  }
+
+  void _mineMenu(MacroInfo e) {
+    final pinned = _store.pinned.contains(e.id);
+    showNeoMenu(context, [
+      NeoMenuItem('Đổi ảnh bìa', Icons.image_rounded, () => _sourceCoverPicker(e)),
+      NeoMenuItem(pinned ? 'Bỏ ghim' : 'Ghim', Icons.push_pin_rounded, () => _store.togglePin(e.id)),
+      NeoMenuItem('Tùy chỉnh / gỡ nguồn', Icons.tune_rounded, () => _manage(e)),
+    ]);
+  }
+
+  Future<void> _sourceCoverPicker(MacroInfo e) async {
+    final r = await showCoverPicker(context,
+        original: _iconFill(e), current: e.userConfig['_cover'] ?? '');
+    if (r == null || !mounted) return;
+    if (r != 'import') {
+      await _store.setCover(e, r);
+      return;
+    }
+    try {
+      final f = await importCoverImage('src_cov');
+      if (f != null) await _store.setCover(e, f);
+    } catch (_) {
+      if (mounted) showToast(context, 'Không đặt được ảnh bìa này.');
+    }
+  }
+
   Widget _mineRow(MacroInfo e) {
     final broken = _store.broken[e.id];
     final pinned = _store.pinned.contains(e.id);
@@ -1386,7 +1528,14 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           .push(curtainRoute<void>((_) => MacroBrowseScreen(ext: e))),
       Row(
         children: [
-          CoverImage(e.icon, width: 36, height: 36, radius: 10),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _sourceCoverPicker(e),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(width: 40, height: 40, child: _sourceCover(e)),
+            ),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
