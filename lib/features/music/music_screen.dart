@@ -53,12 +53,8 @@ class _MusicScreenState extends State<MusicScreen> {
   bool get _full => widget.nav.tab == AppTab.music && _edge;
 
   void _applyUi() {
-    // Không đổi gì thì để yên hẹn giờ đang chạy (nhất là hẹn nhả lề sau khi rời trang toàn màn).
-    if (_full == _fullOn) {
-      if (_fullOn || !StableInsets.hold.value) _uiT?.cancel();
-      return;
-    }
     _uiT?.cancel();
+    if (_full == _fullOn) return;
     if (!_full) {
       // Rời trang toàn màn: hiện lại thanh hệ thống ngay, lề vẫn giữ nguyên nên không có gì bị đẩy.
       _fullOn = false;
