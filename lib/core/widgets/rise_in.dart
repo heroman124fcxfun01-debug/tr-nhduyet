@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// Nội dung hạ dần từ phía trên xuống, lần lượt theo [index].
+/// Nội dung nhảy dần lên từ phía dưới, lần lượt theo [index] (không đổ đầy từ
+/// trên xuống).
 class RiseIn extends StatefulWidget {
   const RiseIn({super.key, required this.index, required this.child, this.animate = true});
 
@@ -56,7 +57,7 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
         animation: _t,
         child: RepaintBoundary(child: widget.child),
         builder: (_, child) => Transform.translate(
-          offset: Offset(0, (_t.value - 1) * 50),
+          offset: Offset(0, (1 - _t.value) * 70),
           child: child,
         ),
       ),

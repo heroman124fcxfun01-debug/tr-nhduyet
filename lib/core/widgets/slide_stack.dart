@@ -24,12 +24,14 @@ class _SlideStackState extends State<SlideStack>
   late final AnimationController _c = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 380), value: 1);
   int _from = -1;
+  int _dir = 1;
 
   @override
   void didUpdateWidget(SlideStack old) {
     super.didUpdateWidget(old);
     if (old.index != widget.index) {
       _from = old.index;
+      _dir = widget.dir;
       _c.forward(from: 0).whenComplete(() {
         if (mounted) setState(() => _from = -1);
       });
@@ -60,8 +62,9 @@ class _SlideStackState extends State<SlideStack>
                   child: FractionalTranslation(
                     translation: Offset(
                       0,
-                      // Luôn một hướng: mục mới hạ từ trên xuống, mục cũ trôi xuống dưới.
-                      i == widget.index ? -(1 - e) : (i == _from ? e : 0),
+                      i == widget.index
+                          ? _dir * (1 - e)
+                          : (i == _from ? -_dir * e : 0),
                     ),
                     // Mỗi trang vẽ sẵn thành một lớp riêng: lúc trượt chỉ dịch lớp, không vẽ lại cả trang.
                     child: RepaintBoundary(child: widget.children[i]),

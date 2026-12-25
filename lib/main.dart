@@ -260,7 +260,7 @@ class _ShellState extends State<Shell>
                     Offset(size.width / 2, size.height * 0.9), maxR * t),
                 clipBehavior: done ? Clip.none : Clip.antiAlias,
                 child: Transform.translate(
-                  offset: Offset(0, done ? 0 : (up - 1) * 90),
+                  offset: Offset(0, done ? 0 : (1 - up) * 90),
                   child: child,
                 ),
               ),
