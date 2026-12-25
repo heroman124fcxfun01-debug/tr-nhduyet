@@ -5,6 +5,7 @@ import '../macro/youtube/yt_bg.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/rise_in.dart';
+import '../../core/widgets/snapshot_leaving.dart';
 
 /// Cài đặt giao diện chung của cả ứng dụng. Mọi thay đổi áp dụng và lưu ngay.
 class AppSettingsScreen extends StatefulWidget {
@@ -21,7 +22,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Scaffold(
+    return SnapshotLeaving(
+        child: Scaffold(
       body: Stack(
         children: [
           const Positioned.fill(child: GlassBackdrop()),
@@ -105,7 +107,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   Widget _card(String title, List<Widget> children) {

@@ -12,7 +12,6 @@ import 'core/toast.dart';
 import 'core/video_ctl.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/cat_route.dart';
-import 'core/widgets/snapshot_leaving.dart';
 import 'core/widgets/floating_nav.dart';
 import 'core/widgets/slide_stack.dart';
 import 'features/settings/app_settings_screen.dart';
@@ -118,7 +117,7 @@ class _ShellState extends State<Shell>
     _nav.addListener(_changed);
     _nav.onSettings = () {
       appNavKey.currentState
-          ?.push(lumiaRoute<void>((_) => const SnapshotLeaving(child: AppSettingsScreen())));
+          ?.push(lumiaRoute<void>((_) => const AppSettingsScreen()));
     };
     _intro.forward();
     _listenLinks();
