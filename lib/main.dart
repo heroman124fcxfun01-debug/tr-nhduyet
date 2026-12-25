@@ -197,7 +197,7 @@ class _ShellState extends State<Shell>
 
   DateTime? _lastBack;
 
-  void _onBack() {
+  Future<void> _onBack() async {
     // Trình phát YouTube đang mở lớn: Back = thu nhỏ.
     if (YtPlayer.instance.onBack()) return;
     if (_nav.tab == AppTab.web &&
@@ -206,6 +206,8 @@ class _ShellState extends State<Shell>
     }
     // Mỗi mục tự lùi trong phạm vi của nó, không nhảy sang mục khác.
     if (_nav.tab == AppTab.macro && (_nav.macroBack?.call() ?? false)) return;
+    if (_nav.tab == AppTab.music && await (MusicScreen.back?.call() ?? Future.value(false))) return;
+    if (!mounted) return;
     // Hết bước để lùi: lùi hai lần liên tiếp mới thoát app, tránh thoát nhầm.
     final now = DateTime.now();
     if (_lastBack != null && now.difference(_lastBack!) < const Duration(seconds: 2)) {

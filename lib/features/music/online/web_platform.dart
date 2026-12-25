@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
+import '../../web/web_tools.dart';
+
+/// Địa chỉ trang web chính thức của từng nguồn nhạc.
+const Map<String, String> kMusicWeb = {
+  'ytmusic': 'https://music.youtube.com/',
+  'spotify': 'https://open.spotify.com/',
+  'soundcloud': 'https://soundcloud.com/',
+  'deezer': 'https://www.deezer.com/',
+};
+
+/// Các trang nhạc chạy ngay trong mục Music. Trang đã mở được giữ nguyên (chuyển mục vẫn phát tiếp,
+/// đăng nhập được nhớ); trang chưa chọn lần nào thì chưa tải.
+class MusicWebHost extends StatefulWidget {
+  const MusicWebHost({super.key, required this.platform});
+
+  /// null = đang ở Thư viện (các trang vẫn sống nhưng ẩn).
+  final String? platform;
+
+  @override
+  State<MusicWebHost> createState() => MusicWebHostState();
+}
+
+class MusicWebHostState extends State<MusicWebHost> {
+  final Map<String, InAppWebViewController> _ctl = {};
+  final Set<String> _opened = {};
+  final Set<String> _desktop = {};
+  final Map<String, ValueNotifier<double>> _progress = {};
+
+  InAppWebViewController? get _cur => _ctl[widget.platform];
+
+  /// Lùi một bước trong trang đang xem. Trả về false nếu không còn gì để lùi.
+  Future<bool> back() async {
+    final c = _cur;
+    if (c == null || !await c.canGoBack()) return false;
+    await c.goBack();
+    return true;
+  }
+
+  void home() {
+    final url = kMusicWeb[widget.platform];
+    if (url != null) _cur?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+  }
+
+  void reload() => _cur?.reload();
+
+  bool get desktop => _desktop.contains(widget.platform);
+
+  Future<void> toggleDesktop() async {
+    final p = widget.platform;
+    final c = _cur;
+    if (p == null || c == null) return;
+    final on = !_desktop.remove(p);
+    if (on) _desktop.add(p);
+    await c.setSettings(settings: _settings(p));
+    await c.reload();
+  }
+
+  InAppWebViewSettings _settings(String p) => InAppWebViewSettings(
+        useHybridComposition: false,
+        javaScriptEnabled: true,
+        domStorageEnabled: true,
+        thirdPartyCookiesEnabled: true,
+        mediaPlaybackRequiresUserGesture: false,
+        allowBackgroundAudioPlaying: true,
+        useShouldOverrideUrlLoading: true,
+        supportMultipleWindows: false,
+        allowFileAccess: false,
+        allowContentAccess: false,
+        safeBrowsingEnabled: true,
+        preferredContentMode:
+            _desktop.contains(p) ? UserPreferredContentMode.DESKTOP : UserPreferredContentMode.MOBILE,
+      );
+
+  Widget _view(String p) {
+    final progress = _progress.putIfAbsent(p, () => ValueNotifier<double>(0));
+    return Stack(
+      key: ValueKey(p),
+      children: [
+        InAppWebView(
+          initialUrlRequest: URLRequest(url: WebUri(kMusicWeb[p]!)),
+          initialSettings: _settings(p),
+          onWebViewCreated: (c) => _ctl[p] = c,
+          onProgressChanged: (c, v) => progress.value = v / 100,
+          // Trang hay đòi mở app riêng (spotify:, intent:...): chặn lại, ở yên trong web.
+          shouldOverrideUrlLoading: (c, a) async {
+            final s = a.request.url?.scheme ?? '';
+            return s == 'http' || s == 'https' || s == 'about' || s == 'blob' || s == 'data'
+                ? NavigationActionPolicy.ALLOW
+                : NavigationActionPolicy.CANCEL;
+          },
+          onCreateWindow: (c, a) async => false,
+          // Cho phép phát nội dung có bản quyền (DRM) mà Spotify / Deezer cần.
+          onPermissionRequest: (c, req) =>
+              handleWebPermission(context, req.origin.host, req),
+        ),
+        ValueListenableBuilder<double>(
+          valueListenable: progress,
+          builder: (_, v, __) => v >= 1
+              ? const SizedBox.shrink()
+              : LinearProgressIndicator(value: v == 0 ? null : v, minHeight: 2),
+        ),
+      ],
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final n in _progress.values) {
+      n.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.platform;
+    if (p != null && kMusicWeb.containsKey(p)) _opened.add(p);
+    final list = _opened.toList();
+    final at = p == null ? -1 : list.indexOf(p);
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Offstage(
+      offstage: at < 0,
+      child: IndexedStack(
+        index: at < 0 ? 0 : at,
+        sizing: StackFit.expand,
+        children: [for (final x in list) _view(x)],
+      ),
+    );
+  }
+}

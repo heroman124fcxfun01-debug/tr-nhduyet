@@ -6,18 +6,21 @@ import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_controls.dart';
 import 'music_models.dart';
 import 'online/embed_player.dart';
-import 'online/platform_page.dart';
+import 'online/web_platform.dart';
 import 'music_player.dart';
 import 'music_store.dart';
 import 'music_widgets.dart';
 import 'music_yt.dart';
 
 /// Mục Music: thư viện riêng + 4 mục nền tảng (YouTube Music, Spotify, SoundCloud, Deezer),
-/// mỗi mục là một trang duyệt nhạc (`online/platform_page.dart`).
+/// mỗi mục mở thẳng trang web chính thức của nền tảng (`online/web_platform.dart`).
 const List<String> _kPlat = ['ytmusic', 'spotify', 'soundcloud', 'deezer'];
 
 class MusicScreen extends StatefulWidget {
   const MusicScreen({super.key});
+
+  /// Nút Back của máy: lùi trong trang nhạc đang xem, nếu có.
+  static Future<bool> Function()? back;
 
   @override
   State<MusicScreen> createState() => _MusicScreenState();
@@ -35,14 +38,18 @@ class _MusicScreenState extends State<MusicScreen> {
   bool _searching = false;
   String _searchErr = '';
 
+  final GlobalKey<MusicWebHostState> _web = GlobalKey<MusicWebHostState>();
+
   @override
   void initState() {
     super.initState();
     MusicStore.instance.load();
+    MusicScreen.back = () async => _sec > 0 && (await _web.currentState?.back() ?? false);
   }
 
   @override
   void dispose() {
+    MusicScreen.back = null;
     _q.dispose();
     super.dispose();
   }
@@ -86,7 +93,21 @@ class _MusicScreenState extends State<MusicScreen> {
                   _header(),
                   _sections(),
                   const SizedBox(height: 6),
-                  Expanded(child: _body(bottom)),
+                  Expanded(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (_sec == 0 || _open != null) _body(bottom),
+                        // Luôn nằm trong cây để trang đang phát không bị tắt khi đổi mục.
+                        Padding(
+                          padding: EdgeInsets.only(bottom: bottom),
+                          child: MusicWebHost(
+                              key: _web,
+                              platform: _sec > 0 && _open == null ? _kPlat[_sec - 1] : null),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               );
             },
@@ -119,6 +140,18 @@ class _MusicScreenState extends State<MusicScreen> {
         children: [
           Text('Music', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: cs.onSurface)),
           const Spacer(),
+          if (_sec > 0) ...[
+            _webBtn('Lùi', Icons.arrow_back_rounded, () => _web.currentState?.back()),
+            _webBtn('Trang chủ', Icons.home_rounded, () => _web.currentState?.home()),
+            _webBtn('Tải lại', Icons.refresh_rounded, () => _web.currentState?.reload()),
+            _webBtn('Chế độ máy tính', Icons.desktop_windows_rounded, () async {
+              await _web.currentState?.toggleDesktop();
+              if (mounted) {
+                showToast(context,
+                    (_web.currentState?.desktop ?? false) ? 'Đang xem kiểu máy tính' : 'Đang xem kiểu điện thoại');
+              }
+            }),
+          ],
           if (_sec == 0 && _open == null)
             IconButton(
               tooltip: 'Thêm',
@@ -129,6 +162,13 @@ class _MusicScreenState extends State<MusicScreen> {
       ),
     );
   }
+
+  Widget _webBtn(String tip, IconData icon, VoidCallback onTap) => IconButton(
+        tooltip: tip,
+        visualDensity: VisualDensity.compact,
+        onPressed: onTap,
+        icon: Icon(icon, size: 22, color: Theme.of(context).colorScheme.onSurface),
+      );
 
   Widget _sections() {
     final cs = Theme.of(context).colorScheme;
@@ -183,14 +223,7 @@ class _MusicScreenState extends State<MusicScreen> {
         onBack: () => setState(() => _open = null),
       );
     }
-    if (_sec == 0) return _library(bottom);
-    final p = _kPlat[_sec - 1];
-    return PlatformPage(
-      key: ValueKey(p),
-      platform: p,
-      bottom: bottom,
-      onOpen: (pl) => setState(() => _open = pl),
-    );
+    return _library(bottom);
   }
 
   // ---------------------------------------------------------------- thư viện riêng
