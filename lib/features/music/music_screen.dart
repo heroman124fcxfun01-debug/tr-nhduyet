@@ -54,7 +54,8 @@ class _MusicScreenState extends State<MusicScreen> {
     // Đổi thanh hệ thống làm cả màn đổi cỡ: đợi trang trượt xong mới đổi để không khựng giữa chừng.
     _uiT?.cancel();
     if (_full == _fullOn) return;
-    _uiT = Timer(const Duration(milliseconds: 420), () {
+    // Vào trang: chờ trượt xong. Rời đi: trả thanh ngay, không để trang chủ hiện ra rồi mới bị đẩy khung.
+    _uiT = Timer(Duration(milliseconds: _full ? 420 : 0), () {
       if (!mounted || _full == _fullOn) return;
       _fullOn = _full;
       SystemChrome.setEnabledSystemUIMode(_fullOn ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);

@@ -83,6 +83,8 @@ class MusicWebHostState extends State<MusicWebHost> {
   InAppWebViewSettings _settings(String p) => InAppWebViewSettings(
         // Vẽ bằng lớp view gốc của Android: lướt trang nhạc mượt như trình duyệt, không qua lớp ảnh trung gian.
         useHybridComposition: true,
+        // Chỗ trang chưa vẽ kịp thì lộ nền tối của app, không chớp trắng.
+        transparentBackground: true,
         javaScriptEnabled: true,
         domStorageEnabled: true,
         thirdPartyCookiesEnabled: true,
@@ -114,7 +116,11 @@ class MusicWebHostState extends State<MusicWebHost> {
     });
   }
 
+  // Trang đã hiện được lần đầu: gỡ màn phủ và không phủ lại khi chuyển trang bên trong.
+  final Map<String, ValueNotifier<bool>> _ready = {};
+
   Widget _view(String p) {
+    final ready = _ready.putIfAbsent(p, () => ValueNotifier<bool>(false));
     final progress = _progress.putIfAbsent(p, () => ValueNotifier<double>(0));
     return Stack(
       key: ValueKey(p),
@@ -135,7 +141,10 @@ class MusicWebHostState extends State<MusicWebHost> {
               UserScript(source: _kZingFit, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END),
           ]),
           onWebViewCreated: (c) => _ctl[p] = c,
-          onProgressChanged: (c, v) => progress.value = v / 100,
+          onProgressChanged: (c, v) {
+            progress.value = v / 100;
+            if (v >= 80) ready.value = true;
+          },
           onConsoleMessage: (c, m) => WebNow.instance.onMessage(c, p, m.message),
           // Trang hay đòi mở app riêng (spotify:, intent:...): chặn lại, ở yên trong web.
           shouldOverrideUrlLoading: (c, a) async {
@@ -148,6 +157,22 @@ class MusicWebHostState extends State<MusicWebHost> {
           // Cho phép phát nội dung có bản quyền (DRM) mà Spotify cần.
           onPermissionRequest: (c, req) =>
               handleWebPermission(context, req.origin.host, req),
+        ),
+        // Màn chờ che lúc trang còn dựng dở, rồi mờ đi một lần.
+        ValueListenableBuilder<bool>(
+          valueListenable: ready,
+          builder: (context, on, _) => IgnorePointer(
+            ignoring: on,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              child: on
+                  ? const SizedBox.shrink()
+                  : ColoredBox(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      child: const Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
+                    ),
+            ),
+          ),
         ),
         ValueListenableBuilder<double>(
           valueListenable: progress,
@@ -163,6 +188,9 @@ class MusicWebHostState extends State<MusicWebHost> {
   void dispose() {
     _openT?.cancel();
     for (final n in _progress.values) {
+      n.dispose();
+    }
+    for (final n in _ready.values) {
       n.dispose();
     }
     super.dispose();

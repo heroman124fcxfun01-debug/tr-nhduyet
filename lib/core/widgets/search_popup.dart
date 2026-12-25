@@ -111,7 +111,7 @@ class _SearchPopupState extends State<SearchPopup>
               builder: (_, child) => Opacity(
                 opacity: _v.value.clamp(0.0, 1.0),
                 child: Transform.translate(
-                  offset: Offset(0, -(1 - _v.value) * (top + kSearchPopupHeight + 20)),
+                  offset: Offset(0, (1 - _v.value) * 40),
                   child: child,
                 ),
               ),

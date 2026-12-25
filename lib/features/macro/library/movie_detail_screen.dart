@@ -1987,8 +1987,16 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 
   /// Tùy chọn phát xếp ngang, lướt để chọn, nằm ngay trên khung tập.
-  Widget _optionsRow() {
-    if (_options.isEmpty && !_optionsLoading) return const SizedBox.shrink();
+  // Hàng tùy chọn đến sau khi tải xong: đẩy khung cao dần lên thay vì nhảy một phát.
+  Widget _optionsRow() => AnimatedSize(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.bottomCenter,
+        child: _optionsBody(),
+      );
+
+  Widget _optionsBody() {
+    if (_options.isEmpty && !_optionsLoading) return const SizedBox(width: double.infinity);
     final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),

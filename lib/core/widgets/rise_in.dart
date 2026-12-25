@@ -17,9 +17,9 @@ class RiseIn extends StatefulWidget {
 
 class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 560));
+      vsync: this, duration: const Duration(milliseconds: 360));
   late final Animation<double> _t =
-      CurvedAnimation(parent: _c, curve: Curves.easeOutBack);
+      CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
 
   bool _started = false;
 
@@ -36,7 +36,7 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
       _c.value = 1;
       return;
     }
-    final delay = Duration(milliseconds: (widget.index.clamp(0, 12)) * 85);
+    final delay = Duration(milliseconds: (widget.index.clamp(0, 8)) * 45);
     Future<void>.delayed(delay, () {
       if (mounted) _c.forward();
     });
@@ -57,7 +57,7 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
         animation: _t,
         child: RepaintBoundary(child: widget.child),
         builder: (_, child) => Transform.translate(
-          offset: Offset(0, (1 - _t.value) * 70),
+          offset: Offset(0, (1 - _t.value) * 48),
           child: child,
         ),
       ),

@@ -272,7 +272,6 @@ class _ShellState extends State<Shell>
             Positioned.fill(
               child: SlideStack(
                 index: tab.index,
-                dir: _nav.slideDir,
                 children: _pages,
               ),
             ),
