@@ -175,17 +175,23 @@ class MusicWebHostState extends State<MusicWebHost> {
     if (p != null && kMusicWeb.containsKey(p) && !_opened.contains(p)) _openLater(p);
     final list = _opened.toList();
     final at = p == null ? -1 : list.indexOf(p);
-    if (p != null && kMusicWeb.containsKey(p) && at < 0) {
-      return const Center(child: CircularProgressIndicator(strokeWidth: 2.4));
-    }
-    if (list.isEmpty) return const SizedBox.shrink();
-    return Offstage(
+    // Đang chờ tạo trang: hiện vòng xoay, các trang đã mở vẫn giữ nguyên bên dưới.
+    final waiting = p != null && kMusicWeb.containsKey(p) && at < 0;
+    const spin = Center(child: CircularProgressIndicator(strokeWidth: 2.4));
+    final pages = Offstage(
       offstage: at < 0,
       child: IndexedStack(
         index: at < 0 ? 0 : at,
         sizing: StackFit.expand,
         children: [for (final x in list) _view(x)],
       ),
+    );
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        if (list.isNotEmpty) pages,
+        if (waiting) spin,
+      ],
     );
   }
 }
