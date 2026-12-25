@@ -31,6 +31,9 @@ import io.flutter.plugin.common.MethodChannel
 object BgAudio {
     var channel: MethodChannel? = null
 
+    // true = hai nút bên cạnh là "bài trước / bài sau" (trang nhạc), false = lùi / tới 10 giây.
+    var skip = false
+
     fun register(activity: Activity, messenger: BinaryMessenger) {
         val ch = MethodChannel(messenger, "cubix/bgaudio")
         channel = ch
@@ -41,6 +44,7 @@ object BgAudio {
                     val playing = call.argument<Boolean>("playing") ?: true
                     val pos = (call.argument<Number>("pos") ?: 0).toLong()
                     val dur = (call.argument<Number>("dur") ?: 0).toLong()
+                    skip = call.argument<Boolean>("skip") ?: false
                     val live = BgAudioService.instance
                     if (live != null) {
                         // Dịch vụ đang chạy: cập nhật thẳng, không cần gọi lại startForegroundService.
@@ -190,14 +194,20 @@ class BgAudioService : Service() {
             .setShowWhen(false)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(open)
-            .addAction(act(android.R.drawable.ic_media_rew, "Lùi 10 giây", "back", 3))
+            .addAction(
+                if (BgAudio.skip) act(android.R.drawable.ic_media_previous, "Bài trước", "back", 3)
+                else act(android.R.drawable.ic_media_rew, "Lùi 10 giây", "back", 3)
+            )
             .addAction(
                 act(
                     if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
                     if (playing) "Tạm dừng" else "Phát", "toggle", 1
                 )
             )
-            .addAction(act(android.R.drawable.ic_media_ff, "Tới 10 giây", "fwd", 4))
+            .addAction(
+                if (BgAudio.skip) act(android.R.drawable.ic_media_next, "Bài sau", "fwd", 4)
+                else act(android.R.drawable.ic_media_ff, "Tới 10 giây", "fwd", 4)
+            )
             .addAction(act(android.R.drawable.ic_menu_close_clear_cancel, "Tắt", "stop", 2))
         val st = Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2)
         session?.let { st.setMediaSession(it.sessionToken) }

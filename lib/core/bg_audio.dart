@@ -39,14 +39,14 @@ class BgAudio with WidgetsBindingObserver {
   bool _askedExt = false;
 
   /// Hiện/cập nhật thông báo nền cho trình phát nhạc.
-  Future<void> showExternal(String title, bool playing, int pos, int dur) async {
+  Future<void> showExternal(String title, bool playing, int pos, int dur, {bool skip = false}) async {
     try {
       if (!_askedExt) {
         _askedExt = true;
         await _ch.invokeMethod('requestNotif');
       }
       await _ch.invokeMethod('show',
-          {'title': title, 'playing': playing, 'pos': pos, 'dur': dur});
+          {'title': title, 'playing': playing, 'pos': pos, 'dur': dur, 'skip': skip});
     } catch (_) {}
   }
 

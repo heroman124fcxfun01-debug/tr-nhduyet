@@ -3,9 +3,11 @@ import 'dart:collection';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../../../core/bg_audio.dart';
 import '../../web/adblock.dart';
 import '../../web/web_state.dart';
 import '../../web/web_tools.dart';
+import 'web_now.dart';
 
 /// Địa chỉ trang web chính thức của từng nguồn nhạc.
 const Map<String, String> kMusicWeb = {
@@ -110,11 +112,17 @@ class MusicWebHostState extends State<MusicWebHost> {
             // YouTube Music: dùng lại đúng đoạn bỏ quảng cáo của mục YouTube.
             if (p == 'ytmusic' && WebState.instance.adblock && WebState.instance.youtubeAds)
               UserScript(source: AdBlock.youtubeScript, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START),
+            // Khung nhạc nổi và thông báo điều khiển.
+            UserScript(source: WebNow.js, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START),
+            // Giữ trang phát tiếp khi thoát app (YouTube Music không cho phát nền nên không thêm).
+            if (p != 'ytmusic')
+              UserScript(source: BgAudio.js, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START),
             if (p == 'zing')
               UserScript(source: _kZingFit, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END),
           ]),
           onWebViewCreated: (c) => _ctl[p] = c,
           onProgressChanged: (c, v) => progress.value = v / 100,
+          onConsoleMessage: (c, m) => WebNow.instance.onMessage(c, p, m.message),
           // Trang hay đòi mở app riêng (spotify:, intent:...): chặn lại, ở yên trong web.
           shouldOverrideUrlLoading: (c, a) async {
             final s = a.request.url?.scheme ?? '';

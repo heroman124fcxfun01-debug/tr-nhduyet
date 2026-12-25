@@ -8,6 +8,7 @@ import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_controls.dart';
 import 'music_models.dart';
 import 'online/embed_player.dart';
+import 'online/web_now.dart';
 import 'online/web_platform.dart';
 import 'music_player.dart';
 import 'music_store.dart';
@@ -126,7 +127,9 @@ class _MusicScreenState extends State<MusicScreen> {
             builder: (extra) => Stack(
               fit: StackFit.expand,
               children: [
-                if (_sec == 0 || _open != null) _body(barTop + extra),
+                // Khung nhạc nằm trên đầu nên danh sách chừa chỗ phía trên.
+                if (_sec == 0 || _open != null)
+                  Padding(padding: EdgeInsets.only(top: extra > 12 ? extra : 0), child: _body(barTop + 12)),
                 // Luôn nằm trong cây để trang đang phát không bị tắt khi đổi mục.
                 // Trang web chiếm trọn màn hình, thanh chọn nguồn nổi lên trên và tự ẩn khi vuốt.
                 Listener(
@@ -162,7 +165,7 @@ class _MusicScreenState extends State<MusicScreen> {
                   curve: Curves.easeOutCubic,
                   left: 12,
                   right: 12,
-                  bottom: away ? inset + 6 : base + kDockHeight + 6,
+                  top: MediaQuery.viewPaddingOf(context).top + 6,
                   child: const Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -170,6 +173,7 @@ class _MusicScreenState extends State<MusicScreen> {
                       EmbedHost(),
                       SizedBox(height: 4),
                       MiniPlayer(),
+                      WebNowCard(),
                     ],
                   ),
                 ),
@@ -613,8 +617,9 @@ class _PlayerInsetState extends State<_PlayerInset> {
   static double _measure() {
     final p = MusicPlayer.instance;
     final t = p.current;
-    if (t == null) return 12;
-    return 92 + (p.embed ? embedHeight(t.source) + 4 : 0);
+    final web = WebNow.instance.active ? 60.0 : 0.0;
+    if (t == null) return web > 0 ? web + 8 : 12;
+    return 92 + web + (p.embed ? embedHeight(t.source) + 4 : 0);
   }
 
   void _changed() {
@@ -626,11 +631,13 @@ class _PlayerInsetState extends State<_PlayerInset> {
   void initState() {
     super.initState();
     MusicPlayer.instance.addListener(_changed);
+    WebNow.instance.addListener(_changed);
   }
 
   @override
   void dispose() {
     MusicPlayer.instance.removeListener(_changed);
+    WebNow.instance.removeListener(_changed);
     super.dispose();
   }
 

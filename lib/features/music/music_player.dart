@@ -556,6 +556,7 @@ class MusicPlayer extends ChangeNotifier {
   }
 
   Future<void> toggle() async {
+    if (!playing && current != null) _hook();
     if (embed) {
       final b = bridge;
       if (b == null || error.isNotEmpty) {
@@ -632,6 +633,7 @@ class MusicPlayer extends ChangeNotifier {
   }
 
   Future<void> stop() async {
+    final mine = BgAudio.instance.external == null || BgAudio.instance.external == _onAction;
     _gen++;
     final old = _c;
     _c = null;
@@ -657,14 +659,18 @@ class MusicPlayer extends ChangeNotifier {
     _tick?.cancel();
     _tick = null;
     _idle?.cancel();
-    BgAudio.instance.external = null;
-    await BgAudio.instance.stopExternal();
+    // Thông báo đang thuộc về trang nhạc thì để nguyên.
+    if (mine) {
+      BgAudio.instance.external = null;
+      await BgAudio.instance.stopExternal();
+    }
     notifyListeners();
   }
 
   void _notif() {
     final t = current;
     if (t == null || (embed && t.source == 'ytmusic')) return;
+    if (BgAudio.instance.external != _onAction) return; // trang nhạc đang giữ thông báo
     final title = t.artist.isEmpty ? t.title : '${t.title} · ${t.artist}';
     BgAudio.instance.showExternal(
         title, playing, position.inMilliseconds, duration.inMilliseconds);
