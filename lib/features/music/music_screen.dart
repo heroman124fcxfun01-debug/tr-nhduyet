@@ -17,7 +17,9 @@ import 'music_yt.dart';
 const List<String> _kPlat = ['zing', 'ytmusic', 'spotify', 'soundcloud', 'deezer'];
 
 class MusicScreen extends StatefulWidget {
-  const MusicScreen({super.key});
+  const MusicScreen({super.key, required this.nav});
+
+  final NavController nav;
 
   /// Nút Back của máy: lùi trong trang nhạc đang xem, nếu có.
   static Future<bool> Function()? back;
@@ -78,7 +80,8 @@ class _MusicScreenState extends State<MusicScreen> {
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.paddingOf(context).bottom;
-    final dock = dockStackTop(inset);
+    // Đỉnh thanh nhạc khi dock chính đang thu lại thành nút.
+    final barTop = inset + kDockBottom + kDockHeight;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -86,133 +89,137 @@ class _MusicScreenState extends State<MusicScreen> {
         SafeArea(
           bottom: false,
           child: _PlayerInset(
-            builder: (extra) {
-              final bottom = dock + extra;
-              return Column(
-                children: [
-                  _header(),
-                  _sections(),
-                  const SizedBox(height: 6),
-                  Expanded(
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (_sec == 0 || _open != null) _body(bottom),
-                        // Luôn nằm trong cây để trang đang phát không bị tắt khi đổi mục.
-                        Padding(
-                          padding: EdgeInsets.only(bottom: bottom),
-                          child: MusicWebHost(
-                              key: _web,
-                              platform: _sec > 0 && _open == null ? _kPlat[_sec - 1] : null),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            },
+            builder: (extra) => Stack(
+              fit: StackFit.expand,
+              children: [
+                if (_sec == 0 || _open != null) _body(barTop + extra),
+                // Luôn nằm trong cây để trang đang phát không bị tắt khi đổi mục.
+                Padding(
+                  // Không đổi theo dock chính đóng / mở: đổi cỡ WebView giữa chừng rất giật.
+                  padding: EdgeInsets.only(bottom: barTop + (extra > 12 ? extra : 6)),
+                  child: MusicWebHost(
+                      key: _web, platform: _sec > 0 && _open == null ? _kPlat[_sec - 1] : null),
+                ),
+              ],
+            ),
           ),
         ),
-        Positioned(
-          key: const ValueKey('music-player'),
-          left: 12,
-          right: 12,
-          bottom: dock + 6,
-          child: const Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              EmbedHost(),
-              SizedBox(height: 4),
-              MiniPlayer(),
-            ],
-          ),
+        // Trình phát và thanh chọn nguồn: dock chính xổ ra thì nhích lên trên nó.
+        ListenableBuilder(
+          key: const ValueKey('music-bar'),
+          listenable: widget.nav,
+          builder: (context, _) {
+            final open = widget.nav.ytDockOpen;
+            final base = inset + kDockBottom + (open ? kDockHeight + 8 : 0);
+            final show = !widget.nav.keyboard;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                AnimatedPositioned(
+                  key: const ValueKey('music-player'),
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  left: 12,
+                  right: 12,
+                  bottom: base + kDockHeight + 6,
+                  child: const Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      EmbedHost(),
+                      SizedBox(height: 4),
+                      MiniPlayer(),
+                    ],
+                  ),
+                ),
+                AnimatedPositioned(
+                  key: const ValueKey('music-nav'),
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  left: 12,
+                  // Chừa chỗ bên phải cho nút mở dock chính.
+                  right: open ? 12 : 12 + kDockHeight + 8,
+                  bottom: base,
+                  child: Offstage(offstage: !show, child: _navBar()),
+                ),
+              ],
+            );
+          },
         ),
       ],
     );
   }
 
-  Widget _header() {
+  /// Thanh dưới của mục Music: thư viện, các trang nhạc và nút thao tác.
+  Widget _navBar() {
     final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 8, 10, 4),
-      child: Row(
-        children: [
-          Text('Music', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: cs.onSurface)),
-          const Spacer(),
-          if (_sec > 0) ...[
-            _webBtn('Lùi', Icons.arrow_back_rounded, () => _web.currentState?.back()),
-            _webBtn('Trang chủ', Icons.home_rounded, () => _web.currentState?.home()),
-            _webBtn('Tải lại', Icons.refresh_rounded, () => _web.currentState?.reload()),
-            if (_kPlat[_sec - 1] != 'zing')
-              _webBtn('Chế độ máy tính', Icons.desktop_windows_rounded, () async {
-              await _web.currentState?.toggleDesktop();
-              if (mounted) {
-                showToast(context,
-                    (_web.currentState?.desktop ?? false) ? 'Đang xem kiểu máy tính' : 'Đang xem kiểu điện thoại');
-              }
-            }),
-          ],
-          if (_sec == 0 && _open == null)
-            IconButton(
-              tooltip: 'Thêm',
-              onPressed: _addMenu,
-              icon: Icon(Icons.add_circle_rounded, size: 28, color: cs.primary),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _webBtn(String tip, IconData icon, VoidCallback onTap) => IconButton(
-        tooltip: tip,
-        visualDensity: VisualDensity.compact,
-        onPressed: onTap,
-        icon: Icon(icon, size: 22, color: Theme.of(context).colorScheme.onSurface),
-      );
-
-  Widget _sections() {
-    final cs = Theme.of(context).colorScheme;
-    Widget chip(int i, String label, IconData icon, Color color) {
+    Widget item(int i, String tip, IconData icon, Color color) {
       final on = _sec == i;
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: GestureDetector(
-          onTap: () => setState(() {
-            _sec = i;
-            _open = null;
-          }),
-          child: GlassBox(
-            radius: 99,
-            blur: 0,
-            tint: on ? color.withValues(alpha: 0.55) : null,
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 17, color: on ? cs.onSurface : color),
-                const SizedBox(width: 5),
-                Text(label,
-                    style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w800 : FontWeight.w600)),
-              ],
+      return Expanded(
+        child: Tooltip(
+          message: tip,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() {
+              _sec = i;
+              _open = null;
+            }),
+            child: Center(
+              child: Container(
+                width: 38,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: on ? color.withValues(alpha: 0.22) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(17),
+                ),
+                child: Icon(icon, size: 23, color: on ? color : cs.onSurface.withValues(alpha: 0.75)),
+              ),
             ),
           ),
         ),
       );
     }
 
-    return SizedBox(
-      height: 38,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        children: [
-          chip(0, 'Thư viện', Icons.library_music_rounded, cs.primary),
-          for (var i = 0; i < _kPlat.length; i++)
-            chip(i + 1, musicSrc(_kPlat[i]).name, musicSrc(_kPlat[i]).icon, musicSrc(_kPlat[i]).color),
-        ],
+    return RepaintBoundary(
+      child: GlassBox(
+        height: kDockHeight,
+        // Không làm mờ nền: phía sau là WebView, mờ thì lướt bị giật.
+        blur: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
+          children: [
+            item(0, 'Thư viện', Icons.library_music_rounded, cs.primary),
+            for (var i = 0; i < _kPlat.length; i++)
+              item(i + 1, musicSrc(_kPlat[i]).name,
+                  _kPlat[i] == 'ytmusic' ? Icons.play_circle_fill_rounded : musicSrc(_kPlat[i]).icon,
+                  musicSrc(_kPlat[i]).color),
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _moreMenu,
+                child: Center(child: Icon(Icons.more_horiz_rounded, size: 24, color: cs.onSurface)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
+  }
+
+  /// Nút ba chấm: ở Thư viện là thêm nhạc, ở trang web là lùi / trang chủ / tải lại.
+  void _moreMenu() {
+    if (_sec == 0) {
+      _addMenu();
+      return;
+    }
+    showNeoMenu(context, [
+      NeoMenuItem('Lùi', Icons.arrow_back_rounded, () => _web.currentState?.back()),
+      NeoMenuItem('Trang chủ', Icons.home_rounded, () => _web.currentState?.home()),
+      NeoMenuItem('Tải lại', Icons.refresh_rounded, () => _web.currentState?.reload()),
+      if (_kPlat[_sec - 1] != 'zing')
+        NeoMenuItem('Đổi kiểu máy tính / điện thoại', Icons.desktop_windows_rounded,
+            () => _web.currentState?.toggleDesktop()),
+    ]);
   }
 
   Widget _body(double bottom) {

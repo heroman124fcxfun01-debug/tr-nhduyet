@@ -57,7 +57,7 @@ class NavController extends ChangeNotifier {
   static NavController? current;
 
   /// Phía sau là một WebView (tab Web hoặc mục YouTube): hiệu ứng xổ ra làm giật nên bỏ.
-  bool get overWebView => tab == AppTab.web || heavy.value;
+  bool get overWebView => tab == AppTab.web || tab == AppTab.music || heavy.value;
 
   AppTab tab = AppTab.web;
 
@@ -488,7 +488,9 @@ class _CatDockState extends State<CatDock> {
   /// bấm thì xổ ra (bấm lần nữa hoặc để yên vài giây thì thu vào).
   Widget _bottom(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    if (nav.dockId != DockId.youtube) return _mainBar(cs);
+    // YouTube và Music có thanh riêng: dock chính thu thành một nút ở góc phải.
+    final music = nav.dockId == DockId.music;
+    if (nav.dockId != DockId.youtube && !music) return _mainBar(cs);
     final open = nav.ytDockOpen;
     return Row(
       children: [
@@ -519,8 +521,8 @@ class _CatDockState extends State<CatDock> {
             height: kDockHeight,
             liquid: true,
             blur: _glassBlur,
-            tint: const Color(0xFFE53935),
-            child: const Icon(Icons.smart_display_rounded,
+            tint: music ? cs.primary : const Color(0xFFE53935),
+            child: Icon(music ? Icons.music_note_rounded : Icons.smart_display_rounded,
                 size: 27, color: Colors.white),
           ),
         ),
@@ -550,7 +552,7 @@ class _CatDockState extends State<CatDock> {
 
   /// Bấm hoặc kéo viên kính tới một mục của dock.
   void _tapDock(DockId d) {
-    if (d == DockId.youtube && nav.dockId == DockId.youtube) {
+    if ((d == DockId.youtube || d == DockId.music) && nav.dockId == d) {
       nav.setYtDock(false);
     } else {
       nav.goDock(d);

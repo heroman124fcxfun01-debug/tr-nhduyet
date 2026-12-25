@@ -172,7 +172,7 @@ class _ShellState extends State<Shell>
     // Web tự vẽ nút điều hướng cùng thanh địa chỉ của nó.
     WebScreen(nav: _nav),
     MacroHubScreen(nav: _nav),
-    const MusicScreen(),
+    MusicScreen(nav: _nav),
   ];
 
   ThemeData? _darkTheme;

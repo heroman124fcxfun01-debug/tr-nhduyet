@@ -77,7 +77,8 @@ class MusicWebHostState extends State<MusicWebHost> {
   }
 
   InAppWebViewSettings _settings(String p) => InAppWebViewSettings(
-        useHybridComposition: false,
+        // Vẽ bằng lớp view gốc của Android: lướt trang nhạc mượt như trình duyệt, không qua lớp ảnh trung gian.
+        useHybridComposition: true,
         javaScriptEnabled: true,
         domStorageEnabled: true,
         thirdPartyCookiesEnabled: true,
