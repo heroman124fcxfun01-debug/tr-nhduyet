@@ -11,7 +11,6 @@ import 'features/macro/youtube/yt_bg.dart';
 import 'core/toast.dart';
 import 'core/video_ctl.dart';
 import 'core/theme/app_theme.dart';
-import 'core/widgets/stable_insets.dart';
 import 'core/widgets/cat_route.dart';
 import 'core/widgets/floating_nav.dart';
 import 'core/widgets/slide_stack.dart';
@@ -260,21 +259,19 @@ class _ShellState extends State<Shell>
                     Offset(size.width / 2, size.height * 0.9), maxR * t),
                 clipBehavior: done ? Clip.none : Clip.antiAlias,
                 child: Transform.translate(
-                  offset: Offset(0, done ? 0 : (up - 1) * 90),
+                  offset: Offset(0, done ? 0 : (1 - up) * 90),
                   child: child,
                 ),
               ),
             );
           },
-          child: StableInsets(
-              child: Scaffold(
+          child: Scaffold(
         resizeToAvoidBottomInset: false,
         body: Stack(
           children: [
             Positioned.fill(
               child: SlideStack(
                 index: tab.index,
-                dir: _nav.slideDir,
                 children: _pages,
               ),
             ),
@@ -282,7 +279,7 @@ class _ShellState extends State<Shell>
             CatDock(nav: _nav),
           ],
         ),
-      )),
+      ),
         ),
       ),
     );

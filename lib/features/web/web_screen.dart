@@ -1893,7 +1893,7 @@ class _WebScreenState extends State<WebScreen> {
                       child: AnimatedSlide(
                         duration: const Duration(milliseconds: 220),
                         curve: Curves.easeOutCubic,
-                        offset: show ? Offset.zero : const Offset(0, -2),
+                        offset: show ? Offset.zero : const Offset(0, 0.8),
                         child: AnimatedOpacity(
                           duration: const Duration(milliseconds: 180),
                           opacity: show ? 1 : 0,

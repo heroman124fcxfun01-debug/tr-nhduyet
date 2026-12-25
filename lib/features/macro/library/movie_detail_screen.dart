@@ -280,10 +280,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         _loading = false;
       });
       await _store.markLink(item, lost: false);
-      // Đợi khung tập hiện xong rồi mới mở web ẩn lấy link: tạo WebView giữa lúc đang chạy hiệu ứng là giật.
-      Future<void>.delayed(const Duration(milliseconds: 460), () {
-        if (mounted && !_stop) _loadOptions();
-      });
+      // Lấy link tập trước để trang phim bắt đầu nạp sớm; thông tin phim (bìa, mô tả) lấy sau cùng.
+      _loadOptions();
       // Đã có bìa và mô tả từ lần trước thì khỏi chạy lại nguồn.
       if (refresh || item.description.isEmpty || item.cover.isEmpty) {
         _store.detail(ext, item).then((_) {
@@ -1711,24 +1709,15 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                           ),
                         ),
                       ),
-                    AnimatedSize(
-                      key: const ValueKey('episodes'),
-                      duration: const Duration(milliseconds: 360),
-                      curve: Curves.easeOutCubic,
-                      alignment: Alignment.topCenter,
-                      child: _episodes.isEmpty
-                            ? const SizedBox(width: double.infinity)
-                            : _Reveal(
-                                child: Column(
+                    if (_episodes.isNotEmpty)
+                      RiseIn(
+                        key: const ValueKey('episodes'),
+                        index: 1,
+                        child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            AnimatedSize(
-                              duration: const Duration(milliseconds: 300),
-                              curve: Curves.easeOutCubic,
-                              alignment: Alignment.topCenter,
-                              child: _optionsRow(),
-                            ),
+                            _optionsRow(),
                             GlassBox(
                               blur: 0,
                               radius: 26,
@@ -1749,23 +1738,14 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                               ),
                             ),
                           ],
-                        ),),
-                    ),
+                        ),
+                      ),
                   ],
                 ),
               ),
             ),
           ),
-          RiseIn(
-            key: const ValueKey('info-box'),
-            index: 0,
-            child: AnimatedSize(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.bottomCenter,
-              child: _infoBox(),
-            ),
-          ),
+          RiseIn(key: const ValueKey('info-box'), index: 0, child: _infoBox()),
         ],
       ),
     );
@@ -1955,10 +1935,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     blur: 0,
                     height: 46,
                     tint: ready ? const Color(0xFFFFD66B) : null,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 260),
-                      child: Row(
-                      key: ValueKey(label),
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(Icons.play_arrow_rounded,
@@ -1979,7 +1956,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                                       : cs.onSurfaceVariant)),
                         ),
                       ],
-                    ),
                     ),
                   ),
                 ),
@@ -2011,8 +1987,16 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 
   /// Tùy chọn phát xếp ngang, lướt để chọn, nằm ngay trên khung tập.
-  Widget _optionsRow() {
-    if (_options.isEmpty && !_optionsLoading) return const SizedBox.shrink();
+  // Hàng tùy chọn đến sau khi tải xong: đẩy khung cao dần lên thay vì nhảy một phát.
+  Widget _optionsRow() => AnimatedSize(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.bottomCenter,
+        child: _optionsBody(),
+      );
+
+  Widget _optionsBody() {
+    if (_options.isEmpty && !_optionsLoading) return const SizedBox(width: double.infinity);
     final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -2212,23 +2196,4 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       ),
     );
   }
-}
-
-/// Hiện dần, hạ từ trên xuống một quãng ngắn, không nảy.
-class _Reveal extends StatelessWidget {
-  const _Reveal({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 420),
-        curve: Curves.easeOutCubic,
-        child: RepaintBoundary(child: child),
-        builder: (_, t, c) => Opacity(
-          opacity: t,
-          child: Transform.translate(offset: Offset(0, (t - 1) * 24), child: c),
-        ),
-      );
 }

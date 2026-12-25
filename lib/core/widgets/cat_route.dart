@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
@@ -21,7 +19,7 @@ Route<T> catRoute<T>(WidgetBuilder builder) {
         opacity: curved,
         child: SlideTransition(
           position:
-              Tween<Offset>(begin: const Offset(0, -0.05), end: Offset.zero).animate(curved),
+              Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero).animate(curved),
           child: ScaleTransition(
             scale: Tween<double>(begin: 0.94, end: 1).animate(curved),
             child: ScaleTransition(
@@ -35,8 +33,7 @@ Route<T> catRoute<T>(WidgetBuilder builder) {
   );
 }
 
-/// Chuyển trang trượt ngang: trang mới trượt từ cạnh phải vào, trang cũ lùi nhẹ sang trái.
-/// Lùi lại thì trượt ngược. Dùng cho các màn không có WebView.
+/// Trang mới trượt từ dưới lên, trang cũ nhích lên theo. Lùi lại thì trượt ngược. Dùng cho các màn không có WebView.
 Route<T> lumiaRoute<T>(WidgetBuilder builder) {
   if (AppSettings.instance.transStyle != 0) {
     return styledRoute<T>(builder, AppSettings.instance.transStyle);
@@ -50,9 +47,9 @@ Route<T> lumiaRoute<T>(WidgetBuilder builder) {
           parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
       final out = CurvedAnimation(parent: secondary, curve: Curves.easeInOutCubic);
       return SlideTransition(
-        position: Tween<Offset>(begin: Offset.zero, end: const Offset(-0.22, 0)).animate(out),
+        position: Tween<Offset>(begin: Offset.zero, end: const Offset(0, -0.08)).animate(out),
         child: SlideTransition(
-          position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero).animate(t),
+          position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero).animate(t),
           child: MotionSnapshot(motions: [anim, secondary], child: child),
         ),
       );
@@ -60,37 +57,27 @@ Route<T> lumiaRoute<T>(WidgetBuilder builder) {
   );
 }
 
-/// Đường cong kiểu kéo rèm: bật lên nhanh, vọt quá vị trí chừng 6% rồi nảy xuống và đứng yên.
-class _CurtainCurve extends Curve {
-  const _CurtainCurve();
-
-  static double _f(double t) => 1 - math.exp(-6.5 * t) * math.cos(7.2 * t);
-
-  @override
-  double transformInternal(double t) => _f(t) / _f(1);
-}
-
-/// Chuyển cảnh kéo rèm: màn mới nhảy từ dưới lên, vọt quá một chút rồi nảy xuống khớp chỗ.
-/// Màn cũ chìm xuống nhẹ và tối đi. Lùi lại thì trượt xuống gọn, không nảy.
+/// Chuyển cảnh kéo rèm: màn mới đi một mạch từ dưới lên rồi dừng, không nảy ngược xuống.
+/// Màn cũ nhích lên theo. Lùi lại thì trượt xuống gọn, không nảy.
 Route<T> curtainRoute<T>(WidgetBuilder builder) {
   if (AppSettings.instance.transStyle != 0) {
     return styledRoute<T>(builder, AppSettings.instance.transStyle);
   }
   return PageRouteBuilder<T>(
-    transitionDuration: const Duration(milliseconds: 440),
+    transitionDuration: const Duration(milliseconds: 360),
     reverseTransitionDuration: const Duration(milliseconds: 260),
     pageBuilder: (context, _, __) => builder(context),
     transitionsBuilder: (context, anim, secondary, child) {
       final rise = CurvedAnimation(
-          parent: anim, curve: const _CurtainCurve(), reverseCurve: Curves.easeInCubic);
+          parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
       final fade = CurvedAnimation(
           parent: anim, curve: const Interval(0, 0.35, curve: Curves.easeOut));
       final back = CurvedAnimation(parent: secondary, curve: Curves.easeOutCubic);
       return SlideTransition(
-        // Màn cũ lún xuống một chút khi màn mới lên.
-        position: Tween<Offset>(begin: Offset.zero, end: const Offset(0, 0.02)).animate(back),
+        // Màn cũ nhích lên cùng chiều với màn mới.
+        position: Tween<Offset>(begin: Offset.zero, end: const Offset(0, -0.02)).animate(back),
         child: SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0, -1), end: Offset.zero).animate(rise),
+          position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero).animate(rise),
           child: FadeTransition(
             opacity: fade,
             child: MotionSnapshot(motions: [anim, secondary], child: child),
@@ -101,9 +88,9 @@ Route<T> curtainRoute<T>(WidgetBuilder builder) {
   );
 }
 
-/// Đường cong lò xo: vọt quá đích rồi nảy lại và đứng yên (mềm hơn kéo rèm).
+/// Đường cong lò xo giảm chấn mạnh: đi mềm tới đích, không nảy ngược.
 class _SpringCurve extends Curve {
-  const _SpringCurve({this.damping = 17, this.stiffness = 210});
+  const _SpringCurve({this.damping = 30, this.stiffness = 210});
   final double damping;
   final double stiffness;
 
@@ -135,7 +122,7 @@ Route<T> styledRoute<T>(WidgetBuilder builder, int style) {
       final page = MotionSnapshot(motions: [anim, secondary], child: child);
       final out = CurvedAnimation(parent: secondary, curve: Curves.easeInOutCubic);
       switch (style) {
-        case 1: // Lò xo: bật lên từ dưới rồi nảy về đúng chỗ; đóng thì trượt hẳn xuống khỏi màn hình.
+        case 1: // Lò xo: bật lên mềm từ dưới; đóng thì trượt hẳn xuống khỏi màn hình.
           const spring = _SpringCurve();
           return ScaleTransition(
             scale: Tween<double>(begin: 1, end: 0.95).animate(out),
@@ -152,7 +139,7 @@ Route<T> styledRoute<T>(WidgetBuilder builder, int style) {
                   opacity = 1;
                 } else {
                   final k = spring.transform(v);
-                  dy = -0.14 * (1 - k);
+                  dy = 0.14 * (1 - k);
                   scale = 0.88 + 0.12 * k;
                   opacity = (v / 0.3).clamp(0.0, 1.0).toDouble();
                 }
@@ -166,7 +153,7 @@ Route<T> styledRoute<T>(WidgetBuilder builder, int style) {
               },
             ),
           );
-        case 2: // Trục chung: trang mới trượt ngang một đoạn ngắn và hiện dần, trang cũ mờ đi.
+        case 2: // Trục chung: trang mới trượt lên một đoạn ngắn và hiện dần, trang cũ mờ đi.
           final k = CurvedAnimation(
               parent: anim,
               curve: Curves.easeOutCubic,
@@ -177,20 +164,20 @@ Route<T> styledRoute<T>(WidgetBuilder builder, int style) {
             opacity: Tween<double>(begin: 1, end: 0.0).animate(
                 CurvedAnimation(parent: secondary, curve: const Interval(0, 0.6))),
             child: SlideTransition(
-              position: Tween<Offset>(begin: Offset.zero, end: const Offset(-0.08, 0))
+              position: Tween<Offset>(begin: Offset.zero, end: const Offset(0, -0.08))
                   .animate(out),
               child: FadeTransition(
                 opacity: f,
                 child: SlideTransition(
                   position: Tween<Offset>(
-                          begin: const Offset(0.12, 0), end: Offset.zero)
+                          begin: const Offset(0, 0.12), end: Offset.zero)
                       .animate(k),
                   child: page,
                 ),
               ),
             ),
           );
-        case 3: // Lật 3D: trang mới xoay vào quanh trục dọc như lật thẻ.
+        case 3: // Lật 3D: trang mới dựng lên quanh cạnh đáy như lật thẻ.
           final k = CurvedAnimation(
               parent: anim,
               curve: Curves.easeOutCubic,
@@ -203,10 +190,10 @@ Route<T> styledRoute<T>(WidgetBuilder builder, int style) {
               return Opacity(
                 opacity: (1 - t * 1.4).clamp(0.0, 1.0).toDouble(),
                 child: Transform(
-                  alignment: Alignment.centerLeft,
+                  alignment: Alignment.bottomCenter,
                   transform: Matrix4.identity()
                     ..setEntry(3, 2, 0.0012)
-                    ..rotateY(-0.9 * t),
+                    ..rotateX(-0.9 * t),
                   child: c,
                 ),
               );

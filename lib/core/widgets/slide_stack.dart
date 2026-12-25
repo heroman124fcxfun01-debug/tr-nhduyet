@@ -1,18 +1,15 @@
 import 'package:flutter/material.dart';
 
 /// Xếp nhiều trang chồng nhau và giữ nguyên trạng thái của tất cả (trang web không bị dựng lại).
-/// Đổi trang thì trang mới trượt vào từ dưới lên ([dir] = 1) hoặc từ trên xuống ([dir] = -1),
-/// trang cũ trượt ra phía ngược lại.
+/// Đổi trang thì trang mới luôn trượt vào từ dưới lên, trang cũ đi lên phía trên.
 class SlideStack extends StatefulWidget {
   const SlideStack({
     super.key,
     required this.index,
-    required this.dir,
     required this.children,
   });
 
   final int index;
-  final int dir;
   final List<Widget> children;
 
   @override
@@ -60,8 +57,9 @@ class _SlideStackState extends State<SlideStack>
                   child: FractionalTranslation(
                     translation: Offset(
                       0,
-                      // Luôn một hướng: mục mới hạ từ trên xuống, mục cũ trôi xuống dưới.
-                      i == widget.index ? -(1 - e) : (i == _from ? e : 0),
+                      i == widget.index
+                          ? 1 - e
+                          : (i == _from ? -e : 0),
                     ),
                     // Mỗi trang vẽ sẵn thành một lớp riêng: lúc trượt chỉ dịch lớp, không vẽ lại cả trang.
                     child: RepaintBoundary(child: widget.children[i]),
