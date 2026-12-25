@@ -22,7 +22,7 @@ class GlassBox extends StatelessWidget {
     this.blur = 22,
     this.tint,
     this.shrink = false,
-    this.liquid = false,
+    this.liquid = true,
     this.density,
   });
 

@@ -1082,7 +1082,8 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       child: GlassBox(
-        blur: 0,
+        // Cùng độ mờ với dock chính; tắt được bằng "Làm mờ kính cả trên trang web".
+        blur: AppSettings.instance.glassWebBlur ? 12 : 0,
         height: 42,
         child: Row(
           children: [

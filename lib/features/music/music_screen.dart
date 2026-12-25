@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/app_settings.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
@@ -238,8 +239,8 @@ class _MusicScreenState extends State<MusicScreen> {
     return RepaintBoundary(
       child: GlassBox(
         height: kDockHeight,
-        // Không làm mờ nền: phía sau là WebView, mờ thì lướt bị giật.
-        blur: 0,
+        // Cùng độ mờ với dock chính; trên trang web thì theo công tắc trong Cài đặt.
+        blur: _sec > 0 && !AppSettings.instance.glassWebBlur ? 0 : 12,
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
           children: [
