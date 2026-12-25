@@ -445,7 +445,8 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
 
   static InAppWebViewSettings _settings() => InAppWebViewSettings(
         useHybridComposition: false,
-        transparentBackground: _glass,
+        // Chỗ trang chưa vẽ kịp thì lộ màu nền của app phía sau, không chớp trắng.
+        transparentBackground: true,
         javaScriptEnabled: true,
         allowBackgroundAudioPlaying: true,
         mediaPlaybackRequiresUserGesture: false,
@@ -1584,6 +1585,13 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
   static List<UserScript> _scriptsFor(double pad) {
     final web = WebState.instance;
     return [
+        // Bỏ vệt sáng chớp khi ngón tay chạm vào video lúc đang lướt.
+        UserScript(
+          source: "(function(){var s=document.createElement('style');"
+              "s.textContent='*{-webkit-tap-highlight-color:transparent!important}';"
+              "(document.head||document.documentElement).appendChild(s);})();",
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+        ),
         // Phải chạy trước mọi mã của trang: báo chỉ có H.264 để YouTube chọn luồng giải mã bằng phần cứng.
         if (YtFast.h264)
           UserScript(
@@ -2843,7 +2851,8 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
                       child: IgnorePointer(
                         ignoring: !_cover,
                         child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 380),
+                          // Phủ ngay, chỉ mờ dần lúc mở ra: phủ từ từ thì vẫn thấy trang chớp.
+                          duration: _cover ? Duration.zero : const Duration(milliseconds: 220),
                           curve: Curves.easeOut,
                           opacity: _cover ? 1 : 0,
                           child: ColoredBox(

@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -11,34 +10,12 @@ void paintOuterShadow(
   double sigma = 10,
   Offset offset = Offset.zero,
 }) {
-  final rect = face.outerRect;
-  canvas.save();
-  canvas.clipPath(Path.combine(
-    PathOperation.difference,
-    Path()..addRect(rect.inflate(sigma * 4 + offset.distance + 4)),
-    Path()..addRRect(face),
-  ));
   canvas.drawRRect(
     face.shift(offset),
     Paint()
       ..color = color
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma),
   );
-  canvas.restore();
-}
-
-/// Độ sáng của viền theo hướng pháp tuyến của mép (độ, tính theo chiều kim đồng hồ từ trục x;
-/// 270 = mép quay lên trên). Ánh sáng đến từ trên trái bắt vào mép nổi, còn mép đối diện
-/// (dưới phải) sáng lên vì ánh sáng đi xuyên qua tấm kính; hai góc còn lại gần như tối.
-double _rimLevel(double deg) {
-  double lobe(double centre, double sigma) {
-    var d = (deg - centre) % 360;
-    if (d > 180) d -= 360;
-    final q = d / sigma;
-    return math.exp(-q * q);
-  }
-
-  return (0.10 + 1.0 * lobe(225, 52) + 0.72 * lobe(45, 46)).clamp(0.0, 1.0).toDouble();
 }
 
 /// Mép kính lỏng: vành tối cực mảnh ở ngoài cùng, ánh sáng mềm chạy dọc mép trong
@@ -56,7 +33,7 @@ void paintGlassEdge(
   final face = RRect.fromRectAndRadius(rect, Radius.circular(r));
   double a(double v) => (v * strength).clamp(0.0, 1.0).toDouble();
 
-  // 1. Vành tối mảnh: kính vẫn tách khỏi nền sáng.
+  // Vành tối mảnh: kính vẫn tách khỏi nền sáng.
   canvas.drawRRect(
     face.deflate(0.4),
     Paint()
@@ -66,73 +43,23 @@ void paintGlassEdge(
           .withValues(alpha: dark ? 0.42 : 0.13),
   );
 
-  // 2. Ánh sáng mềm ở mép trong, sáng nhất phía trên.
-  canvas.save();
-  canvas.clipRRect(face);
+  // Viền sáng một nét: sáng ở góc trên trái và dưới phải. Không làm mờ, không cắt hình.
   canvas.drawRRect(
-    face.deflate(1.0),
+    face.deflate(0.8 + width / 2),
     Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 5
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.4)
+      ..strokeWidth = width
       ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
         colors: [
-          Colors.white.withValues(alpha: a(dark ? 0.34 : 0.55)),
-          Colors.white.withValues(alpha: a(dark ? 0.05 : 0.10)),
-          Colors.white.withValues(alpha: a(dark ? 0.16 : 0.30)),
+          Colors.white.withValues(alpha: a(dark ? 0.75 : 1.0)),
+          Colors.white.withValues(alpha: a(dark ? 0.12 : 0.25)),
+          Colors.white.withValues(alpha: a(dark ? 0.55 : 0.80)),
         ],
-        stops: const [0, 0.55, 1],
+        stops: const [0, 0.5, 1],
       ).createShader(rect),
   );
-  canvas.restore();
-
-  // 3. Viền sắc: độ sáng đổi theo hướng của mép. Cạnh thẳng một màu, bốn góc quét theo góc.
-  final rim = face.deflate(0.8 + width / 2);
-  Color rimColor(double deg) =>
-      Colors.white.withValues(alpha: a(_rimLevel(deg) * (dark ? 0.95 : 1.0)));
-  Paint stroke() => Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = width;
-  void piece(Rect clip, Paint p) {
-    canvas.save();
-    canvas.clipRect(clip, doAntiAlias: false);
-    canvas.drawRRect(rim, p);
-    canvas.restore();
-  }
-
-  final l = rect.left, t = rect.top, rr = rect.right, b = rect.bottom;
-  if (rr - r > l + r) {
-    piece(Rect.fromLTRB(l + r, t, rr - r, t + r), stroke()..color = rimColor(270));
-    piece(Rect.fromLTRB(l + r, b - r, rr - r, b), stroke()..color = rimColor(90));
-  }
-  if (b - r > t + r) {
-    piece(Rect.fromLTRB(l, t + r, l + r, b - r), stroke()..color = rimColor(180));
-    piece(Rect.fromLTRB(rr - r, t + r, rr, b - r), stroke()..color = rimColor(0));
-  }
-  void corner(Offset c, double fromDeg, Rect clip) {
-    const n = 6;
-    final colors = <Color>[for (var k = 0; k <= n; k++) rimColor(fromDeg + 90 * k / n)];
-    final stops = <double>[for (var k = 0; k <= n; k++) k / n];
-    piece(
-      clip,
-      stroke()
-        ..shader = ui.Gradient.sweep(
-          c,
-          colors,
-          stops,
-          TileMode.clamp,
-          fromDeg * math.pi / 180,
-          (fromDeg + 90) * math.pi / 180,
-        ),
-    );
-  }
-
-  corner(Offset(l + r, t + r), 180, Rect.fromLTWH(l, t, r, r));
-  corner(Offset(rr - r, t + r), 270, Rect.fromLTWH(rr - r, t, r, r));
-  corner(Offset(rr - r, b - r), 0, Rect.fromLTWH(rr - r, b - r, r, r));
-  corner(Offset(l + r, b - r), 90, Rect.fromLTWH(l, b - r, r, r));
 }
 
 /// Viên kính "giọt nước" trượt trên dock: kính trong, soi phóng to phần nằm dưới nó,

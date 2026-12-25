@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -50,10 +51,17 @@ class _MusicScreenState extends State<MusicScreen> {
   bool get _full => widget.nav.tab == AppTab.music && _sec > 0 && _open == null;
 
   void _applyUi() {
+    // Đổi thanh hệ thống làm cả màn đổi cỡ: đợi trang trượt xong mới đổi để không khựng giữa chừng.
+    _uiT?.cancel();
     if (_full == _fullOn) return;
-    _fullOn = _full;
-    SystemChrome.setEnabledSystemUIMode(_fullOn ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+    _uiT = Timer(const Duration(milliseconds: 420), () {
+      if (!mounted || _full == _fullOn) return;
+      _fullOn = _full;
+      SystemChrome.setEnabledSystemUIMode(_fullOn ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+    });
   }
+
+  Timer? _uiT;
 
   // Vuốt lên trên trang thì ẩn thanh, vuốt xuống thì hiện (như YouTube). Đo ngón tay nên đúng cả với
   // trang cuộn trong khung riêng.
@@ -82,6 +90,7 @@ class _MusicScreenState extends State<MusicScreen> {
 
   @override
   void dispose() {
+    _uiT?.cancel();
     widget.nav.removeListener(_applyUi);
     MusicScreen.back = null;
     _q.dispose();

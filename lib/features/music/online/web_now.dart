@@ -213,7 +213,14 @@ class WebNowCard extends StatelessWidget {
                   child: Icon(i, size: size, color: cs.onSurface)),
             );
         final note = Icon(Icons.music_note_rounded, color: cs.primary);
-        return GlassBox(
+        // Vuốt ngang để tắt và cất thanh nhạc.
+        return Dismissible(
+          key: const ValueKey('webnow'),
+          confirmDismiss: (_) async {
+            n.close();
+            return false;
+          },
+          child: GlassBox(
           radius: 22,
           blur: 0,
           density: 1.08,
@@ -253,7 +260,7 @@ class WebNowCard extends StatelessWidget {
             btn(Icons.skip_next_rounded, n.next),
             btn(Icons.close_rounded, n.close, 20),
           ]),
-        );
+        ));
       },
     );
   }

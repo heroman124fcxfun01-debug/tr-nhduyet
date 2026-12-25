@@ -402,12 +402,6 @@ class _CatDockState extends State<CatDock> {
 
   /// Bung ra / thu vào có hiệu ứng, chiếm chỗ phía trên dock khi mở.
   Widget _pop({required bool open, required Alignment alignment, required Widget child}) {
-    // Trên trang web, hiệu ứng phóng / co của kính mờ phải ghép lại cả trang mỗi khung hình: hiện thẳng.
-    if (nav.overWebView) {
-      return open
-          ? Padding(padding: const EdgeInsets.only(bottom: 8), child: child)
-          : const SizedBox.shrink();
-    }
     return AnimatedSize(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
@@ -502,8 +496,7 @@ class _CatDockState extends State<CatDock> {
       children: [
         Expanded(
           child: AnimatedSwitcher(
-            // Phía sau là trang web: phóng / mờ kính mỗi khung hình rất giật, đổi ngay.
-            duration: nav.overWebView ? Duration.zero : const Duration(milliseconds: 240),
+            duration: const Duration(milliseconds: 240),
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
             transitionBuilder: (c, a) => FadeTransition(

@@ -166,7 +166,8 @@ class YtPlayer extends ChangeNotifier {
   var st = document.createElement('style');
   st.textContent =
     'html.cw-yt ytm-mobile-topbar-renderer,html.cw-yt ytm-pivot-bar-renderer,html.cw-yt .pivot-bar,html.cw-yt #masthead-container{display:none !important}' +
-    'html.cw-yt body{padding-top:0 !important}';
+    'html.cw-yt body{padding-top:0 !important}' +
+    '*{-webkit-tap-highlight-color:transparent !important}';
   (document.head || document.documentElement).appendChild(st);
   function vid() { return document.querySelector('video'); }
   function mini() { return document.documentElement.classList.contains('cw-mini'); }
@@ -385,7 +386,7 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
     _p.gap.addListener(_onGap);
     super.initState();
     _a = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 260), value: 1.0);
+        vsync: this, duration: const Duration(milliseconds: 260), value: 0.0);
     _a.addListener(_cssCheck);
     _d = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 220));
@@ -395,10 +396,21 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
       }
     });
     _p.full.addListener(_onFull);
+    // Mở lên có chuyển động thay vì hiện phụp; tấm ảnh bìa che tới khi video sẵn sàng.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _a.animateTo(1.0, curve: Curves.easeOutCubic);
+    });
+    _coverT = Timer(const Duration(seconds: 6), () {
+      if (mounted) setState(() => _coverOff = true);
+    });
   }
+
+  Timer? _coverT;
+  bool _coverOff = false;
 
   @override
   void dispose() {
+    _coverT?.cancel();
     _p.gap.removeListener(_onGap);
     _barOn.dispose();
     _p.full.removeListener(_onFull);
@@ -516,6 +528,7 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
       initialSettings: InAppWebViewSettings(
         javaScriptEnabled: true,
         useHybridComposition: false,
+        transparentBackground: true,
         userAgent: YtPlayer.ua,
         allowBackgroundAudioPlaying: true,
         mediaPlaybackRequiresUserGesture: false,
@@ -819,7 +832,47 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
                   right: 0,
                   top: fullTop - _p.gap.value,
                   bottom: 0,
-                  child: _web(),
+                  child: ColoredBox(color: Colors.black, child: _web()),
+                ),
+                Positioned(
+                  key: const ValueKey('ytp-cover'),
+                  left: 0,
+                  right: 0,
+                  top: fullTop,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: ValueListenableBuilder<YtSt>(
+                      valueListenable: _p.st,
+                      builder: (context, s, _) => AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 260),
+                        child: s.d > 0 || _coverOff
+                            ? const SizedBox.shrink()
+                            : ColoredBox(
+                                color: Colors.black,
+                                child: Align(
+                                  alignment: Alignment.topCenter,
+                                  child: AspectRatio(
+                                    aspectRatio: 16 / 9,
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        Image.network(
+                                          'https://i.ytimg.com/vi/${_p.id}/hqdefault.jpg',
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                        ),
+                                        const Center(
+                                          child: CircularProgressIndicator(
+                                              strokeWidth: 2.4, color: Colors.white),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
                 ),
                 Positioned(
                   key: const ValueKey('ytp-bar'),

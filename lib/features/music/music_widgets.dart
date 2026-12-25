@@ -401,7 +401,14 @@ class MiniPlayer extends StatelessWidget {
         final frac = p.duration.inMilliseconds > 0
             ? (p.position.inMilliseconds / p.duration.inMilliseconds).clamp(0.0, 1.0)
             : 0.0;
-        return GestureDetector(
+        // Vuốt ngang để tắt và cất thanh nhạc.
+        return Dismissible(
+          key: ValueKey('mini-${p.openSerial}'),
+          confirmDismiss: (_) async {
+            await p.stop();
+            return false;
+          },
+          child: GestureDetector(
           // Bài nhúng đã có khung phát ngay phía trên, bấm vào thanh thì xem thông tin bài.
           onTap: onTap ?? () => p.embed ? showTrackInfo(context, t) : showNowPlaying(context),
           child: GlassBox(
@@ -479,7 +486,7 @@ class MiniPlayer extends StatelessWidget {
               ],
             ),
           ),
-        );
+        ));
       },
     ));
   }
