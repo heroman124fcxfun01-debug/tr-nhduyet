@@ -19,9 +19,6 @@ class YtFast {
   /// Ép H.264 (mặc định bật).
   static bool h264 = true;
 
-  /// Nạp sẵn trang YouTube lúc mở app (mặc định bật).
-  static bool preheat = true;
-
   /// Đã đọc xong cài đặt và UA (trang YouTube chỉ nên tạo sau lúc này để dùng đúng cấu hình).
   static bool ready = false;
 
@@ -34,7 +31,6 @@ class YtFast {
     try {
       final p = await SharedPreferences.getInstance();
       h264 = p.getBool('yt_h264') ?? true;
-      preheat = p.getBool('yt_preheat') ?? true;
     } catch (_) {}
     try {
       final d = await InAppWebViewController.getDefaultUserAgent();
@@ -60,14 +56,6 @@ class YtFast {
     try {
       final p = await SharedPreferences.getInstance();
       await p.setBool('yt_h264', v);
-    } catch (_) {}
-  }
-
-  static Future<void> setPreheat(bool v) async {
-    preheat = v;
-    try {
-      final p = await SharedPreferences.getInstance();
-      await p.setBool('yt_preheat', v);
     } catch (_) {}
   }
 

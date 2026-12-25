@@ -1541,9 +1541,6 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     const blue = Color(0xFF1D5CD6);
     final watch = _sub == 0 && _isWatch();
     showNeoMenu(context, [
-      NeoMenuItem('Xem YouTube', Icons.play_circle_outline_rounded,
-          () => setState(() => _sub = 0),
-          color: _sub == 0 ? blue : null, tintText: _sub == 0),
       NeoMenuItem(YtFast.h264 ? 'Video H.264 mượt hơn: đang bật' : 'Video H.264 mượt hơn: đang tắt',
           Icons.speed_rounded, () async {
         await YtFast.setH264(!YtFast.h264);
@@ -1551,12 +1548,6 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
         // Mã này chạy từ lúc trang bắt đầu tải nên cần nạp lại trang mới có hiệu lực.
         await _applyMode();
       }, color: YtFast.h264 ? blue : null, tintText: YtFast.h264),
-      NeoMenuItem(YtFast.preheat ? 'Nạp sẵn YouTube khi mở app: đang bật' : 'Nạp sẵn YouTube khi mở app: đang tắt',
-          Icons.bolt_rounded, () async {
-        await YtFast.setPreheat(!YtFast.preheat);
-        if (!YtFast.preheat) _dropPre();
-        if (mounted) setState(() {});
-      }, color: YtFast.preheat ? blue : null, tintText: YtFast.preheat),
       NeoMenuItem('YouTube + lời bài hát (mới)', Icons.lyrics_outlined,
           () => Navigator.of(context)
               .push(lumiaRoute<void>((_) => const KaraScreen()))),
@@ -1681,7 +1672,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
       final p = await SharedPreferences.getInstance();
       if (!(p.getBool('yt_used') ?? false)) return;
       await YtFast.init();
-      if (!YtFast.preheat || AppSettings.instance.ytNative) return;
+      if (AppSettings.instance.ytNative) return;
       await _loadPrefsStatic();
       if (_pre != null || _c != null) return;
       _preUrl = _start;
