@@ -5,6 +5,7 @@ import '../../web/web_tools.dart';
 
 /// Địa chỉ trang web chính thức của từng nguồn nhạc.
 const Map<String, String> kMusicWeb = {
+  'zing': 'https://zingmp3.vn/',
   'ytmusic': 'https://music.youtube.com/',
   'spotify': 'https://open.spotify.com/',
   'soundcloud': 'https://soundcloud.com/',
