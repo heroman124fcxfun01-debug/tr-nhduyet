@@ -128,15 +128,39 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     VideoCtl.instance.addListener(_vcTick);
     _loadPick();
     _tickT = Timer.periodic(const Duration(milliseconds: 500), (_) => _tick.value++);
-    // Đợi màn chuyển cảnh chạy xong rồi mới nạp trang và tạo WebView, để hiệu ứng không bị giật.
-    Future<void>.delayed(const Duration(milliseconds: 160), () {
-      if (mounted) _load();
-    });
+  }
+
+  // Đợi hiệu ứng vào màn chạy XONG hẳn rồi mới nạp danh sách tập và tạo WebView. Chờ theo số mili giây
+  // cố định thì việc nặng rơi đúng giữa lúc đang chuyển cảnh.
+  bool _loadAsked = false;
+  Animation<double>? _enter;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loadAsked) return;
+    _loadAsked = true;
+    final a = ModalRoute.of(context)?.animation;
+    if (a == null || a.isCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _load();
+      });
+    } else {
+      _enter = a..addStatusListener(_entered);
+    }
+  }
+
+  void _entered(AnimationStatus s) {
+    if (s != AnimationStatus.completed) return;
+    _enter?.removeStatusListener(_entered);
+    _enter = null;
+    if (mounted) _load();
   }
 
   @override
   void dispose() {
     _stop = true;
+    _enter?.removeStatusListener(_entered);
     _tickT?.cancel();
     _tick.dispose();
     _playTimer?.cancel();
