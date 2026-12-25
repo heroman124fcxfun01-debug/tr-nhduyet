@@ -77,9 +77,7 @@ class GlassBox extends StatelessWidget {
         painter: _GlassShadowPainter(radius, dark),
         child: ClipRRect(
           borderRadius: r,
-          child: blur > 0
-              ? BackdropFilter(filter: liquidBackdrop(blur), child: _body(dark, r))
-              : _body(dark, r),
+          child: blur > 0 ? _blurred(context, liquidBackdrop(blur), _body(dark, r)) : _body(dark, r),
         ),
       );
     }
@@ -103,11 +101,23 @@ class GlassBox extends StatelessWidget {
       child: ClipRRect(
         borderRadius: r,
         child: blur > 0
-            ? BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-                child: _body(dark, r),
-              )
+            ? _blurred(context, ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur), _body(dark, r))
             : _body(dark, r),
+      ),
+    );
+  }
+
+  /// Làm nhòe nền, tạm tắt khi trang / menu chứa nó đang chuyển cảnh (tính lại mỗi khung rất nặng).
+  Widget _blurred(BuildContext context, ui.ImageFilter filter, Widget body) {
+    final anim = ModalRoute.of(context)?.animation;
+    if (anim == null) return BackdropFilter(filter: filter, child: body);
+    return AnimatedBuilder(
+      animation: anim,
+      child: body,
+      builder: (_, child) => BackdropFilter(
+        enabled: anim.status != AnimationStatus.forward && anim.status != AnimationStatus.reverse,
+        filter: filter,
+        child: child,
       ),
     );
   }

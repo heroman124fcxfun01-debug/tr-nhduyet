@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
 import '../app_settings.dart';
+import 'motion_snapshot.dart';
 
 /// Chuyển cảnh mượt: màn mới mờ dần hiện ra, nhích từ dưới lên và phóng nhẹ; lúc quay lại thì ngược lại.
 /// Màn cũ lùi nhẹ ra sau, không đứng im.
@@ -25,7 +26,7 @@ Route<T> catRoute<T>(WidgetBuilder builder) {
             scale: Tween<double>(begin: 0.94, end: 1).animate(curved),
             child: ScaleTransition(
               scale: Tween<double>(begin: 1, end: 0.97).animate(back),
-              child: RepaintBoundary(child: child),
+              child: MotionSnapshot(motions: [anim, secondary], child: child),
             ),
           ),
         ),
@@ -52,7 +53,7 @@ Route<T> lumiaRoute<T>(WidgetBuilder builder) {
         position: Tween<Offset>(begin: Offset.zero, end: const Offset(-0.22, 0)).animate(out),
         child: SlideTransition(
           position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero).animate(t),
-          child: RepaintBoundary(child: child),
+          child: MotionSnapshot(motions: [anim, secondary], child: child),
         ),
       );
     },
@@ -76,7 +77,7 @@ Route<T> curtainRoute<T>(WidgetBuilder builder) {
     return styledRoute<T>(builder, AppSettings.instance.transStyle);
   }
   return PageRouteBuilder<T>(
-    transitionDuration: const Duration(milliseconds: 640),
+    transitionDuration: const Duration(milliseconds: 440),
     reverseTransitionDuration: const Duration(milliseconds: 260),
     pageBuilder: (context, _, __) => builder(context),
     transitionsBuilder: (context, anim, secondary, child) {
@@ -92,7 +93,7 @@ Route<T> curtainRoute<T>(WidgetBuilder builder) {
           position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero).animate(rise),
           child: FadeTransition(
             opacity: fade,
-            child: RepaintBoundary(child: child),
+            child: MotionSnapshot(motions: [anim, secondary], child: child),
           ),
         ),
       );
@@ -122,38 +123,47 @@ class _SpringCurve extends Curve {
 /// Mọi kiểu đều chỉ dùng dịch, xoay, phóng và mờ: không làm mờ nền nên không giật trên máy yếu.
 Route<T> styledRoute<T>(WidgetBuilder builder, int style) {
   final dur = switch (style) {
-    1 => 620,
-    3 => 520,
-    _ => 420,
+    1 => 460,
+    3 => 400,
+    _ => 340,
   };
   return PageRouteBuilder<T>(
     transitionDuration: Duration(milliseconds: dur),
     reverseTransitionDuration: const Duration(milliseconds: 280),
     pageBuilder: (context, _, __) => builder(context),
     transitionsBuilder: (context, anim, secondary, child) {
-      final page = RepaintBoundary(child: child);
+      final page = MotionSnapshot(motions: [anim, secondary], child: child);
       final out = CurvedAnimation(parent: secondary, curve: Curves.easeInOutCubic);
       switch (style) {
-        case 1: // Lò xo: bật lên từ dưới, phóng nhẹ rồi nảy về đúng chỗ.
-          final k = CurvedAnimation(
-              parent: anim,
-              curve: const _SpringCurve(),
-              reverseCurve: Curves.easeInCubic);
-          final f = CurvedAnimation(
-              parent: anim, curve: const Interval(0, 0.3, curve: Curves.easeOut));
+        case 1: // Lò xo: bật lên từ dưới rồi nảy về đúng chỗ; đóng thì trượt hẳn xuống khỏi màn hình.
+          const spring = _SpringCurve();
           return ScaleTransition(
             scale: Tween<double>(begin: 1, end: 0.95).animate(out),
-            child: FadeTransition(
-              opacity: f,
-              child: SlideTransition(
-                position:
-                    Tween<Offset>(begin: const Offset(0, 0.14), end: Offset.zero)
-                        .animate(k),
-                child: ScaleTransition(
-                  scale: Tween<double>(begin: 0.88, end: 1).animate(k),
-                  child: page,
-                ),
-              ),
+            child: AnimatedBuilder(
+              animation: anim,
+              child: page,
+              builder: (context, c) {
+                final v = anim.value;
+                final double dy, scale, opacity;
+                if (anim.status == AnimationStatus.reverse) {
+                  final q = Curves.easeInOutCubic.transform(1 - v);
+                  dy = q;
+                  scale = 1 - 0.08 * q;
+                  opacity = 1;
+                } else {
+                  final k = spring.transform(v);
+                  dy = 0.14 * (1 - k);
+                  scale = 0.88 + 0.12 * k;
+                  opacity = (v / 0.3).clamp(0.0, 1.0).toDouble();
+                }
+                return Opacity(
+                  opacity: opacity,
+                  child: FractionalTranslation(
+                    translation: Offset(0, dy),
+                    child: Transform.scale(scale: scale, child: c),
+                  ),
+                );
+              },
             ),
           );
         case 2: // Trục chung: trang mới trượt ngang một đoạn ngắn và hiện dần, trang cũ mờ đi.

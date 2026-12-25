@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'motion_snapshot.dart';
+
 /// Xếp nhiều trang chồng nhau và giữ nguyên trạng thái của tất cả (trang web không bị dựng lại).
 /// Đổi trang thì trang mới trượt vào từ dưới lên ([dir] = 1) hoặc từ trên xuống ([dir] = -1),
 /// trang cũ trượt ra phía ngược lại.
@@ -67,7 +69,7 @@ class _SlideStackState extends State<SlideStack>
                           : (i == _from ? -_dir * e : 0),
                     ),
                     // Mỗi trang vẽ sẵn thành một lớp riêng: lúc trượt chỉ dịch lớp, không vẽ lại cả trang.
-                    child: RepaintBoundary(child: widget.children[i]),
+                    child: MotionSnapshot(motions: [_c], child: widget.children[i]),
                   ),
                 ),
               ),

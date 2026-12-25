@@ -21,10 +21,18 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
   late final Animation<double> _t =
       CurvedAnimation(parent: _c, curve: Curves.easeOutBack);
 
+  bool _started = false;
+
   @override
-  void initState() {
-    super.initState();
-    if (!widget.animate) {
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    // Trang còn đang chuyển cảnh thì hiện thẳng: hai lớp hiệu ứng chồng nhau gây giật.
+    final route = ModalRoute.of(context);
+    final entering = route != null &&
+        (route.offstage || route.animation?.status == AnimationStatus.forward);
+    if (!widget.animate || entering) {
       _c.value = 1;
       return;
     }
