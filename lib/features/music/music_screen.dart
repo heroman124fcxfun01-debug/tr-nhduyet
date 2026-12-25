@@ -188,7 +188,7 @@ class _MusicScreenState extends State<MusicScreen> {
                 ),
                 AnimatedPositioned(
                   key: const ValueKey('music-nav'),
-                  duration: _sec > 0 ? Duration.zero : const Duration(milliseconds: 240),
+                  duration: const Duration(milliseconds: 240),
                   curve: Curves.easeOutCubic,
                   left: 12,
                   // Chừa chỗ bên phải cho nút mở dock chính.
