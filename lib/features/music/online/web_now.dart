@@ -9,7 +9,8 @@ import '../../../core/widgets/glass.dart';
 import '../music_player.dart';
 
 /// Bài đang phát trên một trang nhạc: hiện khung nổi trong app và thông báo để điều khiển từ ngoài.
-/// YouTube Music không cho phát nền nên chỉ có khung trong app.
+/// YouTube Music không cho phát nền: thông báo chỉ có khi app đang mở; rời app thì tạm dừng,
+/// để không bao giờ có tiếng phát ngầm mà không có thông báo.
 class WebNow extends ChangeNotifier with WidgetsBindingObserver {
   WebNow._() {
     WidgetsBinding.instance.addObserver(this);
@@ -20,7 +21,8 @@ class WebNow extends ChangeNotifier with WidgetsBindingObserver {
   static const prefix = '__cwm:';
 
   InAppWebViewController? _c;
-  bool _notify = false;
+  bool _bgOk = true; // nguồn này có được phát khi rời app không
+  bool _hidden = false; // app đã khuất hẳn (kéo bảng thông báo chưa tính)
   bool _background = false;
   Timer? _keep;
 
@@ -44,7 +46,7 @@ class WebNow extends ChangeNotifier with WidgetsBindingObserver {
       _js('pause()'); // trang trước nhường chỗ
     }
     _c = c;
-    _notify = platform != 'ytmusic';
+    _bgOk = platform != 'ytmusic';
     playing = on;
     title = '${j['t'] ?? ''}';
     artist = '${j['a'] ?? ''}';
@@ -53,14 +55,25 @@ class WebNow extends ChangeNotifier with WidgetsBindingObserver {
     _dur = (((j['d'] as num?) ?? 0) * 1000).round();
     _libWas = MusicPlayer.instance.playing;
     if (on && _libWas) unawaited(MusicPlayer.instance.pause());
-    if (_notify) {
-      BgAudio.instance.external = _onAction;
-      BgAudio.instance.onWebAudio = close;
-      BgAudio.instance.showExternal(
-          artist.isEmpty ? title : '$title · $artist', on, _pos, _dur, skip: true);
+    if (_hidden && !_bgOk) {
+      if (on) _js('pause()');
+    } else {
+      _notice();
     }
     _syncKeep();
     notifyListeners();
+  }
+
+  void _notice() {
+    BgAudio.instance.external = _onAction;
+    BgAudio.instance.onWebAudio = close;
+    BgAudio.instance.showExternal(
+        artist.isEmpty ? title : '$title · $artist', playing, _pos, _dur, skip: true);
+  }
+
+  void _dropNotice() {
+    BgAudio.instance.external = null;
+    unawaited(BgAudio.instance.stopExternal());
   }
 
   // Nhạc trong thư viện bắt đầu phát thì trang web dừng lại.
@@ -101,10 +114,7 @@ class WebNow extends ChangeNotifier with WidgetsBindingObserver {
   /// Tắt hẳn: dừng trang, bỏ khung nổi và thông báo.
   void close() {
     _js('pause()');
-    if (_notify) {
-      BgAudio.instance.external = null;
-      unawaited(BgAudio.instance.stopExternal());
-    }
+    _dropNotice();
     _clear();
   }
 
@@ -117,7 +127,7 @@ class WebNow extends ChangeNotifier with WidgetsBindingObserver {
 
   // Ở nền mà đang phát: đánh thức lại WebView để trang chuyển được sang bài sau.
   void _syncKeep() {
-    if (!(_background && playing && _notify)) {
+    if (!(_background && playing && _bgOk)) {
       _keep?.cancel();
       _keep = null;
       return;
@@ -133,6 +143,18 @@ class WebNow extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _background = state != AppLifecycleState.resumed;
+    final hidden = state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
+    if (active && !_bgOk && hidden != _hidden) {
+      if (hidden) {
+        _js('pause()');
+        playing = false;
+        _dropNotice();
+        notifyListeners();
+      } else if (state != AppLifecycleState.detached) {
+        _notice();
+      }
+    }
+    _hidden = hidden;
     _syncKeep();
   }
 

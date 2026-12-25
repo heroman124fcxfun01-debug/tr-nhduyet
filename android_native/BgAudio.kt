@@ -67,6 +67,9 @@ object BgAudio {
                     }
                 }
                 "stop" -> {
+                    // Bỏ ngay: nếu lệnh "show" tới liền sau, nó mở dịch vụ mới thay vì vẽ lên
+                    // dịch vụ sắp tắt (thông báo vừa hiện đã mất).
+                    BgAudioService.instance = null
                     activity.stopService(Intent(activity, BgAudioService::class.java))
                     result.success(true)
                 }
@@ -226,7 +229,7 @@ class BgAudioService : Service() {
     }
 
     override fun onDestroy() {
-        instance = null
+        if (instance === this) instance = null
         session?.let { it.isActive = false; it.release() }
         session = null
         wake?.let { if (it.isHeld) it.release() }
