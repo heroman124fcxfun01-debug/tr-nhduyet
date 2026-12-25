@@ -11,7 +11,6 @@ import 'features/macro/youtube/yt_bg.dart';
 import 'core/toast.dart';
 import 'core/video_ctl.dart';
 import 'core/theme/app_theme.dart';
-import 'core/widgets/stable_insets.dart';
 import 'core/widgets/cat_route.dart';
 import 'core/widgets/floating_nav.dart';
 import 'core/widgets/slide_stack.dart';
@@ -266,8 +265,7 @@ class _ShellState extends State<Shell>
               ),
             );
           },
-          child: StableInsets(
-              child: Scaffold(
+          child: Scaffold(
         resizeToAvoidBottomInset: false,
         body: Stack(
           children: [
@@ -282,7 +280,7 @@ class _ShellState extends State<Shell>
             CatDock(nav: _nav),
           ],
         ),
-      )),
+      ),
         ),
       ),
     );

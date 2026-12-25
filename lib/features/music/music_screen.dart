@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import '../../core/app_settings.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
-import '../../core/widgets/stable_insets.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_controls.dart';
 import 'music_models.dart';
@@ -49,25 +48,16 @@ class _MusicScreenState extends State<MusicScreen> {
 
   // Đang xem một trang nhạc: tràn viền (ẩn thanh trạng thái và thanh điều hướng của máy).
   bool _fullOn = false;
-  bool get _edge => _sec > 0 && _open == null;
-  bool get _full => widget.nav.tab == AppTab.music && _edge;
+  bool get _full => widget.nav.tab == AppTab.music && _sec > 0 && _open == null;
 
   void _applyUi() {
+    // Đổi thanh hệ thống làm cả màn đổi cỡ: đợi trang trượt xong mới đổi để không khựng giữa chừng.
     _uiT?.cancel();
     if (_full == _fullOn) return;
-    if (!_full) {
-      // Rời trang toàn màn: hiện lại thanh hệ thống ngay, lề vẫn giữ nguyên nên không có gì bị đẩy.
-      _fullOn = false;
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-      _uiT = Timer(const Duration(milliseconds: 700), () => StableInsets.hold.value = false);
-      return;
-    }
-    // Vào trang toàn màn: đợi trang trượt xong mới ẩn thanh hệ thống.
     _uiT = Timer(const Duration(milliseconds: 420), () {
-      if (!mounted || !_full || _fullOn) return;
-      _fullOn = true;
-      StableInsets.hold.value = true;
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      if (!mounted || _full == _fullOn) return;
+      _fullOn = _full;
+      SystemChrome.setEnabledSystemUIMode(_fullOn ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
     });
   }
 
@@ -139,9 +129,9 @@ class _MusicScreenState extends State<MusicScreen> {
         const GlassBackdrop(),
         SafeArea(
           bottom: false,
-          top: !_edge,
-          left: !_edge,
-          right: !_edge,
+          top: !_full,
+          left: !_full,
+          right: !_full,
           child: _PlayerInset(
             builder: (extra) => Stack(
               fit: StackFit.expand,
