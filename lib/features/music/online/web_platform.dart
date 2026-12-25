@@ -27,7 +27,8 @@ class MusicWebHost extends StatefulWidget {
 class MusicWebHostState extends State<MusicWebHost> {
   final Map<String, InAppWebViewController> _ctl = {};
   final Set<String> _opened = {};
-  final Set<String> _desktop = {};
+  // Zing MP3 bản điện thoại đẩy sang app riêng nên mở sẵn kiểu máy tính.
+  final Set<String> _desktop = {'zing'};
   final Map<String, ValueNotifier<double>> _progress = {};
 
   InAppWebViewController? get _cur => _ctl[widget.platform];
