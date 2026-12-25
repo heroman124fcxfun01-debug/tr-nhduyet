@@ -33,6 +33,7 @@ import '../../core/widgets/neo_controls.dart';
 import '../macro/library/macro_store.dart';
 import '../settings/app_settings_screen.dart';
 import 'adblock.dart';
+import 'signin_guard.dart';
 import 'start_page.dart';
 import 'web_sheets.dart';
 import 'backup.dart';
@@ -1322,7 +1323,7 @@ class _WebScreenState extends State<WebScreen> {
           if (url != null) t.url = url.toString();
         });
         if (!t.incognito) web.addHistory(t.title, t.url);
-        if (t.url.startsWith('http')) {
+        if (t.url.startsWith('http') && !isSignInPage(t.url)) {
           for (final s in UserScriptStore.instance.forUrl(t.url)) {
             c.evaluateJavascript(source: s.wrapped);
           }
@@ -1411,7 +1412,7 @@ class _WebScreenState extends State<WebScreen> {
       },
       onReceivedServerTrustAuthRequest: (c, challenge) async {
         final host = challenge.protectionSpace.host;
-        if (web.sslAllowed.contains(host)) {
+        if (web.sslAllowed.contains(host) && !isSignInPage(host)) {
           return ServerTrustAuthResponse(
               action: ServerTrustAuthResponseAction.PROCEED);
         }
@@ -1486,7 +1487,7 @@ class _WebScreenState extends State<WebScreen> {
             setState(() => t.error = '');
             t.controller?.reload();
           },
-          onProceed: t.sslHost.isEmpty
+          onProceed: t.sslHost.isEmpty || isSignInPage(t.sslHost)
               ? null
               : () {
                   web.sslAllowed.add(t.sslHost);
