@@ -157,6 +157,7 @@ jobs:
         run: flutter build apk --debug --target-platform android-x64 --dart-define=BUILD_NUMBER=emu
 
       - name: Chạy máy ảo và bấm thử
+        timeout-minutes: 9
         run: bash tool/emu.sh
 
       - name: Đẩy ảnh lên nhánh emu-shots

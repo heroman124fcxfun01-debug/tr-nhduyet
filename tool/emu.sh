@@ -30,7 +30,8 @@ adb shell chown -R $OWN:$OWN /data/data/$P/app_flutter
 adb shell restorecon -R /data/data/$P
 adb logcat -c
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
-shot() { adb exec-out screencap -p > /tmp/shots/$1.png; }
+shot() { timeout 30 adb exec-out screencap -p > /tmp/shots/$1.png; echo "$(date +%T) $1" >> /tmp/shots/steps.txt; }
+adb() { timeout 60 "$SDK/platform-tools/adb" "$@"; }
 source tool/emu_steps.sh
 adb logcat -d > /tmp/logcat.txt
 grep -nE "flutter *:|E/flutter|Exception|══|FATAL|AndroidRuntime" /tmp/logcat.txt | head -400 > /tmp/shots/errors.txt
