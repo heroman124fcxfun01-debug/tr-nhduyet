@@ -9,6 +9,7 @@ import '../../web/adblock.dart';
 import '../../web/web_state.dart';
 import '../../web/web_tools.dart';
 import 'web_now.dart';
+import '../../../core/widgets/lumia_dots.dart';
 
 /// Địa chỉ trang web chính thức của từng nguồn nhạc.
 const Map<String, String> kMusicWeb = {
@@ -119,6 +120,17 @@ class MusicWebHostState extends State<MusicWebHost> {
   // Trang đã hiện được lần đầu: gỡ màn phủ và không phủ lại khi chuyển trang bên trong.
   final Map<String, ValueNotifier<bool>> _ready = {};
 
+  // Nền đen, chấm trắng kiểu Lumia: dùng cho cả lúc chờ tạo trang lẫn lúc trang đang dựng.
+  static const Widget _wait = ColoredBox(
+    color: Color(0xFF0F0F0F),
+    child: Center(child: LumiaDots(count: 5)),
+  );
+
+  // Tải xong vẫn còn vòng xoay riêng của trang: chờ thêm một nhịp rồi mới gỡ màn phủ.
+  void _reveal(ValueNotifier<bool> ready, int ms) => Timer(Duration(milliseconds: ms), () {
+        if (mounted) ready.value = true;
+      });
+
   Widget _view(String p) {
     final ready = _ready.putIfAbsent(p, () => ValueNotifier<bool>(false));
     final progress = _progress.putIfAbsent(p, () => ValueNotifier<double>(0));
@@ -140,11 +152,15 @@ class MusicWebHostState extends State<MusicWebHost> {
             if (p == 'zing')
               UserScript(source: _kZingFit, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END),
           ]),
-          onWebViewCreated: (c) => _ctl[p] = c,
+          onWebViewCreated: (c) {
+            _ctl[p] = c;
+            // Mạng yếu, trang không báo tải xong: vẫn gỡ màn phủ sau 10 giây.
+            _reveal(ready, 10000);
+          },
           onProgressChanged: (c, v) {
             progress.value = v / 100;
-            if (v >= 80) ready.value = true;
           },
+          onLoadStop: (c, url) => _reveal(ready, 1200),
           onConsoleMessage: (c, m) => WebNow.instance.onMessage(c, p, m.message),
           // Trang hay đòi mở app riêng (spotify:, intent:...): chặn lại, ở yên trong web.
           shouldOverrideUrlLoading: (c, a) async {
@@ -167,10 +183,7 @@ class MusicWebHostState extends State<MusicWebHost> {
               duration: const Duration(milliseconds: 260),
               child: on
                   ? const SizedBox.shrink()
-                  : ColoredBox(
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      child: const Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
-                    ),
+                  : const SizedBox.expand(child: _wait),
             ),
           ),
         ),
@@ -205,7 +218,6 @@ class MusicWebHostState extends State<MusicWebHost> {
     final at = p == null ? -1 : list.indexOf(p);
     // Đang chờ tạo trang: hiện vòng xoay, các trang đã mở vẫn giữ nguyên bên dưới.
     final waiting = p != null && kMusicWeb.containsKey(p) && at < 0;
-    const spin = Center(child: CircularProgressIndicator(strokeWidth: 2.4));
     final pages = Offstage(
       offstage: at < 0,
       child: IndexedStack(
@@ -218,7 +230,7 @@ class MusicWebHostState extends State<MusicWebHost> {
       fit: StackFit.passthrough,
       children: [
         if (list.isNotEmpty) pages,
-        if (waiting) spin,
+        if (waiting) const Positioned.fill(child: _wait),
       ],
     );
   }
