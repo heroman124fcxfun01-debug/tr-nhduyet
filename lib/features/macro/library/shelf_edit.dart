@@ -55,7 +55,7 @@ Widget _chipBox(BuildContext context, String label, bool on, VoidCallback onTap,
   );
 }
 
-Future<T?> _sheet<T>(BuildContext context, WidgetBuilder body) {
+Future<T?> _sheet<T>(BuildContext context, WidgetBuilder body, {bool hug = false}) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
@@ -65,6 +65,7 @@ Future<T?> _sheet<T>(BuildContext context, WidgetBuilder body) {
       child: GlassBox(
         blur: 0,
         radius: 28,
+        shrink: hug,
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.82),
@@ -80,7 +81,7 @@ Future<void> showFilmMarks(BuildContext context, MovieItem item) async {
   // Phim chưa tích gì thì tích sẵn "Yêu thích".
   var favorite = item.favorite || item.tags.isEmpty;
   final tags = {...item.tags};
-  await _sheet<void>(context, (ctx) {
+  await _sheet<void>(context, hug: true, (ctx) {
     return StatefulBuilder(
       builder: (ctx, set) {
         final cs = Theme.of(ctx).colorScheme;
