@@ -153,6 +153,15 @@ jobs:
       - name: Kiểm tra mã Dart
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      # Nền cửa sổ Android mặc định trắng khi máy để chế độ sáng: lộ ra lúc chuyển tab có WebView.
+      - name: Nền cửa sổ tối (khỏi nháy trắng)
+        run: |
+          for f in android/app/src/main/res/values*/styles.xml; do
+            sed -i 's#<item name="android:windowBackground">[^<]*</item>#<item name="android:windowBackground">@color/cat_window</item>#' "$f"
+          done
+          printf '<resources><color name="cat_window">#FF141416</color></resources>\n' > android/app/src/main/res/values/cat_window.xml
+          grep -h windowBackground android/app/src/main/res/values*/styles.xml
+
       - name: Tắt Impeller cho máy ảo
         run: sed -i "s#</application>#<meta-data android:name=\"io.flutter.embedding.android.EnableImpeller\" android:value=\"false\" /></application>#" android/app/src/main/AndroidManifest.xml
 

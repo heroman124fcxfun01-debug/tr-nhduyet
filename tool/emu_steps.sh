@@ -1,7 +1,11 @@
 tap(){ adb shell input tap $1 $2; sleep ${3:-2}; }
 sleep 45; shot a1-home
-rec(){ adb shell screenrecord --time-limit 4 --size 540x1170 /sdcard/$1.mp4 & r=$!; sleep 1; tap $2 $3 4; wait $r; adb pull /sdcard/$1.mp4 /tmp/shots/$1.mp4; }
-rec open1 900 1275; shot a2-film
-adb shell input keyevent 4; sleep 3
-tap 724 2244 3
-rec open2 540 1825; shot a3-film2
+# mở sẵn các trang một lượt
+tap 168 2244 8; tap 1005 2244 3; tap 354 2244 4; tap 540 2244 12; shot a2-ytm
+adb shell screenrecord --time-limit 25 --size 540x1170 /sdcard/sw.mp4 & r=$!
+sleep 1
+tap 1005 2244 2; tap 459 2244 3
+tap 354 2244 3
+tap 1005 2244 2; tap 168 2244 3
+tap 1005 2244 2; tap 459 2244 3
+wait $r; adb pull /sdcard/sw.mp4 /tmp/shots/sw.mp4
