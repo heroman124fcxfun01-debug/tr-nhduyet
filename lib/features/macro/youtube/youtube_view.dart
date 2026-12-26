@@ -1083,52 +1083,44 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
       // Thư viện riêng của app (bộ sưu tập đã lưu); không có địa chỉ web.
       (Icons.video_library_outlined, 'Thư viện', ''),
     ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: GlassBox(
-        blur: 0,
-        height: kDockHeight,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Row(
-          children: [
-            for (var i = 0; i < items.length; i++)
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _navTo(i),
-                  // Mục đang chọn có viên nền nhạt như bên Music.
-                  child: Center(
-                    child: Container(
-                      width: 38,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: i == cur
-                            ? const Color(0xFFE53935).withValues(alpha: 0.22)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(17),
-                      ),
-                      child: Icon(items[i].$1,
-                          size: 23,
-                          color: i == cur
-                              ? const Color(0xFFE53935)
-                              : cs.onSurface.withValues(alpha: 0.75)),
-                    ),
+    return Row(
+      children: [
+        for (var i = 0; i < items.length; i++)
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _navTo(i),
+              // Mục đang chọn có viên nền nhạt như bên Music.
+              child: Center(
+                child: Container(
+                  width: 38,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: i == cur
+                        ? const Color(0xFFE53935).withValues(alpha: 0.22)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(17),
                   ),
-                ),
-              ),
-            // Menu của mục YouTube (thư viện, tải về, cài đặt...), trước đây nằm ở thanh của Macro.
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _moreMenu,
-                child: Center(
-                  child: Icon(Icons.more_vert_rounded, size: 24, color: cs.onSurface),
+                  child: Icon(items[i].$1,
+                      size: 23,
+                      color: i == cur
+                          ? const Color(0xFFE53935)
+                          : cs.onSurface.withValues(alpha: 0.75)),
                 ),
               ),
             ),
-          ],
+          ),
+        // Menu của mục YouTube (thư viện, tải về, cài đặt...), trước đây nằm ở thanh của Macro.
+        Expanded(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _moreMenu,
+            child: Center(
+              child: Icon(Icons.more_vert_rounded, size: 24, color: cs.onSurface),
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 

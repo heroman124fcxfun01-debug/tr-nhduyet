@@ -89,6 +89,7 @@ class _MusicScreenState extends State<MusicScreen> {
   void initState() {
     super.initState();
     widget.nav.addListener(_applyUi);
+    widget.nav.musicBar = () => _navBar();
     MusicStore.instance.load();
     MusicScreen.library = () => _sec == 0 || _open != null;
     MusicScreen.back = () async => _sec > 0 && (await _web.currentState?.back() ?? false);
@@ -98,6 +99,7 @@ class _MusicScreenState extends State<MusicScreen> {
   void dispose() {
     _uiT?.cancel();
     widget.nav.removeListener(_applyUi);
+    widget.nav.musicBar = null;
     MusicScreen.back = null;
     MusicScreen.library = null;
     _q.dispose();
@@ -127,7 +129,7 @@ class _MusicScreenState extends State<MusicScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final inset = MediaQuery.paddingOf(context).bottom;
+    final inset = dockInset(context);
     // Đỉnh thanh nhạc khi dock chính đang thu lại thành nút.
     final barTop = inset + kDockBottom + kDockHeight;
     return Stack(
@@ -163,60 +165,22 @@ class _MusicScreenState extends State<MusicScreen> {
             ),
           ),
         ),
-        // Trình phát và thanh chọn nguồn: dock chính xổ ra thì nhích lên trên nó.
-        ListenableBuilder(
-          key: const ValueKey('music-bar'),
-          listenable: widget.nav,
-          builder: (context, _) {
-            final open = widget.nav.ytDockOpen;
-            final base = inset + kDockBottom + (open ? kDockHeight + 8 : 0);
-            final away = !widget.nav.visible;
-            final show = !widget.nav.keyboard;
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                AnimatedPositioned(
-                  key: const ValueKey('music-player'),
-                  duration: _sec > 0 ? Duration.zero : const Duration(milliseconds: 240),
-                  curve: Curves.easeOutCubic,
-                  left: 12,
-                  right: 12,
-                  top: MediaQuery.viewPaddingOf(context).top + 6,
-                  child: const Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      EmbedHost(),
-                      SizedBox(height: 4),
-                      MiniPlayer(),
-                      WebNowCard(),
-                    ],
-                  ),
-                ),
-                AnimatedPositioned(
-                  key: const ValueKey('music-nav'),
-                  duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeOutCubic,
-                  left: 12,
-                  // Chừa chỗ bên phải cho nút mở dock chính.
-                  right: open ? 12 : 12 + kDockHeight + 8,
-                  bottom: base,
-                  child: Offstage(
-                    offstage: !show,
-                    child: IgnorePointer(
-                      ignoring: away,
-                      child: AnimatedSlide(
-                        duration: const Duration(milliseconds: 280),
-                        curve: Curves.easeInOutCubic,
-                        offset: away ? const Offset(0, 2.2) : Offset.zero,
-                        child: _navBar(),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
+        // Trình phát nhạc nằm trên đầu; thanh chọn nguồn do dock chung vẽ.
+        Positioned(
+          key: const ValueKey('music-player'),
+          left: 12,
+          right: 12,
+          top: MediaQuery.viewPaddingOf(context).top + 6,
+          child: const Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              EmbedHost(),
+              SizedBox(height: 4),
+              MiniPlayer(),
+              WebNowCard(),
+            ],
+          ),
         ),
       ],
     );
@@ -238,6 +202,7 @@ class _MusicScreenState extends State<MusicScreen> {
                 _open = null;
               });
               widget.nav.setVisible(true);
+              widget.nav.bump();
               _applyUi();
             },
             child: Center(
@@ -256,29 +221,21 @@ class _MusicScreenState extends State<MusicScreen> {
       );
     }
 
-    return RepaintBoundary(
-      child: GlassBox(
-        height: kDockHeight,
-        // Cùng độ mờ với dock chính; trên trang web thì theo công tắc trong Cài đặt.
-        blur: _sec > 0 && !AppSettings.instance.glassWebBlur ? 0 : 12,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Row(
-          children: [
-            item(0, 'Thư viện', Icons.library_music_rounded, cs.primary),
-            for (var i = 0; i < _kPlat.length; i++)
-              item(i + 1, musicSrc(_kPlat[i]).name,
-                  _kPlat[i] == 'ytmusic' ? Icons.play_circle_fill_rounded : musicSrc(_kPlat[i]).icon,
-                  musicSrc(_kPlat[i]).color),
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _moreMenu,
-                child: Center(child: Icon(Icons.more_horiz_rounded, size: 24, color: cs.onSurface)),
-              ),
-            ),
-          ],
+    return Row(
+      children: [
+        item(0, 'Thư viện', Icons.library_music_rounded, cs.primary),
+        for (var i = 0; i < _kPlat.length; i++)
+          item(i + 1, musicSrc(_kPlat[i]).name,
+              _kPlat[i] == 'ytmusic' ? Icons.play_circle_fill_rounded : musicSrc(_kPlat[i]).icon,
+              musicSrc(_kPlat[i]).color),
+        Expanded(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _moreMenu,
+            child: Center(child: Icon(Icons.more_horiz_rounded, size: 24, color: cs.onSurface)),
+          ),
         ),
-      ),
+      ],
     );
   }
 

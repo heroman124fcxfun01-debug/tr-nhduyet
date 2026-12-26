@@ -82,6 +82,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   void initState() {
     super.initState();
     widget.nav.addListener(_navChanged);
+    widget.nav.ytBar = () => AppSettings.instance.ytNative ? null : const YouTubeNavBar();
     widget.nav.macroBar = (ctx) => _bar();
     widget.nav.onMacroMenu = _gearMenu;
     widget.nav.macroBack = _back;
@@ -95,7 +96,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     // Sau khi app đã hiện xong: nạp sẵn trang YouTube ở nền cho lúc mở mục YouTube khỏi phải đợi.
     Timer(const Duration(seconds: 3), () {
       if (!mounted || AppSettings.instance.ytNative) return;
-      final inset = MediaQuery.paddingOf(context).bottom;
+      final inset = dockInset(context);
       YouTubeView.preheat(dockStackTop(inset) + 14 + kYtNavH);
     });
   }
@@ -108,6 +109,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     widget.nav.hubSelect = null;
     widget.nav.typing = false;
     widget.nav.removeListener(_navChanged);
+    widget.nav.ytBar = null;
     _store.removeListener(_changed);
     AppSettings.instance.removeListener(_changed);
     _enterT?.cancel();
@@ -827,7 +829,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final inset = MediaQuery.paddingOf(context).bottom;
+    final inset = dockInset(context);
     return Stack(
       children: [
         // Mỗi lớp có khóa cố định: bật/tắt lớp phía trên không làm dựng lại lớp khác.
@@ -883,40 +885,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             child: _mergeBar(),
           ),
         _sortSheet(inset),
-        // Thanh dock phụ của YouTube: nằm ngay trên dock chính; ẩn khi đang xem video hoặc Shorts.
-        ListenableBuilder(
-          key: const ValueKey('yt-nav'),
-          listenable: widget.nav,
-          builder: (context, _) {
-            final yt = _tab == _HubTab.youtube &&
-                !AppSettings.instance.ytNative &&
-                widget.nav.visible &&
-                !widget.nav.watching;
-            // Dock chính thu thành nút YouTube: thanh YouTube xuống đúng chỗ dock, chừa chỗ cho nút bên phải.
-            final open = widget.nav.ytDockOpen;
-            return AnimatedPositioned(
-              // Cùng nhịp với thanh nguồn nhạc của mục Music.
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
-              left: 0,
-              right: open ? 0 : kDockHeight + 20,
-              bottom: inset + kDockBottom + (open ? kDockHeight + 8 : 0),
-              child: IgnorePointer(
-                ignoring: !yt,
-                child: AnimatedSlide(
-                  duration: const Duration(milliseconds: 280),
-                  curve: Curves.easeInOutCubic,
-                  offset: yt ? Offset.zero : const Offset(0, 2.2),
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 280),
-                    opacity: yt ? 1 : 0,
-                    child: const YouTubeNavBar(),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
         if (_searching)
           SearchPopup(
             key: const ValueKey('search'),
