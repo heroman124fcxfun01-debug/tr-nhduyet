@@ -16,29 +16,24 @@ Ba mục chính của app, mỗi mục một thư mục riêng. Còn vài chỗ 
 Quy tắc khi sửa: lớp chồng nhau trong `Stack` phải có `key` cố định (thêm/bớt lớp mà không có khóa
 sẽ làm dựng lại cả màn và hiệu ứng chạy hai lần).
 
+## macro/youtube (mục YouTube)
+`yt_native.dart` là giao diện (trang chủ, tìm kiếm, trang xem, thư viện tài khoản), `yt_native_player.dart`
+giữ trạng thái; luồng video lấy và phát bằng Kotlin (NewPipeExtractor + Media3, [KOTLIN-IOS-8], [KOTLIN-IOS-9]).
+`yt_channel.dart` + `yt_channel_api.dart`: trang kênh và danh sách phát, đọc InnerTube `WEB` với tư cách khách
+(**không phải API chính thức**). `yt_library_page.dart` + `yt_library.dart`: bộ sưu tập riêng, video đã tải,
+đồng bộ (`yt_sync.dart`, `yt_bg.dart` chạy trong trang youtube.com ẩn của `yt_account.dart`), Karaoke.
+`yt_tools.dart`: lưu vào bộ, tải video (youtube_explode_dart) và lồng tiếng. `yt_player.dart`: khung phát web
+nổi, nay chỉ dùng cho lồng tiếng vì cần phụ đề lấy ngay trong trang. Bình luận, thả like: nút "Mở trên web".
+
 ## macro/youtube_kara (YouTube + lời bài hát)
 Giao diện tìm kiếm/trang chủ tự vẽ bằng Flutter: `kara_feed.dart` mở một WebView ẩn tới m.youtube.com và gọi
 lệnh nội bộ của trang để lấy danh sách; `kara_screen.dart` vẽ danh sách; `kara_player.dart` phát bằng trang xem
 YouTube thật (chỉ giữ khung video), điều khiển và lời do Flutter vẽ; `kara_lyrics.dart` lấy lời ở lrclib.net.
-Vào từ menu ⋯ của mục YouTube. Không có Kotlin, không cần đăng nhập.
-
-## macro/youtube/yt_tools.dart (tải video, lồng tiếng)
-- Vuốt xuống trên khung video (trang xem) → thu nhỏ thành cửa sổ nổi (`_swipeJs` trong youtube_view.dart gọi `ytMin`).
-- Tải video: lấy link bằng youtube_explode_dart (kiểu androidVr/ios), tải vào mục Tải xuống chung (`DownloadCenter.startStream`).
-- Lồng tiếng: lấy phụ đề (tự dịch sang tiếng Việt nếu cần), đọc bằng giọng TTS của máy theo giây của video, tiếng gốc nhỏ lại.
-
-## macro/youtube/yt_player.dart (trình phát YouTube nổi)
-Bấm video trong trang YouTube → mở `YtPlayer` (WebView riêng, trang xem YouTube thật) nổi trên cả app.
-Kéo xuống trên khung video → cửa sổ thu nhỏ đi theo ngón tay (video phát liền, không tải lại), trang YouTube phía sau lướt tiếp.
-Bấm cửa sổ nhỏ → mở lớn lại. Nút Back khi đang mở lớn = thu nhỏ (`YtPlayer.onBack`, gọi từ `Shell._onBack`).
-Thanh trên có lồng tiếng, tải video, đóng. Đặt trong `main.dart` cạnh `MacroMiniHost`.
-
-Ghi chú học từ cách làm của app KaraTool (chỉ học cách làm, code tự viết): khung video thu nhỏ dùng CSS đặt `.player-container` cố định
-(không ép thẻ video); phụ đề lồng tiếng lấy ngay trong trang (cookie của trang), thử địa chỉ phụ đề trước rồi mới nhờ chính trình phát tải.
+Vào từ trang Thư viện của mục YouTube. Không có Kotlin, không cần đăng nhập.
 
 Dock mới: `DockId` (YouTube, Nhạc, Duyệt web, Tủ phim, Cài đặt) trong `core/widgets/floating_nav.dart`; bấm mục thì mở dock phụ (công cụ của mục) thay chỗ dock chính,
 dock chính thu thành một nút bên phải; nút nhỏ bên trái dock chính mở lại dock phụ. Trang đổi mục trượt bằng `core/widgets/slide_stack.dart`.
-Trang chủ (trang tab trống của Web, `web/start_page.dart`): thẻ YouTube xem gần nhất, tủ phim xem tiếp, ô tìm kiếm, yêu thích nhỏ.
+Trang chủ (trang tab trống của Web, `web/start_page.dart`): thẻ video YouTube xem gần nhất, tủ phim xem tiếp, ô tìm kiếm, yêu thích nhỏ.
 
 
 ## music (YouTube Music + nhạc trên máy)

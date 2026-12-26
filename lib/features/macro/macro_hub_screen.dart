@@ -32,7 +32,6 @@ import '../../core/widgets/lux_widgets.dart';
 import '../../core/widgets/search_popup.dart';
 import 'library/movie_detail_screen.dart';
 import 'youtube/yt_fast.dart';
-import 'youtube/youtube_view.dart';
 import 'youtube/yt_native.dart';
 
 enum _HubTab { shelf, mine, youtube }
@@ -86,7 +85,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   void initState() {
     super.initState();
     widget.nav.addListener(_navChanged);
-    widget.nav.ytBar = () => AppSettings.instance.ytNative ? const YtNativeBar() : const YouTubeNavBar();
+    widget.nav.ytBar = () => const YtNativeBar();
     widget.nav.macroBar = (ctx) => _bar();
     widget.nav.onMacroMenu = _gearMenu;
     widget.nav.macroBack = _back;
@@ -97,12 +96,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       if (mounted) setState(() {});
     });
     YtFast.init();
-    // Sau khi app đã hiện xong: nạp sẵn trang YouTube ở nền cho lúc mở mục YouTube khỏi phải đợi.
-    Timer(const Duration(seconds: 3), () {
-      if (!mounted || AppSettings.instance.ytNative) return;
-      final inset = dockInset(context);
-      YouTubeView.preheat(dockStackTop(inset) + 14 + kYtNavH);
-    });
   }
 
   @override
@@ -786,8 +779,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       setState(() => _sortOpen = false);
       return true;
     }
-    if (_tab == _HubTab.youtube &&
-        (AppSettings.instance.ytNative ? NativeYtScreen.handleBack() : YouTubeView.handleBack())) {
+    if (_tab == _HubTab.youtube && NativeYtScreen.handleBack()) {
       return true;
     }
     if (_search.text.isNotEmpty) {
@@ -830,7 +822,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             ),
           ),
         ),
-        // Mục YouTube: dải trạng thái cùng màu nền YouTube, không lộ hình nền app.
+        // Mục YouTube nền đen: dải trạng thái cũng đen (biểu tượng màu sáng), không lộ hình nền app.
         if (_tab == _HubTab.youtube)
           Positioned(
             key: const ValueKey('yt-status'),
@@ -838,15 +830,9 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             right: 0,
             top: 0,
             height: MediaQuery.paddingOf(context).top,
-            child: ListenableBuilder(
-              listenable: Listenable.merge([YtUi.i, AppSettings.instance]),
-              builder: (_, __) => AppSettings.instance.ytNative
-                  // Trang tải trực tiếp nền đen: biểu tượng thanh trạng thái để màu sáng.
-                  ? const AnnotatedRegion<SystemUiOverlayStyle>(
-                      value: SystemUiOverlayStyle.light,
-                      child: ColoredBox(color: Colors.black),
-                    )
-                  : ColoredBox(color: YouTubeView.bgColor),
+            child: const AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle.light,
+              child: ColoredBox(color: Colors.black),
             ),
           ),
         if (_sortOpen)
@@ -885,13 +871,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     );
   }
 
-  /// Mục YouTube: xem như trình duyệt, thư viện riêng theo bộ sưu tập, cửa sổ phát nhỏ.
-  Widget _youtube(double inset) => ListenableBuilder(
-        listenable: AppSettings.instance,
-        builder: (_, __) => AppSettings.instance.ytNative
-            ? NativeYtScreen(bottomPad: dockStackTop(inset) + 14)
-            : YouTubeView(bottomPad: dockStackTop(inset) + 14 + kYtNavH, nav: widget.nav),
-      );
+  /// Mục YouTube: tìm, xem và nghe video, trang kênh, thư viện riêng theo bộ sưu tập.
+  Widget _youtube(double inset) => NativeYtScreen(bottomPad: dockStackTop(inset) + 14);
 
   Widget _glassIcon(PhosphorDuotoneIconData icon, VoidCallback onTap) {
     return GestureDetector(

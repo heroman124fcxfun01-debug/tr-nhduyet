@@ -1,6 +1,6 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
-import 'youtube_view.dart';
+import 'yt_library.dart';
 
 /// Đồng bộ thư viện riêng với danh sách phát của tài khoản YouTube đang đăng nhập trong màn Xem.
 /// App làm thay người dùng: đọc danh sách phát, đối chiếu với bộ sưu tập, rồi thêm/bớt video hai phía.
@@ -170,7 +170,7 @@ try {
 
   static String friendly(Object e) {
     final s = '$e';
-    if (s.contains('not-logged')) return 'Chưa đăng nhập Google trong màn Xem.';
+    if (s.contains('not-logged')) return 'Chưa đăng nhập Google ở mục YouTube.';
     if (s.contains('no-ytcfg') || s.contains('no-ctx')) {
       return 'Trang chưa sẵn sàng. Mở trang chủ YouTube rồi thử lại.';
     }
@@ -188,7 +188,7 @@ try {
     try {
       final host = (await c.getUrl())?.host ?? '';
       if (!host.contains('youtube.com')) {
-        return 'Mở YouTube (đã đăng nhập) trong màn Xem rồi đồng bộ.';
+        return 'Trang chưa sẵn sàng, thử lại sau.';
       }
       final lr = await _js(c, 'lists');
       final remote = [

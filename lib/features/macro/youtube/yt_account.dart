@@ -72,6 +72,24 @@ class YtAccount extends ChangeNotifier {
     web?.dispose();
   }
 
+  /// Chạy [f] trong trang youtube.com ẩn (đồng bộ thư viện dùng chung trang này).
+  Future<T> withPage<T>(Future<T> Function(InAppWebViewController c) f) async {
+    _idle?.cancel();
+    await YtFast.init();
+    final opening = _open ??= _start();
+    try {
+      return await f(await opening);
+    } catch (_) {
+      if (identical(_open, opening)) _drop();
+      rethrow;
+    } finally {
+      if (_web != null) {
+        _idle?.cancel();
+        _idle = Timer(const Duration(minutes: 3), _drop);
+      }
+    }
+  }
+
   Future<InAppWebViewController> _start() async {
     final ready = Completer<InAppWebViewController>();
     ready.future.ignore();

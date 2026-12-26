@@ -68,7 +68,6 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     const SizedBox(height: 12),
                     RiseIn(index: n++, child: _play()),
                     RiseIn(index: n++, child: _ytSync()),
-                    RiseIn(index: n++, child: _ytMode()),
                     const SizedBox(height: 12),
                     RiseIn(index: n++, child: _exportFilms()),
                     const SizedBox(height: 12),
@@ -439,23 +438,6 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       const SizedBox(height: 10),
       LuxButton(icon: PhosphorIconsDuotone.fileText, label: 'Xuất file txt', expand: true, onTap: _saveFilms),
-    ]);
-  }
-
-  Widget _ytMode() {
-    return _card(PhosphorIconsDuotone.youtubeLogo, 'Mục YouTube', [
-      Row(
-        children: [
-          const Expanded(
-            child: Text('Tải video trực tiếp (không dùng trang web)',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-          ),
-          Switch(value: st.ytNative, onChanged: (v) => st.update(() => st.ytNative = v)),
-        ],
-      ),
-      Text(
-          'Bật: nhẹ, phát nền, có khung nhỏ, không đăng nhập. Tắt: dùng YouTube web (có đăng nhập, đồng bộ, Shorts, tải xuống).',
-          style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
     ]);
   }
 

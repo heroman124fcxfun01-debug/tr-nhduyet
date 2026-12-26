@@ -5,8 +5,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'yt_account.dart';
+import 'yt_library.dart';
 import 'yt_sync.dart';
-import 'youtube_view.dart';
 
 /// Đồng bộ YouTube chạy nền: khi thoát app (xuống nền) thì đồng bộ ngay một lần và chỉ giữ chạy ngầm
 /// 30 giây, sau đó tắt hẳn; vuốt tắt app thì dừng ngay; mở lại có mạng thì tự đồng bộ.
@@ -21,14 +22,22 @@ class YtBg with WidgetsBindingObserver {
 
   /// Đã từng đồng bộ thành công = đã đăng nhập.
   static bool loggedIn = false;
-  static InAppWebViewController? ctrl;
   static final ValueNotifier<int> tick = ValueNotifier(0);
 
   bool _bg = false;
   bool _on = false;
   Timer? _loop;
   Timer? _retry;
+  Timer? _debounce;
   bool _started = false;
+
+  /// Thư viện vừa đổi mà chưa đồng bộ; lần đồng bộ thành công gần nhất.
+  bool _dirty = false;
+  DateTime? _lastOk;
+
+  /// Tự đồng bộ chỉ khi có gì mới hoặc đã hơn 10 phút (khỏi mở trang ẩn mỗi lần chuyển app).
+  bool get _due =>
+      _dirty || _lastOk == null || DateTime.now().difference(_lastOk!) > const Duration(minutes: 10);
 
   static Future<void> load() async {
     final p = await SharedPreferences.getInstance();
@@ -60,25 +69,65 @@ class YtBg with WidgetsBindingObserver {
     if (_started) return;
     _started = true;
     WidgetsBinding.instance.addObserver(this);
-    load();
+    unawaited(_boot());
+  }
+
+  Future<void> _boot() async {
+    await load();
+    await YtLibrary.instance.load();
+    YtLibrary.instance.addListener(_libChanged);
+    // Vừa đăng nhập / đổi tài khoản thì đồng bộ luôn.
+    YtAccount.i.addListener(() => _soon(const Duration(seconds: 3)));
+    // Mở app: đồng bộ một lượt sau khi giao diện đã hiện xong.
+    if (loggedIn) _soon(const Duration(seconds: 12));
+  }
+
+  void _libChanged() {
+    // Thay đổi do chính lượt đồng bộ tạo ra thì bỏ qua.
+    if (YtSync.busy) return;
+    _dirty = true;
+    if (loggedIn) _soon(const Duration(seconds: 4));
+  }
+
+  void _soon(Duration after) {
+    _debounce?.cancel();
+    _debounce = Timer(after, () {
+      if (auto && !_bg) unawaited(runOnce());
+    });
   }
 
   /// Chạy một lượt đồng bộ. Trả về dòng tóm tắt.
   static Future<String> runOnce() async {
-    final c = ctrl;
-    if (c == null) return 'Mở YouTube (đã đăng nhập) trong màn Xem rồi đồng bộ.';
+    if (YtSync.busy) return 'Đang đồng bộ...';
+    String msg;
     try {
-      await c.resume();
-      await c.resumeTimers();
-    } catch (_) {}
-    final msg = await YtSync.run(c, YtLibrary.instance);
+      if (!await YtAccount.i.hasSession()) {
+        msg = 'Chưa đăng nhập Google. Đăng nhập ở mục YouTube rồi đồng bộ.';
+      } else {
+        await YtLibrary.instance.load();
+        msg = await YtAccount.i.withPage((c) async {
+          try {
+            await c.resume();
+            await c.resumeTimers();
+          } catch (_) {}
+          var m = await YtSync.run(c, YtLibrary.instance);
+          // Trang vừa nạp có khi chưa kịp có cấu hình: chờ chút rồi thử lại.
+          for (var n = 0; n < 4 && m.contains('chưa sẵn sàng'); n++) {
+            await Future<void>.delayed(const Duration(seconds: 1));
+            m = await YtSync.run(c, YtLibrary.instance);
+          }
+          return m;
+        });
+      }
+    } catch (e) {
+      msg = 'Đồng bộ lỗi: $e';
+    }
     if (msg.contains('Chưa đăng nhập')) {
       await _setLogged(false);
-    } else if (!msg.contains('lỗi') &&
-        !msg.contains('Mở YouTube') &&
-        !msg.contains('chưa sẵn sàng') &&
-        !msg.contains('Đang đồng bộ')) {
+    } else if (!msg.contains('lỗi') && !msg.contains('chưa sẵn sàng') && !msg.contains('Đang đồng bộ')) {
       await _setLogged(true);
+      i._dirty = false;
+      i._lastOk = DateTime.now();
     }
     // Lỗi (thường do mất mạng): thử lại sau 1 phút, có mạng là tự đồng bộ.
     if (msg.contains('lỗi') && auto && !i._bg) i._scheduleRetry();
@@ -94,7 +143,7 @@ class YtBg with WidgetsBindingObserver {
   }
 
   Future<void> _startService() async {
-    if (_on || !auto || !loggedIn) return;
+    if (_on || !auto || !loggedIn || !_due) return;
     _on = true;
     try {
       await const MethodChannel('cubix/bgaudio').invokeMethod('requestNotif');
@@ -137,9 +186,7 @@ class YtBg with WidgetsBindingObserver {
       _bg = false;
       _stopService();
       // Quay lại app: đồng bộ ngay một lần (có mạng lại thì cập nhật luôn).
-      if (was && auto && loggedIn && ctrl != null) {
-        Timer(const Duration(seconds: 2), () => runOnce());
-      }
+      if (was && auto && loggedIn && _due) _soon(const Duration(seconds: 2));
     }
   }
 }

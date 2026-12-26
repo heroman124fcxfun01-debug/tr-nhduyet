@@ -172,20 +172,31 @@ class NativeYt extends ChangeNotifier {
     }
   }
 
-  Future<void> load() async {
-    if (_loaded) return;
-    _loaded = true;
+  Future<void>? _historyF;
+
+  /// Chỉ đọc lịch sử xem (trang chủ app cần cho thẻ "Xem gần đây", không tải gì từ YouTube).
+  Future<void> loadHistory() => _historyF ??= _readHistory();
+
+  Future<void> _readHistory() async {
     final p = await SharedPreferences.getInstance();
-    recent = p.getStringList('ytn_recent') ?? [];
-    preferredHeight = p.getInt('ytn_height') ?? 720;
-    audioOnly = p.getBool('ytn_audio') ?? false;
-    autoplay = p.getBool('ytn_autoplay') ?? true;
     history = [];
     for (final s in p.getStringList('ytn_history') ?? <String>[]) {
       try {
         history.add(YtVideo.fromMap(jsonDecode(s) as Map));
       } catch (_) {}
     }
+    notifyListeners();
+  }
+
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    await loadHistory();
+    final p = await SharedPreferences.getInstance();
+    recent = p.getStringList('ytn_recent') ?? [];
+    preferredHeight = p.getInt('ytn_height') ?? 720;
+    audioOnly = p.getBool('ytn_audio') ?? false;
+    autoplay = p.getBool('ytn_autoplay') ?? true;
     notifyListeners();
     unawaited(loadHome());
   }
@@ -434,6 +445,18 @@ class NativeYt extends ChangeNotifier {
   int _openSeq = 0;
   int _savedAt = 0;
 
+  /// Đang phát một bộ / danh sách phát: hết video thì sang video kế trong đó (không sang gợi ý).
+  List<YtVideo> queue = [];
+
+  /// Vị trí của video đang phát trong [queue] (-1: không phát theo danh sách).
+  int get queueIndex => queue.indexWhere((v) => v.url == current?.url);
+
+  /// Phát [list] từ mục [index].
+  Future<void> openList(List<YtVideo> list, int index) {
+    queue = List.of(list);
+    return open(queue[index.clamp(0, queue.length - 1)], inList: true);
+  }
+
   /// Khung phát nhỏ đã gạt sang mép màn hình: -1 mép trái, 1 mép phải, 0 đang hiện.
   int miniHidden = 0;
 
@@ -497,7 +520,9 @@ class NativeYt extends ChangeNotifier {
     buffered = 0;
   }
 
-  Future<void> open(YtVideo v, {bool restart = false}) async {
+  Future<void> open(YtVideo v, {bool restart = false, bool inList = false}) async {
+    // Mở video ngoài danh sách đang phát thì thôi phát theo danh sách.
+    if (!inList && !queue.any((q) => q.url == v.url)) queue = [];
     await load();
     shorts = false;
     final same = current?.url == v.url;
@@ -617,8 +642,13 @@ class NativeYt extends ChangeNotifier {
     }
   }
 
-  /// Phát hết thì sang video gợi ý chưa xem gần đây.
+  /// Phát hết thì sang video kế trong danh sách, không có danh sách thì sang video gợi ý chưa xem gần đây.
   void _next() {
+    final at = queueIndex;
+    if (at >= 0) {
+      if (at + 1 < queue.length) unawaited(open(queue[at + 1], inList: true));
+      return;
+    }
     if (related.isEmpty) return;
     final seen = {for (final h in history.take(30)) h.url};
     final next = related.firstWhere((v) => !seen.contains(v.url), orElse: () => related.first);
@@ -679,6 +709,7 @@ class NativeYt extends ChangeNotifier {
     _savePosition(force: true);
     _openSeq++;
     current = null;
+    queue = [];
     shorts = false;
     miniHidden = 0;
     opening = false;

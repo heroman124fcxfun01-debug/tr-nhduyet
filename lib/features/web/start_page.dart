@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -12,7 +14,8 @@ import '../macro/library/macro_models.dart';
 import '../macro/library/macro_store.dart';
 import '../macro/library/movie_detail_screen.dart';
 import '../macro/macro_mini.dart';
-import '../macro/youtube/yt_player.dart';
+import '../macro/youtube/yt_native.dart';
+import '../macro/youtube/yt_native_player.dart';
 import 'web_state.dart';
 
 /// Trang bắt đầu của tab mới: lối tắt tới các trang yêu thích.
@@ -38,6 +41,12 @@ class _StartPageState extends State<StartPage> {
   final _c = TextEditingController();
 
   ValueChanged<String> get onOpen => widget.onOpen;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(NativeYt.i.loadHistory());
+  }
 
   @override
   void dispose() {
@@ -154,11 +163,11 @@ class _StartPageState extends State<StartPage> {
     final web = WebState.instance;
     final cs = Theme.of(context).colorScheme;
     return ListenableBuilder(
-      listenable: Listenable.merge([web, MacroStore.instance, YtLast.v]),
+      listenable: Listenable.merge([web, MacroStore.instance, NativeYt.i]),
       builder: (context, _) {
         final shown = web.bookmarks.take(12).toList();
         final movie = _lastMovie();
-        final yt = YtLast.v.value;
+        final yt = NativeYt.i.history.isEmpty ? null : NativeYt.i.history.first;
         // Từ trên xuống: video YouTube, nhạc (chưa có thì ẩn), tủ phim, rồi khung Duyệt web (tìm kiếm + yêu thích). Sát dock ở dưới.
         return LayoutBuilder(
           builder: (context, cons) => SingleChildScrollView(
@@ -179,13 +188,13 @@ class _StartPageState extends State<StartPage> {
                       child: _card(
                       head: 'YouTube',
                       icon: PhosphorIconsDuotone.youtubeLogo,
-                      thumb: _thumb('https://i.ytimg.com/vi/${yt.id}/mqdefault.jpg',
+                      thumb: _thumb(yt.thumb.isEmpty ? 'https://i.ytimg.com/vi/${videoIdOf(yt.url)}/mqdefault.jpg' : yt.thumb,
                           96, 54, PhosphorIconsDuotone.youtubeLogo),
                       title: yt.title.isEmpty ? 'Video xem gần đây' : yt.title,
                       sub: 'Xem gần đây',
                       action: 'Mở',
                       actionIcon: PhosphorIconsDuotone.play,
-                      onTap: () => YtPlayer.instance.open(yt.id, yt.title),
+                      onTap: () => openYtVideo(context, yt),
                     )),
                   if (movie != null)
                     RiseIn(

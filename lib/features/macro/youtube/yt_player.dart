@@ -15,7 +15,6 @@ import '../../web/web_state.dart';
 import '../macro_mini.dart';
 import 'yt_fast.dart';
 import 'yt_tools.dart';
-import 'youtube_view.dart' show YouTubeView;
 import '../../../core/widgets/unzoomed.dart';
 
 /// Video YouTube xem gần nhất (hiện ở trang chủ).
@@ -81,12 +80,17 @@ class YtPlayer extends ChangeNotifier {
   final ValueNotifier<String> note = ValueNotifier<String>('');
   Timer? _noteT;
 
-  /// Mở video [vid]. Đang có video nào đó thì đổi sang video mới và mở lớn.
-  void open(String vid, String t) {
+  /// Đang chờ trang nạp xong để tự bật lồng tiếng.
+  bool autoDub = false;
+
+  /// Mở video [vid] (từ giây [start]). Đang có video nào đó thì đổi sang video mới và mở lớn.
+  /// [dub]: nạp xong thì tự bật lồng tiếng.
+  void open(String vid, String t, {int start = 0, bool dub = false}) {
     if (vid.isEmpty) return;
     YtLast.save(vid, t);
     if (MacroMini.instance.active) MacroMini.instance.close();
-    final url = 'https://m.youtube.com/watch?v=$vid';
+    autoDub = dub;
+    final url = 'https://m.youtube.com/watch?v=$vid${start > 5 ? '&t=${start}s' : ''}';
     if (active) {
       if (vid != id) {
         id = vid;
@@ -366,20 +370,6 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
   bool _dragging = false;
   double _lastDy = 0;
 
-  // Thanh YouTube ở đáy khi xem lớn: lướt xuống thì ẩn, lướt lên thì hiện lại.
-  final ValueNotifier<bool> _barOn = ValueNotifier<bool>(true);
-  double _lastScrollY = 0;
-
-  void _onScroll(int y) {
-    final d = y - _lastScrollY;
-    _lastScrollY = y.toDouble();
-    if (d > 8 && y > 60) {
-      if (_barOn.value) _barOn.value = false;
-    } else if (d < -8 || y <= 60) {
-      if (!_barOn.value) _barOn.value = true;
-    }
-  }
-
   void _onGap() {
     if (mounted) setState(() {});
   }
@@ -417,7 +407,6 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
   void dispose() {
     _coverT?.cancel();
     _p.gap.removeListener(_onGap);
-    _barOn.dispose();
     _p.full.removeListener(_onFull);
     _a.dispose();
     _d.dispose();
@@ -618,7 +607,6 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
           },
         );
       },
-      onScrollChanged: (c, x, y) => _onScroll(y),
       onLoadStop: (c, u) async {
         _p.setMiniCss(_p.miniCss);
         try {
@@ -630,6 +618,14 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
             YtLast.save(_p.id, t);
           }
         } catch (_) {}
+        if (_p.autoDub) {
+          _p.autoDub = false;
+          final vid = _p.id;
+          Timer(const Duration(milliseconds: 1500), () {
+            if (!mounted || _p.id != vid || YtDub.i.on) return;
+            unawaited(YtTools.toggleDub(context, _p.ctrl, vid, say: _p.say));
+          });
+        }
       },
       onUpdateVisitedHistory: (c, url, _) {
         final u = Uri.tryParse('${url ?? ''}');
@@ -705,37 +701,6 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
         ib(PhosphorIconsDuotone.downloadSimple, _download),
         ib(PhosphorIconsDuotone.x, () => _p.close()),
       ],
-    );
-  }
-
-  /// Thanh YouTube nằm đáy cửa sổ xem lớn: bấm một mục thì thu video nhỏ lại và mở mục đó.
-  Widget _dock() {
-    const icons = [
-      PhosphorIconsDuotone.house,
-      PhosphorIconsDuotone.gauge,
-      PhosphorIconsDuotone.monitorPlay,
-      PhosphorIconsDuotone.userCircle,
-      PhosphorIconsDuotone.filmReel,
-    ];
-    return Container(
-      height: 46,
-      // Trình phát luôn tối nên dùng kiểu nút than viền vàng.
-      decoration: LuxDecoration(dark: true, depth: 2),
-      child: Row(
-        children: [
-          for (var i = 0; i < icons.length; i++)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  _settle(false);
-                  YouTubeView.goTab(i);
-                },
-                child: Center(child: PhosphorIcon(icons[i], size: 24, color: Lux.goldOnBlack)),
-              ),
-            ),
-        ],
-      ),
     );
   }
 
@@ -890,27 +855,6 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
                         child: Padding(
                           padding: EdgeInsets.only(top: pad.top),
                           child: _topBar(),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  key: const ValueKey('ytp-dock'),
-                  left: 12,
-                  right: 12,
-                  bottom: pad.bottom + 10,
-                  child: IgnorePointer(
-                    ignoring: e < 0.95,
-                    child: Opacity(
-                      opacity: e.clamp(0.0, 1.0).toDouble(),
-                      child: ValueListenableBuilder<bool>(
-                        valueListenable: _barOn,
-                        builder: (context, on, _) => AnimatedSlide(
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutCubic,
-                          offset: on ? Offset.zero : const Offset(0, 1.4),
-                          child: _dock(),
                         ),
                       ),
                     ),

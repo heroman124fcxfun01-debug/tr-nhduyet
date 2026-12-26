@@ -11,7 +11,7 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yx;
 
 import '../../../core/toast.dart';
 import '../../web/web_tools.dart';
-import 'youtube_view.dart' show YtLibrary;
+import 'yt_library.dart';
 
 List<yx.YoutubeApiClient> _clients() => [
       yx.YoutubeApiClient.androidVr,
@@ -51,6 +51,8 @@ class YtTools {
       return;
     }
     final lib = YtLibrary.instance;
+    await lib.load();
+    if (!context.mounted) return;
     Future<String?> ask() {
       final ctl = TextEditingController();
       return showDialog<String>(
