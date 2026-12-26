@@ -1070,7 +1070,7 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
 
   // ---------------- Thông tin phía dưới ----------------
 
-  String get _qualityName => yt.audioOnly ? 'Chỉ nghe' : (yt.quality > 0 ? '${yt.quality}p' : 'Tự động');
+  String get _qualityName => yt.audioOnly ? 'Chất lượng' : (yt.quality > 0 ? '${yt.quality}p' : 'Tự động');
 
   void _qualitySheet() {
     final heights = yt.qualities;

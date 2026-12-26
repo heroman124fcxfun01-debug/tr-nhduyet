@@ -316,6 +316,8 @@ object YtPlayer {
             videoW = 0
             videoH = 0
         }
+        // Người dùng bấm "Thử lại": lấy luồng mới và phát theo cách đơn giản hơn.
+        val again = newUrl == url && error.isNotEmpty()
         url = newUrl
         maxHeight = height
         audioOnly = onlyAudio
@@ -329,7 +331,7 @@ object YtPlayer {
         }
         val mine = ++seq
         push()
-        load(mine, position, play, false) { meta, msg ->
+        load(mine, position, play, again) { meta, msg ->
             when {
                 msg != null -> {
                     error = msg
@@ -353,7 +355,8 @@ object YtPlayer {
         val wantAudio = audioOnly
         YtExtract.background({
             val info = YtExtract.info(wantUrl, fresh)
-            build(info, wantHeight, wantAudio)
+            // fresh = lần thử lại sau lỗi: bỏ cách chia đoạn, phát thẳng tệp.
+            build(info, wantHeight, wantAudio, fresh)
         }) { loaded, e ->
             if (mine != seq) {
                 done(null, null)
@@ -443,10 +446,10 @@ object YtPlayer {
         .setConnectTimeoutMs(15_000)
         .setReadTimeoutMs(20_000)
 
-    private fun source(s: Stream, itag: ItagItem?, seconds: Long, item: MediaItem): MediaSource {
+    private fun source(s: Stream, itag: ItagItem?, seconds: Long, item: MediaItem, plain: Boolean): MediaSource {
         val link = s.content
         val withUri = item.buildUpon().setUri(link).build()
-        if (itag != null) {
+        if (itag != null && !plain) {
             try {
                 // Chia tệp thành từng đoạn như trình phát web để YouTube không bóp tốc độ.
                 val xml = YoutubeProgressiveDashManifestCreator.fromProgressiveStreamingUrl(link, itag, seconds)
@@ -460,7 +463,7 @@ object YtPlayer {
         return ProgressiveMediaSource.Factory(http()).createMediaSource(withUri)
     }
 
-    private fun build(info: StreamInfo, maxH: Int, onlyAudio: Boolean): Loaded {
+    private fun build(info: StreamInfo, maxH: Int, onlyAudio: Boolean, plain: Boolean): Loaded {
         val item = MediaItem.Builder()
             .setMediaId(info.url)
             .setMediaMetadata(
@@ -482,7 +485,7 @@ object YtPlayer {
         val audio = bestAudio(info)
         val seconds = info.duration
         if (onlyAudio && audio != null) {
-            return Loaded(info, source(audio, audio.itagItem, seconds, item), 0, heights)
+            return Loaded(info, source(audio, audio.itagItem, seconds, item, plain), 0, heights)
         }
         val h = heights.firstOrNull { it <= maxH } ?: heights.lastOrNull()
         if (h != null && audio != null) {
@@ -491,13 +494,13 @@ object YtPlayer {
                 .first()
             val merged = MergingMediaSource(
                 true,
-                source(v, v.itagItem, seconds, item),
-                source(audio, audio.itagItem, seconds, item)
+                source(v, v.itagItem, seconds, item, plain),
+                source(audio, audio.itagItem, seconds, item, plain)
             )
             return Loaded(info, merged, h, heights)
         }
         val muxed = info.videoStreams.filter { usable(it) }.maxByOrNull { heightOf(it) }
-        if (muxed != null) return Loaded(info, source(muxed, null, seconds, item), heightOf(muxed), heights)
+        if (muxed != null) return Loaded(info, source(muxed, null, seconds, item, plain), heightOf(muxed), heights)
         if (hls.isNotEmpty()) return Loaded(info, hlsSource(), 0, emptyList())
         throw IllegalStateException("Video này không có luồng phát được")
     }

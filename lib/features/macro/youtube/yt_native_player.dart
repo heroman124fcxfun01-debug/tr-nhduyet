@@ -334,6 +334,7 @@ class NativeYt extends ChangeNotifier {
     if (v == null) return;
     final seq = ++_openSeq;
     opening = true;
+    playError = '';
     notifyListeners();
     try {
       final m = await _player.invokeMethod<Map>('open', {
@@ -359,7 +360,8 @@ class NativeYt extends ChangeNotifier {
         live: m['live'] == true,
       );
       _remember(current!.copyWith(position: fromMs ~/ 1000));
-      if (speed != 1) unawaited(_player.invokeMethod('speed', {'v': speed}));
+      // Trình phát giữ tốc độ cũ qua các video nên lần nào cũng đặt lại.
+      unawaited(_player.invokeMethod('speed', {'v': speed}));
     } catch (e) {
       if (seq != _openSeq) return;
       playError = _message(e);
