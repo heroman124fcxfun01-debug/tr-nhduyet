@@ -22,7 +22,7 @@ adb install -r -g "$APK"
 P=com.cubix.cubix
 D=/data/data/$P/app_flutter/macro
 NOW=$(date +%s)000
-echo "{\"items\":[{\"extId\":\"khong_co\",\"url\":\"https://example.com/phim\",\"title\":\"Phim thu\",\"favorite\":true,\"watching\":true,\"episodeCount\":12,\"addedAt\":$NOW,\"openedAt\":$NOW}]}" > /tmp/shelf.json
+echo "{\"items\":[{\"extId\":\"khong_co\",\"url\":\"https://example.com/phim\",\"title\":\"Phim thu\",\"favorite\":true,\"watching\":true,\"episodeCount\":12,\"addedAt\":$NOW,\"openedAt\":$NOW},{\"extId\":\"khong_co\",\"url\":\"https://example.com/b\",\"title\":\"Đấu Phá Thương Khung\",\"watching\":true,\"episodeIndex\":4,\"episodeCount\":20,\"addedAt\":$NOW,\"openedAt\":1},{\"extId\":\"khong_co\",\"url\":\"https://example.com/c\",\"title\":\"Tiên Nghịch\",\"favorite\":true,\"addedAt\":$NOW}]}" > /tmp/shelf.json
 adb shell mkdir -p $D
 adb push /tmp/shelf.json $D/shelf.json
 adb shell mkdir -p $D/khong_co $D/toc_cache

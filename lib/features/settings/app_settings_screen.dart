@@ -1,6 +1,12 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_settings.dart';
+import '../macro/library/film_export.dart';
+import '../macro/library/macro_store.dart';
 import '../macro/youtube/yt_bg.dart';
 import 'accounts_card.dart';
 import '../../core/toast.dart';
@@ -67,6 +73,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     const SizedBox(height: 12),
                     RiseIn(index: n++, child: _play()),
                     RiseIn(index: n++, child: _ytSync()),
+                    const SizedBox(height: 12),
+                    RiseIn(index: n++, child: _exportFilms()),
                     const SizedBox(height: 12),
                     RiseIn(index: n++, child: const AccountsCard()),
                     const SizedBox(height: 16),
@@ -457,6 +465,54 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           style: TextStyle(
               fontSize: 11.5,
               color: Theme.of(context).colorScheme.onSurfaceVariant)),
+    ]);
+  }
+
+  Future<void> _saveFilms() async {
+    try {
+      await MacroStore.instance.load();
+      final lines = filmLines(MacroStore.instance.shelf);
+      if (lines.isEmpty) {
+        if (mounted) showToast(context, 'Tủ phim chưa có phim nào.');
+        return;
+      }
+      final now = DateTime.now();
+      String two(int v) => v.toString().padLeft(2, '0');
+      // Dấu BOM đầu tệp để Notepad và các app đọc đúng tiếng Việt.
+      final text = '\uFEFFTất cả phim (${lines.length}) - ${two(now.day)}/${two(now.month)}/${now.year}\r\n\r\n'
+          '${lines.join('\r\n')}\r\n';
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: 'Lưu danh sách phim',
+        fileName: 'danh-sach-phim-${now.year}-${two(now.month)}-${two(now.day)}.txt',
+        bytes: Uint8List.fromList(utf8.encode(text)),
+      );
+      if (mounted) showToast(context, path == null ? 'Đã hủy.' : 'Đã lưu ${lines.length} phim ra tệp.');
+    } catch (e) {
+      if (mounted) showToast(context, 'Không lưu được: $e');
+    }
+  }
+
+  Widget _exportFilms() {
+    return _card('Danh sách phim', [
+      Text('Xuất tên tất cả phim trong tủ và tập đang xem đến ra tệp .txt, phim yêu thích có ghi chú. Để sau mở xem lại.',
+          style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      const SizedBox(height: 10),
+      GestureDetector(
+        onTap: _saveFilms,
+        child: const GlassBox(
+          blur: 0,
+          height: 40,
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.description_outlined, size: 18),
+              SizedBox(width: 8),
+              Text('Xuất file txt', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+            ],
+          ),
+        ),
+      ),
     ]);
   }
 
