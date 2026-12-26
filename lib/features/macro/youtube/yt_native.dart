@@ -46,9 +46,26 @@ String _count(int n) {
 /// Ngày đăng: kết quả tìm cho sẵn chữ ("2 ngày trước"), trang xem cho ngày dạng ISO.
 String _when(String date) {
   final d = DateTime.tryParse(date);
-  if (d == null) return date;
+  if (d == null) return _viAgo(date);
   final l = d.toLocal();
   return '${l.day}/${l.month}/${l.year}';
+}
+
+/// Thư viện lấy dữ liệu YouTube bằng tiếng Anh ("2 days ago"): đổi sang tiếng Việt.
+String _viAgo(String s) {
+  final m = RegExp(r'(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago').firstMatch(s);
+  if (m == null) return s;
+  const unit = {
+    'second': 'giây',
+    'minute': 'phút',
+    'hour': 'giờ',
+    'day': 'ngày',
+    'week': 'tuần',
+    'month': 'tháng',
+    'year': 'năm',
+  };
+  final head = s.startsWith('Streamed') ? 'Đã phát trực tiếp ' : '';
+  return '$head${m[1]} ${unit[m[2]]} trước';
 }
 
 String _line(YtVideo v) => [v.uploader, _count(v.views), _when(v.date)].where((s) => s.isNotEmpty).join(' · ');
