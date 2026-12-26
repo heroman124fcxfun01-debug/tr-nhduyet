@@ -35,6 +35,9 @@ private class OkHttpDownloader : Downloader() {
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
 
+    /** Lần gần nhất YouTube trả về trang lỗi thay vì dữ liệu: ghi lại mã HTTP để biết vì sao. */
+    var lastBad = ""
+
     override fun execute(request: Request): Response {
         val method = request.httpMethod()
         val data = request.dataToSend()
@@ -47,9 +50,15 @@ private class OkHttpDownloader : Downloader() {
         }
         client.newCall(b.build()).execute().use { r ->
             if (r.code == 429) throw ReCaptchaException("YouTube đòi xác minh (429)", request.url())
+            val text = r.body?.string()
+            val api = r.request.url.encodedPath.startsWith("/youtubei/")
+            if (api && (!r.isSuccessful || text?.trimStart()?.startsWith("<") == true)) {
+                val title = Regex("<title>(.*?)</title>").find(text ?: "")?.groupValues?.get(1) ?: ""
+                lastBad = "HTTP ${r.code} $title".trim()
+            }
             return Response(
                 r.code, r.message, r.headers.toMultimap(),
-                r.body?.string(), r.request.url.toString()
+                text, r.request.url.toString()
             )
         }
     }
@@ -103,6 +112,7 @@ object YtExtract {
 
     private fun probe(query: String): String {
         val out = StringBuilder()
+        net.lastBad = ""
         try {
             init()
             val yt = ServiceList.YouTube
@@ -131,6 +141,7 @@ object YtExtract {
             for (e in info.errors.take(3)) out.appendLine("Lỗi phụ: ${why(e)}")
         } catch (e: Throwable) {
             out.appendLine("LỖI: ${why(e)}")
+            if (net.lastBad.isNotEmpty()) out.appendLine("YouTube trả về: ${net.lastBad}")
         }
         return out.toString().trim()
     }
