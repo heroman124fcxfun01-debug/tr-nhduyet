@@ -1,0 +1,25 @@
+== playing
+  Media button session is com.cubix.cubix/androidx.media3.session.id.cubix_youtube (userId=0)
+    androidx.media3.session.id.cubix_youtube com.cubix.cubix/androidx.media3.session.id.cubix_youtube (userId=0)
+      state=PlaybackState {state=PLAYING(3), position=3824, buffered position=52566, speed=1.0, updated=128698, actions=7339979, custom actions=[Action:mName='Lùi 10 giây, mIcon=2131165334, mExtras=Bundle[mParcelledData.dataSize=140], Action:mName='Tới 10 giây, mIcon=2131165339, mExtras=Bundle[mParcelledData.dataSize=140]], active item id=0, error=null}
+      metadata: size=4, description=Video thử máy ảo, Kênh thử, null
+== pip
+  Media button session is com.cubix.cubix/androidx.media3.session.id.cubix_youtube (userId=0)
+    androidx.media3.session.id.cubix_youtube com.cubix.cubix/androidx.media3.session.id.cubix_youtube (userId=0)
+      state=PlaybackState {state=PLAYING(3), position=17274, buffered position=52566, speed=1.0, updated=142217, actions=7339979, custom actions=[Action:mName='Lùi 10 giây, mIcon=2131165334, mExtras=Bundle[mParcelledData.dataSize=140], Action:mName='Tới 10 giây, mIcon=2131165339, mExtras=Bundle[mParcelledData.dataSize=140]], active item id=0, error=null}
+      metadata: size=4, description=Video thử máy ảo, Kênh thử, null
+== screen-off-1
+  Media button session is com.cubix.cubix/androidx.media3.session.id.cubix_youtube (userId=0)
+    androidx.media3.session.id.cubix_youtube com.cubix.cubix/androidx.media3.session.id.cubix_youtube (userId=0)
+      state=PlaybackState {state=PLAYING(3), position=32216, buffered position=120000, speed=1.0, updated=158061, actions=7339979, custom actions=[Action:mName='Lùi 10 giây, mIcon=2131165334, mExtras=Bundle[mParcelledData.dataSize=140], Action:mName='Tới 10 giây, mIcon=2131165339, mExtras=Bundle[mParcelledData.dataSize=140]], active item id=0, error=null}
+      metadata: size=4, description=Video thử máy ảo, Kênh thử, null
+== screen-off-2
+  Media button session is com.cubix.cubix/androidx.media3.session.id.cubix_youtube (userId=0)
+    androidx.media3.session.id.cubix_youtube com.cubix.cubix/androidx.media3.session.id.cubix_youtube (userId=0)
+      state=PlaybackState {state=PLAYING(3), position=38226, buffered position=120000, speed=1.0, updated=164071, actions=7339979, custom actions=[Action:mName='Lùi 10 giây, mIcon=2131165334, mExtras=Bundle[mParcelledData.dataSize=140], Action:mName='Tới 10 giây, mIcon=2131165339, mExtras=Bundle[mParcelledData.dataSize=140]], active item id=0, error=null}
+      metadata: size=4, description=Video thử máy ảo, Kênh thử, null
+== mini
+  Media button session is com.cubix.cubix/androidx.media3.session.id.cubix_youtube (userId=0)
+    androidx.media3.session.id.cubix_youtube com.cubix.cubix/androidx.media3.session.id.cubix_youtube (userId=0)
+      state=PlaybackState {state=PLAYING(3), position=55032, buffered position=101566, speed=1.0, updated=182644, actions=7339979, custom actions=[Action:mName='Lùi 10 giây, mIcon=2131165334, mExtras=Bundle[mParcelledData.dataSize=140], Action:mName='Tới 10 giây, mIcon=2131165339, mExtras=Bundle[mParcelledData.dataSize=140]], active item id=0, error=null}
+      metadata: size=4, description=Video thử máy ảo, Kênh thử, null
