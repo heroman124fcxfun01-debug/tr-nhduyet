@@ -14,10 +14,10 @@ import 'macro_store.dart';
 import 'macro_widgets.dart';
 import 'movie_detail_screen.dart';
 
-/// Duyệt một nguồn: các danh mục (home/genre), lưới áp phích, tìm kiếm.
-/// Thanh đáy riêng của trang này (thấp hơn dock chính).
+/// Thanh đáy riêng của trang duyệt (thấp hơn dock chính).
 const double _kBarH = 48;
 
+/// Duyệt một nguồn: các danh mục (home/genre), lưới áp phích, tìm kiếm.
 class MacroBrowseScreen extends StatefulWidget {
   const MacroBrowseScreen({super.key, required this.ext});
 
