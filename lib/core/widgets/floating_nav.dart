@@ -856,6 +856,16 @@ class _ElasticDockState extends State<_ElasticDock>
     return even + (spread - even) * _sc.clamp(0.0, 1.0);
   }
 
+  /// Ô đang nằm dưới hoành độ [x].
+  int _slotAt(double x) {
+    var right = 0.0;
+    for (var j = 0; j < _n; j++) {
+      right += _slot(j);
+      if (x < right) return j;
+    }
+    return _n - 1;
+  }
+
   void _wake() {
     if (!mounted) return;
     if (!_ticker.isActive) {
@@ -1043,6 +1053,8 @@ class _ElasticDockState extends State<_ElasticDock>
           onPointerCancel: (_) => _release(),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
+            // Ô đang chọn rộng hơn biểu tượng: chạm vào phần thừa vẫn tính cho ô đó.
+            onTapUp: (d) => widget.onSelect(_slotAt(d.localPosition.dx)),
             onHorizontalDragStart: _dragStart,
             onHorizontalDragUpdate: _dragUpdate,
             onHorizontalDragEnd: _dragEnd,
