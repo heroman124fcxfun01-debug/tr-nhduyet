@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../core/cookies.dart';
 import '../../core/bg_audio.dart';
 import '../../core/theme/lux.dart';
 import '../../core/video_ctl.dart';
@@ -111,12 +112,12 @@ class MacroMini extends ChangeNotifier {
 
   // Chỉ trang YouTube được tự chuyển hướng trong cửa sổ nhỏ; trang khác và bấm của người dùng vẫn bị chặn.
   NavigationActionPolicy _navPolicy(NavigationAction a) {
-    final yt = (Uri.tryParse(embedUrl)?.host ?? '').endsWith('youtube.com');
+    final yt = hostUnder(Uri.tryParse(embedUrl)?.host ?? '', 'youtube.com');
     if (!yt) return NavigationActionPolicy.CANCEL;
     final u = a.request.url;
     final host = u?.host ?? '';
     final ok = (u?.scheme == 'https' || u?.scheme == 'http' || u?.scheme == 'about') &&
-        (host.endsWith('youtube.com') || host.endsWith('google.com') || host.isEmpty);
+        (hostUnder(host, 'youtube.com') || hostUnder(host, 'google.com') || host.isEmpty);
     return ok && a.hasGesture != true
         ? NavigationActionPolicy.ALLOW
         : NavigationActionPolicy.CANCEL;
@@ -189,7 +190,7 @@ class MacroMini extends ChangeNotifier {
       },
       onLoadStop: (c, u) {
         // Trang xem YouTube: chỉ giữ lại khung video, phủ kín cửa sổ nhỏ.
-        if ((u?.host ?? '').endsWith('youtube.com') && (u?.path ?? '') == '/watch') {
+        if (hostUnder(u?.host ?? '', 'youtube.com') && (u?.path ?? '') == '/watch') {
           c.evaluateJavascript(source: _ytOnly);
           Future.delayed(const Duration(seconds: 6), () async {
             if (keep == null) return;

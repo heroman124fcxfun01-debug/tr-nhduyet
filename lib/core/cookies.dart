@@ -9,6 +9,9 @@ const googleSites = [
   'https://www.google.com',
 ];
 
+/// [host] đúng là [domain] hoặc miền con của nó ("gia-youtube.com" không phải youtube.com).
+bool hostUnder(String host, String domain) => host == domain || host.endsWith('.$domain');
+
 /// Trang giữ tài khoản của người dùng (Google, YouTube...): script và tiện ích nguồn phim bên ngoài
 /// không được đụng tới cookie ở đó. Bản Kotlin tương ứng: isAccountHost trong ExtRuntime.kt.
 bool isAccountSite(String url) {

@@ -7,6 +7,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../../core/cookies.dart';
 import '../../../core/bg_audio.dart';
 import '../../../core/widgets/lux_widgets.dart';
 import '../../web/adblock.dart';
@@ -278,10 +279,10 @@ class _KaraPlayerState extends State<KaraPlayer> {
     final u = a.request.url;
     final h = u?.host ?? '';
     final ok = (u?.scheme == 'https' || u?.scheme == 'http' || u?.scheme == 'about') &&
-        (h.endsWith('youtube.com') ||
-            h.endsWith('google.com') ||
-            h.endsWith('gstatic.com') ||
-            h.endsWith('googlevideo.com') ||
+        (hostUnder(h, 'youtube.com') ||
+            hostUnder(h, 'google.com') ||
+            hostUnder(h, 'gstatic.com') ||
+            hostUnder(h, 'googlevideo.com') ||
             h.isEmpty);
     return ok ? NavigationActionPolicy.ALLOW : NavigationActionPolicy.CANCEL;
   }
