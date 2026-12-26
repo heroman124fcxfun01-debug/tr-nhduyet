@@ -108,7 +108,7 @@ class NeoDropletSwitch extends StatelessWidget {
         decoration: LuxDecoration(black: value, dark: dark, depth: 0, shadow: false),
         child: AnimatedAlign(
           duration: const Duration(milliseconds: 320),
-          curve: Curves.easeOutBack,
+          curve: Curves.easeOutCubic,
           alignment: value ? Alignment.centerRight : Alignment.centerLeft,
           child: Container(
             width: 26,
@@ -722,7 +722,7 @@ class _NeoPressEffectState extends State<NeoPressEffect> {
       child: AnimatedScale(
         scale: _down ? 0.94 : 1,
         duration: const Duration(milliseconds: 110),
-        curve: Curves.easeOutBack,
+        curve: Curves.easeOutCubic,
         child: widget.child,
       ),
     );
@@ -758,7 +758,7 @@ class NeoSegmentedCapsule extends StatelessWidget {
               if (selectedIndex >= 0)
                 AnimatedPositioned(
                   duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeOutBack,
+                  curve: Curves.easeOutCubic,
                   left: segWidth * selectedIndex,
                   top: 0,
                   bottom: 0,

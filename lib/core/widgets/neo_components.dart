@@ -587,7 +587,7 @@ Future<T?> showNeoFloatingDialog<T>({
       );
     },
     transitionBuilder: (_, anim, __, child) {
-      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack);
+      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
       return FadeTransition(
         opacity: anim,
         child: ScaleTransition(

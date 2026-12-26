@@ -18,6 +18,7 @@ import '../../../core/toast.dart';
 import '../../../core/widgets/cat_route.dart';
 import '../../../core/widgets/cover_art.dart';
 import '../../../core/widgets/neo_controls.dart';
+import '../../../core/widgets/rise_in.dart';
 import '../../web/web_tools.dart' show DownloadCenter, DlState;
 import '../youtube_kara/kara_screen.dart';
 import 'yt_bg.dart';
@@ -38,6 +39,9 @@ class YtLibraryPage extends StatefulWidget {
 }
 
 class _YtLibraryPageState extends State<YtLibraryPage> {
+  /// Vài ô đầu (sát đáy) đi lên lần lượt; ô sau hiện thẳng.
+  static Widget _rise(int i, Widget child) => i < 7 ? RiseIn(index: i, child: child) : child;
+
   final lib = YtLibrary.instance;
   static int _collIdx = 0;
   static bool _inColl = false;
@@ -571,13 +575,13 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
                         childAspectRatio: const [0.57, 0.54, 0.5, 0.47][_cols - 2],
                       ),
                       itemCount: order.length,
-                      itemBuilder: (_, k) => _collTile(order[k], dense: _cols >= 4),
+                      itemBuilder: (_, k) => _rise(k, _collTile(order[k], dense: _cols >= 4)),
                     )
                   : ListView.builder(
                       reverse: true,
                       padding: EdgeInsets.fromLTRB(12, 6, 12, widget.bottomPad),
                       itemCount: order.length,
-                      itemBuilder: (_, k) => _collRow(order[k]),
+                      itemBuilder: (_, k) => _rise(k, _collRow(order[k])),
                     ),
         ),
       ],
@@ -820,13 +824,13 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
                           ),
                           itemCount: items.length,
                           itemBuilder: (_, i) =>
-                              _card(cur, items[i], small: true, dense: _cols >= 4),
+                              _rise(i, _card(cur, items[i], small: true, dense: _cols >= 4)),
                         )
                       : ListView.builder(
                           reverse: true,
                           padding: EdgeInsets.fromLTRB(12, 6, 12, widget.bottomPad),
                           itemCount: items.length,
-                          itemBuilder: (_, i) => _row(cur, items[i]),
+                          itemBuilder: (_, i) => _rise(i, _row(cur, items[i])),
                         ),
         ),
       ],

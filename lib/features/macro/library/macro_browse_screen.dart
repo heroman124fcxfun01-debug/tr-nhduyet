@@ -226,7 +226,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
                 children: [
                   AnimatedPositioned(
                     duration: const Duration(milliseconds: 380),
-                    curve: Curves.easeOutBack,
+                    curve: Curves.easeOutCubic,
                     left: each * _tabIndex,
                     top: 0,
                     bottom: 0,

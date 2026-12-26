@@ -661,11 +661,11 @@ class _CatDockState extends State<CatDock> {
       behavior: HitTestBehavior.opaque,
       onTap: () => _tapDock(d),
       child: Center(
-        // Biểu tượng của mục đang chọn nảy nhẹ khi viên kính trượt tới (viên kính còn phóng to thêm).
+        // Biểu tượng của mục đang chọn phóng nhẹ khi viên kính trượt tới (không nảy).
         child: AnimatedScale(
           scale: on ? 1.16 : 1.0,
-          duration: const Duration(milliseconds: 520),
-          curve: Curves.elasticOut,
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
           child: PhosphorIcon(d.icon, size: 26, color: Lux.icon(cs.brightness == Brightness.dark)),
         ),
       ),

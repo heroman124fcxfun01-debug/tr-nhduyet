@@ -36,7 +36,12 @@ Future<void> main() async {
   await DownloadCenter.loadThreads();
   await VideoCtl.loadProfiles();
   await WebState.instance.load();
-  MacroStore.instance.load();
+  // Tủ phim và video vừa xem có sẵn trước khung hình đầu: trang chủ hiện đủ thẻ một lượt, không bật thêm
+  // thẻ muộn đẩy bố cục. Quá lâu (hay lỗi) thì khỏi đợi, dữ liệu vẫn tự nạp tiếp.
+  try {
+    await Future.wait<void>([MacroStore.instance.load(), NativeYt.i.loadHistory()])
+        .timeout(const Duration(milliseconds: 500));
+  } catch (_) {}
   runApp(const CubixApp());
 }
 
@@ -112,9 +117,9 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final _nav = NavController();
-  // Mở app: một chấm nhỏ loang rộng ra, giao diện nhảy từ dưới lên có đàn hồi nhẹ.
+  // Mở app: một chấm nhỏ loang rộng ra, giao diện đi một mạch từ dưới lên rồi dừng (không nảy).
   late final AnimationController _intro = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1000));
+      vsync: this, duration: const Duration(milliseconds: 700));
 
   @override
   void initState() {
@@ -125,7 +130,10 @@ class _ShellState extends State<Shell>
       appNavKey.currentState
           ?.push(lumiaRoute<void>((_) => const AppSettingsScreen()));
     };
-    _intro.forward();
+    // Đợi khung hình đầu dựng xong rồi mới chạy, để việc dựng giao diện không ăn mất đoạn đầu hiệu ứng.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _intro.forward();
+    });
     _listenLinks();
   }
 
@@ -261,8 +269,8 @@ class _ShellState extends State<Shell>
           builder: (context, child) {
             final done = _intro.isCompleted;
             final t = Curves.easeOutCubic.transform(_intro.value);
-            final up = Curves.easeOutBack
-                .transform(((_intro.value - 0.25) / 0.75).clamp(0.0, 1.0).toDouble());
+            final up = Curves.easeOutCubic
+                .transform(((_intro.value - 0.2) / 0.8).clamp(0.0, 1.0).toDouble());
             final size = MediaQuery.sizeOf(context);
             final maxR = Offset(size.width, size.height).distance;
             return ColoredBox(
@@ -272,7 +280,7 @@ class _ShellState extends State<Shell>
                     Offset(size.width / 2, size.height * 0.9), maxR * t),
                 clipBehavior: done ? Clip.none : Clip.antiAlias,
                 child: Transform.translate(
-                  offset: Offset(0, done ? 0 : (1 - up) * 90),
+                  offset: Offset(0, done ? 0 : (1 - up) * 64),
                   child: child,
                 ),
               ),

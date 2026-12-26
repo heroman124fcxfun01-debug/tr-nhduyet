@@ -1083,7 +1083,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   Widget _sheetGroup(int i, bool open, String title, List<Widget> chips) {
     return AnimatedSlide(
       duration: Duration(milliseconds: 320 + i * 90),
-      curve: Curves.easeOutBack,
+      curve: Curves.easeOutCubic,
       offset: open ? Offset.zero : const Offset(0, 0.9),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1657,7 +1657,7 @@ class _JumpInState extends State<_JumpIn> with SingleTickerProviderStateMixin {
       duration: const Duration(milliseconds: 560),
       value: widget.active ? 1 : 0);
   late final Animation<double> _t =
-      CurvedAnimation(parent: _c, curve: Curves.easeOutBack);
+      CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
 
   @override
   void didUpdateWidget(_JumpIn old) {
