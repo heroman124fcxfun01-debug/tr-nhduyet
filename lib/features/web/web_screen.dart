@@ -44,6 +44,9 @@ import 'web_state.dart';
 
 /// Mục Web: trình duyệt nhiều tab có chặn quảng cáo.
 class WebScreen extends StatefulWidget {
+  /// Thẻ đang mở là trang chủ (không phải trang web).
+  static bool Function()? atStart;
+
   const WebScreen({super.key, required this.nav});
 
   /// Trạng thái dùng chung của dock dưới cùng.
@@ -229,6 +232,7 @@ class _WebScreenState extends State<WebScreen> {
   @override
   void initState() {
     super.initState();
+    WebScreen.atStart = () => _current < _tabs.length && _tab.isStart;
     _tabs.add(BrowserTab(id: _nextId++));
     web.addListener(_onSettings);
     web.backHandler = _onBack;

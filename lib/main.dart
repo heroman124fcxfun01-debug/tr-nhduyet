@@ -272,6 +272,12 @@ class _ShellState extends State<Shell>
             Positioned.fill(
               child: SlideStack(
                 index: tab.index,
+                // Trang toàn thẻ / danh sách: hiện từng khối. Đang ở trang web: mờ dần như cũ.
+                cascade: (i) => switch (AppTab.values[i]) {
+                  AppTab.web => WebScreen.atStart?.call() ?? false,
+                  AppTab.macro => _nav.hubTab != 2,
+                  AppTab.music => MusicScreen.library?.call() ?? false,
+                },
                 children: _pages,
               ),
             ),

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/rise_in.dart';
 import '../../core/app_settings.dart';
 import '../../core/text_utils.dart';
 import '../../core/theme/app_colors.dart';
@@ -124,7 +125,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     _enterT?.cancel();
     if (tab == AppTab.macro) {
       // Làm mới sau khi trang đã trượt vào xong, để hiệu ứng chuyển mục không bị khựng.
-      _enterT = Timer(const Duration(milliseconds: 420), () {
+      _enterT = Timer(const Duration(milliseconds: 700), () {
         if (mounted) setState(() {});
       });
     }
@@ -1693,19 +1694,7 @@ class _RiseIn extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    if (index > 9) return child;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 380 + index * 60),
-      curve: Curves.easeOutCubic,
-      builder: (_, v, c) => Opacity(
-        opacity: v.clamp(0.0, 1.0),
-        child: Transform.translate(offset: Offset(0, (1 - v) * 42), child: c),
-      ),
-      child: RepaintBoundary(child: child),
-    );
-  }
+  Widget build(BuildContext context) => index > 9 ? child : RiseIn(index: index, child: child);
 }
 
 /// Thanh ba mục "nhảy lên" mỗi lần chuyển sang Macro.
