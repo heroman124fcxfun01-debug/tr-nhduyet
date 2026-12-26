@@ -802,7 +802,8 @@ class _MiniSlideState extends State<_MiniSlide> with SingleTickerProviderStateMi
             onHorizontalDragEnd: _end,
             child: AnimatedBuilder(
               animation: _x,
-              child: _Mini(),
+              // Khung tự nghe trình phát: đổi bài hay tạm dừng vẫn vẽ lại đúng.
+              child: ListenableBuilder(listenable: NativeYt.i, builder: (_, __) => _Mini()),
               builder: (_, child) => Transform.translate(offset: Offset(_x.value, 0), child: child),
             ),
           );

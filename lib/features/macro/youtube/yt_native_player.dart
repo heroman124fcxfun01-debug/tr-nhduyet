@@ -317,7 +317,7 @@ class NativeYt extends ChangeNotifier {
     listError = '';
     view.value = 0;
     notifyListeners();
-    if (home.isEmpty) unawaited(loadHome());
+    if (home.isEmpty && !homeBusy) unawaited(loadHome());
   }
 
   Future<List<String>> suggest(String q) async {

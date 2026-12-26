@@ -55,7 +55,6 @@ class YtAccount extends ChangeNotifier {
   }
 
   Future<InAppWebViewController> _start() async {
-    await YtFast.init();
     final ready = Completer<InAppWebViewController>();
     ready.future.ignore();
     final web = HeadlessInAppWebView(
@@ -89,8 +88,10 @@ class YtAccount extends ChangeNotifier {
   /// Lấy [browseId] ([home] hoặc [subscriptions]); đưa lại [token] để lấy đoạn kế.
   Future<YtFeedPage> feed(String browseId, {String token = ''}) async {
     _idle?.cancel();
+    await YtFast.init();
+    final opening = _open ??= _start();
     try {
-      final c = await (_open ??= _start());
+      final c = await opening;
       for (var n = 0; n < 8; n++) {
         final r = await c.callAsyncJavaScript(functionBody: '$reader\n$_call', arguments: {
           'a': {'browse': browseId, 'token': token}
@@ -109,7 +110,8 @@ class YtAccount extends ChangeNotifier {
       }
       throw 'Trang YouTube chưa sẵn sàng, thử lại sau.';
     } catch (_) {
-      _drop();
+      // Chỉ bỏ đúng trang ẩn của lần gọi này (có thể đã có trang mới sau khi đổi tài khoản).
+      if (identical(_open, opening)) _drop();
       rethrow;
     } finally {
       // Không dùng nữa thì đóng trang ẩn để nhẹ máy.
