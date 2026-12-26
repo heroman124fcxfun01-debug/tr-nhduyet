@@ -157,7 +157,6 @@ class YtNativeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final yt = NativeYt.i;
     Widget item(PhosphorDuotoneIconData icon, VoidCallback onTap, {bool on = false, String? tip}) => Expanded(
           child: Semantics(
@@ -166,20 +165,7 @@ class YtNativeBar extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onTap,
-              child: SizedBox(
-                height: 44,
-                child: Center(
-                  child: Container(
-                    width: 42,
-                    height: 34,
-                    alignment: Alignment.center,
-                    decoration: on
-                        ? LuxDecoration(black: true, dark: Lux.isDark(context), depth: 2, shadow: false)
-                        : null,
-                    child: PhosphorIcon(icon, size: 22, color: on ? Lux.goldOnBlack : cs.onSurface),
-                  ),
-                ),
-              ),
+              child: SizedBox(height: 44, child: Center(child: LuxDockSlot(icon: icon, on: on))),
             ),
           ),
         );

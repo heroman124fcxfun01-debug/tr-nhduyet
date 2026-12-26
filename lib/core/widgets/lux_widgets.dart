@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../theme/lux.dart';
+import 'liquid_glass.dart' show LiquidLens;
 import 'neo_controls.dart' show NeoPressEffect;
 
 /// Nút viên thuốc: trắng viền vàng, hoặc đen bóng khi [black] (nhấn mạnh / đang bật).
@@ -191,6 +192,31 @@ class LuxSkipIcon extends StatelessWidget {
                   fontSize: s * 0.3, height: 1, fontWeight: FontWeight.w800, color: c, shadows: shadows)),
         ),
       ],
+    );
+  }
+}
+
+/// Một ô trên thanh dock phụ (Nhạc, YouTube): mục đang chọn là giọt nước trong viền vàng như dock
+/// chính, không dùng nền đen.
+class LuxDockSlot extends StatelessWidget {
+  const LuxDockSlot({super.key, required this.icon, required this.on});
+  final PhosphorDuotoneIconData icon;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Lux.isDark(context);
+    final ink = Theme.of(context).colorScheme.onSurface;
+    return SizedBox(
+      width: 48,
+      height: 42,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (on) LiquidLens(size: const Size(48, 42), dark: dark, rim: true, magnify: 1),
+          PhosphorIcon(icon, size: on ? 25 : 22, color: on ? Lux.icon(dark) : ink.withValues(alpha: 0.75)),
+        ],
+      ),
     );
   }
 }

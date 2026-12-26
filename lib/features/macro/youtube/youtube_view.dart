@@ -24,6 +24,7 @@ import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../web/adblock.dart';
 import '../../../core/widgets/cover_art.dart';
+import '../../../core/widgets/lux_widgets.dart';
 import '../../web/web_state.dart';
 import '../../web/web_tools.dart' show DownloadCenter, DlState;
 import '../macro_mini.dart';
@@ -1092,20 +1093,8 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => _navTo(i),
-              // Mục đang chọn là viên đen bóng icon vàng, giống hệt bên Music.
-              child: Center(
-                child: Container(
-                  width: 42,
-                  height: 34,
-                  alignment: Alignment.center,
-                  decoration: i == cur
-                      ? LuxDecoration(black: true, dark: Lux.isDark(context), depth: 2, shadow: false)
-                      : null,
-                  child: PhosphorIcon(items[i].$1,
-                      size: 22,
-                      color: i == cur ? Lux.goldOnBlack : cs.onSurface.withValues(alpha: 0.75)),
-                ),
-              ),
+              // Mục đang chọn là giọt nước viền vàng, giống hệt bên Music.
+              child: Center(child: LuxDockSlot(icon: items[i].$1, on: i == cur)),
             ),
           ),
         // Menu của mục YouTube (thư viện, tải về, cài đặt...), trước đây nằm ở thanh của Macro.

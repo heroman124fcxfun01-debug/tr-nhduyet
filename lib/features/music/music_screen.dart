@@ -208,17 +208,7 @@ class _MusicScreenState extends State<MusicScreen> {
               widget.nav.bump();
               _applyUi();
             },
-            child: Center(
-              child: Container(
-                width: 42,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: on
-                    ? LuxDecoration(black: true, dark: Lux.isDark(context), depth: 2, shadow: false)
-                    : null,
-                child: PhosphorIcon(icon, size: 22, color: on ? Lux.goldOnBlack : cs.onSurface.withValues(alpha: 0.75)),
-              ),
-            ),
+            child: Center(child: LuxDockSlot(icon: icon, on: on)),
           ),
         ),
       );
