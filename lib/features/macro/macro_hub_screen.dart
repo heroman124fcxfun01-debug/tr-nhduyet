@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/widgets/rise_in.dart';
 import '../../core/app_settings.dart';
@@ -29,7 +30,7 @@ import '../../core/widgets/search_popup.dart';
 import 'library/movie_detail_screen.dart';
 import 'youtube/yt_fast.dart';
 import 'youtube/youtube_view.dart';
-import '../music/np_screen.dart';
+import 'youtube/yt_native.dart';
 
 enum _HubTab { shelf, mine, youtube }
 
@@ -82,7 +83,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   void initState() {
     super.initState();
     widget.nav.addListener(_navChanged);
-    widget.nav.ytBar = () => AppSettings.instance.ytNative ? null : const YouTubeNavBar();
+    widget.nav.ytBar = () => AppSettings.instance.ytNative ? const YtNativeBar() : const YouTubeNavBar();
     widget.nav.macroBar = (ctx) => _bar();
     widget.nav.onMacroMenu = _gearMenu;
     widget.nav.macroBack = _back;
@@ -814,7 +815,10 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       setState(() => _sortOpen = false);
       return true;
     }
-    if (_tab == _HubTab.youtube && !AppSettings.instance.ytNative && YouTubeView.handleBack()) return true;
+    if (_tab == _HubTab.youtube &&
+        (AppSettings.instance.ytNative ? NativeYtScreen.handleBack() : YouTubeView.handleBack())) {
+      return true;
+    }
     if (_search.text.isNotEmpty) {
       _closeSearch();
       return true;
@@ -856,7 +860,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           ),
         ),
         // Mục YouTube: dải trạng thái cùng màu nền YouTube, không lộ hình nền app.
-        if (_tab == _HubTab.youtube && !AppSettings.instance.ytNative)
+        if (_tab == _HubTab.youtube)
           Positioned(
             key: const ValueKey('yt-status'),
             left: 0,
@@ -864,8 +868,14 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             top: 0,
             height: MediaQuery.paddingOf(context).top,
             child: ListenableBuilder(
-              listenable: YtUi.i,
-              builder: (_, __) => ColoredBox(color: YouTubeView.bgColor),
+              listenable: Listenable.merge([YtUi.i, AppSettings.instance]),
+              builder: (_, __) => AppSettings.instance.ytNative
+                  // Trang tải trực tiếp nền đen: biểu tượng thanh trạng thái để màu sáng.
+                  ? const AnnotatedRegion<SystemUiOverlayStyle>(
+                      value: SystemUiOverlayStyle.light,
+                      child: ColoredBox(color: Colors.black),
+                    )
+                  : ColoredBox(color: YouTubeView.bgColor),
             ),
           ),
         if (_sortOpen)
@@ -908,7 +918,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   Widget _youtube(double inset) => ListenableBuilder(
         listenable: AppSettings.instance,
         builder: (_, __) => AppSettings.instance.ytNative
-            ? NpYouTube(bottomPad: dockStackTop(inset) + 14)
+            ? NativeYtScreen(bottomPad: dockStackTop(inset) + 14)
             : YouTubeView(bottomPad: dockStackTop(inset) + 14 + kYtNavH, nav: widget.nav),
       );
 

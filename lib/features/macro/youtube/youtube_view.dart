@@ -1550,6 +1550,11 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     const blue = Color(0xFF1D5CD6);
     final watch = _sub == 0 && _isWatch();
     showNeoMenu(context, [
+      NeoMenuItem('Tải video trực tiếp (nhẹ, không dùng web)', Icons.bolt_rounded, () {
+        // Dừng tiếng bên web trước khi chuyển.
+        _c?.evaluateJavascript(source: "document.querySelectorAll('video').forEach(function(v){v.pause()})");
+        AppSettings.instance.update(() => AppSettings.instance.ytNative = true);
+      }),
       NeoMenuItem(YtFast.h264 ? 'Video H.264 mượt hơn: đang bật' : 'Video H.264 mượt hơn: đang tắt',
           Icons.speed_rounded, () async {
         await YtFast.setH264(!YtFast.h264);

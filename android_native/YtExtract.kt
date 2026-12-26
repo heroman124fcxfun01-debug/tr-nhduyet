@@ -1,8 +1,9 @@
 package com.cubix.cubix
 
 // ===== MÃ KOTLIN (CHỈ ANDROID) [KOTLIN-IOS-8] =====
-// Lấy luồng YouTube bằng thư viện NewPipeExtractor (Java). Bước này mới chỉ KIỂM TRA xem máy người dùng
-// có lấy được luồng hay không, trước khi làm trình phát riêng.
+// Tìm video và lấy luồng YouTube bằng thư viện NewPipeExtractor (Java), ngay trên máy:
+// không trang web, không đăng nhập, không máy chủ trung gian. Không tạo mã chống bot: YouTube đòi xác minh
+// thì báo lỗi rõ cho người dùng.
 // iOS: thư viện này không chạy được, phải thay bằng cách khác (xem GHI_CHU_IOS.md).
 
 import android.os.Handler
@@ -11,21 +12,33 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.schabi.newpipe.extractor.Image
+import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
+import org.schabi.newpipe.extractor.exceptions.GeographicRestrictionException
+import org.schabi.newpipe.extractor.exceptions.PaidContentException
+import org.schabi.newpipe.extractor.exceptions.PrivateContentException
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
+import org.schabi.newpipe.extractor.exceptions.YoutubeMusicPremiumContentException
 import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
-import org.schabi.newpipe.extractor.stream.Stream
+import org.schabi.newpipe.extractor.search.SearchExtractor
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
+import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-private const val UA =
+internal const val YT_UA =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
 
 /** Cầu nối mạng mà NewPipeExtractor bắt buộc phải có. */
@@ -35,114 +48,157 @@ private class OkHttpDownloader : Downloader() {
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
 
-    /** Lần gần nhất YouTube trả về trang lỗi thay vì dữ liệu: ghi lại mã HTTP để biết vì sao. */
-    var lastBad = ""
-
     override fun execute(request: Request): Response {
         val method = request.httpMethod()
         val data = request.dataToSend()
         val body = data?.toRequestBody() ?: if (method == "POST") ByteArray(0).toRequestBody() else null
         val b = okhttp3.Request.Builder().url(request.url()).method(method, body)
-            .header("User-Agent", UA)
+            .header("User-Agent", YT_UA)
         for ((name, values) in request.headers()) {
             b.removeHeader(name)
             for (v in values) b.addHeader(name, v)
         }
         client.newCall(b.build()).execute().use { r ->
             if (r.code == 429) throw ReCaptchaException("YouTube đòi xác minh (429)", request.url())
-            val text = r.body?.string()
-            val api = r.request.url.encodedPath.startsWith("/youtubei/")
-            if (api && (!r.isSuccessful || text?.trimStart()?.startsWith("<") == true)) {
-                val title = Regex("<title>(.*?)</title>").find(text ?: "")?.groupValues?.get(1) ?: ""
-                lastBad = "HTTP ${r.code} $title".trim()
-            }
             return Response(
                 r.code, r.message, r.headers.toMultimap(),
-                text, r.request.url.toString()
+                r.body?.string(), r.request.url.toString()
             )
         }
     }
 }
 
 object YtExtract {
-    private val pool = Executors.newSingleThreadExecutor()
+    private val pool = Executors.newFixedThreadPool(3)
     private val main = Handler(Looper.getMainLooper())
-    private val net by lazy { OkHttpDownloader() }
     private var ready = false
 
+    /** Lần tìm gần nhất, để tải trang kết quả tiếp theo. */
+    private class Paging(val search: SearchExtractor, var next: Page?)
+
+    @Volatile
+    private var paging: Paging? = null
+
+    // Luồng vừa lấy: đổi chất lượng khỏi phải lấy lại. Link YouTube hết hạn sau vài giờ nên chỉ giữ 30 phút.
+    private val cache = object : LinkedHashMap<String, Pair<Long, StreamInfo>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, StreamInfo>>?) = size > 8
+    }
+
+    @Synchronized
     private fun init() {
         if (ready) return
-        NewPipe.init(net, Localization("vi", "VN"), ContentCountry("VN"))
+        NewPipe.init(OkHttpDownloader(), Localization("vi", "VN"), ContentCountry("VN"))
         ready = true
     }
 
     fun register(messenger: BinaryMessenger) {
         MethodChannel(messenger, "cubix/newpipe").setMethodCallHandler { call, result ->
-            if (call.method != "probe") {
-                result.notImplemented()
-                return@setMethodCallHandler
-            }
-            val query = call.argument<String>("query") ?: "nhạc việt"
-            pool.execute {
-                val report = probe(query)
-                main.post { result.success(report) }
+            val query = call.argument<String>("query") ?: ""
+            when (call.method) {
+                "search" -> run(result) { search(query) }
+                "more" -> run(result) { more() }
+                "suggest" -> run(result) { suggest(query) }
+                "trending" -> run(result) { trending() }
+                else -> result.notImplemented()
             }
         }
     }
 
-    private fun why(e: Throwable) = "${e.javaClass.simpleName}: ${e.message ?: ""}".take(300)
-
-    /** Tải thử 1 KB ở quãng giữa tệp: YouTube hay cho đoạn đầu rồi mới chặn (403). */
-    private fun fetch(s: Stream?, length: Long): String {
-        if (s == null) return "không có"
-        if (!s.isUrl) return "không phải link trực tiếp"
-        return try {
-            val from = if (length > 0) length * 2 / 3 else 3_000_000L
-            val req = okhttp3.Request.Builder().url(s.content)
-                .header("User-Agent", UA)
-                .header("Range", "bytes=$from-${from + 999}")
-                .build()
-            net.client.newCall(req).execute().use { r ->
-                if (r.isSuccessful) "tải được (HTTP ${r.code})" else "BỊ CHẶN (HTTP ${r.code})"
+    fun <T> background(work: () -> T, done: (T?, Throwable?) -> Unit) {
+        pool.execute {
+            try {
+                val v = work()
+                main.post { done(v, null) }
+            } catch (e: Throwable) {
+                main.post { done(null, e) }
             }
-        } catch (e: Exception) {
-            why(e)
         }
     }
 
-    private fun probe(query: String): String {
-        val out = StringBuilder()
-        net.lastBad = ""
-        try {
-            init()
-            val yt = ServiceList.YouTube
-            var t = System.currentTimeMillis()
-            val search = yt.getSearchExtractor(query, listOf("videos"), "")
-            search.fetchPage()
-            val hits = search.initialPage.items.filterIsInstance<StreamInfoItem>()
-            out.appendLine("Tìm kiếm: ${hits.size} kết quả (${System.currentTimeMillis() - t} ms)")
-            val first = hits.firstOrNull { it.duration > 60 } ?: return out.append("Không có video để thử.").toString()
-            out.appendLine("Video thử: ${first.name}")
-            t = System.currentTimeMillis()
-            val info = StreamInfo.getInfo(yt, first.url)
-            out.appendLine("Lấy luồng: ${System.currentTimeMillis() - t} ms")
-            val video = info.videoOnlyStreams
-            val audio = info.audioStreams
-            val muxed = info.videoStreams
-            out.appendLine("Hình riêng: " + video.map { it.getResolution() }.distinct().joinToString().ifEmpty { "không có" })
-            out.appendLine("Tiếng riêng: ${audio.size} luồng")
-            out.appendLine("Gộp sẵn: " + muxed.map { it.getResolution() }.distinct().joinToString().ifEmpty { "không có" })
-            val best = video.firstOrNull { it.getResolution().startsWith("1080") }
-                ?: video.firstOrNull { it.getResolution().startsWith("720") }
-                ?: video.firstOrNull()
-            val sound = audio.maxByOrNull { it.averageBitrate }
-            out.appendLine("Tải thử hình ${best?.getResolution() ?: ""}: " + fetch(best, best?.itagItem?.contentLength ?: -1L))
-            out.appendLine("Tải thử tiếng: " + fetch(sound, sound?.itagItem?.contentLength ?: -1L))
-            for (e in info.errors.take(3)) out.appendLine("Lỗi phụ: ${why(e)}")
-        } catch (e: Throwable) {
-            out.appendLine("LỖI: ${why(e)}")
-            if (net.lastBad.isNotEmpty()) out.appendLine("YouTube trả về: ${net.lastBad}")
+    private fun run(result: MethodChannel.Result, work: () -> Any) {
+        background(work) { v, e ->
+            if (e != null) result.error("yt", why(e), null) else result.success(v)
         }
-        return out.toString().trim()
+    }
+
+    /** Lỗi kỹ thuật -> câu người dùng hiểu được. */
+    fun why(e: Throwable): String = when (e) {
+        is SignInConfirmNotBotException ->
+            "YouTube đang đòi đăng nhập để xác nhận không phải máy (thường do mạng đang dùng). " +
+                "Thử đổi mạng, hoặc xem bằng YouTube web."
+        is ReCaptchaException -> "YouTube đang đòi xác minh do gọi quá nhiều. Đợi một lúc hoặc đổi mạng."
+        is AgeRestrictedContentException -> "Video giới hạn độ tuổi, cần đăng nhập. Xem bằng YouTube web."
+        is PaidContentException, is YoutubeMusicPremiumContentException -> "Video trả phí hoặc dành cho hội viên."
+        is PrivateContentException -> "Video để chế độ riêng tư."
+        is GeographicRestrictionException -> "Video bị chặn ở khu vực này."
+        is ContentNotAvailableException -> "Video không xem được: ${e.message ?: ""}".take(200)
+        is IOException -> "Mạng yếu hoặc mất mạng. Kiểm tra mạng rồi thử lại."
+        else -> "Lỗi: ${e.javaClass.simpleName} ${e.message ?: ""}".take(220)
+    }
+
+    /** Chặn, gọi ở luồng nền. [fresh] = bỏ bản đã nhớ (link hỏng). */
+    fun info(url: String, fresh: Boolean): StreamInfo {
+        init()
+        if (!fresh) {
+            synchronized(cache) {
+                val c = cache[url]
+                if (c != null && System.currentTimeMillis() - c.first < 30 * 60 * 1000) return c.second
+            }
+        }
+        val info = StreamInfo.getInfo(ServiceList.YouTube, url)
+        synchronized(cache) { cache[url] = System.currentTimeMillis() to info }
+        return info
+    }
+
+    fun image(list: List<Image>, atLeast: Int): String {
+        val sorted = list.sortedBy { it.width }
+        return (sorted.firstOrNull { it.width >= atLeast } ?: sorted.lastOrNull())?.url ?: ""
+    }
+
+    private fun item(i: StreamInfoItem): Map<String, Any> = mapOf(
+        "url" to i.url,
+        "title" to i.name,
+        "uploader" to (i.uploaderName ?: ""),
+        "duration" to i.duration,
+        "views" to i.viewCount,
+        "date" to (i.textualUploadDate ?: ""),
+        "thumb" to image(i.thumbnails, 336),
+        "avatar" to image(i.uploaderAvatars, 68),
+        "live" to (i.streamType == StreamType.LIVE_STREAM || i.streamType == StreamType.AUDIO_LIVE_STREAM)
+    )
+
+    fun items(list: List<InfoItem>): List<Map<String, Any>> =
+        list.filterIsInstance<StreamInfoItem>().map { item(it) }
+
+    private fun search(query: String): Map<String, Any> {
+        init()
+        val s = ServiceList.YouTube.getSearchExtractor(query, listOf("videos"), "")
+        s.fetchPage()
+        val page = s.initialPage
+        paging = Paging(s, page.nextPage)
+        return mapOf("items" to items(page.items), "more" to Page.isValid(page.nextPage))
+    }
+
+    private fun more(): Map<String, Any> {
+        val p = paging
+        val next = p?.next
+        if (p == null || next == null || !Page.isValid(next)) {
+            return mapOf("items" to emptyList<Any>(), "more" to false)
+        }
+        val page = p.search.getPage(next)
+        p.next = page.nextPage
+        return mapOf("items" to items(page.items), "more" to Page.isValid(page.nextPage))
+    }
+
+    private fun suggest(query: String): List<String> {
+        init()
+        return ServiceList.YouTube.suggestionExtractor.suggestionList(query)
+    }
+
+    private fun trending(): Map<String, Any> {
+        init()
+        val kiosk = ServiceList.YouTube.kioskList.getExtractorById("trending_music", null)
+        kiosk.fetchPage()
+        return mapOf("items" to items(kiosk.initialPage.items), "more" to false)
     }
 }

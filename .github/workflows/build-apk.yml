@@ -52,6 +52,7 @@ jobs:
           cp android_native/BgAudio.kt "$DST/BgAudio.kt"
           cp android_native/SyncBg.kt "$DST/SyncBg.kt"
           cp android_native/YtExtract.kt "$DST/YtExtract.kt"
+          cp android_native/YtPlayer.kt "$DST/YtPlayer.kt"
 
       # Nền cửa sổ Android mặc định trắng khi máy để chế độ sáng: lộ ra lúc chuyển tab có WebView.
       - name: Nền cửa sổ tối (khỏi nháy trắng)
@@ -114,6 +115,10 @@ jobs:
               xml = xml.replace("</application>",
                   '    <service android:name="com.cubix.cubix.SyncBgService" android:exported="false" '
                   'android:foregroundServiceType="dataSync" />\n    </application>', 1)
+          if "YtPlayerService" not in xml:
+              xml = xml.replace("</application>",
+                  '    <service android:name="com.cubix.cubix.YtPlayerService" android:exported="false" '
+                  'android:foregroundServiceType="mediaPlayback" />\n    </application>', 1)
           if "supportsPictureInPicture" not in xml:
               xml = xml.replace("<activity", '<activity android:supportsPictureInPicture="true"', 1)
           # Không cho sao lưu ngầm qua adb/đám mây: cookie, mật khẩu, lịch sử nằm trong dữ liệu app.
@@ -150,6 +155,7 @@ jobs:
                   open(gp, "w", encoding="utf-8").write(g)
 
           # [KOTLIN-IOS-8] NewPipeExtractor (JitPack) + OkHttp. minSdk dưới 33 nên cần desugaring.
+          # [KOTLIN-IOS-9] Media3 cho trình phát YouTube: cùng phiên bản với plugin video_player.
           for gp, kts in (("android/app/build.gradle.kts", True), ("android/app/build.gradle", False)):
               if not os.path.isfile(gp):
                   continue
@@ -160,6 +166,10 @@ jobs:
                         "\ndependencies {\n"
                         '    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.2")\n'
                         '    implementation("com.squareup.okhttp3:okhttp:4.12.0")\n'
+                        '    implementation("androidx.media3:media3-exoplayer:1.9.2")\n'
+                        '    implementation("androidx.media3:media3-exoplayer-dash:1.9.2")\n'
+                        '    implementation("androidx.media3:media3-exoplayer-hls:1.9.2")\n'
+                        '    implementation("androidx.media3:media3-session:1.9.2")\n'
                         '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")\n'
                         "}\n")
                   open(gp, "w", encoding="utf-8").write(g)

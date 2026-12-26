@@ -1,0 +1,1209 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../core/app_settings.dart';
+import 'yt_native_player.dart';
+
+const Color _red = Color(0xFFFF2D2D);
+const Color _card = Color(0xFF17171A);
+const Color _dim = Color(0xFF9B9BA3);
+
+/// Mục YouTube luôn nền đen (AMOLED), bất kể app đang ở giao diện sáng hay tối.
+ThemeData _dark(BuildContext context) {
+  final base = Theme.of(context);
+  final scheme = ColorScheme.fromSeed(seedColor: base.colorScheme.primary, brightness: Brightness.dark)
+      .copyWith(surface: Colors.black, onSurface: Colors.white);
+  return base.copyWith(
+    brightness: Brightness.dark,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: Colors.black,
+    iconTheme: const IconThemeData(color: Colors.white),
+    textTheme: base.textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white),
+    listTileTheme: const ListTileThemeData(textColor: Colors.white, iconColor: Colors.white),
+  );
+}
+
+String _time(int seconds) {
+  if (seconds < 0) seconds = 0;
+  final h = seconds ~/ 3600;
+  final m = seconds % 3600 ~/ 60;
+  final s = '${seconds % 60}'.padLeft(2, '0');
+  return h > 0 ? '$h:${'$m'.padLeft(2, '0')}:$s' : '$m:$s';
+}
+
+String _count(int n) {
+  if (n < 0) return '';
+  String short(double v, String unit) =>
+      '${v >= 100 ? v.round() : v.toStringAsFixed(1).replaceAll('.0', '')}$unit';
+  if (n >= 1000000000) return '${short(n / 1e9, ' T')} lượt xem';
+  if (n >= 1000000) return '${short(n / 1e6, ' Tr')} lượt xem';
+  if (n >= 1000) return '${short(n / 1e3, ' N')} lượt xem';
+  return '$n lượt xem';
+}
+
+/// Ngày đăng: kết quả tìm cho sẵn chữ ("2 ngày trước"), trang xem cho ngày dạng ISO.
+String _when(String date) {
+  final d = DateTime.tryParse(date);
+  if (d == null) return date;
+  final l = d.toLocal();
+  return '${l.day}/${l.month}/${l.year}';
+}
+
+String _line(YtVideo v) => [v.uploader, _count(v.views), _when(v.date)].where((s) => s.isNotEmpty).join(' · ');
+
+Widget _picture(String url, {double? width, double? height}) {
+  final empty = Container(
+    width: width,
+    height: height,
+    color: _card,
+    child: const Icon(Icons.smart_display_rounded, color: _dim),
+  );
+  if (url.isEmpty) return empty;
+  return Image.network(
+    url,
+    width: width,
+    height: height,
+    fit: BoxFit.cover,
+    gaplessPlayback: true,
+    cacheWidth: 640,
+    errorBuilder: (_, __, ___) => empty,
+    frameBuilder: (_, child, frame, sync) => sync
+        ? child
+        : AnimatedOpacity(
+            opacity: frame == null ? 0 : 1,
+            duration: const Duration(milliseconds: 220),
+            child: child,
+          ),
+  );
+}
+
+/// Mở trang xem. Đang mở sẵn thì chỉ đổi video.
+void openYtVideo(BuildContext context, YtVideo v) {
+  unawaited(NativeYt.i.open(v));
+  showYtPlayer(context);
+}
+
+void showYtPlayer(BuildContext context) {
+  if (NativeYt.i.fullOpen) return;
+  NativeYt.i.fullOpen = true;
+  Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
+    opaque: false,
+    transitionDuration: const Duration(milliseconds: 280),
+    reverseTransitionDuration: const Duration(milliseconds: 220),
+    pageBuilder: (_, __, ___) => const YtPlayerPage(),
+    transitionsBuilder: (_, a, __, child) => SlideTransition(
+      position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
+          .animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
+      child: child,
+    ),
+  ));
+}
+
+// ============================================================ Thanh ở dock
+
+/// Các nút của mục YouTube đặt trên dock (khung kính do dock chung vẽ).
+class YtNativeBar extends StatelessWidget {
+  const YtNativeBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final yt = NativeYt.i;
+    Widget item(IconData icon, VoidCallback onTap, {bool on = false, String? tip}) => Expanded(
+          child: Semantics(
+            label: tip,
+            button: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: SizedBox(height: 44, child: Icon(icon, size: 23, color: on ? cs.primary : cs.onSurface)),
+            ),
+          ),
+        );
+    return ValueListenableBuilder<int>(
+      valueListenable: yt.view,
+      builder: (_, view, __) => Row(
+        children: [
+          item(Icons.home_filled, yt.goHome, on: view == 0, tip: 'Trang chủ YouTube'),
+          item(Icons.search_rounded, () {
+            yt.view.value = 0;
+            yt.askSearch.value++;
+          }, tip: 'Tìm kiếm'),
+          item(Icons.history_rounded, () => yt.view.value = 1, on: view == 1, tip: 'Đã xem'),
+          item(Icons.public_rounded, () {
+            if (yt.current != null) unawaited(yt.close());
+            AppSettings.instance.update(() => AppSettings.instance.ytNative = false);
+          }, tip: 'YouTube web'),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================ Màn danh sách
+
+class NativeYtScreen extends StatefulWidget {
+  const NativeYtScreen({super.key, required this.bottomPad});
+  final double bottomPad;
+
+  static bool Function()? _leaveSearch;
+
+  /// Nút Back của máy: bỏ ô tìm trước, rồi từ lịch sử / kết quả tìm về trang chủ.
+  static bool handleBack() {
+    if (_leaveSearch?.call() ?? false) return true;
+    final yt = NativeYt.i;
+    if (yt.view.value != 0 || yt.query.isNotEmpty) {
+      yt.goHome();
+      return true;
+    }
+    return false;
+  }
+
+  @override
+  State<NativeYtScreen> createState() => _NativeYtScreenState();
+}
+
+class _NativeYtScreenState extends State<NativeYtScreen> {
+  final NativeYt yt = NativeYt.i;
+  late final TextEditingController _q = TextEditingController(text: yt.query);
+  final FocusNode _focus = FocusNode();
+  final ScrollController _sc = ScrollController();
+  List<String> _suggest = [];
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(yt.load());
+    NativeYtScreen._leaveSearch = () {
+      if (!_focus.hasFocus) return false;
+      _focus.unfocus();
+      return true;
+    };
+    yt.askSearch.addListener(_ask);
+    yt.addListener(_sync);
+    _sc.addListener(() {
+      if (yt.view.value == 0 && _sc.position.pixels > _sc.position.maxScrollExtent - 700) yt.more();
+    });
+    _focus.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    yt.overlay = Overlay.of(context, rootOverlay: true);
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    NativeYtScreen._leaveSearch = null;
+    yt.askSearch.removeListener(_ask);
+    yt.removeListener(_sync);
+    _q.dispose();
+    _focus.dispose();
+    _sc.dispose();
+    super.dispose();
+  }
+
+  /// Bấm "Trang chủ" trên dock thì ô tìm cũng trống lại.
+  String _seen = NativeYt.i.query;
+  void _sync() {
+    if (yt.query == _seen) return;
+    _seen = yt.query;
+    _q.text = yt.query;
+    _suggest = [];
+    if (_sc.hasClients) _sc.jumpTo(0);
+  }
+
+  void _ask() {
+    _q.selection = TextSelection(baseOffset: 0, extentOffset: _q.text.length);
+    _focus.requestFocus();
+  }
+
+  void _typed(String text) {
+    _debounce?.cancel();
+    if (text.trim().isEmpty) {
+      setState(() => _suggest = []);
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 250), () async {
+      final r = await yt.suggest(text.trim());
+      if (mounted && _q.text == text) setState(() => _suggest = r);
+    });
+  }
+
+  void _search([String? text]) {
+    if (text != null) _q.text = text;
+    _debounce?.cancel();
+    _focus.unfocus();
+    setState(() => _suggest = []);
+    unawaited(yt.search(_q.text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = _dark(context);
+    return Theme(
+      data: theme,
+      child: Material(
+        color: Colors.black,
+        child: ListenableBuilder(
+          listenable: Listenable.merge([yt, yt.view]),
+          builder: (context, _) {
+            final mini = yt.current != null;
+            final bottom = widget.bottomPad + (mini ? 70 : 8);
+            return Stack(
+              children: [
+                Column(
+                  children: [
+                    _searchBox(),
+                    Expanded(
+                      child: _focus.hasFocus
+                          ? _suggestions(bottom + MediaQuery.viewInsetsOf(context).bottom)
+                          : _body(bottom),
+                    ),
+                  ],
+                ),
+                if (mini)
+                  Positioned(left: 8, right: 8, bottom: widget.bottomPad - 8, child: _Mini()),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _searchBox() => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        child: TextField(
+          controller: _q,
+          focusNode: _focus,
+          textInputAction: TextInputAction.search,
+          onChanged: _typed,
+          onSubmitted: (_) => _search(),
+          style: const TextStyle(fontSize: 16, color: Colors.white),
+          cursorColor: _red,
+          decoration: InputDecoration(
+            isDense: true,
+            filled: true,
+            fillColor: _card,
+            hintText: 'Tìm trên YouTube',
+            hintStyle: const TextStyle(color: _dim),
+            prefixIcon: _focus.hasFocus
+                ? IconButton(
+                    onPressed: () => _focus.unfocus(),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  )
+                : const Icon(Icons.smart_display_rounded, color: _red),
+            suffixIcon: yt.busy
+                ? const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                  )
+                : IconButton(onPressed: _search, icon: const Icon(Icons.search_rounded)),
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+          ),
+        ),
+      );
+
+  Widget _suggestions(double bottom) {
+    final typing = _q.text.trim().isNotEmpty && _suggest.isNotEmpty;
+    final list = typing ? _suggest : yt.recent;
+    return ListView(
+      padding: EdgeInsets.only(bottom: bottom),
+      children: [
+        for (final s in list)
+          ListTile(
+            dense: true,
+            leading: Icon(typing ? Icons.search_rounded : Icons.history_rounded, color: _dim),
+            title: Text(s, style: const TextStyle(fontSize: 15.5, color: Colors.white)),
+            onTap: () => _search(s),
+          ),
+        if (!typing && yt.recent.isNotEmpty)
+          TextButton(onPressed: yt.clearRecent, child: const Text('Xóa lịch sử tìm')),
+      ],
+    );
+  }
+
+  Widget _body(double bottom) {
+    if (yt.view.value == 1) return _history(bottom);
+    final searching = yt.query.isNotEmpty;
+    final list = searching ? yt.results : yt.home;
+    final loading = searching ? yt.busy : yt.homeBusy;
+    final resume = searching
+        ? const <YtVideo>[]
+        : yt.history
+            .where((v) => v.position > 10 && (v.duration <= 0 || v.position < v.duration - 15))
+            .take(10)
+            .toList();
+    final head = resume.isEmpty ? 0 : 1;
+    return ListView.builder(
+      controller: _sc,
+      padding: EdgeInsets.only(bottom: bottom),
+      itemCount: head + list.length + 1,
+      itemBuilder: (context, i) {
+        if (i < head) return _resume(resume);
+        final k = i - head;
+        if (k < list.length) {
+          return _Appear(
+            order: k,
+            child: _BigTile(v: list[k], onTap: () => openYtVideo(context, list[k])),
+          );
+        }
+        if (loading || yt.loadingMore) {
+          return const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2.5, color: _red)),
+          );
+        }
+        if (yt.listError.isNotEmpty) {
+          return Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                Text(yt.listError, textAlign: TextAlign.center, style: const TextStyle(color: _dim, fontSize: 15)),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () => searching ? yt.search(yt.query) : yt.loadHome(),
+                  child: const Text('Thử lại'),
+                ),
+              ],
+            ),
+          );
+        }
+        return const SizedBox(height: 24);
+      },
+    );
+  }
+
+  Widget _resume(List<YtVideo> list) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(14, 4, 14, 8),
+              child: Text('Xem tiếp', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            ),
+            SizedBox(
+              height: 142,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                itemCount: list.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, i) {
+                  final v = list[i];
+                  return GestureDetector(
+                    onTap: () => openYtVideo(context, v),
+                    child: SizedBox(
+                      width: 160,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _Thumb(v: v, width: 160, height: 90),
+                          const SizedBox(height: 6),
+                          Text(v.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13, height: 1.3)),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _history(double bottom) {
+    if (yt.history.isEmpty) {
+      return const Center(child: Text('Chưa xem video nào.', style: TextStyle(color: _dim)));
+    }
+    return ListView.builder(
+      padding: EdgeInsets.only(bottom: bottom),
+      itemCount: yt.history.length + 1,
+      itemBuilder: (context, i) {
+        if (i == 0) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 8, 4),
+            child: Row(
+              children: [
+                const Text('Đã xem', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                const Spacer(),
+                TextButton(onPressed: yt.clearHistory, child: const Text('Xóa hết')),
+              ],
+            ),
+          );
+        }
+        final v = yt.history[i - 1];
+        return Dismissible(
+          key: ValueKey(v.url),
+          onDismissed: (_) => yt.removeHistory(v),
+          child: _SmallTile(v: v, onTap: () => openYtVideo(context, v)),
+        );
+      },
+    );
+  }
+}
+
+/// Hiện dần lần lượt những mục đầu danh sách, mục cuộn tới sau thì hiện luôn.
+class _Appear extends StatelessWidget {
+  const _Appear({required this.order, required this.child});
+  final int order;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (order > 4) return child;
+    final start = order * 0.12;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 480),
+      curve: Interval(start, 1, curve: Curves.easeOutCubic),
+      child: child,
+      builder: (_, t, c) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, 18 * (1 - t)), child: c),
+      ),
+    );
+  }
+}
+
+/// Ảnh 16:9 kèm thời lượng và vạch đã xem.
+class _Thumb extends StatelessWidget {
+  const _Thumb({required this.v, this.width, this.height, this.radius = 10});
+  final YtVideo v;
+  final double? width;
+  final double? height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final seen = v.position > 0 && v.duration > 0 ? (v.position / v.duration).clamp(0.0, 1.0) : 0.0;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _picture(v.thumb),
+            Positioned(
+              right: 6,
+              bottom: 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  color: v.live ? _red : Colors.black.withValues(alpha: 0.8),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(v.live ? 'TRỰC TIẾP' : _time(v.duration),
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.white)),
+              ),
+            ),
+            if (seen > 0)
+              Align(
+                alignment: Alignment.bottomLeft,
+                child: FractionallySizedBox(widthFactor: seen, child: Container(height: 3, color: _red)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BigTile extends StatelessWidget {
+  const _BigTile({required this.v, required this.onTap});
+  final YtVideo v;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(aspectRatio: 16 / 9, child: _Thumb(v: v, radius: 12)),
+              const SizedBox(height: 9),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipOval(child: _picture(v.avatar, width: 36, height: 36)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(v.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 3),
+                        Text(_line(v),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12.5, color: _dim)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _SmallTile extends StatelessWidget {
+  const _SmallTile({required this.v, required this.onTap});
+  final YtVideo v;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _Thumb(v: v, width: 150, height: 84, radius: 8),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(v.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, height: 1.3, color: Colors.white)),
+                    const SizedBox(height: 4),
+                    Text(_line(v),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: _dim)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+// ============================================================ Khung phát nhỏ
+
+/// Hình video (hoặc ảnh bìa khi chưa có hình / đang chỉ nghe).
+class _Screen extends StatelessWidget {
+  const _Screen();
+
+  @override
+  Widget build(BuildContext context) {
+    final yt = NativeYt.i;
+    return ListenableBuilder(
+      listenable: yt,
+      builder: (_, __) {
+        final id = yt.textureId;
+        final video = id != null && !yt.audioOnly;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            const ColoredBox(color: Colors.black),
+            if (video)
+              Center(child: AspectRatio(aspectRatio: yt.videoW / yt.videoH, child: Texture(textureId: id))),
+            AnimatedOpacity(
+              opacity: video && yt.firstFrame ? 0 : 1,
+              duration: const Duration(milliseconds: 180),
+              child: IgnorePointer(child: _picture(yt.current?.thumb ?? '')),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Mini extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final yt = NativeYt.i;
+    final v = yt.current;
+    if (v == null) return const SizedBox.shrink();
+    return GestureDetector(
+      onTap: () => showYtPlayer(context),
+      onVerticalDragEnd: (d) {
+        if ((d.primaryVelocity ?? 0) < -200) showYtPlayer(context);
+      },
+      child: Container(
+        height: 62,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(14)),
+        child: Stack(
+          children: [
+            Row(
+              children: [
+                const SizedBox(width: 110, height: 62, child: _Screen()),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(v.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                      Text(yt.playError.isNotEmpty ? 'Không phát được' : v.uploader,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, color: _dim)),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: yt.playError.isNotEmpty ? yt.retry : yt.toggle,
+                  icon: yt.opening
+                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Icon(
+                          yt.playError.isNotEmpty
+                              ? Icons.refresh_rounded
+                              : (yt.playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                          size: 30),
+                ),
+                IconButton(onPressed: yt.close, icon: const Icon(Icons.close_rounded, size: 26)),
+              ],
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: ValueListenableBuilder<int>(
+                valueListenable: yt.position,
+                builder: (_, p, __) => LinearProgressIndicator(
+                  value: yt.duration > 0 ? (p / yt.duration).clamp(0.0, 1.0) : 0,
+                  minHeight: 2,
+                  color: _red,
+                  backgroundColor: Colors.transparent,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================ Trang xem
+
+class YtPlayerPage extends StatefulWidget {
+  const YtPlayerPage({super.key});
+
+  @override
+  State<YtPlayerPage> createState() => _YtPlayerPageState();
+}
+
+class _YtPlayerPageState extends State<YtPlayerPage> {
+  final NativeYt yt = NativeYt.i;
+  final ScrollController _sc = ScrollController();
+  bool _controls = true;
+  bool _fs = false;
+  double _drag = 0;
+  bool _dragging = false;
+  int? _scrub;
+  String _jump = '';
+  Timer? _hide;
+  Timer? _jumpT;
+  String _url = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _url = yt.current?.url ?? '';
+    yt.addListener(_changed);
+    _armHide();
+  }
+
+  @override
+  void dispose() {
+    yt.removeListener(_changed);
+    yt.fullOpen = false;
+    _hide?.cancel();
+    _jumpT?.cancel();
+    _sc.dispose();
+    if (_fs) _restoreSystem();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (!mounted) return;
+    if (yt.current == null) {
+      Navigator.of(context).maybePop();
+      return;
+    }
+    if (yt.current!.url != _url) {
+      _url = yt.current!.url;
+      if (_sc.hasClients) _sc.jumpTo(0);
+    }
+  }
+
+  void _armHide() {
+    _hide?.cancel();
+    _hide = Timer(const Duration(seconds: 3), () {
+      if (mounted && yt.playing && _scrub == null) setState(() => _controls = false);
+    });
+  }
+
+  void _show() {
+    setState(() => _controls = true);
+    _armHide();
+  }
+
+  void _restoreSystem() {
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
+
+  void _setFullscreen(bool v) {
+    setState(() => _fs = v);
+    if (v) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      // Video dọc (Shorts) thì giữ màn hình đứng.
+      SystemChrome.setPreferredOrientations(yt.videoH > yt.videoW
+          ? const [DeviceOrientation.portraitUp]
+          : const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+    } else {
+      _restoreSystem();
+    }
+    _show();
+  }
+
+  void _doubleTap(TapDownDetails d, double width) {
+    final forward = d.localPosition.dx > width / 2;
+    unawaited(yt.skip(forward ? 10 : -10));
+    setState(() => _jump = forward ? '+10s' : '-10s');
+    _jumpT?.cancel();
+    _jumpT = Timer(const Duration(milliseconds: 600), () {
+      if (mounted) setState(() => _jump = '');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: _dark(context),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: PopScope(
+          canPop: !_fs,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _setFullscreen(false);
+          },
+          child: AnimatedContainer(
+            duration: _dragging ? Duration.zero : const Duration(milliseconds: 180),
+            transform: Matrix4.translationValues(0, _drag, 0),
+            child: Scaffold(
+              backgroundColor: Colors.black,
+              body: ListenableBuilder(
+                listenable: yt,
+                builder: (context, _) {
+                  if (yt.current == null) return const SizedBox.shrink();
+                  if (_fs) return SizedBox.expand(child: _video());
+                  return SafeArea(
+                    bottom: false,
+                    child: Column(
+                      children: [
+                        AspectRatio(aspectRatio: 16 / 9, child: _video()),
+                        Expanded(child: _info()),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------- Khung video và nút ----------------
+
+  Widget _video() {
+    return LayoutBuilder(
+      builder: (context, box) => Stack(
+        fit: StackFit.expand,
+        children: [
+          const _Screen(),
+          // Lớp cử chỉ nằm dưới các nút (không bọc ngoài) để bấm nút ăn ngay, không chờ chạm đúp.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _controls ? setState(() => _controls = false) : _show(),
+            onDoubleTapDown: (d) => _doubleTap(d, box.maxWidth),
+            onDoubleTap: () {},
+            // Vuốt xuống: thu nhỏ (hoặc thoát toàn màn hình). Vuốt lên: toàn màn hình.
+            onVerticalDragStart: (_) => setState(() => _dragging = true),
+            onVerticalDragUpdate: (d) {
+              if (!_fs) setState(() => _drag = (_drag + d.delta.dy).clamp(-120.0, 600.0));
+            },
+            onVerticalDragEnd: (d) {
+              final v = d.primaryVelocity ?? 0;
+              final moved = _drag;
+              setState(() {
+                _dragging = false;
+                _drag = _drag > 0 ? _drag : 0;
+              });
+              if (_fs) {
+                if (v > 300) _setFullscreen(false);
+              } else if (moved > 110 || v > 700) {
+                Navigator.of(context).pop();
+              } else {
+                setState(() => _drag = 0);
+                if (v < -500 || moved < -60) _setFullscreen(true);
+              }
+            },
+            child: const SizedBox.expand(),
+          ),
+          IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: _controls && yt.playError.isEmpty ? 1 : 0,
+              duration: const Duration(milliseconds: 180),
+              child: ColoredBox(color: Colors.black.withValues(alpha: 0.32)),
+            ),
+          ),
+          if (yt.playError.isEmpty && (yt.opening || yt.buffering))
+            const IgnorePointer(
+              child: Center(child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)),
+            ),
+          if (_jump.isNotEmpty)
+            IgnorePointer(
+              child: Align(
+                alignment: _jump.startsWith('+') ? const Alignment(0.6, 0) : const Alignment(-0.6, 0),
+                child: Text(_jump,
+                    style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        shadows: [Shadow(blurRadius: 8)])),
+              ),
+            ),
+          if (yt.playError.isEmpty)
+            IgnorePointer(
+              ignoring: !_controls,
+              child: AnimatedOpacity(
+                opacity: _controls ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: _overlay(),
+              ),
+            ),
+          if (yt.playError.isNotEmpty) _error(),
+        ],
+      ),
+    );
+  }
+
+  Widget _error() => Container(
+        color: Colors.black.withValues(alpha: 0.86),
+        padding: const EdgeInsets.all(14),
+        child: Center(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(yt.playError, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    FilledButton(onPressed: yt.retry, child: const Text('Thử lại')),
+                    OutlinedButton(
+                      onPressed: () async {
+                        // close() xong thì trang tự đóng (xem _changed).
+                        await yt.close();
+                        AppSettings.instance.update(() => AppSettings.instance.ytNative = false);
+                      },
+                      child: const Text('YouTube web'),
+                    ),
+                    TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Đóng')),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Widget _round(IconData icon, VoidCallback onTap, {double size = 30}) => IconButton(
+        onPressed: () {
+          onTap();
+          _armHide();
+        },
+        icon: Icon(icon, size: size, color: Colors.white, shadows: const [Shadow(blurRadius: 10)]),
+      );
+
+  Widget _overlay() {
+    final live = yt.current?.live ?? false;
+    return SafeArea(
+      top: _fs,
+      bottom: _fs,
+      child: Stack(
+          children: [
+            Positioned(
+              left: 2,
+              top: 2,
+              right: 2,
+              child: Row(
+                children: [
+                  _round(Icons.keyboard_arrow_down_rounded,
+                      () => _fs ? _setFullscreen(false) : Navigator.of(context).pop()),
+                  Expanded(
+                    child: Text(_fs ? yt.current!.title : '',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14)),
+                  ),
+                  _round(Icons.picture_in_picture_alt_rounded, () => unawaited(yt.enterPip()), size: 22),
+                  _round(Icons.tune_rounded, _qualitySheet, size: 24),
+                ],
+              ),
+            ),
+            if (!yt.opening && !yt.buffering)
+              Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _round(Icons.replay_10_rounded, () => unawaited(yt.skip(-10)), size: 34),
+                    const SizedBox(width: 26),
+                    _round(yt.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                        () => unawaited(yt.toggle()), size: 52),
+                    const SizedBox(width: 26),
+                    _round(Icons.forward_10_rounded, () => unawaited(yt.skip(10)), size: 34),
+                  ],
+                ),
+              ),
+            Positioned(
+              left: 12,
+              right: 2,
+              bottom: 0,
+              child: ValueListenableBuilder<int>(
+                valueListenable: yt.position,
+                builder: (context, p, _) {
+                  final total = yt.duration;
+                  final at = _scrub ?? p;
+                  return Row(
+                    children: [
+                      Text(live ? 'TRỰC TIẾP' : '${_time(at ~/ 1000)} / ${_time(total ~/ 1000)}',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      Expanded(
+                        child: live || total <= 0
+                            ? const SizedBox(height: 40)
+                            : SliderTheme(
+                                data: SliderTheme.of(context).copyWith(
+                                  trackHeight: 3,
+                                  activeTrackColor: _red,
+                                  inactiveTrackColor: Colors.white30,
+                                  secondaryActiveTrackColor: Colors.white54,
+                                  thumbColor: _red,
+                                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                                ),
+                                child: Slider(
+                                  value: at.clamp(0, total).toDouble(),
+                                  secondaryTrackValue: yt.buffered.clamp(0, total).toDouble(),
+                                  max: total.toDouble(),
+                                  onChangeStart: (v) {
+                                    _hide?.cancel();
+                                    setState(() => _scrub = v.toInt());
+                                  },
+                                  onChanged: (v) => setState(() => _scrub = v.toInt()),
+                                  onChangeEnd: (v) {
+                                    unawaited(yt.seek(v.toInt()));
+                                    setState(() => _scrub = null);
+                                    _armHide();
+                                  },
+                                ),
+                              ),
+                      ),
+                      _round(_fs ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+                          () => _setFullscreen(!_fs), size: 26),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+    );
+  }
+
+  // ---------------- Thông tin phía dưới ----------------
+
+  String get _qualityName => yt.audioOnly ? 'Chỉ nghe' : (yt.quality > 0 ? '${yt.quality}p' : 'Tự động');
+
+  void _qualitySheet() {
+    final heights = yt.qualities;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _card,
+      isScrollControlled: true,
+      builder: (ctx) {
+        Widget row(String label, bool on, VoidCallback tap) => ListTile(
+              dense: true,
+              title: Text(label, style: const TextStyle(fontSize: 16, color: Colors.white)),
+              trailing: on ? const Icon(Icons.check_rounded, color: _red) : null,
+              onTap: () {
+                Navigator.pop(ctx);
+                tap();
+              },
+            );
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final h in heights)
+                  row('${h}p', !yt.audioOnly && yt.quality == h, () => unawaited(yt.setQuality(h))),
+                row('Chỉ nghe (đỡ tốn mạng)', yt.audioOnly, () => unawaited(yt.setAudioOnly(true))),
+                if (yt.audioOnly && heights.isEmpty)
+                  row('Hiện hình lại', false, () => unawaited(yt.setAudioOnly(false))),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _speedSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _card,
+      builder: (ctx) => Theme(
+        data: _dark(context),
+        child: SafeArea(
+          child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            alignment: WrapAlignment.center,
+            children: [
+              for (final s in const [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0])
+                ChoiceChip(
+                  label: Text('${s}x'),
+                  selected: yt.speed == s,
+                  onSelected: (_) {
+                    Navigator.pop(ctx);
+                    unawaited(yt.setSpeed(s));
+                  },
+                ),
+            ],
+          ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _chip(IconData icon, String label, VoidCallback onTap, {bool on = false}) => Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: on ? Colors.white : _card,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: on ? Colors.black : Colors.white),
+                const SizedBox(width: 6),
+                Text(label,
+                    style: TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w700, color: on ? Colors.black : Colors.white)),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Widget _info() {
+    final v = yt.current!;
+    final related = yt.related;
+    return ListView.builder(
+      controller: _sc,
+      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 12),
+      itemCount: related.length + 1,
+      itemBuilder: (context, i) {
+        if (i > 0) {
+          final r = related[i - 1];
+          return _Appear(order: i - 1, child: _SmallTile(v: r, onTap: () => unawaited(yt.open(r))));
+        }
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(v.title, style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text([_count(v.views), _when(v.date)].where((s) => s.isNotEmpty).join(' · '),
+                  style: const TextStyle(fontSize: 12.5, color: _dim)),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  ClipOval(child: _picture(v.avatar, width: 36, height: 36)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(v.uploader,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _chip(Icons.hd_rounded, _qualityName, _qualitySheet),
+                    _chip(Icons.headphones_rounded, 'Chỉ nghe', () => unawaited(yt.setAudioOnly(!yt.audioOnly)),
+                        on: yt.audioOnly),
+                    _chip(Icons.speed_rounded, '${yt.speed}x', _speedSheet),
+                    _chip(Icons.picture_in_picture_alt_rounded, 'Khung nhỏ', () => unawaited(yt.enterPip())),
+                    _chip(Icons.playlist_play_rounded, 'Tự phát tiếp',
+                        () => unawaited(yt.setAutoplay(!yt.autoplay)),
+                        on: yt.autoplay),
+                  ],
+                ),
+              ),
+              if (related.isNotEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 14),
+                  child: Text('Tiếp theo', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
