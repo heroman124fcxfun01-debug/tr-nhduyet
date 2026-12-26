@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:ui' show Size;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../../../core/cookies.dart';
 import '../../web/web_state.dart';
 import 'macro_models.dart';
 
@@ -380,7 +381,8 @@ class EmbedResolver {
     final jar = <String, String>{};
     for (final u in urls) {
       try {
-        if (!u.startsWith('http')) continue;
+        // Cookie tài khoản (Google, YouTube...) không bao giờ gửi kèm sang máy chủ phim.
+        if (!u.startsWith('http') || isAccountSite(u)) continue;
         final list = await CookieManager.instance().getCookies(url: WebUri(u));
         for (final c in list) {
           jar[c.name] = '${c.value}';

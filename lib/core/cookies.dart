@@ -9,6 +9,17 @@ const googleSites = [
   'https://www.google.com',
 ];
 
+/// Trang giữ tài khoản của người dùng (Google, YouTube...): script và tiện ích nguồn phim bên ngoài
+/// không được đụng tới cookie ở đó. Bản Kotlin tương ứng: isAccountHost trong ExtRuntime.kt.
+bool isAccountSite(String url) {
+  final u = Uri.tryParse(url.contains('://') ? url : 'https://$url');
+  return _accountHosts.hasMatch((u?.host ?? '').toLowerCase());
+}
+
+final RegExp _accountHosts = RegExp(
+    r'(^|\.)(google(\.[a-z]{2,3}){1,2}|youtube\.com|youtube-nocookie\.com|youtu\.be|gmail\.com|'
+    r'googlemail\.com|facebook\.com|zalo\.me|apple\.com|icloud\.com|microsoft\.com|live\.com)\.?$');
+
 /// Tên miền gốc của [host] (ten.com.vn, ten.co.uk cũng đúng).
 String baseDomain(String host) {
   final p = host.split('.');

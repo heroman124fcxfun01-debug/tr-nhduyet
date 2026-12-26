@@ -6,7 +6,7 @@ Toàn bộ mã Kotlin của app nằm trong thư mục này. Tìm mọi chỗ (c
 
 | Nhãn | Việc | Tệp Kotlin | Kênh và lệnh | Nơi Dart gọi | Trên iOS nếu chưa viết Swift |
 |---|---|---|---|---|---|
-| KOTLIN-IOS-1 | Chạy nguồn phim (macro) kiểu VBook, tải trước trang | MainActivity.kt, ExtRuntime.kt | `cubix/ext`: `run`, `prefetch` | lib/features/macro/macro_store.dart | **Nguồn phim không chạy được**, phải viết Swift |
+| KOTLIN-IOS-1 | Chạy nguồn phim (macro) kiểu VBook, tải trước trang; chặn tiện ích đụng cookie trang tài khoản (Google, YouTube...) | MainActivity.kt, ExtRuntime.kt | `cubix/ext`: `run`, `prefetch` | lib/features/macro/macro_store.dart | **Nguồn phim không chạy được**, phải viết Swift |
 | KOTLIN-IOS-8 | Tìm video, lấy luồng YouTube bằng NewPipeExtractor | YtExtract.kt | `cubix/newpipe`: search, more, suggest, trending, prefetch | lib/features/macro/youtube/yt_native_player.dart | Thư viện Java, iOS không chạy được: phải dùng cách khác |
 | KOTLIN-IOS-9 | Trình phát YouTube và Nhạc riêng (Media3): phát nền, thông báo (mục Nhạc có nút bài trước / bài sau), vẽ hình vào Texture | YtPlayer.kt | `cubix/ytplayer`: open (kèm music, title, artist, art), play, pause, seek, speed, stop; `cubix/ytplayer/events` (có cả lệnh next / prev) | lib/core/native_player.dart, lib/features/macro/youtube/yt_native_player.dart, lib/features/music/ytm/ytm_player.dart | Viết lại bằng AVPlayer + MPNowPlayingInfoCenter |
 | KOTLIN-IOS-2 | Đọc tổng byte đã tải để hiện tốc độ mạng | NetSpeed.kt (đăng ký trong MainActivity.kt) | `cubix/net`: `rx` | lib/core/net_speed.dart | Không hiện tốc độ (chấm tốc độ tự ẩn), có thể viết Swift đọc `getifaddrs` |

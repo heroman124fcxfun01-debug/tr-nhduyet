@@ -17,7 +17,6 @@ import '../../core/widgets/cover_art.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
-import '../../core/widgets/neo_liquid_droplet.dart';
 import '../settings/app_settings_screen.dart';
 import '../web/web_state.dart';
 import 'library/macro_browse_screen.dart';

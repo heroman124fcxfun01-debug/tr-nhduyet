@@ -18,7 +18,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/bg_audio.dart';
 import '../../core/frame_meter.dart';
-import '../../core/net_speed.dart';
 import '../../core/theme/lux.dart';
 import '../../core/video_assist.dart';
 import '../../core/widgets/lumia_dots.dart';
@@ -44,6 +43,7 @@ import 'signin_guard.dart';
 import 'start_page.dart';
 import 'web_sheets.dart';
 import 'backup.dart';
+import '../../core/cookies.dart';
 import 'userscripts.dart';
 import 'web_tools.dart';
 import 'package:http/http.dart' as http;
@@ -1412,7 +1412,8 @@ class _WebScreenState extends State<WebScreen> {
           if (url != null) t.url = url.toString();
         });
         if (!t.incognito) web.addHistory(t.title, t.url);
-        if (t.url.startsWith('http') && !isSignInPage(t.url)) {
+        // Script người dùng thêm không chạy ở trang đăng nhập và trang giữ tài khoản (đọc được cookie).
+        if (t.url.startsWith('http') && !isSignInPage(t.url) && !isAccountSite(t.url)) {
           for (final s in UserScriptStore.instance.forUrl(t.url)) {
             c.evaluateJavascript(source: s.wrapped);
           }

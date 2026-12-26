@@ -44,6 +44,12 @@ import kotlin.concurrent.thread
  */
 class ExtRuntime private constructor(private val activity: Activity) {
     companion object {
+        //region [KOTLIN-IOS-1] Trang giữ tài khoản người dùng (xem isAccountHost)
+        private val ACCOUNT_HOSTS = Regex(
+            "(^|\\.)(google(\\.[a-z]{2,3}){1,2}|youtube\\.com|youtube-nocookie\\.com|youtu\\.be|gmail\\.com|" +
+                "googlemail\\.com|facebook\\.com|zalo\\.me|apple\\.com|icloud\\.com|microsoft\\.com|live\\.com)\\.?$")
+        //endregion
+
         fun register(activity: Activity, messenger: BinaryMessenger) {
             val runtime = ExtRuntime(activity)
             MethodChannel(messenger, "cubix/ext").setMethodCallHandler { call, result ->
@@ -195,6 +201,18 @@ class ExtRuntime private constructor(private val activity: Activity) {
         return source.isNotEmpty() && (h == source || h.endsWith(".$source"))
     }
 
+    //region [KOTLIN-IOS-1] Tiện ích là mã bên thứ ba: không được đụng tới trang giữ tài khoản
+    // Kho cookie của WebView dùng chung cả app: không chặn thì tiện ích khai nguồn là youtube.com hay
+    // google.com sẽ lấy được phiên đăng nhập Google. Bản Dart tương ứng: isAccountSite (lib/core/cookies.dart).
+    private fun isAccountHost(host: String): Boolean = ACCOUNT_HOSTS.containsMatchIn(host.lowercase())
+
+    private fun isAccountUrl(url: String?): Boolean =
+        isAccountHost(try { URL(url ?: "").host } catch (e: Exception) { "" })
+
+    private fun cookieAllowed(host: String, source: String = sourceHost): Boolean =
+        sameSite(host, source) && !isAccountHost(host)
+    //endregion
+
     private fun request(req: JSONObject, source: String): JSONObject {
         var url = req.getString("url")
         var method = req.optString("method", "GET").uppercase()
@@ -216,7 +234,7 @@ class ExtRuntime private constructor(private val activity: Activity) {
                 }
             }
             // Cookie chỉ gửi cho đúng trang của tiện ích.
-            val cookies = if (sameSite(u.host, source)) CookieManager.getInstance().getCookie(url) else null
+            val cookies = if (cookieAllowed(u.host, source)) CookieManager.getInstance().getCookie(url) else null
             if (cookies != null && c.getRequestProperty("Cookie") == null) {
                 c.setRequestProperty("Cookie", cookies)
             }
@@ -225,7 +243,7 @@ class ExtRuntime private constructor(private val activity: Activity) {
                 c.outputStream.use { it.write(body) }
             }
             val status = c.responseCode
-            if (sameSite(u.host, source)) {
+            if (cookieAllowed(u.host, source)) {
                 c.headerFields.entries
                     .filter { it.key?.equals("set-cookie", true) == true }
                     .forEach { e -> e.value.forEach { CookieManager.getInstance().setCookie(url, it) } }
@@ -297,7 +315,7 @@ class ExtRuntime private constructor(private val activity: Activity) {
         @JavascriptInterface
         fun cookie(url: String): String {
             val host = try { URL(url).host } catch (e: Exception) { return "" }
-            return if (sameSite(host)) CookieManager.getInstance().getCookie(url) ?: "" else ""
+            return if (cookieAllowed(host)) CookieManager.getInstance().getCookie(url) ?: "" else ""
         }
 
         /** Trả về HTML trang sau khi trình duyệt ẩn tải/chạy xong. */
@@ -307,7 +325,7 @@ class ExtRuntime private constructor(private val activity: Activity) {
             return try {
                 when (op) {
                     "launch" -> {
-                        if (!isPublic(arg)) return ""
+                        if (!isPublic(arg) || isAccountUrl(arg)) return ""
                         val latch = CountDownLatch(1)
                         pageLatch = latch
                         requested.clear()
@@ -318,7 +336,7 @@ class ExtRuntime private constructor(private val activity: Activity) {
                     }
                     "html" -> pageHtml()
                     "js" -> {
-                        main.post { browser?.evaluateJavascript(arg, null) }
+                        main.post { browser?.let { if (!isAccountUrl(it.url)) it.evaluateJavascript(arg, null) } }
                         Thread.sleep(limit.coerceAtMost(5000))
                         pageHtml()
                     }
@@ -354,7 +372,9 @@ class ExtRuntime private constructor(private val activity: Activity) {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url.toString()
                 requested.add(url)
-                return if (url.startsWith("http") && !isPublic(url)) blocked() else null
+                // Không cho trình duyệt ẩn mở trang tài khoản làm trang chính.
+                val account = request.isForMainFrame && isAccountHost(request.url.host ?: "")
+                return if (url.startsWith("http") && (account || !isPublic(url))) blocked() else null
             }
         }
         browser = web
@@ -365,7 +385,7 @@ class ExtRuntime private constructor(private val activity: Activity) {
         var html = ""
         main.post {
             val web = browser
-            if (web == null) latch.countDown()
+            if (web == null || isAccountUrl(web.url)) latch.countDown()
             else web.evaluateJavascript("document.documentElement.outerHTML") { raw ->
                 html = JSONTokener(raw ?: "null").nextValue() as? String ?: ""
                 latch.countDown()

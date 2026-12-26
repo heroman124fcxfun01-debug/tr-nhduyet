@@ -4,9 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/widgets/rise_in.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/lux.dart';
-import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
 import '../../core/widgets/cat_route.dart';
 import '../../core/widgets/lux_widgets.dart';

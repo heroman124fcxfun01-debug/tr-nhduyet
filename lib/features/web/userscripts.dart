@@ -173,7 +173,8 @@ Future<void> showUserScripts(BuildContext context) {
                     child: Text(
                       'Chưa có script nào. Script là đoạn JavaScript chạy khi trang tải xong, '
                       'dùng để thêm tính năng cho từng trang. Hỗ trợ @match, @include, '
-                      'GM_addStyle và GM_log; chưa hỗ trợ các hàm GM_ khác (lưu dữ liệu, gọi mạng).',
+                      'GM_addStyle và GM_log; chưa hỗ trợ các hàm GM_ khác (lưu dữ liệu, gọi mạng). '
+                      'Để giữ an toàn tài khoản, script không chạy ở trang đăng nhập, Google, YouTube, Facebook...',
                       textAlign: TextAlign.center,
                     ),
                   )
