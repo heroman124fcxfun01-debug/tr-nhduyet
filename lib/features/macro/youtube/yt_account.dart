@@ -148,8 +148,8 @@ class YtAccount extends ChangeNotifier {
     return YtFeedPage(_videos(v['items']), '${v['next'] ?? ''}', _videos(v['shorts']));
   }
 
-  /// Dãy Shorts phát tiếp sau video [seed] (ngắn hay dài đều được), hoặc đoạn kế theo [token].
-  /// Chưa đăng nhập vẫn lấy được.
+  /// Dãy Shorts như mục Shorts của YouTube (đã đăng nhập thì theo tài khoản); có [seed] thì là dãy phát
+  /// sau video đó; [token] để lấy đoạn kế. Chưa đăng nhập vẫn lấy được.
   Future<YtFeedPage> reel({String seed = '', String token = ''}) async {
     final v = await _run('reel', {'seed': seed, 'token': token});
     return YtFeedPage(const [], '${v['next'] ?? ''}', _videos(v['shorts']));
@@ -246,7 +246,16 @@ try {
   }
   if (a.op === 'reel') {
     // Tham số mở dãy (protobuf: mã video và mấy cờ cố định), đúng dạng trình xem Shorts trên web gửi.
-    let params = a.token;
+    let params = a.token, first = null;
+    if (!params && !a.seed) {
+      // Như bấm mục Shorts: xin video đầu rồi tới dãy phát sau nó.
+      const d1 = await call('reel/reel_item_watch',
+        { inputType: 'REEL_WATCH_INPUT_TYPE_SEEDLESS', params: 'CA8%3D', disablePlayerResponse: true });
+      const w = d1.replacementEndpoint && d1.replacementEndpoint.reelWatchEndpoint;
+      if (w && w.videoId) first = { id: w.videoId, thumb: pick(w.thumbnail && w.thumbnail.thumbnails) };
+      params = d1.sequenceContinuation || (w && w.sequenceParams);
+      if (!params) return { ok: true, shorts: first ? [first] : [], next: '' };
+    }
     if (!params) {
       const bytes = [0x0a, a.seed.length];
       for (let i = 0; i < a.seed.length; i++) bytes.push(a.seed.charCodeAt(i));
@@ -254,7 +263,7 @@ try {
       params = encodeURIComponent(btoa(String.fromCharCode.apply(null, bytes)));
     }
     const d2 = await call('reel/reel_watch_sequence', { sequenceParams: params });
-    const shorts = [];
+    const shorts = first ? [first] : [];
     (d2.entries || []).forEach(function (e) {
       const w = e.command && e.command.reelWatchEndpoint;
       if (!w || !w.videoId || (w.adClientParams && w.adClientParams.isAd)) return;
@@ -368,8 +377,11 @@ function readFeed(data) {
     const tap = find(l.onTap, 'reelWatchEndpoint', [])[0];
     if (!tap) return;
     const over = l.overlayMetadata || {};
-    const img = find(l, 'sources', [])[0] || (tap.thumbnail && tap.thumbnail.thumbnails);
-    add(shorts, { id: tap.videoId, title: text(over.primaryText), views: text(over.secondaryText), thumb: pick(img) });
+    const row = (over.secondRow && over.secondRow.metadataParts) || [];
+    const img = find(l.thumbnailViewModel || l.thumbnail, 'sources', [])[0];
+    add(shorts, { id: tap.videoId, title: text(over.primaryText),
+      views: text(over.secondaryText) || (row[0] ? text(row[0].text) : ''),
+      thumb: pick(img) || pick(tap.thumbnail && tap.thumbnail.thumbnails) });
   }
   const skip = /^(adSlotRenderer|promotedVideoRenderer|promotedSparklesWebRenderer|searchPyvRenderer|feedFilterChipBarRenderer)$/;
   const video = /^(videoRenderer|compactVideoRenderer|gridVideoRenderer|videoWithContextRenderer|playlistVideoRenderer)$/;

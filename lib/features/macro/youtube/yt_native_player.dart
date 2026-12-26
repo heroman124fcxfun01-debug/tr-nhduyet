@@ -241,8 +241,19 @@ class NativeYt extends ChangeNotifier {
         homeBusy = false;
         if (query.isEmpty) listError = error;
         notifyListeners();
-        if (account == true) unawaited(loadProfile());
+        if (account == true) {
+          unawaited(loadProfile());
+          unawaited(_fill());
+        }
       }
+    }
+  }
+
+  /// Đoạn đầu có khi chỉ vài video (còn lại là Shorts): tải thêm cho đủ một màn, khỏi phải cuộn mới có.
+  Future<void> _fill() async {
+    for (var n = 0; n < 3 && home.length < 5 && _feedNext.isNotEmpty; n++) {
+      if (loadingMore || homeBusy) return;
+      await _moreFeed();
     }
   }
 
@@ -343,9 +354,10 @@ class NativeYt extends ChangeNotifier {
       final fresh = [for (final v in page.items) if (!seen.contains(v.url)) v];
       home = [...home, ...fresh];
       final shortSeen = {for (final v in shortShelf) v.url};
-      shortShelf = [...shortShelf, ...page.shorts.where((v) => !shortSeen.contains(v.url))];
+      final freshShorts = [for (final v in page.shorts) if (!shortSeen.contains(v.url)) v];
+      shortShelf = [...shortShelf, ...freshShorts];
       // Đoạn không có gì mới thì dừng, khỏi gọi lặp.
-      _feedNext = fresh.isEmpty ? '' : page.next;
+      _feedNext = fresh.isEmpty && freshShorts.isEmpty ? '' : page.next;
     } catch (_) {
       if (seq == _homeSeq) _feedNext = '';
     } finally {

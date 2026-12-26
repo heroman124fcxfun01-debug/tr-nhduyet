@@ -300,12 +300,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
 
   void _openShorts(List<YtVideo> list, int start) {
     _focus.unfocus();
-    final seeds = [...list, ...yt.home, ...yt.history];
-    if (seeds.isEmpty) {
-      showToast(context, 'Chưa có Shorts để xem, thử lại sau.');
-      return;
-    }
-    openShorts(context, list, start: start, seed: YtAccount.videoId(seeds.first.url));
+    openShorts(context, list, start: start);
   }
 
   void _accountSheet() {
@@ -661,7 +656,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                 () {
               if (signed) _pickFeed(YtAccount.home);
             }),
-            _chip('Shorts', false, () => _openShorts(yt.shortShelf, 0), icon: Icons.bolt_rounded),
+            _chip('Shorts', false, () => _openShorts(const [], 0), icon: Icons.bolt_rounded),
             if (signed)
               _chip('Đăng ký', yt.feed == YtAccount.subscriptions, () => _pickFeed(YtAccount.subscriptions)),
             if (signed) _chip('Thư viện', inLibrary, () => _pickFeed(YtAccount.history)),

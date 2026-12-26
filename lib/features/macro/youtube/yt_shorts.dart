@@ -7,18 +7,17 @@ import 'yt_account.dart';
 import 'yt_native_player.dart';
 
 /// Mở trình xem Shorts dọc tại mục [start] của [list]; gần hết thì lấy tiếp dãy YouTube phát sau đó.
-/// [list] rỗng thì mở dãy từ video [seed].
-void openShorts(BuildContext context, List<YtVideo> list, {int start = 0, String seed = ''}) {
+/// [list] rỗng thì mở như mục Shorts của YouTube.
+void openShorts(BuildContext context, List<YtVideo> list, {int start = 0}) {
   Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute<void>(builder: (_) => YtShortsPage(items: list, start: start, seed: seed)),
+    MaterialPageRoute<void>(builder: (_) => YtShortsPage(items: list, start: start)),
   );
 }
 
 class YtShortsPage extends StatefulWidget {
-  const YtShortsPage({super.key, required this.items, this.start = 0, this.seed = ''});
+  const YtShortsPage({super.key, required this.items, this.start = 0});
   final List<YtVideo> items;
   final int start;
-  final String seed;
 
   @override
   State<YtShortsPage> createState() => _YtShortsPageState();
@@ -33,6 +32,7 @@ class _YtShortsPageState extends State<YtShortsPage> with WidgetsBindingObserver
   String _error = '';
   bool _loading = false;
   bool _wasPlaying = false;
+  int _at = 0;
 
   @override
   void initState() {
@@ -68,33 +68,42 @@ class _YtShortsPageState extends State<YtShortsPage> with WidgetsBindingObserver
     }
   }
 
+  bool get _nearEnd => _at >= _items.length - 3;
+
   void _show(int i) {
+    _at = i;
     unawaited(yt.openShort(_items[i]));
     if (i + 1 < _items.length) yt.prefetch(_items[i + 1]);
-    if (i >= _items.length - 3) unawaited(_more());
+    if (_nearEnd) unawaited(_more());
   }
 
   Future<void> _more() async {
     if (_loading) return;
     _loading = true;
     if (_error.isNotEmpty) setState(() => _error = '');
+    final wasEmpty = _items.isEmpty;
+    var added = 0;
     try {
-      final seed = _items.isEmpty ? widget.seed : YtAccount.videoId(_items.last.url);
+      final seed = wasEmpty ? '' : YtAccount.videoId(_items.last.url);
       final page = await YtAccount.i.reel(seed: seed, token: _token);
       if (!mounted) return;
-      final wasEmpty = _items.isEmpty;
       final seen = {for (final v in _items) v.url};
-      _token = page.next;
-      setState(() => _items.addAll([for (final v in page.shorts) if (seen.add(v.url)) v]));
-      if (_items.isEmpty) {
-        setState(() => _error = 'Chưa lấy được Shorts.');
-      } else if (wasEmpty) {
-        _show(0);
-      }
+      final fresh = [for (final v in page.shorts) if (seen.add(v.url)) v];
+      added = fresh.length;
+      // Đoạn không có gì mới thì lần sau xin dãy khác từ video cuối.
+      _token = added > 0 ? page.next : '';
+      setState(() => _items.addAll(fresh));
+      if (_items.isEmpty) setState(() => _error = 'Chưa lấy được Shorts.');
     } catch (e) {
       if (mounted && _items.isEmpty) setState(() => _error = YtAccount.friendly(e));
     } finally {
       _loading = false;
+    }
+    if (!mounted || _items.isEmpty) return;
+    if (wasEmpty) {
+      _show(0); // đoạn đầu ngắn quá thì _show tự lấy thêm
+    } else if (added > 0 && _nearEnd) {
+      unawaited(_more());
     }
   }
 
