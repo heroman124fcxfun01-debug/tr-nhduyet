@@ -88,6 +88,30 @@ Route<T> curtainRoute<T>(WidgetBuilder builder) {
   );
 }
 
+/// Trang gồm nhiều thẻ (trang phim): nền chỉ mờ dần vào, còn từng thẻ tự đi từ dưới lên (RiseIn).
+/// Không trượt cả trang nên các thẻ không bị "hiện nguyên cục".
+Route<T> cardsRoute<T>(WidgetBuilder builder) {
+  if (AppSettings.instance.transStyle != 0) {
+    return styledRoute<T>(builder, AppSettings.instance.transStyle);
+  }
+  return PageRouteBuilder<T>(
+    transitionDuration: const Duration(milliseconds: 220),
+    reverseTransitionDuration: const Duration(milliseconds: 220),
+    pageBuilder: (context, _, __) => builder(context),
+    transitionsBuilder: (context, anim, secondary, child) {
+      final t = CurvedAnimation(
+          parent: anim, curve: Curves.easeOut, reverseCurve: Curves.easeInCubic);
+      return FadeTransition(
+        opacity: t,
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero).animate(t),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
 /// Đường cong lò xo giảm chấn mạnh: đi mềm tới đích, không nảy ngược.
 class _SpringCurve extends Curve {
   const _SpringCurve({this.damping = 30, this.stiffness = 210});

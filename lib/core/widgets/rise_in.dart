@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../app_settings.dart';
+
 /// Nội dung nhảy dần lên từ phía dưới, lần lượt theo [index] (không đổ đầy từ
 /// trên xuống).
 class RiseIn extends StatefulWidget {
-  const RiseIn({super.key, required this.index, required this.child, this.animate = true});
+  const RiseIn({super.key, required this.index, required this.child, this.animate = true, this.always = false});
 
   final int index;
 
   /// false = hiện thẳng, không hiệu ứng (nội dung đến muộn sau khi trang đã dựng xong).
   final bool animate;
+
+  /// true = vẫn đi lên trong lúc trang đang mở (dùng với cardsRoute, trang chỉ mờ vào).
+  final bool always;
   final Widget child;
 
   @override
@@ -17,7 +22,7 @@ class RiseIn extends StatefulWidget {
 
 class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 360));
+      vsync: this, duration: const Duration(milliseconds: 460));
   late final Animation<double> _t =
       CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
 
@@ -30,13 +35,15 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
     _started = true;
     // Trang còn đang chuyển cảnh thì hiện thẳng: hai lớp hiệu ứng chồng nhau gây giật.
     final route = ModalRoute.of(context);
-    final entering = route != null &&
+    final slides = !widget.always || AppSettings.instance.transStyle != 0;
+    final entering = slides &&
+        route != null &&
         (route.offstage || route.animation?.status == AnimationStatus.forward);
     if (!widget.animate || entering) {
       _c.value = 1;
       return;
     }
-    final delay = Duration(milliseconds: (widget.index.clamp(0, 8)) * 45);
+    final delay = Duration(milliseconds: (widget.index.clamp(0, 8)) * 70);
     Future<void>.delayed(delay, () {
       if (mounted) _c.forward();
     });
@@ -57,7 +64,7 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
         animation: _t,
         child: RepaintBoundary(child: widget.child),
         builder: (_, child) => Transform.translate(
-          offset: Offset(0, (1 - _t.value) * 48),
+          offset: Offset(0, (1 - _t.value) * 60),
           child: child,
         ),
       ),

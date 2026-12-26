@@ -346,7 +346,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       return;
     }
     Navigator.of(context)
-        .push(curtainRoute<void>((_) => MovieDetailScreen(item: item)));
+        .push(cardsRoute<void>((_) => MovieDetailScreen(item: item)));
   }
 
   void _openWebOf(MovieItem m) {
@@ -375,7 +375,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       final m = pick(primary.mainMacro, (x) => !x.isWeb);
       if (m != null) {
         Navigator.of(context)
-            .push(curtainRoute<void>((_) => MovieDetailScreen(item: m)));
+            .push(cardsRoute<void>((_) => MovieDetailScreen(item: m)));
         return;
       }
     }
@@ -511,7 +511,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       if (web) {
         _openWebOf(m);
       } else {
-        Navigator.of(context).push(curtainRoute<void>((_) => MovieDetailScreen(item: m)));
+        Navigator.of(context).push(cardsRoute<void>((_) => MovieDetailScreen(item: m)));
       }
     }
 
