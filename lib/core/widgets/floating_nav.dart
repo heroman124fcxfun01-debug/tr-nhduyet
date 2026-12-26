@@ -47,6 +47,18 @@ const double kAddressHeight = 0;
 double dockStackTop(double inset) =>
     inset + kDockBottom + kDockHeight + kDockGap + kAddressHeight;
 
+final Map<bool, double> _insetSeen = {};
+
+/// Khoảng chừa đáy của các thanh dock. Trang nhạc web ẩn/hiện thanh hệ thống làm khoảng này đổi qua
+/// lại, nên giữ số đã thấy để dock không nhảy lên xuống khi chuyển mục.
+double dockInset(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  final portrait = size.height >= size.width;
+  final v = MediaQuery.viewPaddingOf(context).bottom;
+  if (v > 0) _insetSeen[portrait] = v;
+  return v > 0 ? v : (_insetSeen[portrait] ?? 0);
+}
+
 /// Trạng thái dùng chung của dock và các thanh nổi.
 class NavController extends ChangeNotifier {
   NavController() {
@@ -184,6 +196,11 @@ class NavController extends ChangeNotifier {
   /// Phần giữa của dock do từng mục cung cấp (thanh địa chỉ web, thanh tủ phim của Macro).
   WidgetBuilder? webBar;
   WidgetBuilder? macroBar;
+
+  /// Các nút của thanh YouTube / Nhạc (chỉ phần ruột). Khung kính do dock chung vẽ và đứng yên,
+  /// đổi mục chỉ đổi nút bên trong nên không có hai thanh chồng lên nhau.
+  Widget? Function()? ytBar;
+  Widget? Function()? musicBar;
 
   /// Mục đăng ký báo khi phần giữa của dock cần vẽ lại.
   final ValueNotifier<int> barTick = ValueNotifier(0);
@@ -331,7 +348,7 @@ class _CatDockState extends State<CatDock> {
 
   @override
   Widget build(BuildContext context) {
-    final inset = MediaQuery.paddingOf(context).bottom;
+    final inset = dockInset(context);
     return AnimatedBuilder(
       animation: Listenable.merge([
         nav,
@@ -383,7 +400,7 @@ class _CatDockState extends State<CatDock> {
                       alignment: Alignment.bottomCenter,
                       child: _subBar(context),
                     ),
-                    RepaintBoundary(child: _bottom(context)),
+                    _bottom(context),
                   ],
                 ),
               ),
@@ -484,49 +501,100 @@ class _CatDockState extends State<CatDock> {
     );
   }
 
-  /// Phần dưới cùng: dock chính luôn đứng yên. Riêng ở YouTube dock chính thu thành nút YouTube,
-  /// bấm thì xổ ra (bấm lần nữa hoặc để yên vài giây thì thu vào).
+  /// Phần dưới cùng. Web / Tủ phim: chỉ có dock chính. YouTube / Nhạc: thanh riêng của mục nằm đúng
+  /// chỗ dock, dock chính thu thành một nút; bấm nút thì thanh riêng nhích lên và dock chính hiện ra
+  /// bên dưới. Hai thanh giữ nguyên bề rộng, chỉ dịch và mờ nên không phải vẽ lại mỗi khung hình.
   Widget _bottom(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    // YouTube và Music có thanh riêng: dock chính thu thành một nút ở góc phải.
     final music = nav.dockId == DockId.music;
-    if (nav.dockId != DockId.youtube && !music) return _mainBar(cs);
-    final open = nav.ytDockOpen;
-    return Row(
-      children: [
-        Expanded(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 240),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (c, a) => FadeTransition(
-              opacity: a,
-              child: ScaleTransition(
-                scale: Tween<double>(begin: 0.9, end: 1).animate(a),
-                alignment: Alignment.centerRight,
-                child: c,
+    final mini = music || nav.dockId == DockId.youtube;
+    final open = mini && nav.ytDockOpen;
+    final side = mini ? kDockHeight + kDockGap : 0.0;
+    final main = RepaintBoundary(child: _mainBar(cs));
+    final own = !mini ? null : (music ? nav.musicBar : nav.ytBar)?.call();
+    final bar = own == null
+        ? null
+        : RepaintBoundary(
+            child: GlassBox(
+              height: kDockHeight,
+              liquid: true,
+              blur: _glassBlur,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                child: KeyedSubtree(key: ValueKey(music), child: own),
               ),
             ),
-            child: open
-                ? _mainBar(cs)
-                : const SizedBox(key: ValueKey('yt-shut'), height: kDockHeight),
+          );
+    return TweenAnimationBuilder<double>(
+      // 1 = đang thấy dock chính.
+      tween: Tween<double>(end: !mini || open ? 1 : 0),
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, _) {
+        final raised = mini && (open || t > 0.001);
+        return SizedBox(
+          height: raised ? kDockHeight * 2 + kDockGap : kDockHeight,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (!mini || t > 0.001)
+                Positioned(
+                  key: const ValueKey('main'),
+                  left: 0,
+                  right: side,
+                  bottom: 0,
+                  height: kDockHeight,
+                  child: IgnorePointer(
+                    ignoring: mini && !open,
+                    child: Opacity(
+                      opacity: t.clamp(0.0, 1.0),
+                      child: Transform.scale(
+                        scale: 0.92 + 0.08 * t,
+                        alignment: Alignment.centerRight,
+                        child: main,
+                      ),
+                    ),
+                  ),
+                ),
+              Positioned(
+                key: const ValueKey('own'),
+                left: 0,
+                right: kDockHeight + kDockGap,
+                bottom: 0,
+                height: kDockHeight,
+                // Transform phải nằm ngoài cùng để thanh đã nhích lên vẫn bấm được.
+                child: Transform.translate(
+                  offset: Offset(0, -(kDockHeight + kDockGap) * t),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    child: bar ?? const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+              if (mini)
+                Positioned(
+                  key: const ValueKey('button'),
+                  right: 0,
+                  bottom: 0,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => nav.setYtDock(!nav.ytDockOpen),
+                    child: GlassBox(
+                      width: kDockHeight,
+                      height: kDockHeight,
+                      liquid: true,
+                      blur: _glassBlur,
+                      tint: music ? cs.primary : const Color(0xFFE53935),
+                      child: Icon(music ? Icons.music_note_rounded : Icons.smart_display_rounded,
+                          size: 27, color: Colors.white),
+                    ),
+                  ),
+                ),
+            ],
           ),
-        ),
-        const SizedBox(width: 8),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => nav.setYtDock(!open),
-          child: GlassBox(
-            width: kDockHeight,
-            height: kDockHeight,
-            liquid: true,
-            blur: _glassBlur,
-            tint: music ? cs.primary : const Color(0xFFE53935),
-            child: Icon(music ? Icons.music_note_rounded : Icons.smart_display_rounded,
-                size: 27, color: Colors.white),
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -690,7 +758,7 @@ class DockAddress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inset = MediaQuery.paddingOf(context).bottom;
+    final inset = dockInset(context);
     return AnimatedBuilder(
       animation: Listenable.merge([nav, nav.immersive, NavController.playerFull]),
       builder: (context, _) {

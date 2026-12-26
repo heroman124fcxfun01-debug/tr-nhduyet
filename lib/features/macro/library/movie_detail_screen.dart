@@ -1732,18 +1732,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                                   const SizedBox(height: 10),
                                   SizedBox(
                                     height: 88,
-                                    child: AnimatedSwitcher(
-                                      duration: const Duration(milliseconds: 260),
-                                      layoutBuilder: (now, old) => Stack(
-                                        alignment: Alignment.topLeft,
-                                        children: [...old, if (now != null) now],
-                                      ),
-                                      child: _episodes.isEmpty
-                                          ? const SizedBox(key: ValueKey('ep-wait'))
-                                          : SingleChildScrollView(
-                                              key: const ValueKey('ep-list'),
-                                              child: _episodeWrap()),
-                                    ),
+                                    // Mỗi ô tập tự hiện lần lượt nên không làm mờ cả khối.
+                                    child: _episodes.isEmpty
+                                        ? null
+                                        : SingleChildScrollView(child: _episodeWrap()),
                                   ),
                                 ],
                               ),
@@ -1863,9 +1855,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       final i = order[k];
       if (k > 0 && !_allEps) {
         final gap = (order[k] - order[k - 1]).abs();
-        if (gap > 1) children.add(_dotsChip());
+        if (gap > 1) children.add(_PopIn(key: ValueKey('dots$i'), index: k, child: _dotsChip()));
       }
-      children.add(_episodeChip(i));
+      children.add(_PopIn(key: ValueKey('ep$i'), index: k, child: _episodeChip(i)));
     }
     if (_allEps && total > 12) {
       children.add(GestureDetector(
@@ -2004,7 +1996,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 260),
           child: KeyedSubtree(
-            key: ValueKey('opt-${_options.length}-$_optionsLoading'),
+            // Chỉ mờ vào / ra cả hàng khi nó xuất hiện hay biến mất; từng nút bên trong tự hiện lần lượt.
+            key: ValueKey(_options.isEmpty && !_optionsLoading),
             child: SingleChildScrollView(
                 physics: const NeverScrollableScrollPhysics(), child: _optionsBody()),
           ),
@@ -2043,13 +2036,19 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               physics: const BouncingScrollPhysics(),
               children: [
                 if (_options.isNotEmpty)
-                  Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: _optionChip('Mặc định', '')),
-                for (final o in _options)
-                  Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: _optionChip(o, o)),
+                  _PopIn(
+                      key: const ValueKey('opt-default'),
+                      index: 0,
+                      child: Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: _optionChip('Mặc định', ''))),
+                for (var n = 0; n < _options.length; n++)
+                  _PopIn(
+                      key: ValueKey('opt-${_options[n]}'),
+                      index: n + 1,
+                      child: Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: _optionChip(_options[n], _options[n]))),
               ],
             ),
           ),
@@ -2222,6 +2221,35 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     fontWeight: FontWeight.w800,
                     color: current ? const Color(0xFF17130F) : null)),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Một ô trong hàng: hiện sau các ô đứng trước (mờ vào, nhích lên, phồng nhẹ).
+class _PopIn extends StatelessWidget {
+  const _PopIn({super.key, required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    // Ô ở xa (danh sách dài) hiện luôn, không bắt chờ.
+    if (index > 15) return child;
+    final wait = index * 55;
+    const run = 300;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: wait + run),
+      curve: Interval(wait / (wait + run), 1, curve: Curves.easeOutCubic),
+      child: child,
+      builder: (_, v, c) => Opacity(
+        opacity: v.clamp(0.0, 1.0),
+        child: Transform.translate(
+          offset: Offset(0, (1 - v) * 16),
+          child: Transform.scale(scale: 0.85 + 0.15 * v, child: c),
         ),
       ),
     );
