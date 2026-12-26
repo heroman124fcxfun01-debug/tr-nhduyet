@@ -89,6 +89,17 @@ String? _videoType(_Json watch) => _str(_at(watch, [
 String? _playlistOf(_Json play) => _str(_at(play, ['watchPlaylistEndpoint', 'playlistId']) ??
     _at(play, ['watchEndpoint', 'playlistId']));
 
+/// Album đôi khi về không kèm nút phát; mã vẫn nằm ở lệnh "Trộn bài" trong menu của mục đó.
+/// Mã album bắt đầu bằng "OLAK" (khác "RDAMPL..." là đài phát ngẫu nhiên).
+String? _albumListInMenu(Object? menu) {
+  for (final item in _list(_at(menu, ['menuRenderer', 'items']))) {
+    final id = _str(_at(item,
+        ['menuNavigationItemRenderer', 'navigationEndpoint', 'watchPlaylistEndpoint', 'playlistId']));
+    if (id != null && id.startsWith('OLAK')) return id;
+  }
+  return null;
+}
+
 // ---- Dòng phụ: "Nghệ sĩ • Album • 3:45" ----
 
 class _Info {
@@ -102,11 +113,17 @@ class _Info {
 }
 
 final _durationRe = RegExp(r'^\d{1,2}(:\d{2}){1,2}$');
+
+/// "3:45" hoặc "1:01:49"; chữ khác thì null.
+Duration? _duration(String text) => _durationRe.hasMatch(text)
+    ? Duration(seconds: text.split(':').map(int.parse).fold(0, (sum, p) => sum * 60 + p))
+    : null;
 final _yearRe = RegExp(r'^(19|20)\d\d$');
 final _countRe = RegExp(
     r'lượt|người|khán thính giả|bài hát|views|plays|subscribers|listeners|audience|songs|tracks',
     caseSensitive: false);
 const _joiners = {',', '&', 'và', 'and', 'x', '+', '·'};
+const _songLabels = {'Bài hát', 'Song'}; // tên loại, không phải nghệ sĩ
 
 Iterable<YtmRef> _names(List<_Run> group) => group
     .where((r) => r.id != null || !_joiners.contains(r.text.trim().toLowerCase()))
@@ -132,9 +149,8 @@ _Info _info(List<_Run> runs, {bool labelFirst = false}) {
       out.album = YtmRef(album.text, album.id);
     } else if (g.any((r) => _artistPages.contains(r.pageType))) {
       out.artists.addAll(_names(g));
-    } else if (_durationRe.hasMatch(text)) {
-      final parts = text.split(':').map(int.parse).toList();
-      out.duration = Duration(seconds: parts.fold(0, (sum, p) => sum * 60 + p));
+    } else if (_duration(text) case final d?) {
+      out.duration = d;
     } else if (_yearRe.hasMatch(text)) {
       out.year = int.parse(text);
     } else {
@@ -144,7 +160,9 @@ _Info _info(List<_Run> runs, {bool labelFirst = false}) {
   // Nghệ sĩ không có trang riêng: là nhóm chữ đầu tiên không phải tên loại hay số đếm.
   if (out.artists.isEmpty) {
     final candidates = out.rest.skip(labelFirst ? 1 : 0);
-    final g = candidates.where((g) => !_countRe.hasMatch(_join(g))).firstOrNull;
+    final g = candidates
+        .where((g) => !_countRe.hasMatch(_join(g)) && !_songLabels.contains(_join(g)))
+        .firstOrNull;
     if (g != null) out.artists.addAll(_names(g));
   }
   return out;
@@ -220,7 +238,7 @@ YtmItem? _listItem(_Json r) {
         thumbnail: thumbnail,
         subtitle: subtitle.skip(1).toList(),
         explicit: explicit,
-        playlistId: _playlistOf(play));
+        playlistId: _playlistOf(play) ?? _albumListInMenu(r['menu']));
   }
 
   final watch = _map(play['watchEndpoint']);
@@ -237,11 +255,7 @@ YtmItem? _listItem(_Json r) {
     thumbnail: thumbnail,
     artists: i.artists,
     album: i.album,
-    duration: i.duration ?? (_durationRe.hasMatch(fixed) ? _info(_runs({
-              'runs': [
-                {'text': fixed}
-              ]
-            })).duration : null),
+    duration: i.duration ?? _duration(fixed),
     explicit: explicit,
   );
 }
@@ -262,7 +276,8 @@ YtmItem? _cardItem(_Json r) {
         thumbnail: thumbnail,
         subtitle: subtitle,
         explicit: explicit,
-        playlistId: _playlistOf(_playEndpoint(r['thumbnailOverlay'])));
+        playlistId:
+            _playlistOf(_playEndpoint(r['thumbnailOverlay'])) ?? _albumListInMenu(r['menu']));
   }
   final watch = _map(endpoint['watchEndpoint']);
   final videoId = _str(watch['videoId']);
