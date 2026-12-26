@@ -597,7 +597,22 @@ class MacroStore extends ChangeNotifier {
     if (item.favorite) {
       shelf[item.key] = item;
       if (item.addedAt == 0) item.addedAt = DateTime.now().millisecondsSinceEpoch;
-    } else if (!item.watching) {
+    } else if (!item.inShelf) {
+      shelf.remove(item.key);
+    }
+    await saveShelf();
+  }
+
+  /// Ghi lại các mục đã tích trong bảng phân loại. Bỏ hết và chưa xem thì phim ra khỏi tủ.
+  Future<void> setMarks(MovieItem item, {required bool favorite, required Iterable<String> tags}) async {
+    item.favorite = favorite;
+    item.tags
+      ..clear()
+      ..addAll(tags);
+    if (item.inShelf) {
+      shelf[item.key] = item;
+      if (item.addedAt == 0) item.addedAt = DateTime.now().millisecondsSinceEpoch;
+    } else {
       shelf.remove(item.key);
     }
     await saveShelf();
@@ -722,7 +737,8 @@ class MacroStore extends ChangeNotifier {
       ..positionMs = 0
       ..durationMs = 0
       ..episodeIndex = 0
-      ..done.clear();
+      ..done.clear()
+      ..tags.clear();
     shelf.remove(item.key);
     await saveShelf();
   }

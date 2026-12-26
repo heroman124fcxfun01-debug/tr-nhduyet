@@ -31,6 +31,7 @@ import 'macro_models.dart';
 import 'macro_store.dart';
 import 'macro_widgets.dart';
 import 'player_screen.dart';
+import 'shelf_edit.dart';
 
 /// Chi tiết một phim, giao diện kính lỏng. Trên cùng là ô phát phim (quay lại,
 /// nút phát, yêu thích và các tùy chọn máy chủ/chất lượng nếu trang có), bên
@@ -1973,7 +1974,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               const SizedBox(width: 10),
               _circle(
                 item.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
-                () => _store.toggleFavorite(item),
+                () => showFilmMarks(context, item),
                 size: 40,
                 color: item.favorite ? AppColors.amberGold : null,
               ),
