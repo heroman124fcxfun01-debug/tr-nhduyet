@@ -52,6 +52,15 @@ jobs:
           cp android_native/BgAudio.kt "$DST/BgAudio.kt"
           cp android_native/SyncBg.kt "$DST/SyncBg.kt"
 
+      # Nền cửa sổ Android mặc định trắng khi máy để chế độ sáng: lộ ra lúc chuyển tab có WebView.
+      - name: Nền cửa sổ tối (khỏi nháy trắng)
+        run: |
+          for f in android/app/src/main/res/values*/styles.xml; do
+            sed -i 's#<item name="android:windowBackground">[^<]*</item>#<item name="android:windowBackground">@color/cat_window</item>#' "$f"
+          done
+          printf '<resources><color name="cat_window">#FF141416</color></resources>\n' > android/app/src/main/res/values/cat_window.xml
+          grep -h windowBackground android/app/src/main/res/values*/styles.xml
+
       # Biểu tượng con mèo (tạo bởi android_native/make_icon.py).
       - name: Chép biểu tượng ứng dụng
         run: |
