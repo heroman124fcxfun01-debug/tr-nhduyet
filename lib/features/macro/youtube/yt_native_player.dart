@@ -139,6 +139,38 @@ class NativeYt extends ChangeNotifier {
   String feed = YtAccount.home;
   String _feedNext = '';
 
+  /// Video ngắn nằm trong danh sách đang xem (dãy "Shorts").
+  List<YtVideo> shortShelf = [];
+  YtProfile? profile;
+  String profileError = '';
+
+  /// Vì sao lần đăng nhập vừa rồi không thành (rỗng = không có gì để báo).
+  String signInNotice = '';
+
+  void setSignInNotice(String s) {
+    signInNotice = s;
+    notifyListeners();
+  }
+
+  bool _profileBusy = false;
+
+  /// Tên và ảnh tài khoản cho nút ở thanh trên.
+  Future<void> loadProfile() async {
+    if (account != true || profile != null || _profileBusy) return;
+    _profileBusy = true;
+    profileError = '';
+    notifyListeners();
+    try {
+      final p = await YtAccount.i.me();
+      if (account == true) profile = p;
+    } catch (e) {
+      profileError = YtAccount.friendly(e);
+    } finally {
+      _profileBusy = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> load() async {
     if (_loaded) return;
     _loaded = true;
@@ -176,15 +208,19 @@ class NativeYt extends ChangeNotifier {
       account = signed;
       var list = <YtVideo>[];
       var next = '';
+      var short = <YtVideo>[];
       if (signed) {
         notifyListeners();
         final page = await YtAccount.i.feed(feed);
         list = page.items;
         next = page.next;
-        if (list.isEmpty) {
+        short = page.shorts;
+        if (list.isEmpty && short.isEmpty) {
           error = feed == YtAccount.home
               ? 'YouTube chưa gửi video đề xuất cho tài khoản này (thường do đang tắt lịch sử xem).'
-              : 'Chưa có video mới từ kênh đăng ký.';
+              : feed == YtAccount.subscriptions
+                  ? 'Chưa có video mới từ kênh đăng ký.'
+                  : 'Danh sách này đang trống.';
         }
       } else {
         try {
@@ -196,6 +232,7 @@ class NativeYt extends ChangeNotifier {
       }
       if (seq != _homeSeq) return;
       home = list;
+      shortShelf = short;
       _feedNext = next;
     } catch (e) {
       error = account == true ? YtAccount.friendly(e) : _message(e);
@@ -204,16 +241,19 @@ class NativeYt extends ChangeNotifier {
         homeBusy = false;
         if (query.isEmpty) listError = error;
         notifyListeners();
+        if (account == true) unawaited(loadProfile());
       }
     }
   }
 
-  /// Đổi giữa "Đề xuất" và "Đăng ký".
+  /// Đổi giữa "Đề xuất", "Đăng ký" và các danh sách trong thư viện.
   void setFeed(String id) {
     if (feed == id) return;
     feed = id;
     home = [];
+    shortShelf = [];
     _feedNext = '';
+    view.value = 0;
     unawaited(loadHome());
   }
 
@@ -221,6 +261,10 @@ class NativeYt extends ChangeNotifier {
     account = null;
     feed = YtAccount.home;
     home = [];
+    shortShelf = [];
+    profile = null;
+    profileError = '';
+    signInNotice = '';
     _feedNext = '';
     if (_loaded) {
       unawaited(loadHome());
@@ -298,6 +342,8 @@ class NativeYt extends ChangeNotifier {
       final seen = {for (final v in home) v.url};
       final fresh = [for (final v in page.items) if (!seen.contains(v.url)) v];
       home = [...home, ...fresh];
+      final shortSeen = {for (final v in shortShelf) v.url};
+      shortShelf = [...shortShelf, ...page.shorts.where((v) => !shortSeen.contains(v.url))];
       // Đoạn không có gì mới thì dừng, khỏi gọi lặp.
       _feedNext = fresh.isEmpty ? '' : page.next;
     } catch (_) {
@@ -317,7 +363,11 @@ class NativeYt extends ChangeNotifier {
     listError = '';
     view.value = 0;
     notifyListeners();
-    if (home.isEmpty && !homeBusy) unawaited(loadHome());
+    if (account == true && feed != YtAccount.home) {
+      setFeed(YtAccount.home);
+    } else if (home.isEmpty && !homeBusy) {
+      unawaited(loadHome());
+    }
   }
 
   Future<List<String>> suggest(String q) async {
@@ -397,8 +447,45 @@ class NativeYt extends ChangeNotifier {
     _syncPhone();
   }
 
+  /// Đang ở trình xem Shorts: phát lặp, luôn có hình, không ghi vào lịch sử trên máy.
+  bool shorts = false;
+
+  Future<void> openShort(YtVideo v) async {
+    await load();
+    if (shorts && current?.url == v.url && playError.isEmpty) {
+      unawaited(play());
+      return;
+    }
+    // Đang xem dở video dài thì nhớ chỗ trước khi chuyển.
+    _savePosition(force: true);
+    shorts = true;
+    current = v;
+    _resetPlayback(0, v);
+    await _openAt(0);
+  }
+
+  /// Lấy sẵn luồng của video kế (Shorts) để vuốt tới là phát ngay.
+  void prefetch(YtVideo v) =>
+      unawaited(_data.invokeMethod<void>('prefetch', {'query': v.url}).then((_) {}, onError: (_) {}));
+
+  void _resetPlayback(int from, YtVideo v) {
+    playError = '';
+    miniHidden = 0;
+    firstFrame = false;
+    playing = false;
+    ended = false;
+    quality = 0;
+    qualities = [];
+    related = [];
+    speed = 1;
+    position.value = from;
+    duration = v.duration > 0 ? v.duration * 1000 : 0;
+    buffered = 0;
+  }
+
   Future<void> open(YtVideo v, {bool restart = false}) async {
     await load();
+    shorts = false;
     final same = current?.url == v.url;
     if (same && playError.isEmpty && !restart) {
       if (ended) await seek(0);
@@ -415,17 +502,7 @@ class NativeYt extends ChangeNotifier {
     current = v;
     playError = '';
     if (!same) {
-      miniHidden = 0;
-      firstFrame = false;
-      playing = false;
-      ended = false;
-      quality = 0;
-      qualities = [];
-      related = [];
-      speed = 1;
-      position.value = from;
-      duration = v.duration > 0 ? v.duration * 1000 : 0;
-      buffered = 0;
+      _resetPlayback(from, v);
       _remember(v.copyWith(position: from ~/ 1000));
     }
     await _openAt(from);
@@ -442,7 +519,7 @@ class NativeYt extends ChangeNotifier {
       final m = await _player.invokeMethod<Map>('open', {
         'url': v.url,
         'height': preferredHeight,
-        'audioOnly': audioOnly,
+        'audioOnly': audioOnly && !shorts,
         'position': fromMs,
         'play': true,
       }).timeout(const Duration(seconds: 45));
@@ -461,7 +538,7 @@ class NativeYt extends ChangeNotifier {
         duration: (m['duration'] as num?)?.toInt(),
         live: m['live'] == true,
       );
-      _remember(current!.copyWith(position: fromMs ~/ 1000));
+      if (!shorts) _remember(current!.copyWith(position: fromMs ~/ 1000));
       // Trình phát giữ tốc độ cũ qua các video nên lần nào cũng đặt lại.
       unawaited(_player.invokeMethod('speed', {'v': speed}));
     } catch (e) {
@@ -515,7 +592,13 @@ class NativeYt extends ChangeNotifier {
       notifyListeners();
       _syncPhone();
     }
-    if (ended && !wasEnded && autoplay) _next();
+    if (ended && !wasEnded) {
+      if (shorts) {
+        unawaited(play()); // Shorts phát lặp lại
+      } else if (autoplay) {
+        _next();
+      }
+    }
   }
 
   /// Phát hết thì sang video gợi ý chưa xem gần đây.
@@ -575,6 +658,7 @@ class NativeYt extends ChangeNotifier {
     _savePosition(force: true);
     _openSeq++;
     current = null;
+    shorts = false;
     miniHidden = 0;
     opening = false;
     playing = false;
@@ -596,7 +680,7 @@ class NativeYt extends ChangeNotifier {
 
   void _savePosition({bool force = false}) {
     final v = current;
-    if (v == null || history.isEmpty || v.live) return;
+    if (v == null || history.isEmpty || v.live || shorts) return;
     final s = position.value ~/ 1000;
     if (!force && (s - _savedAt).abs() < 5) return;
     _savedAt = s;
@@ -629,7 +713,7 @@ class NativeYt extends ChangeNotifier {
   bool _awake = false;
 
   void _syncPhone() {
-    final awake = _fullOpen && playing && !audioOnly;
+    final awake = _fullOpen && playing && (shorts || !audioOnly);
     if (awake != _awake) {
       _awake = awake;
       unawaited(awake ? WakelockPlus.enable() : WakelockPlus.disable());

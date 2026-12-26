@@ -7,7 +7,7 @@ Toàn bộ mã Kotlin của app nằm trong thư mục này. Tìm mọi chỗ (c
 | Nhãn | Việc | Tệp Kotlin | Kênh và lệnh | Nơi Dart gọi | Trên iOS nếu chưa viết Swift |
 |---|---|---|---|---|---|
 | KOTLIN-IOS-1 | Chạy nguồn phim (macro) kiểu VBook, tải trước trang | MainActivity.kt, ExtRuntime.kt | `cubix/ext`: `run`, `prefetch` | lib/features/macro/macro_store.dart | **Nguồn phim không chạy được**, phải viết Swift |
-| KOTLIN-IOS-8 | Tìm video, lấy luồng YouTube bằng NewPipeExtractor | YtExtract.kt | `cubix/newpipe`: search, more, suggest, trending | lib/features/macro/youtube/yt_native_player.dart | Thư viện Java, iOS không chạy được: phải dùng cách khác |
+| KOTLIN-IOS-8 | Tìm video, lấy luồng YouTube bằng NewPipeExtractor | YtExtract.kt | `cubix/newpipe`: search, more, suggest, trending, prefetch | lib/features/macro/youtube/yt_native_player.dart | Thư viện Java, iOS không chạy được: phải dùng cách khác |
 | KOTLIN-IOS-9 | Trình phát YouTube riêng (Media3): phát nền, thông báo, vẽ hình vào Texture | YtPlayer.kt | `cubix/ytplayer`: open, play, pause, seek, speed, stop; `cubix/ytplayer/events` | lib/features/macro/youtube/yt_native_player.dart | Viết lại bằng AVPlayer + MPNowPlayingInfoCenter |
 | KOTLIN-IOS-2 | Đọc tổng byte đã tải để hiện tốc độ mạng | NetSpeed.kt (đăng ký trong MainActivity.kt) | `cubix/net`: `rx` | lib/core/net_speed.dart | Không hiện tốc độ (chấm tốc độ tự ẩn), có thể viết Swift đọc `getifaddrs` |
 | KOTLIN-IOS-5 | Đồng bộ YouTube chạy nền: dịch vụ hiện thông báo, giữ app sống khi xuống nền | SyncBg.kt | `cubix/syncbg`: show(text), stop | không có | iOS không có dịch vụ nền tương đương: chỉ đồng bộ khi mở app (hoặc BGAppRefreshTask) |

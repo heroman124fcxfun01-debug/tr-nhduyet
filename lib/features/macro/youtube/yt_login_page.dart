@@ -4,14 +4,37 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'yt_account.dart';
 import 'yt_fast.dart';
 
+/// Kết quả trang đăng nhập: đã có phiên chưa, và trang dừng ở đâu. Chỉ giữ tên trang + đường dẫn,
+/// bỏ phần sau dấu "?" vì trong đó có mã của phiên đăng nhập.
+class YtLoginResult {
+  const YtLoginResult(this.signedIn, this.lastPage);
+  final bool signedIn;
+  final String lastPage;
+
+  /// Google báo trình duyệt này không được phép đăng nhập.
+  bool get rejected => lastPage.contains('/signin/rejected') || lastPage.contains('disallowed_useragent');
+}
+
 /// Đăng nhập YouTube ngay trên trang của Google, bằng web view sẵn có của app.
 /// App không đọc ô mật khẩu, không chèn script; phiên đăng nhập nằm trong kho cookie của WebView như khi
-/// đăng nhập ở bản web. Đăng xuất: Cài đặt → Tài khoản đã đăng nhập.
+/// đăng nhập ở bản web.
 class YtLoginPage extends StatefulWidget {
   const YtLoginPage({super.key});
 
-  static const url = 'https://accounts.google.com/ServiceLogin?service=youtube&hl=vi'
-      '&continue=https%3A%2F%2Fm.youtube.com%2F';
+  /// Đúng dạng nút "Đăng nhập" của YouTube: Google xong thì qua youtube.com/signin để YouTube mở phiên
+  /// của nó, rồi mới về trang chủ.
+  static final url = Uri.https('accounts.google.com', '/ServiceLogin', {
+    'service': 'youtube',
+    'uilel': '3',
+    'passive': 'true',
+    'hl': 'vi',
+    'continue': Uri.https('m.youtube.com', '/signin', {
+      'action_handle_signin': 'true',
+      'app': 'm',
+      'hl': 'vi',
+      'next': 'https://m.youtube.com/',
+    }).toString(),
+  }).toString();
 
   @override
   State<YtLoginPage> createState() => _YtLoginPageState();
@@ -21,19 +44,28 @@ class _YtLoginPageState extends State<YtLoginPage> {
   final Future<void> _ready = YtFast.init();
   InAppWebViewController? _c;
   String _host = 'accounts.google.com';
+  String _last = '';
   int _progress = 0;
   bool _done = false;
 
   Future<void> _check(WebUri? u) async {
     final host = u?.host ?? '';
     if (host.isEmpty || !mounted) return;
+    final path = u?.path ?? '';
+    _last = '$host$path';
     setState(() => _host = host);
-    // Google chuyển về YouTube và đã có phiên: xong, tự đóng.
-    if (_done || !(host == 'm.youtube.com' || host == 'www.youtube.com')) return;
+    // Chỉ tự đóng khi đã về trang YouTube, qua xong bước /signin và có phiên.
+    final youtube = host == 'm.youtube.com' || host == 'www.youtube.com';
+    if (_done || !youtube || path.startsWith('/signin')) return;
     if (!await YtAccount.i.hasSession()) return;
-    if (_done || !mounted) return;
+    await _finish();
+  }
+
+  Future<void> _finish() async {
+    if (_done) return;
     _done = true;
-    Navigator.of(context).pop(true);
+    final signed = await YtAccount.i.hasSession();
+    if (mounted) Navigator.of(context).pop(YtLoginResult(signed, _last));
   }
 
   @override
@@ -44,13 +76,13 @@ class _YtLoginPageState extends State<YtLoginPage> {
         if (didPop) return;
         if (await _c?.canGoBack() ?? false) {
           await _c?.goBack();
-        } else if (context.mounted) {
-          Navigator.of(context).pop(false);
+        } else {
+          await _finish();
         }
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(onPressed: () => Navigator.of(context).pop(false), icon: const Icon(Icons.close_rounded)),
+          leading: IconButton(onPressed: _finish, icon: const Icon(Icons.close_rounded)),
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -63,6 +95,8 @@ class _YtLoginPageState extends State<YtLoginPage> {
               ]),
             ],
           ),
+          // Trang không tự đóng thì bấm "Xong" để quay lại.
+          actions: [TextButton(onPressed: _finish, child: const Text('Xong'))],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(2),
             child: _progress < 100

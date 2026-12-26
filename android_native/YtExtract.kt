@@ -99,6 +99,11 @@ object YtExtract {
                 "more" -> run(result) { more() }
                 "suggest" -> run(result) { suggest(query) }
                 "trending" -> run(result) { trending() }
+                // Lấy sẵn luồng video Shorts kế (nhớ 30 phút); lỗi thì bỏ qua, lúc phát sẽ lấy lại.
+                "prefetch" -> {
+                    background({ info(query, false) }) { _, _ -> }
+                    result.success(true)
+                }
                 else -> result.notImplemented()
             }
         }

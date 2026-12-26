@@ -6,9 +6,11 @@ import 'package:flutter/services.dart';
 
 import '../../../core/app_settings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/toast.dart';
 import 'yt_account.dart';
 import 'yt_login_page.dart';
 import 'yt_native_player.dart';
+import 'yt_shorts.dart';
 
 const Color _red = Color(0xFFFF2D2D);
 const Color _card = Color(0xFF17171A);
@@ -188,7 +190,7 @@ class NativeYtScreen extends StatefulWidget {
   static bool handleBack() {
     if (_leaveSearch?.call() ?? false) return true;
     final yt = NativeYt.i;
-    if (yt.view.value != 0 || yt.query.isNotEmpty) {
+    if (yt.view.value != 0 || yt.query.isNotEmpty || (yt.account == true && yt.feed != YtAccount.home)) {
       yt.goHome();
       return true;
     }
@@ -242,10 +244,117 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
 
   Future<void> _signIn() async {
     _focus.unfocus();
-    final done = await Navigator.of(context, rootNavigator: true)
-        .push<bool>(MaterialPageRoute(builder: (_) => const YtLoginPage()));
-    // Đăng nhập xong rồi mới bấm đóng vẫn tính.
-    if (done == true || await YtAccount.i.hasSession()) YtAccount.i.changed();
+    yt.setSignInNotice('');
+    final r = await Navigator.of(context, rootNavigator: true)
+        .push<YtLoginResult>(MaterialPageRoute(builder: (_) => const YtLoginPage()));
+    if (r != null && r.signedIn) {
+      YtAccount.i.changed();
+      if (mounted) showToast(context, 'Đã đăng nhập.');
+      return;
+    }
+    // Không thành thì nói rõ (để người dùng chụp gửi lại), không để màn hình im lặng.
+    final where = r?.lastPage ?? '';
+    final why = r != null && r.rejected
+        ? 'Google không cho đăng nhập trong app (báo trình duyệt không an toàn). App không lách được bước này.'
+        : 'Chưa đăng nhập được.${where.isEmpty ? '' : ' Trang dừng ở: $where'}';
+    yt.setSignInNotice(why);
+    if (mounted && yt.account == true) showToast(context, why);
+  }
+
+  Future<void> _signOut() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => Theme(
+        data: _dark(),
+        child: AlertDialog(
+          backgroundColor: _card,
+          title: const Text('Đăng xuất Google?'),
+          content: const Text('Đăng xuất trong cả app, kể cả tab web và YouTube Music.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Hủy')),
+            TextButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Đăng xuất')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    await YtAccount.i.signOut();
+    if (mounted) showToast(context, 'Đã đăng xuất.');
+  }
+
+  /// Ảnh tài khoản; chưa đăng nhập thì là hình người.
+  Widget _avatar(double r) {
+    final photo = yt.profile?.photo ?? '';
+    final signed = yt.account == true;
+    if (signed && photo.isNotEmpty) {
+      return CircleAvatar(radius: r, backgroundColor: _card, backgroundImage: NetworkImage(photo));
+    }
+    return Icon(signed ? Icons.account_circle_rounded : Icons.account_circle_outlined,
+        size: r * 2, color: signed ? Colors.white : _dim);
+  }
+
+  void _pickFeed(String id) {
+    if (_sc.hasClients) _sc.jumpTo(0);
+    yt.setFeed(id);
+  }
+
+  void _openShorts(List<YtVideo> list, int start) {
+    _focus.unfocus();
+    final seeds = [...list, ...yt.home, ...yt.history];
+    if (seeds.isEmpty) {
+      showToast(context, 'Chưa có Shorts để xem, thử lại sau.');
+      return;
+    }
+    openShorts(context, list, start: start, seed: YtAccount.videoId(seeds.first.url));
+  }
+
+  void _accountSheet() {
+    _focus.unfocus();
+    unawaited(yt.loadProfile());
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: _card,
+      showDragHandle: true,
+      builder: (sheet) => Theme(
+        data: _dark(),
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: yt,
+            builder: (_, __) {
+              final p = yt.profile;
+              final failed = p == null && yt.profileError.isNotEmpty;
+              Widget row(IconData icon, String label, VoidCallback onTap) => ListTile(
+                    leading: Icon(icon),
+                    title: Text(label),
+                    onTap: () {
+                      Navigator.of(sheet).pop();
+                      onTap();
+                    },
+                  );
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(
+                    leading: _avatar(20),
+                    title: Text(p?.name ?? (failed ? 'Chưa đọc được tài khoản' : 'Đang đọc tài khoản...'),
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(p?.handle ?? yt.profileError, style: const TextStyle(color: _dim)),
+                  ),
+                  if (failed) row(Icons.login_rounded, 'Đăng nhập lại', _signIn),
+                  const Divider(height: 1, color: Color(0xFF2A2A30)),
+                  row(Icons.history_rounded, 'Lịch sử xem', () => _pickFeed(YtAccount.history)),
+                  row(Icons.thumb_up_alt_outlined, 'Video đã thích', () => _pickFeed(YtAccount.liked)),
+                  row(Icons.watch_later_outlined, 'Xem sau', () => _pickFeed(YtAccount.watchLater)),
+                  const Divider(height: 1, color: Color(0xFF2A2A30)),
+                  row(Icons.logout_rounded, 'Đăng xuất', _signOut),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -304,7 +413,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
         child: ListenableBuilder(
           listenable: Listenable.merge([yt, yt.view]),
           builder: (context, _) {
-            final mini = yt.current != null;
+            final mini = yt.current != null && !yt.shorts;
             final hidden = yt.miniHidden;
             final bottom = widget.bottomPad + (mini && hidden == 0 ? 70 : 8);
             return Stack(
@@ -337,38 +446,57 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
   }
 
   Widget _searchBox() => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        child: TextField(
-          controller: _q,
-          focusNode: _focus,
-          textInputAction: TextInputAction.search,
-          onChanged: _typed,
-          onSubmitted: (_) => _search(),
-          style: const TextStyle(fontSize: 16, color: Colors.white),
-          cursorColor: _red,
-          decoration: InputDecoration(
-            isDense: true,
-            filled: true,
-            fillColor: _card,
-            hintText: 'Tìm trên YouTube',
-            hintStyle: const TextStyle(color: _dim),
-            prefixIcon: _focus.hasFocus
-                ? IconButton(
-                    onPressed: () => _focus.unfocus(),
-                    icon: const Icon(Icons.arrow_back_rounded),
-                  )
-                : const Icon(Icons.smart_display_rounded, color: _red),
-            suffixIcon: yt.busy
-                ? const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                  )
-                : IconButton(onPressed: _search, icon: const Icon(Icons.search_rounded)),
-            contentPadding: const EdgeInsets.symmetric(vertical: 12),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
-          ),
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        child: Row(
+          children: [
+            Expanded(child: _searchField()),
+            // Đang gõ tìm thì nhường chỗ cho ô chữ.
+            if (!_focus.hasFocus)
+              Semantics(
+                label: 'Tài khoản YouTube',
+                button: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => yt.account == true ? _accountSheet() : _signIn(),
+                  child: SizedBox(width: 46, height: 44, child: Center(child: _avatar(16))),
+                ),
+              )
+            else
+              const SizedBox(width: 4),
+          ],
+        ),
+      );
+
+  Widget _searchField() => TextField(
+        controller: _q,
+        focusNode: _focus,
+        textInputAction: TextInputAction.search,
+        onChanged: _typed,
+        onSubmitted: (_) => _search(),
+        style: const TextStyle(fontSize: 16, color: Colors.white),
+        cursorColor: _red,
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          fillColor: _card,
+          hintText: 'Tìm trên YouTube',
+          hintStyle: const TextStyle(color: _dim),
+          prefixIcon: _focus.hasFocus
+              ? IconButton(
+                  onPressed: () => _focus.unfocus(),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                )
+              : const Icon(Icons.smart_display_rounded, color: _red),
+          suffixIcon: yt.busy
+              ? const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                )
+              : IconButton(onPressed: _search, icon: const Icon(Icons.search_rounded)),
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
         ),
       );
 
@@ -396,7 +524,8 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
     final searching = yt.query.isNotEmpty;
     final list = searching ? yt.results : yt.home;
     final loading = searching ? yt.busy : yt.homeBusy;
-    final resume = searching
+    final onHome = yt.account != true || yt.feed == YtAccount.home;
+    final resume = searching || !onHome
         ? const <YtVideo>[]
         : yt.history
             .where((v) => v.position > 10 && (v.duration <= 0 || v.position < v.duration - 15))
@@ -404,16 +533,22 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
             .toList();
     final head = <Widget>[
       if (!searching && yt.account == false) _signInCard(),
-      if (!searching && yt.account == true) _feedChips(),
+      if (!searching && yt.account != null) _feedChips(),
       if (resume.isNotEmpty) _resume(resume),
     ];
+    // Dãy Shorts chen sau hai video đầu, như trang chủ YouTube.
+    final shelf = searching || yt.shortShelf.isEmpty ? -1 : (list.length < 2 ? list.length : 2);
     return ListView.builder(
       controller: _sc,
       padding: EdgeInsets.only(bottom: bottom),
-      itemCount: head.length + list.length + 1,
+      itemCount: head.length + list.length + (shelf >= 0 ? 1 : 0) + 1,
       itemBuilder: (context, i) {
         if (i < head.length) return head[i];
-        final k = i - head.length;
+        var k = i - head.length;
+        if (shelf >= 0) {
+          if (k == shelf) return _shortsShelf(yt.shortShelf);
+          if (k > shelf) k--;
+        }
         if (k < list.length) {
           return _Appear(
             order: k,
@@ -453,49 +588,150 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
           decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(16)),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.account_circle_rounded, size: 34, color: _dim),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text('Đăng nhập để xem đề xuất và kênh đăng ký của bạn',
-                    style: TextStyle(fontSize: 13.5, height: 1.3)),
+              Row(
+                children: [
+                  const Icon(Icons.account_circle_rounded, size: 34, color: _dim),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text('Đăng nhập để xem đề xuất và kênh đăng ký của bạn',
+                        style: TextStyle(fontSize: 13.5, height: 1.3)),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(onPressed: _signIn, child: const Text('Đăng nhập')),
+                ],
               ),
-              const SizedBox(width: 8),
-              FilledButton(onPressed: _signIn, child: const Text('Đăng nhập')),
+              if (yt.signInNotice.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(yt.signInNotice,
+                      style: const TextStyle(fontSize: 12.5, height: 1.35, color: Color(0xFFFF8A80))),
+                ),
             ],
           ),
         ),
       );
 
-  Widget _feedChips() {
-    Widget chip(String label, String id) {
-      final on = yt.feed == id;
-      return Padding(
+  static const _library = [
+    (YtAccount.history, 'Lịch sử'),
+    (YtAccount.liked, 'Đã thích'),
+    (YtAccount.watchLater, 'Xem sau'),
+  ];
+
+  Widget _chip(String label, bool on, VoidCallback onTap, {IconData? icon}) => Padding(
         padding: const EdgeInsets.only(right: 8),
         child: GestureDetector(
-          onTap: () {
-            if (on) return;
-            if (_sc.hasClients) _sc.jumpTo(0);
-            yt.setFeed(id);
-          },
+          onTap: onTap,
           child: Container(
             height: 34,
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(color: on ? Colors.white : _card, borderRadius: BorderRadius.circular(20)),
-            child: Text(label,
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: on ? Colors.black : Colors.white)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[Icon(icon, size: 17, color: _red), const SizedBox(width: 4)],
+                Text(label,
+                    style: TextStyle(
+                        fontSize: 13.5, fontWeight: FontWeight.w700, color: on ? Colors.black : Colors.white)),
+              ],
+            ),
           ),
         ),
       );
-    }
 
+  Widget _feedChips() {
+    final signed = yt.account == true;
+    final inLibrary = signed && _library.any((e) => e.$1 == yt.feed);
+    Widget line(List<Widget> chips) => Align(
+          alignment: Alignment.centerLeft,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(children: chips),
+          ),
+        );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
-      child: Row(children: [chip('Đề xuất', YtAccount.home), chip('Đăng ký', YtAccount.subscriptions)]),
+      padding: const EdgeInsets.only(top: 2, bottom: 12),
+      child: Column(
+        children: [
+          line([
+            _chip(signed ? 'Đề xuất' : 'Trang chủ', !signed || yt.feed == YtAccount.home,
+                () {
+              if (signed) _pickFeed(YtAccount.home);
+            }),
+            _chip('Shorts', false, () => _openShorts(yt.shortShelf, 0), icon: Icons.bolt_rounded),
+            if (signed)
+              _chip('Đăng ký', yt.feed == YtAccount.subscriptions, () => _pickFeed(YtAccount.subscriptions)),
+            if (signed) _chip('Thư viện', inLibrary, () => _pickFeed(YtAccount.history)),
+          ]),
+          if (inLibrary) ...[
+            const SizedBox(height: 8),
+            line([for (final (id, label) in _library) _chip(label, yt.feed == id, () => _pickFeed(id))]),
+          ],
+        ],
+      ),
     );
   }
+
+  Widget _shortsShelf(List<YtVideo> list) => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(14, 0, 14, 10),
+              child: Row(children: [
+                Icon(Icons.bolt_rounded, color: _red, size: 22),
+                SizedBox(width: 4),
+                Text('Shorts', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              ]),
+            ),
+            SizedBox(
+              height: 248,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                itemCount: list.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, i) => GestureDetector(
+                  onTap: () => _openShorts(list, i),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox(
+                      width: 140,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          _picture(list[i].thumb),
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                  begin: Alignment.center,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Colors.transparent, Color(0xCC000000)]),
+                            ),
+                          ),
+                          Positioned(
+                            left: 8,
+                            right: 8,
+                            bottom: 8,
+                            child: Text(list[i].title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 13, height: 1.25, fontWeight: FontWeight.w700)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget _resume(List<YtVideo> list) => Padding(
         padding: const EdgeInsets.only(bottom: 14),

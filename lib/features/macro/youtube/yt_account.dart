@@ -3,17 +3,27 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../../../core/cookies.dart';
 import 'yt_fast.dart';
 import 'yt_native_player.dart';
 
-/// Một đoạn danh sách theo tài khoản; [next] rỗng là hết.
+/// Một đoạn danh sách theo tài khoản; [next] rỗng là hết. [shorts] là các video ngắn nằm xen trong đó.
 class YtFeedPage {
-  const YtFeedPage(this.items, this.next);
+  const YtFeedPage(this.items, this.next, [this.shorts = const []]);
   final List<YtVideo> items;
+  final List<YtVideo> shorts;
   final String next;
 }
 
-/// Video theo tài khoản YouTube đang đăng nhập trong app (đề xuất ở trang chủ, kênh đăng ký).
+/// Tên, tên kênh (@...) và ảnh của tài khoản đang đăng nhập.
+class YtProfile {
+  const YtProfile({required this.name, this.handle = '', this.photo = ''});
+  final String name;
+  final String handle;
+  final String photo;
+}
+
+/// Dữ liệu theo tài khoản YouTube đang đăng nhập trong app (đề xuất, đăng ký, thư viện, Shorts).
 ///
 /// Một WebView ẩn mở m.youtube.com bằng chính phiên đăng nhập đó rồi gọi lệnh nội bộ của trang (cách làm như
 /// YtSync, KaraFeed). Cookie và SAPISID không rời WebView: Dart chỉ nhận danh sách video, không lưu gì thêm.
@@ -24,6 +34,9 @@ class YtAccount extends ChangeNotifier {
 
   static const home = 'FEwhat_to_watch';
   static const subscriptions = 'FEsubscriptions';
+  static const history = 'FEhistory';
+  static const liked = 'VLLL';
+  static const watchLater = 'VLWL';
 
   HeadlessInAppWebView? _web;
   Future<InAppWebViewController>? _open;
@@ -31,18 +44,21 @@ class YtAccount extends ChangeNotifier {
 
   /// Trong app đang có phiên đăng nhập YouTube hay không (chỉ xem tên cookie, không dùng giá trị).
   Future<bool> hasSession() async {
-    try {
-      final list = await CookieManager.instance().getCookies(url: WebUri('https://m.youtube.com'));
-      return list.any((c) => c.name == 'SAPISID' || c.name == '__Secure-3PAPISID');
-    } catch (_) {
-      return false;
-    }
+    final list = await siteCookies('https://m.youtube.com');
+    return list.any((c) => c.name == 'SAPISID' || c.name == '__Secure-3PAPISID');
   }
 
   /// Đăng nhập / đăng xuất xong: bỏ trang ẩn còn giữ phiên cũ và báo màn hình nạp lại.
   void changed() {
     _drop();
     notifyListeners();
+  }
+
+  /// Đăng xuất Google khỏi cả app (tab web và YouTube Music dùng chung kho cookie này).
+  Future<void> signOut() async {
+    _drop();
+    await wipeSites(googleSites);
+    changed();
   }
 
   void _drop() {
@@ -85,39 +101,66 @@ class YtAccount extends ChangeNotifier {
     return ready.future.timeout(const Duration(seconds: 25), onTimeout: () => throw 'Quá thời gian tải YouTube.');
   }
 
-  /// Lấy [browseId] ([home] hoặc [subscriptions]); đưa lại [token] để lấy đoạn kế.
-  Future<YtFeedPage> feed(String browseId, {String token = ''}) async {
+  /// Chạy lệnh [op] trong trang ẩn, trả về kết quả khi lệnh báo thành công.
+  Future<Map<dynamic, dynamic>> _run(String op, [Map<String, dynamic> args = const {}]) async {
     _idle?.cancel();
     await YtFast.init();
     final opening = _open ??= _start();
+    var broken = true;
     try {
       final c = await opening;
       for (var n = 0; n < 8; n++) {
         final r = await c.callAsyncJavaScript(functionBody: '$reader\n$_call', arguments: {
-          'a': {'browse': browseId, 'token': token}
+          'a': {'op': op, ...args}
         }).timeout(const Duration(seconds: 25), onTimeout: () => throw 'Mạng chậm quá, thử lại sau.');
         if (r == null) throw 'Không chạy được lệnh trong trang.';
         if (r.error != null) throw '${r.error}';
         final v = r.value;
         if (v is! Map) throw 'YouTube trả lời lạ.';
-        if (v['ok'] == true) {
-          return YtFeedPage([for (final e in (v['items'] as List)) video(e as Map)], '${v['next'] ?? ''}');
-        }
+        if (v['ok'] == true) return v;
         final error = '${v['error']}';
         // Trang nạp xong chưa chắc đã có cấu hình ngay: chờ một chút rồi thử lại.
-        if (error != 'no-ytcfg') throw error;
+        if (error != 'no-ytcfg') {
+          broken = false; // trang vẫn tốt, chỉ là YouTube từ chối lệnh này
+          throw error;
+        }
         await Future<void>.delayed(const Duration(milliseconds: 500));
       }
       throw 'Trang YouTube chưa sẵn sàng, thử lại sau.';
     } catch (_) {
       // Chỉ bỏ đúng trang ẩn của lần gọi này (có thể đã có trang mới sau khi đổi tài khoản).
-      if (identical(_open, opening)) _drop();
+      if (broken && identical(_open, opening)) _drop();
       rethrow;
     } finally {
       // Không dùng nữa thì đóng trang ẩn để nhẹ máy.
-      if (_web != null) _idle = Timer(const Duration(minutes: 3), _drop);
+      if (_web != null) {
+        _idle?.cancel();
+        _idle = Timer(const Duration(minutes: 3), _drop);
+      }
     }
   }
+
+  static List<YtVideo> _videos(Object? list) => [for (final e in (list as List? ?? [])) video(e as Map)];
+
+  /// Lấy danh sách [browseId] ([home], [subscriptions], [history]...); đưa lại [token] để lấy đoạn kế.
+  Future<YtFeedPage> feed(String browseId, {String token = ''}) async {
+    final v = await _run('feed', {'browse': browseId, 'token': token});
+    return YtFeedPage(_videos(v['items']), '${v['next'] ?? ''}', _videos(v['shorts']));
+  }
+
+  /// Dãy Shorts phát tiếp sau video [seed] (ngắn hay dài đều được), hoặc đoạn kế theo [token].
+  /// Chưa đăng nhập vẫn lấy được.
+  Future<YtFeedPage> reel({String seed = '', String token = ''}) async {
+    final v = await _run('reel', {'seed': seed, 'token': token});
+    return YtFeedPage(const [], '${v['next'] ?? ''}', _videos(v['shorts']));
+  }
+
+  Future<YtProfile> me() async {
+    final v = await _run('me');
+    return YtProfile(name: '${v['name'] ?? ''}', handle: '${v['handle'] ?? ''}', photo: '${v['photo'] ?? ''}');
+  }
+
+  static String videoId(String url) => Uri.tryParse(url)?.queryParameters['v'] ?? '';
 
   static YtVideo video(Map<dynamic, dynamic> m) {
     final id = '${m['id']}';
@@ -141,6 +184,7 @@ class YtAccount extends ChangeNotifier {
 
   static String friendly(Object e) {
     final s = '$e';
+    if (s.contains('no-account')) return 'YouTube chưa nhận phiên đăng nhập này. Hãy đăng nhập lại.';
     if (s.contains('not-logged') || s.contains('http 401') || s.contains('http 403')) {
       return 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.';
     }
@@ -148,7 +192,7 @@ class YtAccount extends ChangeNotifier {
     return s;
   }
 
-  // Chạy trong trang youtube.com đã đăng nhập: trang tự ký bằng cookie của nó rồi gọi lệnh "browse".
+  // Chạy trong trang youtube.com: đã đăng nhập thì trang tự ký bằng cookie của nó rồi gọi lệnh nội bộ.
   static const _call = r'''
 try {
   const cfg = (window.ytcfg && window.ytcfg.get) ? window.ytcfg : null;
@@ -158,7 +202,8 @@ try {
   if (!key || !ctx0) return { ok: false, error: 'no-ytcfg' };
   function cookie(n) { const m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? m[1] : ''; }
   const sid = cookie('SAPISID') || cookie('__Secure-3PAPISID');
-  if (!sid) return { ok: false, error: 'not-logged' };
+  // Dãy Shorts xem được cả khi chưa đăng nhập; còn lại đều cần phiên.
+  if (!sid && a.op !== 'reel') return { ok: false, error: 'not-logged' };
   const ctx = JSON.parse(JSON.stringify(ctx0));
   const d = new Date();
   const ver = '2.' + d.getUTCFullYear() + String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0') + '.00.00';
@@ -170,65 +215,98 @@ try {
   ctx.client.gl = 'VN';
   delete ctx.client.userAgent;
   delete ctx.client.mainAppWebInfo;
-  const ts = Math.floor(Date.now() / 1000);
-  const sum = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(ts + ' ' + sid + ' ' + location.origin));
-  const hash = Array.from(new Uint8Array(sum)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('');
   const headers = {
     'Content-Type': 'application/json',
-    'Authorization': 'SAPISIDHASH ' + ts + '_' + hash,
-    'X-Origin': location.origin,
-    'X-Goog-AuthUser': String(cfg.get('SESSION_INDEX') || 0),
     'X-Youtube-Client-Name': '1',
     'X-Youtube-Client-Version': ver
   };
-  const channel = cfg.get('DELEGATED_SESSION_ID');
-  if (channel) headers['X-Goog-PageId'] = channel;
-  const body = a.token ? { context: ctx, continuation: a.token } : { context: ctx, browseId: a.browse };
-  const r = await fetch('/youtubei/v1/browse?key=' + key + '&prettyPrint=false',
-    { method: 'POST', credentials: 'include', headers: headers, body: JSON.stringify(body) });
-  if (!r.ok) return { ok: false, error: 'http ' + r.status };
-  return readFeed(await r.json());
+  if (sid) {
+    const ts = Math.floor(Date.now() / 1000);
+    const sum = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(ts + ' ' + sid + ' ' + location.origin));
+    const hash = Array.from(new Uint8Array(sum)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('');
+    headers['Authorization'] = 'SAPISIDHASH ' + ts + '_' + hash;
+    headers['X-Origin'] = location.origin;
+    headers['X-Goog-AuthUser'] = String(cfg.get('SESSION_INDEX') || 0);
+    const channel = cfg.get('DELEGATED_SESSION_ID');
+    if (channel) headers['X-Goog-PageId'] = channel;
+  }
+  async function call(path, body) {
+    const r = await fetch('/youtubei/v1/' + path + '?key=' + key + '&prettyPrint=false', {
+      method: 'POST', credentials: 'include', headers: headers,
+      body: JSON.stringify(Object.assign({ context: ctx }, body))
+    });
+    if (!r.ok) throw new Error('http ' + r.status);
+    return await r.json();
+  }
+  if (a.op === 'me') {
+    const h = find(await call('account/account_menu', {}), 'activeAccountHeaderRenderer', [])[0];
+    if (!h) return { ok: false, error: 'no-account' };
+    return { ok: true, name: text(h.accountName), handle: text(h.channelHandle) || text(h.email),
+      photo: pick(h.accountPhoto && h.accountPhoto.thumbnails) };
+  }
+  if (a.op === 'reel') {
+    // Tham số mở dãy (protobuf: mã video và mấy cờ cố định), đúng dạng trình xem Shorts trên web gửi.
+    let params = a.token;
+    if (!params) {
+      const bytes = [0x0a, a.seed.length];
+      for (let i = 0; i < a.seed.length; i++) bytes.push(a.seed.charCodeAt(i));
+      bytes.push(0x2a, 2, 0x18, 5, 0x50, 25, 0x68, 0);
+      params = encodeURIComponent(btoa(String.fromCharCode.apply(null, bytes)));
+    }
+    const d2 = await call('reel/reel_watch_sequence', { sequenceParams: params });
+    const shorts = [];
+    (d2.entries || []).forEach(function (e) {
+      const w = e.command && e.command.reelWatchEndpoint;
+      if (!w || !w.videoId || (w.adClientParams && w.adClientParams.isAd)) return;
+      shorts.push({ id: w.videoId, thumb: pick(w.thumbnail && w.thumbnail.thumbnails) });
+    });
+    let next = '';
+    find(d2.continuationEndpoint, 'continuationCommand', []).forEach(function (c) { if (c.token) next = c.token; });
+    return { ok: true, shorts: shorts, next: next };
+  }
+  const body = a.token ? { continuation: a.token } : { browseId: a.browse };
+  return readFeed(await call('browse', body));
 } catch (e) {
   return { ok: false, error: String(e && e.message ? e.message : e) };
 }
 ''';
 
-  /// Đọc dữ liệu YouTube trả về thành danh sách video; bỏ quảng cáo và Shorts.
+  /// Đọc dữ liệu YouTube trả về thành danh sách video và Shorts; bỏ quảng cáo.
   static const reader = r'''
+function text(t) {
+  if (!t) return '';
+  if (typeof t === 'string') return t;
+  if (t.simpleText) return t.simpleText;
+  if (t.runs) return t.runs.map(function (x) { return x.text; }).join('');
+  return t.content || '';
+}
+function pick(list) {
+  if (!list || !list.length) return '';
+  let best = list[0];
+  list.forEach(function (x) {
+    const w = x.width || 0, b = best.width || 0;
+    if (w <= 720 ? (b > 720 || w >= b) : (b > 720 && w < b)) best = x;
+  });
+  const u = best.url || '';
+  return u.indexOf('//') === 0 ? 'https:' + u : u;
+}
+function find(o, key, out) {
+  if (!o || typeof o !== 'object') return out;
+  if (!Array.isArray(o) && o[key]) out.push(o[key]);
+  for (const k in o) find(o[k], key, out);
+  return out;
+}
 function readFeed(data) {
-  function text(t) {
-    if (!t) return '';
-    if (typeof t === 'string') return t;
-    if (t.simpleText) return t.simpleText;
-    if (t.runs) return t.runs.map(function (x) { return x.text; }).join('');
-    return t.content || '';
-  }
-  function pick(list) {
-    if (!list || !list.length) return '';
-    let best = list[0];
-    list.forEach(function (x) {
-      const w = x.width || 0, b = best.width || 0;
-      if (w <= 720 ? (b > 720 || w >= b) : (b > 720 && w < b)) best = x;
-    });
-    const u = best.url || '';
-    return u.indexOf('//') === 0 ? 'https:' + u : u;
-  }
-  function find(o, key, out) {
-    if (!o || typeof o !== 'object') return out;
-    if (!Array.isArray(o) && o[key]) out.push(o[key]);
-    for (const k in o) find(o[k], key, out);
-    return out;
-  }
-  const items = [], seen = {};
+  const items = [], shorts = [], seen = {};
   let next = '';
-  function add(v) {
-    if (!v.id || v.id.length !== 11 || !v.title || seen[v.id]) return;
+  function add(list, v) {
+    if (!v.id || v.id.length !== 11 || seen[v.id] || (list === items && !v.title)) return;
     seen[v.id] = 1;
-    items.push(v);
+    list.push(v);
   }
   function classic(r) {
-    if (r.navigationEndpoint && r.navigationEndpoint.reelWatchEndpoint) return;
-    let dur = text(r.lengthText), live = false, short = false;
+    let dur = text(r.lengthText), live = false,
+      short = !!(r.navigationEndpoint && r.navigationEndpoint.reelWatchEndpoint);
     (r.thumbnailOverlays || []).forEach(function (x) {
       const t = x.thumbnailOverlayTimeStatusRenderer;
       if (!t) return;
@@ -236,19 +314,18 @@ function readFeed(data) {
       else if (t.style === 'SHORTS') short = true;
       else dur = dur || text(t.text);
     });
-    if (short) return;
     (r.badges || []).forEach(function (b) {
       if (b.metadataBadgeRenderer && /LIVE/.test(b.metadataBadgeRenderer.style || '')) live = true;
     });
     const ch = r.channelThumbnailSupportedRenderers && r.channelThumbnailSupportedRenderers.channelThumbnailWithLinkRenderer;
-    add({
+    add(short ? shorts : items, {
       id: r.videoId,
       title: text(r.title) || text(r.headline),
       author: text(r.ownerText) || text(r.longBylineText) || text(r.shortBylineText),
       avatar: pick(ch && ch.thumbnail && ch.thumbnail.thumbnails) || pick(r.channelThumbnail && r.channelThumbnail.thumbnails),
       thumb: pick(r.thumbnail && r.thumbnail.thumbnails),
       dur: dur,
-      views: text(r.shortViewCountText) || text(r.viewCountText),
+      views: text(r.shortViewCountText) || text(r.viewCountText) || text(r.videoInfo),
       pub: text(r.publishedTimeText),
       live: live
     });
@@ -271,7 +348,7 @@ function readFeed(data) {
     });
     const av = find(m.image, 'avatarViewModel', [])[0];
     const img = find(l.contentImage, 'thumbnailViewModel', [])[0];
-    add({
+    add(items, {
       id: l.contentId,
       title: text(m.title),
       author: author,
@@ -283,22 +360,37 @@ function readFeed(data) {
       live: live
     });
   }
-  const skip = /^(adSlotRenderer|promotedVideoRenderer|promotedSparklesWebRenderer|searchPyvRenderer|reelShelfRenderer|shortsLockupViewModel|reelItemRenderer|feedFilterChipBarRenderer)$/;
+  function reelItem(r) {
+    add(shorts, { id: r.videoId, title: text(r.headline), views: text(r.viewCountText),
+      thumb: pick(r.thumbnail && r.thumbnail.thumbnails) });
+  }
+  function shortsLockup(l) {
+    const tap = find(l.onTap, 'reelWatchEndpoint', [])[0];
+    if (!tap) return;
+    const over = l.overlayMetadata || {};
+    const img = find(l, 'sources', [])[0] || (tap.thumbnail && tap.thumbnail.thumbnails);
+    add(shorts, { id: tap.videoId, title: text(over.primaryText), views: text(over.secondaryText), thumb: pick(img) });
+  }
+  const skip = /^(adSlotRenderer|promotedVideoRenderer|promotedSparklesWebRenderer|searchPyvRenderer|feedFilterChipBarRenderer)$/;
   const video = /^(videoRenderer|compactVideoRenderer|gridVideoRenderer|videoWithContextRenderer|playlistVideoRenderer)$/;
-  (function walk(o) {
+  const shelf = /^(reelShelfRenderer|richShelfRenderer|shelfRenderer)$/;
+  (function walk(o, inShelf) {
     if (!o || typeof o !== 'object') return;
-    if (Array.isArray(o)) { o.forEach(walk); return; }
+    if (Array.isArray(o)) { o.forEach(function (x) { walk(x, inShelf); }); return; }
     for (const k in o) {
       const v = o[k];
       if (!v || typeof v !== 'object' || skip.test(k)) continue;
       if (video.test(k)) classic(v);
       else if (k === 'lockupViewModel') lockup(v);
+      else if (k === 'reelItemRenderer') reelItem(v);
+      else if (k === 'shortsLockupViewModel') shortsLockup(v);
       else if (k === 'continuationItemRenderer' || k === 'continuationItemViewModel') {
-        find(v, 'continuationCommand', []).forEach(function (c) { if (c.token) next = c.token; });
-      } else walk(v);
+        // "Xem thêm" bên trong một dãy ngang không phải đoạn kế của cả danh sách.
+        if (!inShelf) find(v, 'continuationCommand', []).forEach(function (c) { if (c.token) next = c.token; });
+      } else walk(v, inShelf || shelf.test(k));
     }
-  })(data);
-  return { ok: true, items: items, next: next };
+  })(data, false);
+  return { ok: true, items: items, shorts: shorts, next: next };
 }
 ''';
 }

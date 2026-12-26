@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../../core/cookies.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/glass.dart';
 import '../macro/youtube/yt_account.dart';
@@ -25,13 +26,7 @@ class AccountsCard extends StatefulWidget {
 
 class _AccountsCardState extends State<AccountsCard> {
   static final _known = [
-    _Acc('Google / YouTube', [
-      'https://www.youtube.com',
-      'https://m.youtube.com',
-      'https://music.youtube.com',
-      'https://accounts.google.com',
-      'https://www.google.com',
-    ], ['SAPISID', '__Secure-3PAPISID', 'SID']),
+    _Acc('Google / YouTube', googleSites, ['SAPISID', '__Secure-3PAPISID', 'SID']),
     _Acc('Facebook', ['https://www.facebook.com', 'https://m.facebook.com'], ['c_user']),
     _Acc('Spotify', ['https://open.spotify.com', 'https://accounts.spotify.com'], ['sp_dc']),
     _Acc('TikTok', ['https://www.tiktok.com'], ['sessionid']),
@@ -49,29 +44,13 @@ class _AccountsCardState extends State<AccountsCard> {
     _scan();
   }
 
-  static String _base(String host) {
-    final p = host.split('.');
-    if (p.length <= 2) return host;
-    // ten.com.vn, ten.co.uk
-    final two = p[p.length - 2].length <= 3 && p.last.length == 2;
-    return p.sublist(p.length - (two ? 3 : 2)).join('.');
-  }
-
-  Future<List<Cookie>> _cookies(String url) async {
-    try {
-      return await CookieManager.instance().getCookies(url: WebUri(url));
-    } catch (_) {
-      return const [];
-    }
-  }
-
   Future<void> _scan() async {
     final found = <_Acc>[];
     final covered = <String>{};
     for (final a in _known) {
       for (final u in a.urls) {
-        covered.add(_base(Uri.parse(u).host));
-        final c = await _cookies(u);
+        covered.add(baseDomain(Uri.parse(u).host));
+        final c = await siteCookies(u);
         if (!found.contains(a) && c.any((e) => a.keys.contains(e.name))) found.add(a);
       }
     }
@@ -84,12 +63,12 @@ class _AccountsCardState extends State<AccountsCard> {
     final other = <_Acc>[];
     for (final h in hosts) {
       if (h.isEmpty) continue;
-      final b = _base(h);
+      final b = baseDomain(h);
       if (covered.contains(b)) continue;
       covered.add(b);
       final urls = {'https://$b', 'https://www.$b', 'https://$h'}.toList();
       for (final u in urls) {
-        if ((await _cookies(u)).isNotEmpty) {
+        if ((await siteCookies(u)).isNotEmpty) {
           other.add(_Acc(b, urls));
           break;
         }
@@ -100,26 +79,6 @@ class _AccountsCardState extends State<AccountsCard> {
       _in = found;
       _other = other;
     });
-  }
-
-  Future<void> _wipe(_Acc a) async {
-    final cm = CookieManager.instance();
-    for (final u in a.urls) {
-      final url = WebUri(u);
-      final host = url.host;
-      for (final c in await _cookies(u)) {
-        // Android không cho biết cookie thuộc miền nào: thử cả miền riêng lẫn miền chung.
-        for (final d in <String?>{null, host, '.$host', '.${_base(host)}'}) {
-          try {
-            await cm.setCookie(
-                url: url, name: c.name, value: 'x', domain: d, path: '/', maxAge: 0, isSecure: true);
-          } catch (_) {}
-        }
-      }
-      try {
-        await WebStorageManager.instance().deleteOrigin(origin: u);
-      } catch (_) {}
-    }
   }
 
   Future<bool> _confirm(String title, String body) async =>
@@ -142,7 +101,7 @@ class _AccountsCardState extends State<AccountsCard> {
       return;
     }
     setState(() => _busy = true);
-    await _wipe(a);
+    await wipeSites(a.urls);
     YtAccount.i.changed();
     await _scan();
     if (!mounted) return;
