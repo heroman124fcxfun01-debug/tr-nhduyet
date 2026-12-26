@@ -135,7 +135,6 @@ Future<String?> showCoverPicker(BuildContext context, {Widget? original, require
     context: context,
     isScrollControlled: true,
     builder: (ctx) {
-      final cs = Theme.of(ctx).colorScheme;
       Widget tile(String code, Widget child) => GestureDetector(
             onTap: () => Navigator.pop(ctx, code),
             child: Container(
