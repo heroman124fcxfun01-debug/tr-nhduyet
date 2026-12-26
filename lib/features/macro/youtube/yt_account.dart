@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../../core/cookies.dart';
+import '../../music/ytm/ytm_session.dart';
 import 'yt_fast.dart';
 import 'yt_native_player.dart';
 
@@ -58,6 +59,7 @@ class YtAccount extends ChangeNotifier {
   Future<void> signOut() async {
     _drop();
     await wipeSites(googleSites);
+    await YtmSession.i.clear();
     changed();
   }
 

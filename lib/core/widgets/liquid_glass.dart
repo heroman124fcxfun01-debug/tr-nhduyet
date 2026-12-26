@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../theme/lux.dart';
+
 /// Bóng mềm chỉ ở phía ngoài mặt kính: không lọt vào trong làm đục lớp kính trong suốt.
 void paintOuterShadow(
   Canvas canvas,
@@ -27,6 +29,7 @@ void paintGlassEdge(
   required bool dark,
   double strength = 1,
   double width = 1.2,
+  bool thread = true,
 }) {
   if (rect.isEmpty) return;
   final r = math.min(radius, rect.shortestSide / 2);
@@ -42,6 +45,9 @@ void paintGlassEdge(
       ..color = (dark ? Colors.black : const Color(0xFF1B2540))
           .withValues(alpha: dark ? 0.42 : 0.13),
   );
+
+  // Sợi vàng mảnh nằm ngay trong viền sáng.
+  if (thread) paintGoldThread(canvas, face, width: 1.1, alpha: a(dark ? 0.7 : 0.9), inset: 2.0);
 
   // Viền sáng một nét: sáng ở góc trên trái và dưới phải. Không làm mờ, không cắt hình.
   canvas.drawRRect(
@@ -70,7 +76,8 @@ class LiquidLens extends StatelessWidget {
     super.key,
     required this.size,
     required this.dark,
-    required this.tint,
+    this.tint = Colors.transparent,
+    this.rim = false,
     this.press = 0,
     this.magnify = 1.16,
   });
@@ -78,6 +85,9 @@ class LiquidLens extends StatelessWidget {
   final Size size;
   final bool dark;
   final Color tint;
+
+  /// Viền vàng rõ quanh giọt nước (mục đang chọn trên dock).
+  final bool rim;
 
   /// 0..1: đang bị nhấn giữ thì phồng lên và sáng hơn.
   final double press;
@@ -103,7 +113,7 @@ class LiquidLens extends StatelessWidget {
             )
           else
             const SizedBox.shrink(),
-          CustomPaint(painter: _LensGlassPainter(dark, tint, press)),
+          CustomPaint(painter: _LensGlassPainter(dark, tint, press, rim)),
         ],
       ),
     );
@@ -134,10 +144,11 @@ class _LensShadowPainter extends CustomPainter {
 }
 
 class _LensGlassPainter extends CustomPainter {
-  _LensGlassPainter(this.dark, this.tint, this.press);
+  _LensGlassPainter(this.dark, this.tint, this.press, this.rim);
   final bool dark;
   final Color tint;
   final double press;
+  final bool rim;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -147,7 +158,7 @@ class _LensGlassPainter extends CustomPainter {
     final face = RRect.fromRectAndRadius(rect, Radius.circular(r));
     final lift = press * 0.6;
 
-    // Mặt kính trong, sáng hơn nền dock một chút.
+    // Mặt kính trong, sáng hơn nền dock một chút; giữa hơi sẫm để thấy độ dày giọt nước.
     canvas.drawRRect(
       face,
       Paint()
@@ -155,12 +166,16 @@ class _LensGlassPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Colors.white.withValues(alpha: (dark ? 0.20 : 0.26) + lift * 0.10),
-            Colors.white.withValues(alpha: (dark ? 0.07 : 0.08) + lift * 0.05),
+            Colors.white.withValues(alpha: (dark ? 0.20 : 0.36) + lift * 0.10),
+            (dark ? Colors.white : Colors.black).withValues(alpha: 0.05 + lift * 0.02),
+            Colors.white.withValues(alpha: (dark ? 0.09 : 0.22) + lift * 0.05),
           ],
+          stops: const [0, 0.55, 1],
         ).createShader(rect),
     );
-    canvas.drawRRect(face, Paint()..color = tint.withValues(alpha: dark ? 0.16 : 0.12));
+    if (tint.a > 0) {
+      canvas.drawRRect(face, Paint()..color = tint.withValues(alpha: dark ? 0.16 : 0.12));
+    }
 
     canvas.save();
     canvas.clipRRect(face);
@@ -211,7 +226,8 @@ class _LensGlassPainter extends CustomPainter {
     );
     canvas.restore();
 
-    paintGlassEdge(canvas, rect, r, dark: dark, strength: 1 + 0.25 * press, width: 1.3);
+    paintGlassEdge(canvas, rect, r, dark: dark, strength: 1 + 0.25 * press, width: 1.3, thread: !rim);
+    if (rim) paintGoldThread(canvas, face, width: 1.6, alpha: 1, inset: 0.2);
   }
 
   @override

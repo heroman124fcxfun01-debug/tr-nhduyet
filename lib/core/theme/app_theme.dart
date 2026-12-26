@@ -1,6 +1,7 @@
 import '../widgets/glass.dart';
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
+import 'lux.dart';
 import 'neo_shapes.dart';
 
 /// Bộ màu và độ nổi khối dùng chung (cùng kiểu với Booknew).
@@ -36,7 +37,7 @@ class NeoBrutalistTokens extends ThemeExtension<NeoBrutalistTokens> {
     paperSurface: Color(0x99FFFFFF),
     secondaryPaper: AppColors.lightSecondarySurface,
     lowerSheetEdge: AppColors.neoPaperEdgeLight,
-    accentBlue: AppColors.cobaltBlue,
+    accentBlue: Lux.ink,
     subtleBorder: Color(0xFFE5E7EB),
     dividerColor: Color(0xFFF3F4F6),
   );
@@ -48,7 +49,7 @@ class NeoBrutalistTokens extends ThemeExtension<NeoBrutalistTokens> {
     paperSurface: Color(0x1FFFFFFF),
     secondaryPaper: AppColors.darkSecondarySurface,
     lowerSheetEdge: AppColors.neoPaperEdgeDark,
-    accentBlue: AppColors.darkBlue,
+    accentBlue: Lux.goldOnBlack,
     subtleBorder: Color(0xFF2C2C2E),
     dividerColor: Color(0xFF262629),
   );
@@ -113,111 +114,173 @@ class AppTheme {
 
   static const _font = 'BeVietnamPro';
 
-  /// Áp kiểu nổi khối cho mọi nút, chip, ô nhập, hộp thoại và bảng.
+  /// Áp kiểu "đen bóng, sợi vàng" cho mọi nút, chip, ô nhập, hộp thoại, bảng và thanh trượt.
   static ThemeData _raised(ThemeData base, NeoBrutalistTokens neo) {
     final cs = base.colorScheme;
+    final dark = neo.isDark;
     final ink = neo.inkBorder;
-    final glass = GlassBox.fill(neo.isDark);
+    final glass = GlassBox.fill(dark);
     final side = BorderSide(color: ink, width: 1);
+    final white = dark ? const Color(0xFF3B3942) : const Color(0xFFF3F2F0);
+    final icon = Lux.icon(dark);
     NeoRaisedBorder shape(double radius) => NeoRaisedBorder(
           shadow: neo.hardShadow,
           radius: BorderRadius.circular(radius),
           side: side,
         );
-    ButtonStyle button({Color? fill, double radius = 999}) => ButtonStyle(
-          shape: WidgetStatePropertyAll(shape(radius)),
-          side: WidgetStatePropertyAll(side),
-          elevation: const WidgetStatePropertyAll(0),
-          backgroundColor:
-              fill == null ? null : WidgetStatePropertyAll(fill),
+    // Nút thường: trắng viền vàng. Nút chính: đen bóng, chữ vàng.
+    ButtonStyle button({required bool black, double radius = 999}) => ButtonStyle(
+          shape: WidgetStatePropertyAll(LuxShape(black: black, dark: dark, radius: radius)),
+          side: const WidgetStatePropertyAll(BorderSide.none),
+          elevation: const WidgetStatePropertyAll(2),
+          shadowColor: const WidgetStatePropertyAll(Color(0x66000000)),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            final c = black ? Lux.blackMid : white;
+            return states.contains(WidgetState.disabled) ? c.withValues(alpha: 0.45) : c;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            final c = black ? Lux.goldOnBlack : cs.onSurface;
+            return states.contains(WidgetState.disabled) ? c.withValues(alpha: 0.5) : c;
+          }),
+          iconColor: WidgetStateProperty.resolveWith((states) {
+            final c = black ? Lux.goldOnBlack : icon;
+            return states.contains(WidgetState.disabled) ? c.withValues(alpha: 0.5) : c;
+          }),
         );
     NeoInputBorder field(Color color, double width) => NeoInputBorder(
           shadow: neo.hardShadow,
           borderSide: BorderSide(color: color, width: width),
         );
+    WidgetStateProperty<Color?> on(Color selected, Color other) => WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? selected : other);
 
     return base.copyWith(
-      iconTheme: base.iconTheme.copyWith(size: 20),
-      listTileTheme: const ListTileThemeData(
-        contentPadding: EdgeInsets.symmetric(horizontal: 14),
+      iconTheme: base.iconTheme.copyWith(size: 20, color: icon),
+      primaryIconTheme: base.primaryIconTheme.copyWith(color: icon),
+      listTileTheme: ListTileThemeData(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
         horizontalTitleGap: 10,
+        iconColor: icon,
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: glass,
-        selectedColor: neo.isDark ? const Color(0xFF6B4E00) : cs.tertiary,
-        elevation: 0,
-        pressElevation: 0,
-        side: side,
-        shape: shape(999),
+        color: on(Lux.blackMid, white),
+        backgroundColor: white,
+        selectedColor: Lux.blackMid,
+        labelStyle: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: WidgetStateColor.resolveWith(
+              (states) => states.contains(WidgetState.selected) ? Lux.goldOnBlack : cs.onSurface),
+        ),
+        checkmarkColor: Lux.goldOnBlack,
+        elevation: 1,
+        pressElevation: 2,
+        shadowColor: const Color(0x66000000),
+        side: const BorderSide(color: Lux.thread, width: 1.2),
+        shape: const StadiumBorder(side: BorderSide(color: Lux.thread, width: 1.2)),
       ),
-      textButtonTheme: TextButtonThemeData(style: button(fill: glass)),
-      outlinedButtonTheme:
-          OutlinedButtonThemeData(style: button(fill: glass)),
-      filledButtonTheme: FilledButtonThemeData(style: button()),
-      elevatedButtonTheme: ElevatedButtonThemeData(style: button()),
+      textButtonTheme: TextButtonThemeData(style: button(black: false)),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: button(black: false)),
+      filledButtonTheme: FilledButtonThemeData(style: button(black: true)),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: button(black: true)),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: Lux.blackMid,
+        foregroundColor: Lux.goldOnBlack,
+        shape: LuxShape(black: true, strip: false, radius: 18),
+      ),
       iconButtonTheme: IconButtonThemeData(
-        style: button(fill: glass).copyWith(
+        style: button(black: false).copyWith(
           minimumSize: const WidgetStatePropertyAll(Size(34, 34)),
           padding: const WidgetStatePropertyAll(EdgeInsets.zero),
           iconSize: const WidgetStatePropertyAll(18),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),
-      cardTheme: base.cardTheme.copyWith(
-          color: glass, elevation: 0, shape: shape(14)),
-      dialogTheme: base.dialogTheme.copyWith(
-          backgroundColor: glass, elevation: 0, shape: shape(18)),
-      popupMenuTheme: PopupMenuThemeData(
-          color: glass, elevation: 0, shape: shape(16)),
+      cardTheme: base.cardTheme.copyWith(color: glass, elevation: 0, shape: shape(14)),
+      dialogTheme: base.dialogTheme.copyWith(backgroundColor: glass, elevation: 0, shape: shape(18)),
+      popupMenuTheme: PopupMenuThemeData(color: glass, elevation: 0, shape: shape(16)),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: glass,
         modalBackgroundColor: glass,
         elevation: 0,
         modalElevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius:
-              const BorderRadius.vertical(top: Radius.circular(22)),
-          side: BorderSide(color: ink, width: 1),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+          side: BorderSide(color: Lux.thread, width: 1),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: Lux.blackMid,
+        contentTextStyle: TextStyle(
+            fontFamily: base.textTheme.bodyMedium?.fontFamily,
+            fontSize: 13,
+            color: const Color(0xFFF3EEE2)),
+        actionTextColor: Lux.goldOnBlack,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+          side: BorderSide(color: Lux.rim, width: 1),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: glass,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         border: field(ink, 1),
         enabledBorder: field(ink, 1),
-        focusedBorder: field(cs.primary, 2),
+        focusedBorder: field(Lux.thread, 2),
         errorBorder: field(cs.error, 1.5),
         focusedErrorBorder: field(cs.error, 2),
         disabledBorder: field(ink.withValues(alpha: 0.3), 1.2),
       ),
       checkboxTheme: CheckboxThemeData(
         shape: const CircleBorder(),
-        side: side,
+        side: const BorderSide(color: Lux.thread, width: 1.4),
+        fillColor: on(Lux.blackMid, Colors.transparent),
+        checkColor: const WidgetStatePropertyAll(Lux.goldOnBlack),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: on(Lux.goldOnBlack, dark ? const Color(0xFFD8D5CF) : Colors.white),
+        trackColor: on(Lux.blackMid, dark ? const Color(0xFF45424C) : const Color(0xFFD7D4CF)),
+        trackOutlineColor: on(Lux.rim, Lux.thread.withValues(alpha: 0.7)),
+      ),
+      radioTheme: RadioThemeData(fillColor: on(dark ? Lux.goldOnBlack : Lux.blackMid, Lux.thread)),
+      sliderTheme: base.sliderTheme.copyWith(
+        trackHeight: 6,
+        trackShape: const LuxSliderTrackShape(),
+        thumbShape: const LuxSliderThumbShape(),
+        inactiveTrackColor: dark ? const Color(0x33FFFFFF) : const Color(0x26000000),
+        activeTickMarkColor: const Color(0x80F6DC9A),
+        inactiveTickMarkColor: dark ? const Color(0x55FFFFFF) : const Color(0x55000000),
+        overlayColor: Lux.thread.withValues(alpha: 0.18),
+        valueIndicatorColor: Lux.blackMid,
+        valueIndicatorTextStyle: TextStyle(
+            fontFamily: base.textTheme.bodyMedium?.fontFamily,
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: Lux.goldOnBlack),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: Lux.thread,
+        linearTrackColor: dark ? const Color(0x33FFFFFF) : const Color(0x1F000000),
       ),
     );
   }
 
-  static SwitchThemeData _neoSwitch(Color ink) => SwitchThemeData(
-        thumbColor: const WidgetStatePropertyAll(Color(0xFFF4F2EE)),
-        trackOutlineColor: WidgetStatePropertyAll(ink.withValues(alpha: 0.4)),
-      );
-
   static ThemeData light({String? font}) {
     const colors = ColorScheme.light(
-      primary: AppColors.cobaltBlue,
-      onPrimary: Colors.white,
-      primaryContainer: AppColors.cobaltBlueSoft,
-      onPrimaryContainer: AppColors.cobaltBlue,
+      primary: Lux.ink,
+      onPrimary: Lux.goldOnBlack,
+      primaryContainer: Color(0xFFEFE6D0),
+      onPrimaryContainer: Color(0xFF5C4A1E),
       secondary: AppColors.emeraldGreen,
       onSecondary: Colors.white,
       secondaryContainer: AppColors.emeraldGreenSoft,
       onSecondaryContainer: Color(0xFF1A7F37),
-      tertiary: AppColors.amberGold,
-      onTertiary: AppColors.amberInk,
-      tertiaryContainer: AppColors.amberGoldSoft,
-      onTertiaryContainer: Color(0xFFB25E00),
+      tertiary: Lux.thread,
+      onTertiary: Lux.ink,
+      tertiaryContainer: Color(0xFFF3E7C6),
+      onTertiaryContainer: Color(0xFF6B5117),
       error: AppColors.coralRed,
       onError: Colors.white,
       errorContainer: AppColors.coralRedSoft,
@@ -238,29 +301,24 @@ class AppTheme {
       scaffoldBackgroundColor: AppColors.lightBackground,
       extensions: const [tokens],
       splashFactory: InkSparkle.splashFactory,
-      switchTheme: _neoSwitch(tokens.inkBorder),
-      sliderTheme: const SliderThemeData(
-        trackHeight: 8,
-        thumbShape: RoundSliderThumbShape(enabledThumbRadius: 12, elevation: 4),
-      ),
     );
     return _raised(base, tokens);
   }
 
   static ThemeData dark({String? font}) {
     const colors = ColorScheme.dark(
-      primary: AppColors.darkBlue,
-      onPrimary: Colors.white,
-      primaryContainer: AppColors.darkBlueSoft,
-      onPrimaryContainer: AppColors.darkBlue,
+      primary: Lux.goldOnBlack,
+      onPrimary: Lux.ink,
+      primaryContainer: Color(0xFF3A3122),
+      onPrimaryContainer: Lux.goldOnBlack,
       secondary: AppColors.darkGreen,
       onSecondary: Colors.black,
       secondaryContainer: AppColors.darkGreenSoft,
       onSecondaryContainer: AppColors.darkGreen,
-      tertiary: AppColors.darkOrange,
-      onTertiary: Colors.black,
-      tertiaryContainer: AppColors.darkOrangeSoft,
-      onTertiaryContainer: AppColors.darkOrange,
+      tertiary: Lux.rim,
+      onTertiary: Lux.ink,
+      tertiaryContainer: Color(0xFF3A3122),
+      onTertiaryContainer: Lux.goldOnBlack,
       error: AppColors.darkRed,
       onError: Colors.white,
       errorContainer: AppColors.darkRedSoft,
@@ -281,11 +339,6 @@ class AppTheme {
       scaffoldBackgroundColor: AppColors.darkBackground,
       extensions: const [tokens],
       splashFactory: InkSparkle.splashFactory,
-      switchTheme: _neoSwitch(tokens.inkBorder),
-      sliderTheme: const SliderThemeData(
-        trackHeight: 8,
-        thumbShape: RoundSliderThumbShape(enabledThumbRadius: 12, elevation: 4),
-      ),
     );
     return _raised(base, tokens);
   }

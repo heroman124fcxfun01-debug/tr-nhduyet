@@ -1040,7 +1040,7 @@ class WebErrorPage extends StatelessWidget {
       color: Theme.of(context).scaffoldBackgroundColor,
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(28, 28, 28, 120),
+          padding: const EdgeInsets.fromLTRB(28, 28, 28, 146),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

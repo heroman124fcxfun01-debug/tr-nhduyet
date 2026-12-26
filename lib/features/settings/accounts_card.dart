@@ -5,6 +5,7 @@ import '../../core/cookies.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/glass.dart';
 import '../macro/youtube/yt_account.dart';
+import '../music/ytm/ytm_session.dart';
 import '../web/web_state.dart';
 
 /// Một dịch vụ hoặc trang web đang lưu phiên đăng nhập trong app.
@@ -102,6 +103,7 @@ class _AccountsCardState extends State<AccountsCard> {
     }
     setState(() => _busy = true);
     await wipeSites(a.urls);
+    if (identical(a.urls, googleSites)) await YtmSession.i.clear();
     YtAccount.i.changed();
     await _scan();
     if (!mounted) return;
@@ -120,6 +122,7 @@ class _AccountsCardState extends State<AccountsCard> {
       await WebStorageManager.instance().deleteAllData();
       await InAppWebViewController.clearAllCache();
     } catch (_) {}
+    await YtmSession.i.clear();
     YtAccount.i.changed();
     await _scan();
     if (!mounted) return;

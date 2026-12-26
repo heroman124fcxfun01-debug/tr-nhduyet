@@ -3,43 +3,45 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../app_settings.dart';
-import '../theme/neo_shapes.dart';
+import '../theme/lux.dart';
 import 'glass.dart';
 import 'liquid_glass.dart';
+import 'lux_widgets.dart';
 
 /// Ba mục của ứng dụng.
 enum AppTab {
-  web('Web', Icons.public_rounded),
-  macro('Macro', Icons.movie_filter_rounded),
-  music('Music', Icons.music_note_rounded);
+  web('Web', PhosphorIconsDuotone.globe),
+  macro('Macro', PhosphorIconsDuotone.filmSlate),
+  music('Music', PhosphorIconsDuotone.musicNotes);
 
   const AppTab(this.label, this.icon);
   final String label;
-  final IconData icon;
+  final PhosphorDuotoneIconData icon;
 }
 
 /// Năm mục của dock chính, từ trái sang phải.
 enum DockId {
-  youtube(Icons.smart_display_rounded, 'YouTube'),
-  music(Icons.music_note_rounded, 'Nhạc'),
-  web(Icons.home_rounded, 'Duyệt web'),
-  movie(Icons.movie_filter_rounded, 'Tủ phim'),
-  settings(Icons.settings_rounded, 'Cài đặt');
+  youtube(PhosphorIconsDuotone.youtubeLogo, 'YouTube'),
+  music(PhosphorIconsDuotone.musicNotes, 'Nhạc'),
+  web(PhosphorIconsDuotone.house, 'Duyệt web'),
+  movie(PhosphorIconsDuotone.filmSlate, 'Tủ phim'),
+  settings(PhosphorIconsDuotone.gearSix, 'Cài đặt');
 
   const DockId(this.icon, this.label);
-  final IconData icon;
+  final PhosphorDuotoneIconData icon;
   final String label;
-
 }
 
-/// Kích thước dock dẹt dưới cùng (dùng chung để đặt thanh nằm ngay phía trên).
-const double kDockHeight = 44;
+/// Kích thước dock dưới cùng (dùng chung để đặt thanh nằm ngay phía trên).
+/// Cao 64 để chứa giọt nước bè khoảng 112×56.
+const double kDockHeight = 64;
 const double kDockGap = 8;
 const double kDockBottom = 10;
 /// Thanh nhỏ của mục (tủ phim: tìm kiếm, cài đặt, sắp xếp) nổi ngay phía trên dock chính.
-const double kSubBarH = 38;
+const double kSubBarH = 44;
 /// Thanh địa chỉ đã gộp vào dock nên không còn thanh riêng phía trên.
 const double kAddressHeight = 0;
 
@@ -309,28 +311,16 @@ class NavController extends ChangeNotifier {
 /// Phải đặt trực tiếp trong một [Stack].
 /// Viên thuốc nổi trên nền dock: nền đặc hơn một chút, viền sáng mảnh và bóng đổ xuống dưới,
 /// để nhìn rõ là nằm cao hơn mặt nền chứ không dính liền với nó.
-BoxDecoration raisedPill(ColorScheme cs, {Color? tint, double radius = 99}) {
-  // Viên thuốc luôn đậm hơn nền: sáng thì xám đậm hơn trắng, tối thì đen hơn nền.
+Decoration raisedPill(ColorScheme cs, {Color? tint, double radius = 99}) {
+  // Kiểu nút trắng viền vàng có đế; [tint] phủ nhẹ màu (tab riêng tư).
   final dark = cs.brightness == Brightness.dark;
-  // Cùng độ trong suốt với mọi bề mặt kính khác (chỉnh ở Cài đặt).
-  var base = GlassBox.fill(dark);
-  if (tint != null) base = Color.alphaBlend(tint.withValues(alpha: 0.22), base);
-  return BoxDecoration(
-    color: base,
-    gradient: liquidSheen(dark, base),
-    borderRadius: BorderRadius.circular(radius),
-    border: LiquidBoxBorder(
-        color: Colors.white.withValues(alpha: dark ? 0.5 : 0.85), width: 1),
-    boxShadow: [
-      BoxShadow(
-          color: Colors.black.withValues(alpha: 0.22),
-          blurRadius: 8,
-          offset: const Offset(0, 3)),
-      BoxShadow(
-          color: Colors.black.withValues(alpha: 0.12),
-          blurRadius: 2,
-          offset: const Offset(0, 1)),
-    ],
+  return LuxDecoration(
+    dark: dark,
+    radius: radius,
+    fill: tint == null
+        ? null
+        : Color.alphaBlend(
+            tint.withValues(alpha: 0.22), dark ? const Color(0xFF3B3942) : const Color(0xFFF3F2F0)),
   );
 }
 
@@ -463,7 +453,8 @@ class _CatDockState extends State<CatDock> {
           liquid: true,
           blur: _glassBlur,
           shrink: true,
-          padding: const EdgeInsets.symmetric(horizontal: 2),
+          base: true,
+          padding: EdgeInsets.symmetric(horizontal: open ? 4 : 0),
           child: AnimatedSize(
             duration: const Duration(milliseconds: 260),
             curve: Curves.easeOutCubic,
@@ -476,10 +467,13 @@ class _CatDockState extends State<CatDock> {
                   behavior: HitTestBehavior.opaque,
                   onTap: () => nav.setTools(!open),
                   child: SizedBox(
-                    width: 38,
+                    width: kSubBarH,
                     height: kSubBarH,
-                    child: Icon(open ? Icons.chevron_right_rounded : Icons.apps_rounded,
-                        size: 22, color: open ? cs.primary : cs.onSurface),
+                    child: Center(
+                      child: PhosphorIcon(
+                          open ? PhosphorIconsDuotone.caretRight : PhosphorIconsDuotone.squaresFour,
+                          size: 24),
+                    ),
                   ),
                 ),
               ],
@@ -494,6 +488,7 @@ class _CatDockState extends State<CatDock> {
           height: kSubBarH,
           liquid: true,
           blur: _glassBlur,
+          base: true,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: nav.macroBar?.call(context) ?? const SizedBox.shrink(),
         ),
@@ -519,6 +514,7 @@ class _CatDockState extends State<CatDock> {
               height: kDockHeight,
               liquid: true,
               blur: _glassBlur,
+              base: true,
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 180),
@@ -577,18 +573,12 @@ class _CatDockState extends State<CatDock> {
                   key: const ValueKey('button'),
                   right: 0,
                   bottom: 0,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  child: LuxRoundButton(
+                    music ? PhosphorIconsDuotone.musicNotes : PhosphorIconsDuotone.youtubeLogo,
+                    size: kDockHeight,
+                    iconSize: 30,
+                    black: true,
                     onTap: () => nav.setYtDock(!nav.ytDockOpen),
-                    child: GlassBox(
-                      width: kDockHeight,
-                      height: kDockHeight,
-                      liquid: true,
-                      blur: _glassBlur,
-                      tint: music ? cs.primary : const Color(0xFFE53935),
-                      child: Icon(music ? Icons.music_note_rounded : Icons.smart_display_rounded,
-                          size: 27, color: Colors.white),
-                    ),
                   ),
                 ),
             ],
@@ -606,12 +596,11 @@ class _CatDockState extends State<CatDock> {
       height: kDockHeight,
       liquid: true,
       blur: _glassBlur,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+      base: true,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: _ElasticDock(
         index: sel,
-        itemW: 46,
         dark: cs.brightness == Brightness.dark,
-        tint: cs.primary,
         onSelect: (i) => _tapDock(ids[i]),
         children: [for (final d in ids) _dockItem(cs, d)],
       ),
@@ -630,22 +619,16 @@ class _CatDockState extends State<CatDock> {
 
   Widget _dockItem(ColorScheme cs, DockId d) {
     final on = d != DockId.settings && nav.dockId == d;
-    final big = d == DockId.web;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _tapDock(d),
-      child: SizedBox(
-        width: 46,
-        height: kDockHeight,
-        child: Center(
-          // Biểu tượng của mục đang chọn nảy nhẹ khi viên kính trượt tới (viên kính còn phóng to thêm).
-          child: AnimatedScale(
-            scale: on ? 1.16 : 1.0,
-            duration: const Duration(milliseconds: 520),
-            curve: Curves.elasticOut,
-            child: Icon(d.icon,
-                size: big ? 26 : 23, color: on ? cs.primary : cs.onSurface),
-          ),
+      child: Center(
+        // Biểu tượng của mục đang chọn nảy nhẹ khi viên kính trượt tới (viên kính còn phóng to thêm).
+        child: AnimatedScale(
+          scale: on ? 1.16 : 1.0,
+          duration: const Duration(milliseconds: 520),
+          curve: Curves.elasticOut,
+          child: PhosphorIcon(d.icon, size: 26, color: Lux.icon(cs.brightness == Brightness.dark)),
         ),
       ),
     );
@@ -807,24 +790,21 @@ class DockAddress extends StatelessWidget {
 /// Viên kính có một lò xo ở tâm; khi chạy nó giãn dài theo vận tốc (mép sau chậm hơn mép trước)
 /// rồi co lại và nảy nhẹ khi tới nơi, như một giọt thạch. Nhấn giữ lên viên kính thì nó phồng lên,
 /// kéo ngang thì viên kính bám theo ngón tay, thả ra thì dính vào mục gần nhất.
+/// Ô đang có giọt nước nở rộng ra (giọt nước bè), các ô khác dồn lại theo đúng nhịp lò xo.
 class _ElasticDock extends StatefulWidget {
   const _ElasticDock({
     required this.index,
-    required this.itemW,
     required this.onSelect,
     required this.dark,
-    required this.tint,
     required this.children,
   });
 
   /// Mục đang chọn; -1 = không có (viên kính thu nhỏ lại rồi ẩn).
   final int index;
-  final double itemW;
 
   /// Người dùng kéo viên kính thả lên mục thứ i.
   final ValueChanged<int> onSelect;
   final bool dark;
-  final Color tint;
   final List<Widget> children;
 
   @override
@@ -838,7 +818,7 @@ class _ElasticDockState extends State<_ElasticDock>
   static const double _c = 25;
   // Mỗi px/giây vận tốc làm viên kính giãn thêm chừng này px.
   static const double _stretch = 0.04;
-  static const double _h0 = 38;
+  static const double _h0 = kDockHeight - 8;
 
   late final Ticker _ticker;
   final ValueNotifier<int> _frame = ValueNotifier<int>(0);
@@ -857,25 +837,22 @@ class _ElasticDockState extends State<_ElasticDock>
   double _grabDx = 0;
 
   int get _n => widget.children.length;
-  double get _gap => (_w - _n * widget.itemW) / (_n + 1);
-  double get _pitch => widget.itemW + _gap;
-  // Viên kính dẹt và rộng gần bằng một ô mục, không còn tròn như cục bi.
-  double get _bw0 => (_pitch * 0.84).clamp(widget.itemW + 8, 66.0).toDouble();
+  // Ô đang chọn rộng hơn để chứa giọt nước bè; các ô còn lại chia đều phần còn lại.
+  double get _sw => math.min(112.0, _w * 0.32);
+  double get _nw => (_w - _sw) / (_n - 1);
+  double get _bw0 => _sw;
 
-  double _centre(int i) =>
-      _gap * (i + 1) + widget.itemW * i + widget.itemW / 2;
+  /// Tâm giọt nước khi đứng ở mục [i].
+  double _centre(int i) => i * _nw + _sw / 2;
 
-  int _nearest(double x) {
-    var best = 0;
-    var bd = double.infinity;
-    for (var i = 0; i < _n; i++) {
-      final d = (x - _centre(i)).abs();
-      if (d < bd) {
-        bd = d;
-        best = i;
-      }
-    }
-    return best;
+  int _nearest(double x) => ((x - _sw / 2) / _nw).round().clamp(0, _n - 1);
+
+  /// Bề rộng ô [j] lúc này: ô càng gần giọt nước càng nở.
+  double _slot(int j) {
+    final p = ((_x - _sw / 2) / _nw).clamp(0.0, (_n - 1).toDouble());
+    final spread = _nw + (_sw - _nw) * math.max(0.0, 1 - (j - p).abs());
+    final even = _w / _n;
+    return even + (spread - even) * _sc.clamp(0.0, 1.0);
   }
 
   void _wake() {
@@ -1036,7 +1013,7 @@ class _ElasticDockState extends State<_ElasticDock>
           child: LiquidLens(
             size: Size(w, h),
             dark: widget.dark,
-            tint: widget.tint,
+            rim: true,
             press: press,
             magnify: 1 + (0.16 + 0.12 * press) * motion,
           ),
@@ -1072,12 +1049,11 @@ class _ElasticDockState extends State<_ElasticDock>
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                // Hàng biểu tượng vẽ thành lớp riêng: viên kính chạy không làm vẽ lại biểu tượng.
-                RepaintBoundary(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: widget.children,
-                  ),
+                // Flow chỉ dịch các biểu tượng theo ô (mỗi biểu tượng là một lớp riêng, không vẽ lại).
+                Flow(
+                  delegate: _SlotFlow(this, _nw),
+                  clipBehavior: Clip.none,
+                  children: widget.children,
                 ),
                 // Viên kính nằm trên các biểu tượng để soi phóng to chúng; chạm xuyên qua nó.
                 AnimatedBuilder(
@@ -1091,4 +1067,35 @@ class _ElasticDockState extends State<_ElasticDock>
       );
     });
   }
+}
+
+/// Đặt từng biểu tượng vào giữa ô của nó; bề rộng ô đổi theo vị trí giọt nước.
+class _SlotFlow extends FlowDelegate {
+  _SlotFlow(this.dock, this.childWidth) : super(repaint: dock._frame);
+
+  final _ElasticDockState dock;
+  final double childWidth;
+
+  @override
+  Size getSize(BoxConstraints constraints) => Size(constraints.maxWidth, kDockHeight);
+
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
+      BoxConstraints.tightFor(width: childWidth, height: kDockHeight);
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    var left = 0.0;
+    for (var j = 0; j < context.childCount; j++) {
+      final w = dock._slot(j);
+      context.paintChild(j, transform: Matrix4.translationValues(left + (w - childWidth) / 2, 0, 0));
+      left += w;
+    }
+  }
+
+  @override
+  bool shouldRelayout(_SlotFlow old) => old.childWidth != childWidth;
+
+  @override
+  bool shouldRepaint(_SlotFlow old) => true;
 }

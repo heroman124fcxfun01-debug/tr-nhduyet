@@ -1,0 +1,162 @@
+import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
+import '../theme/lux.dart';
+import 'neo_controls.dart' show NeoPressEffect;
+
+/// Nút viên thuốc: trắng viền vàng, hoặc đen bóng khi [black] (nhấn mạnh / đang bật).
+class LuxButton extends StatelessWidget {
+  const LuxButton({
+    super.key,
+    this.label,
+    this.icon,
+    this.leading,
+    this.trailing,
+    required this.onTap,
+    this.black = false,
+    this.height = 40,
+    this.padding,
+    this.fontSize = 13,
+    this.iconSize,
+    this.expand = false,
+    this.fontFamily,
+    this.iconColor,
+    this.textColor,
+    this.radius = 999,
+  });
+
+  final String? label;
+  final PhosphorDuotoneIconData? icon;
+
+  /// Thay cho [icon] khi cần vẽ riêng (chấm màu, ảnh nhỏ).
+  final Widget? leading;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool black;
+  final double height;
+  final EdgeInsetsGeometry? padding;
+  final double fontSize;
+  final double? iconSize;
+  final bool expand;
+  final String? fontFamily;
+  final Color? iconColor;
+  final Color? textColor;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Lux.isDark(context);
+    final fg = textColor ?? (black ? Lux.goldOnBlack : Theme.of(context).colorScheme.onSurface);
+    final ic = iconColor ?? (black ? Lux.goldOnBlack : Lux.icon(dark));
+    final lead = leading ??
+        (icon == null ? null : PhosphorIcon(icon!, size: iconSize ?? (height < 36 ? 15 : 18), color: ic));
+    final content = Row(
+      mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (lead != null) lead,
+        if (lead != null && label != null) const SizedBox(width: 7),
+        if (label != null)
+          Flexible(
+            child: Text(
+              label!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w800, color: fg, fontFamily: fontFamily),
+            ),
+          ),
+        if (trailing != null) const SizedBox(width: 8),
+        if (trailing != null) trailing!,
+      ],
+    );
+    final body = Container(
+      height: height,
+      constraints: BoxConstraints(minWidth: height),
+      padding: padding ?? EdgeInsets.symmetric(horizontal: label == null ? 0 : (height < 36 ? 11 : 14)),
+      decoration: LuxDecoration(black: black, dark: dark, radius: radius),
+      child: content,
+    );
+    return Opacity(
+      opacity: onTap == null ? 0.45 : 1,
+      child: NeoPressEffect(onTap: onTap, child: body),
+    );
+  }
+}
+
+/// Ô biểu tượng đen bóng viền vàng (đầu mỗi thẻ, lối tắt).
+class LuxIconTile extends StatelessWidget {
+  const LuxIconTile(this.icon, {super.key, this.size = 36, this.radius = 12, this.iconSize});
+
+  final PhosphorDuotoneIconData icon;
+  final double size;
+  final double radius;
+  final double? iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: LuxDecoration(black: true, dark: Lux.isDark(context), radius: radius, depth: 2),
+      child: PhosphorIcon(icon, size: iconSize ?? size * 0.56, color: Lux.goldOnBlack),
+    );
+  }
+}
+
+/// Đầu thẻ: ô biểu tượng + tiêu đề (+ nút phụ bên phải).
+class LuxCardHeader extends StatelessWidget {
+  const LuxCardHeader(this.icon, this.title, {super.key, this.trailing});
+
+  final PhosphorDuotoneIconData icon;
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(children: [
+      LuxIconTile(icon),
+      const SizedBox(width: 11),
+      Expanded(
+        child: Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900)),
+      ),
+      if (trailing != null) trailing!,
+    ]);
+  }
+}
+
+/// Nút tròn trắng viền vàng (quay lại, cài đặt, công cụ).
+class LuxRoundButton extends StatelessWidget {
+  const LuxRoundButton(
+    this.icon, {
+    super.key,
+    required this.onTap,
+    this.size = 40,
+    this.black = false,
+    this.color,
+    this.iconSize,
+  });
+
+  final PhosphorDuotoneIconData icon;
+  final VoidCallback? onTap;
+  final double size;
+  final bool black;
+  final Color? color;
+  final double? iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Lux.isDark(context);
+    return NeoPressEffect(
+      onTap: onTap,
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: LuxDecoration(black: black, dark: dark),
+        child: PhosphorIcon(icon,
+            size: iconSize ?? size * 0.52, color: color ?? (black ? Lux.goldOnBlack : Lux.icon(dark))),
+      ),
+    );
+  }
+}

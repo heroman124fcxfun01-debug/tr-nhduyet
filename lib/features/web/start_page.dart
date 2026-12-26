@@ -172,9 +172,9 @@ class _StartPageState extends State<StartPage> {
         return LayoutBuilder(
           builder: (context, cons) => SingleChildScrollView(
             reverse: true,
-            padding: const EdgeInsets.fromLTRB(16, 24, 16, 134),
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 160),
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: cons.maxHeight - 160),
+              constraints: BoxConstraints(minHeight: cons.maxHeight - 186),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.end,

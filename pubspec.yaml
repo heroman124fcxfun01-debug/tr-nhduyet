@@ -27,6 +27,12 @@ dependencies:
   open_filex: ^4.5.0
   share_plus: ^10.1.4
   app_links: ^6.3.2
+  # Đăng nhập YouTube Music: cất cookie mã hoá trên máy và ký SAPISIDHASH (SHA-1).
+  flutter_secure_storage: ^11.2.0
+  crypto: ^3.0.6
+  # Biểu tượng Phosphor duotone, bản vá tại chỗ (xem packages/phosphor_flutter/VA_LOI.md).
+  phosphor_flutter:
+    path: packages/phosphor_flutter
 
 dev_dependencies:
   flutter_test:

@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/cat_route.dart';
 
 import '../../../core/toast.dart';
+import '../../../core/theme/lux.dart';
 import '../../../core/widgets/floating_nav.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lumia_dots.dart';
-import '../../../core/widgets/neo_liquid_droplet.dart';
 import '../../../core/widgets/rise_in.dart';
 import 'macro_models.dart';
 import 'macro_store.dart';
@@ -14,6 +14,9 @@ import 'macro_widgets.dart';
 import 'movie_detail_screen.dart';
 
 /// Duyệt một nguồn: các danh mục (home/genre), lưới áp phích, tìm kiếm.
+/// Thanh đáy riêng của trang này (thấp hơn dock chính).
+const double _kBarH = 48;
+
 class MacroBrowseScreen extends StatefulWidget {
   const MacroBrowseScreen({super.key, required this.ext});
 
@@ -158,7 +161,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
     final inset = MediaQuery.paddingOf(context).bottom;
     final showTabs = _tabs.length > 1 && _query.isEmpty && !_searchMode;
     // Chừa chỗ cho thanh viên thuốc ở đáy (và hàng mục phía trên nó).
-    final bottomPad = inset + kDockBottom + kDockHeight + 14 + (showTabs ? 52 : 0);
+    final bottomPad = inset + kDockBottom + _kBarH + 14 + (showTabs ? 52 : 0);
     return Scaffold(
       body: Stack(
         children: [
@@ -184,7 +187,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
                     child: _tabBar(cs),
                   ),
                 SizedBox(
-                  height: kDockHeight,
+                  height: _kBarH,
                   child: _searchMode
                       ? Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -227,7 +230,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
                     top: 0,
                     bottom: 0,
                     width: each,
-                    child: const NeoLiquidGlassDropletPill(child: SizedBox.expand()),
+                    child: DecoratedBox(decoration: LuxDecoration(black: true, dark: Lux.isDark(context), depth: 0)),
                   ),
                   Row(
                     children: [
@@ -252,7 +255,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
                                     fontSize: 12.5,
                                     fontWeight:
                                         i == _tabIndex ? FontWeight.w800 : FontWeight.w500,
-                                    color: cs.onSurface,
+                                    color: i == _tabIndex ? Lux.goldOnBlack : cs.onSurface,
                                   ),
                                 ),
                               ),
@@ -276,7 +279,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
     return Row(
       children: [
         Container(
-          height: kDockHeight,
+          height: _kBarH,
           constraints: BoxConstraints(maxWidth: maxName),
           padding: const EdgeInsets.symmetric(horizontal: 16),
           alignment: Alignment.center,
@@ -300,7 +303,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
                         .addPostFrameCallback((_) => _searchFocus.requestFocus());
                   },
                   child: Container(
-                    height: kDockHeight,
+                    height: _kBarH,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     decoration: raisedPill(cs),
                     child: Row(
@@ -336,8 +339,8 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
           behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.of(context).maybePop(),
           child: Container(
-            width: kDockHeight,
-            height: kDockHeight,
+            width: _kBarH,
+            height: _kBarH,
             alignment: Alignment.center,
             decoration: raisedPill(cs),
             child: Icon(Icons.arrow_back_rounded, size: 22, color: cs.onSurface),
@@ -359,7 +362,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
           },
           child: SizedBox(
             width: 40,
-            height: kDockHeight,
+            height: _kBarH,
             child: Icon(Icons.arrow_back_rounded, size: 22, color: cs.onSurface),
           ),
         ),
@@ -391,7 +394,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
           },
           child: SizedBox(
             width: 40,
-            height: kDockHeight,
+            height: _kBarH,
             child: Icon(Icons.close_rounded, size: 20, color: cs.onSurface),
           ),
         ),

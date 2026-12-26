@@ -1,7 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../theme/lux.dart';
 import 'floating_nav.dart';
 import 'glass.dart';
 import 'neo_components.dart';
@@ -10,9 +12,19 @@ import '../theme/neo_shapes.dart';
 
 /// Bộ điều khiển khối nổi + giọt nước giống giao diện Kotlin cũ.
 
-BoxDecoration neoRaised(BuildContext context,
+Decoration neoRaised(BuildContext context,
     {Color? color, double radius = 16, bool enabled = true}) {
   final neo = context.neo;
+  // Viên thuốc / nút tròn: kiểu nút trắng viền vàng có đế; màu nhấn cũ thì thành đen bóng.
+  if (radius >= 99) {
+    final black = color == AppColors.cobaltBlue ||
+        color == AppColors.amberGold ||
+        color == AppColors.emeraldGreen;
+    if (color == null || black) {
+      return LuxDecoration(
+          black: black, dark: neo.isDark, depth: enabled ? Lux.depth : 0, shadow: enabled);
+    }
+  }
   final ink =
       enabled ? neo.inkBorder : neo.inkBorder.withValues(alpha: 0.25);
   return BoxDecoration(
@@ -81,31 +93,33 @@ class NeoDropletSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final dark = Lux.isDark(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onChanged(!value),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
+      child: Container(
         width: 62,
         height: 32,
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: value
-              ? AppColors.cobaltBlue
-              : cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(
-              color: context.neo.inkBorder.withValues(alpha: 0.35)),
-        ),
+        padding: const EdgeInsets.all(3),
+        // Bật: rãnh đen bóng, núm vàng. Tắt: rãnh trắng, núm trắng.
+        decoration: LuxDecoration(black: value, dark: dark, depth: 0, shadow: false),
         child: AnimatedAlign(
           duration: const Duration(milliseconds: 320),
           curve: Curves.easeOutBack,
           alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-          child: const SizedBox(
-            width: 28,
-            height: 28,
-            child: NeoLiquidGlassDropletPill(child: SizedBox.expand()),
+          child: Container(
+            width: 26,
+            height: 26,
+            decoration: value
+                ? const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFFFFF0C4), Color(0xFFC6A15B)]),
+                    boxShadow: [BoxShadow(color: Color(0x55000000), blurRadius: 3, offset: Offset(0, 1))],
+                  )
+                : LuxDecoration(dark: dark, depth: 1.5),
           ),
         ),
       ),
@@ -126,7 +140,7 @@ class NeoSwitchRow extends StatelessWidget {
 
   final String title;
   final String? subtitle;
-  final IconData? icon;
+  final PhosphorDuotoneIconData? icon;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -137,7 +151,7 @@ class NeoSwitchRow extends StatelessWidget {
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 20, color: AppColors.cobaltBlue),
+            PhosphorIcon(icon!, size: 20, color: Lux.icon(Lux.isDark(context))),
             const SizedBox(width: 10),
           ],
           Expanded(
@@ -201,7 +215,7 @@ class NeoStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget round(IconData icon, double delta) => GestureDetector(
+    Widget round(PhosphorDuotoneIconData icon, double delta) => GestureDetector(
           onTap: enabled
               ? () => onChanged(_next(delta))
               : null,
@@ -209,7 +223,7 @@ class NeoStepper extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: neoRaised(context, radius: 99, enabled: enabled),
-            child: Icon(icon, size: 18),
+            child: PhosphorIcon(icon, size: 18),
           ),
         );
     return Opacity(
@@ -291,13 +305,11 @@ class NeoDropdown<T> extends StatelessWidget {
                         onTap: () => Navigator.pop(ctx, (v,)),
                         child: SizedBox(
                           height: 52,
-                          child: v == selected
-                              ? NeoLiquidGlassDropletPill(
-                                  child: _item(ctx, v, true))
-                              : DecoratedBox(
-                                  decoration: neoRaised(ctx, radius: 99),
-                                  child: _item(ctx, v, false),
-                                ),
+                          child: DecoratedBox(
+                            decoration: neoRaised(ctx,
+                                radius: 99, color: v == selected ? AppColors.cobaltBlue : null),
+                            child: _item(ctx, v, v == selected),
+                          ),
                         ),
                       ),
                     ),
@@ -319,11 +331,12 @@ class NeoDropdown<T> extends StatelessWidget {
               child: Text(labelOf(v),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: styleOf?.call(v) ?? const TextStyle(fontSize: 14)),
+                  style: (styleOf?.call(v) ?? const TextStyle(fontSize: 14))
+                      .copyWith(color: checked ? Lux.goldOnBlack : null)),
             ),
             if (checked)
-              const Icon(Icons.check_circle_rounded,
-                  color: AppColors.cobaltBlue),
+              const PhosphorIcon(PhosphorIconsDuotone.checkCircle,
+                  color: Lux.goldOnBlack),
           ],
         ),
       );
@@ -354,8 +367,8 @@ class NeoDropdown<T> extends StatelessWidget {
           children: [
             if (expand) Expanded(child: text) else text,
             SizedBox(width: compact ? 3 : 6),
-            Icon(Icons.keyboard_arrow_down_rounded,
-                size: compact ? 16 : 18, color: AppColors.cobaltBlue),
+            PhosphorIcon(PhosphorIconsDuotone.caretDown,
+                size: compact ? 16 : 18, color: Lux.icon(Lux.isDark(context))),
           ],
         ),
       ),
@@ -408,7 +421,7 @@ class NeoSheetHeader extends StatelessWidget {
                   width: 34,
                   height: 34,
                   decoration: neoRaised(context, radius: 99),
-                  child: const Icon(Icons.close_rounded, size: 18),
+                  child: const PhosphorIcon(PhosphorIconsDuotone.x, size: 18),
                 ),
               ),
             ],
@@ -435,7 +448,7 @@ class NeoBlockButton extends StatelessWidget {
 
   final VoidCallback onTap;
   final String? text;
-  final IconData? icon;
+  final PhosphorDuotoneIconData? icon;
   final Color? fill;
   final Color? foreground;
   final double height;
@@ -444,12 +457,13 @@ class NeoBlockButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = foreground ??
-        (fill == AppColors.cobaltBlue
-            ? Colors.white
-            : fill == AppColors.amberGold
-                ? Colors.black87
-                : Theme.of(context).colorScheme.onSurface);
+    final black = fill == AppColors.cobaltBlue ||
+        fill == AppColors.amberGold ||
+        fill == AppColors.emeraldGreen;
+    final fg = black
+        ? Lux.goldOnBlack
+        : foreground ?? Theme.of(context).colorScheme.onSurface;
+    final ic = black ? Lux.goldOnBlack : foreground ?? Lux.icon(Lux.isDark(context));
     return NeoPressEffect(
       onTap: enabled ? onTap : null,
       child: Opacity(
@@ -465,7 +479,7 @@ class NeoBlockButton extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (icon != null) Icon(icon, size: height < 36 ? 16 : 19, color: fg),
+              if (icon != null) PhosphorIcon(icon!, size: height < 36 ? 16 : 19, color: ic),
               if (icon != null && text != null) const SizedBox(width: 7),
               if (text != null)
                 Flexible(
@@ -489,7 +503,7 @@ class NeoMenuItem {
       {this.color, this.tintText = false, this.custom});
 
   final String label;
-  final IconData icon;
+  final PhosphorDuotoneIconData icon;
   final VoidCallback onTap;
   final Color? color;
   final bool tintText;
@@ -621,7 +635,7 @@ class _GlassMenuPage extends StatelessWidget {
                           horizontal: 16, vertical: 13),
                       child: Row(
                         children: [
-                          Icon(item.icon, size: 19, color: item.color),
+                          PhosphorIcon(item.icon, size: 20, color: item.color),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Text(item.label,
@@ -742,9 +756,8 @@ class NeoSegmentedCapsule extends StatelessWidget {
                   top: 0,
                   bottom: 0,
                   width: segWidth,
-                  child: const NeoLiquidGlassDropletPill(
-                    borderWidth: 1.1,
-                    shadowOffset: 1.0,
+                  child: DecoratedBox(
+                    decoration: LuxDecoration(black: true, dark: neo.isDark, depth: 0),
                   ),
                 ),
               Row(
@@ -766,9 +779,7 @@ class NeoSegmentedCapsule extends StatelessWidget {
                                     ? FontWeight.w900
                                     : FontWeight.w600,
                                 color: i == selectedIndex
-                                    ? (neo.isDark
-                                        ? Colors.white
-                                        : AppColors.neoInkLight)
+                                    ? Lux.goldOnBlack
                                     : Theme.of(context)
                                         .colorScheme
                                         .onSurfaceVariant,
@@ -788,17 +799,6 @@ class NeoSegmentedCapsule extends StatelessWidget {
   }
 }
 
-/// Khung viên thuốc dài dùng chung (viền mực + bóng cứng).
-BoxDecoration neoCapsuleDecoration(BuildContext context,
-    {double shadow = 2, double border = 1.4}) {
-  final neo = context.neo;
-  return BoxDecoration(
-    color: GlassBox.fill(neo.isDark),
-    gradient: liquidSheen(neo.isDark),
-    borderRadius: BorderRadius.circular(999),
-    border: LiquidBoxBorder(color: neo.inkBorder, width: 1),
-    boxShadow: [
-      BoxShadow(color: neo.hardShadow, offset: const Offset(0, 3), blurRadius: 10),
-    ],
-  );
-}
+/// Khung viên thuốc dài dùng chung (ô tìm kiếm, thanh nhiều mục): trắng viền vàng có đế.
+Decoration neoCapsuleDecoration(BuildContext context) =>
+    LuxDecoration(dark: context.neo.isDark);

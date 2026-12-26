@@ -224,7 +224,8 @@ YtmItem? _pageItem(
 }
 
 /// `musicResponsiveListItemRenderer`: một dòng trong kết quả tìm kiếm hoặc "Tuyển tập bài hát".
-YtmItem? _listItem(_Json r) {
+/// [songsOnly]: bỏ video, chỉ giữ bản âm thanh chính thức (thư viện cá nhân thì giữ hết).
+YtmItem? _listItem(_Json r, {bool songsOnly = true}) {
   final columns = [
     for (final c in _list(r['flexColumns']))
       _runs(_at(c, ['musicResponsiveListItemFlexColumnRenderer', 'text']))
@@ -254,7 +255,7 @@ YtmItem? _listItem(_Json r) {
   final videoId = _str(_at(r, ['playlistItemData', 'videoId']) ?? watch['videoId']);
   if (videoId == null) return null;
   final type = _videoType(watch);
-  if (type != null && type != _songType) return null; // video, không phải bài hát
+  if (songsOnly && type != null && type != _songType) return null; // video, không phải bài hát
   final i = _info(subtitle);
   final fixed = _join(_runs(
       _at(r, ['fixedColumns', 0, 'musicResponsiveListItemFixedColumnRenderer', 'text'])));
@@ -310,13 +311,15 @@ YtmItem? _cardItem(_Json r) {
       playlistId: list, title: title, thumbnail: thumbnail, subtitle: text.isEmpty ? null : text);
 }
 
-List<YtmItem> _items(Object? contents) {
+List<YtmItem> _items(Object? contents, {bool songsOnly = true}) {
   final seen = <String>{};
   final out = <YtmItem>[];
   for (final c in _list(contents)) {
     final row = _map(c)['musicResponsiveListItemRenderer'];
     final card = _map(c)['musicTwoRowItemRenderer'];
-    final item = row != null ? _listItem(_map(row)) : (card != null ? _cardItem(_map(card)) : null);
+    final item = row != null
+        ? _listItem(_map(row), songsOnly: songsOnly)
+        : (card != null ? _cardItem(_map(card)) : null);
     if (item != null && seen.add(item.id)) out.add(item);
   }
   return out;
@@ -366,6 +369,73 @@ _Json _appended(_Json j) =>
     next ??= _next(shelf);
   }
   return (items: items, next: next);
+}
+
+/// Một trang của thư viện cá nhân. [signedIn] = false nghĩa là YouTube trả lời như khách.
+typedef YtmLibraryData = ({List<YtmItem> items, YtmNext? next, bool? signedIn});
+
+bool? _loggedIn(_Json j) {
+  for (final s in _list(_at(j, ['responseContext', 'serviceTrackingParams']))) {
+    for (final p in _list(_map(s)['params'])) {
+      if (_map(p)['key'] == 'logged_in') return _map(p)['value'] == '1';
+    }
+  }
+  return null;
+}
+
+/// Danh sách nằm trong một mục của trang thư viện: lưới, kệ bài hát hoặc kệ playlist.
+_Json _libraryShelf(Object? section) {
+  final s = _map(section);
+  for (final key in const ['gridRenderer', 'musicShelfRenderer', 'musicPlaylistShelfRenderer']) {
+    if (s[key] != null) return _map(s[key]);
+  }
+  for (final inner in _list(_at(s, ['itemSectionRenderer', 'contents']))) {
+    final found = _libraryShelf(inner);
+    if (found.isNotEmpty) return found;
+  }
+  return const {};
+}
+
+/// Trang đầu hoặc trang tiếp của: playlist đã lưu (lưới), bài hát trong thư viện (kệ),
+/// "Bài hát đã thích" (playlist hai cột).
+YtmLibraryData parseLibraryPage(_Json j) {
+  final signedIn = _loggedIn(j);
+  YtmLibraryData page(_Json shelf) {
+    final items = _items(shelf['items'] ?? shelf['contents'] ?? shelf['continuationItems'], songsOnly: false)
+        // "Tập phát sau" là podcast, không phải nhạc.
+        .where((e) => !(e is PlaylistItem && e.playlistId == 'SE'))
+        .toList();
+    return (items: items, next: _next(shelf), signedIn: signedIn);
+  }
+
+  for (final key in const [
+    'gridContinuation',
+    'musicShelfContinuation',
+    'musicPlaylistShelfContinuation'
+  ]) {
+    final more = _map(_at(j, ['continuationContents', key]));
+    if (more.isNotEmpty) return page(more);
+  }
+  final appended = _appended(j);
+  if (appended.isNotEmpty) return page(appended);
+
+  final two = _list(_at(j, [
+    'contents',
+    'twoColumnBrowseResultsRenderer',
+    'secondaryContents',
+    'sectionListRenderer',
+    'contents'
+  ]));
+  final tabs = _list(_at(j, ['contents', 'singleColumnBrowseResultsRenderer', 'tabs']));
+  final sections = [
+    ...two,
+    for (final t in tabs) ..._list(_at(t, ['tabRenderer', 'content', 'sectionListRenderer', 'contents'])),
+  ];
+  for (final s in sections) {
+    final shelf = _libraryShelf(s);
+    if (shelf.isNotEmpty) return page(shelf);
+  }
+  return (items: const [], next: null, signedIn: signedIn);
 }
 
 /// Trang chủ (`FEmusic_home`), hoặc trang tiếp theo của nó.

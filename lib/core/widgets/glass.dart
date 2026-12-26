@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../app_settings.dart';
+import '../theme/lux.dart';
 import '../theme/neo_shapes.dart';
 import 'liquid_glass.dart';
 
@@ -23,7 +24,11 @@ class GlassBox extends StatelessWidget {
     this.shrink = false,
     this.liquid = true,
     this.density,
+    this.base = false,
   });
+
+  /// true = có đế tối dày 3px phía dưới (thanh dock, thanh công cụ, nút kính).
+  final bool base;
 
   /// Độ đục của mặt kính ở mức cài đặt mặc định (bỏ trống = theo loại kính). Menu cần đục hơn để đọc rõ.
   final double? density;
@@ -72,7 +77,7 @@ class GlassBox extends StatelessWidget {
     final r = BorderRadius.circular(radius);
     if (liquid) {
       return CustomPaint(
-        painter: _GlassShadowPainter(radius, dark),
+        painter: _GlassShadowPainter(radius, dark, base),
         child: ClipRRect(
           borderRadius: r,
           child: _body(dark, r),
@@ -176,14 +181,26 @@ RRect _liquidFace(Size size, double radius) {
 
 /// Bóng của khối kính lỏng: chỉ đổ ra phía ngoài (không làm bẩn bên trong lớp kính trong suốt).
 class _GlassShadowPainter extends CustomPainter {
-  _GlassShadowPainter(this.radius, this.dark);
+  _GlassShadowPainter(this.radius, this.dark, this.base);
   final double radius;
   final bool dark;
+  final bool base;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final face = _liquidFace(size, radius);
+    if (base) {
+      // Đế chỉ vẽ phần lộ ra dưới mặt kính, không làm tối lớp kính trong.
+      canvas.save();
+      canvas.clipPath(Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect((Offset.zero & size).inflate(24))
+        ..addRRect(face));
+      canvas.drawRRect(face.shift(const Offset(0, Lux.depth)),
+          Paint()..color = dark ? const Color(0xFF121116) : Lux.base);
+      canvas.restore();
+    }
     paintOuterShadow(canvas, face,
         color: Colors.black.withValues(alpha: dark ? 0.36 : 0.13),
         sigma: 10,
@@ -195,7 +212,7 @@ class _GlassShadowPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_GlassShadowPainter o) => o.radius != radius || o.dark != dark;
+  bool shouldRepaint(_GlassShadowPainter o) => o.radius != radius || o.dark != dark || o.base != base;
 }
 
 /// Ánh sáng trên mặt kính lỏng: dải sáng rộng hắt từ trái, nửa trên sáng hơn nửa dưới.

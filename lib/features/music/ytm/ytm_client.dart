@@ -9,9 +9,9 @@ import 'dart:isolate';
 
 import 'ytm_models.dart';
 import 'ytm_parser.dart';
+import 'ytm_sign.dart';
 
 /// Gửi một yêu cầu, trả về nguyên văn JSON. [path] là phần sau `/youtubei/v1/`, kèm tham số.
-/// Bước 2 thay bằng đường đi qua trang YouTube Music đã đăng nhập.
 typedef YtmTransport = Future<String> Function(String path, Map<String, Object?> body);
 
 /// Bộ lọc tìm kiếm của YouTube Music.
@@ -27,13 +27,18 @@ const _communityParam = 'EgeKAQQoAEABagwQDhAKEAMQBBAJEAU%3D';
 const _userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
     '(KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
+const _expired = 'Phiên đăng nhập YouTube Music đã hết hạn, hãy đăng nhập lại.';
+
 final _visitorRe = RegExp(r'"visitorData"\s*:\s*"([^"]+)"');
 
 class YtmClient {
-  YtmClient({this.hl = 'vi', this.gl = 'VN', YtmTransport? transport}) : _transport = transport;
+  YtmClient({this.hl = 'vi', this.gl = 'VN', this.cookie, YtmTransport? transport}) : _transport = transport;
 
   final String hl;
   final String gl;
+
+  /// Cookie phiên đăng nhập (kèm SAPISID). Null, hoặc trả về null, thì gọi như khách.
+  final Future<String?> Function()? cookie;
   final YtmTransport? _transport;
   final _http = HttpClient()..connectionTimeout = const Duration(seconds: 10);
 
@@ -112,6 +117,32 @@ class YtmClient {
     return YtmPage<T>(page.items.whereType<T>().toList(), page.next);
   }
 
+  // ---- Thư viện cá nhân (cần đăng nhập) ----
+
+  /// Playlist trong thư viện: tự tạo và đã lưu.
+  Future<YtmPage<PlaylistItem>> libraryPlaylists() => _library({'browseId': 'FEmusic_liked_playlists'});
+
+  /// "Bài hát đã thích" (playlist LM, gồm cả video nhạc bạn đã bấm thích).
+  Future<YtmPage<SongItem>> likedSongs() => _library({'browseId': 'VLLM'});
+
+  /// Bài hát đã lưu vào thư viện (thẻ "Bài hát" của thư viện).
+  Future<YtmPage<SongItem>> librarySongs() => _library({'browseId': 'FEmusic_liked_videos'});
+
+  /// Trang tiếp của một danh sách trong thư viện.
+  Future<YtmPage<T>> libraryMore<T extends YtmItem>(YtmNext next) async {
+    final page = await _continue('browse', next, parseLibraryPage);
+    return _signedPage(page);
+  }
+
+  Future<YtmPage<T>> _library<T extends YtmItem>(Map<String, Object?> body) async =>
+      _signedPage(await _call('browse', body, parseLibraryPage));
+
+  /// YouTube trả lời như khách (phiên hết hạn) thì báo đăng nhập lại chứ không hiện thư viện trống.
+  YtmPage<T> _signedPage<T extends YtmItem>(YtmLibraryData page) {
+    if (page.signedIn == false) throw const YtmException(_expired);
+    return YtmPage<T>(page.items.whereType<T>().toList(), page.next);
+  }
+
   // ---- Gửi và đọc ----
 
   Future<R> _continue<R>(String endpoint, YtmNext next, R Function(Map<String, dynamic>) parse) {
@@ -156,17 +187,25 @@ class YtmClient {
   }
 
   Future<String> _send(String path, Map<String, Object?> body) async {
-    final request = await _http.postUrl(Uri.parse('https://music.youtube.com/youtubei/v1/$path'));
+    final session = await cookie?.call();
+    final request = await _http.postUrl(Uri.parse('$ytmOrigin/youtubei/v1/$path'));
+    // Không đi theo chuyển hướng: cookie chỉ được gửi tới đúng music.youtube.com.
+    request.followRedirects = false;
     request.headers
       ..contentType = ContentType.json
       ..set(HttpHeaders.userAgentHeader, _userAgent)
-      ..set('Origin', 'https://music.youtube.com')
-      ..set(HttpHeaders.refererHeader, 'https://music.youtube.com/');
+      ..set('Origin', ytmOrigin)
+      ..set(HttpHeaders.refererHeader, '$ytmOrigin/');
     final visitor = _visitor;
     if (visitor != null) request.headers.set('X-Goog-Visitor-Id', visitor);
+    final signed = session != null;
+    if (signed) ytmAuthHeaders(session).forEach(request.headers.set);
     request.add(utf8.encode(jsonEncode(body)));
     final response = await request.close();
     final text = await response.transform(utf8.decoder).join();
+    if (signed && (response.statusCode == 401 || response.statusCode == 403)) {
+      throw const YtmException(_expired);
+    }
     if (response.statusCode != 200) {
       throw YtmException('YouTube Music trả lỗi ${response.statusCode}.');
     }

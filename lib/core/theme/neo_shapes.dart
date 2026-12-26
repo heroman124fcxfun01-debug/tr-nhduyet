@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../widgets/glass.dart';
+import 'lux.dart';
 
 /// Bóng mềm chỉ vẽ phía ngoài mặt kính (không đè lên nền trong suốt).
 void _softShadow(Canvas canvas, Rect rect, RRect face, Color color) {
@@ -49,9 +50,9 @@ void paintLiquidRim(Canvas canvas, RRect face, Color color, double width) {
       ..strokeWidth = width
       ..shader = lit,
   );
-  // Đường khuyết vào ở góc dưới phải: màu đen và dày hơn để nhìn ra khối nổi.
-  final darkA = (a * 1.4 + 0.3).clamp(0.5, 0.9).toDouble();
-  final darkW = width * 1.9 < 2.2 ? 2.2 : width * 1.9;
+  // Đường khuyết nhạt ở góc dưới phải: còn thấy khối nổi mà không át sợi vàng.
+  final darkA = (a * 0.45 + 0.08).clamp(0.12, 0.40).toDouble();
+  final darkW = width * 1.6 < 1.8 ? 1.8 : width * 1.6;
   final shade = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -85,6 +86,8 @@ void paintLiquidRim(Canvas canvas, RRect face, Color color, double width) {
       ..strokeWidth = 1.1
       ..shader = glow,
   );
+  // Sợi vàng mảnh của thẻ.
+  paintGoldThread(canvas, face, width: 1, alpha: a < 0.5 ? 0.55 : 0.8, inset: 0.6);
 }
 
 /// Viền kính lỏng dùng cho `foregroundDecoration` của hộp bất kỳ (thẻ, nút tròn, viên thuốc).

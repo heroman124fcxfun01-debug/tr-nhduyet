@@ -1,0 +1,19 @@
+name: phosphor_flutter
+description: Bản vá của phosphor_flutter 2.1.0 (chỉ kiểu duotone) để biên dịch được với Flutter mới. Xem VA_LOI.md.
+version: 2.1.0+catweb.1
+publish_to: none
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  fonts:
+    - family: PhosphorDuotone
+      fonts:
+        - asset: lib/fonts/Phosphor-Duotone.ttf
+          weight: 400

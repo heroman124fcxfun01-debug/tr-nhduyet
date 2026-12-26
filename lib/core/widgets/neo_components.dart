@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../theme/lux.dart';
 import '../theme/neo_shapes.dart';
 
 /// Tactile 3D Swiss Neo-Brutalist pressable surface.
@@ -19,9 +20,8 @@ class NeoBrutalistPressBox extends StatefulWidget {
     this.shadowOffset = 3,
     this.pressDepth = 2,
     this.borderWidth = 1.5,
-    this.containerColor,
-    this.borderColor,
-    this.shadowColor,
+    this.black = false,
+    this.faceColor,
     this.height,
     this.width,
     this.padding,
@@ -37,9 +37,12 @@ class NeoBrutalistPressBox extends StatefulWidget {
   final double shadowOffset;
   final double pressDepth;
   final double borderWidth;
-  final Color? containerColor;
-  final Color? borderColor;
-  final Color? shadowColor;
+
+  /// Nút đen bóng viền vàng (nút nhấn mạnh).
+  final bool black;
+
+  /// Màu mặt riêng (nút xóa đang chờ xác nhận).
+  final Color? faceColor;
   final double? height;
   final double? width;
   final EdgeInsetsGeometry? padding;
@@ -55,12 +58,10 @@ class _NeoBrutalistPressBoxState extends State<NeoBrutalistPressBox> {
   @override
   Widget build(BuildContext context) {
     final neo = context.neo;
-    final bg = widget.containerColor ?? neo.paperSurface;
-    final border = widget.borderColor ?? neo.inkBorder;
-    final shadow = widget.shadowColor ?? neo.hardShadow;
     final effectiveRadius = widget.isCircle || widget.isPill ? 999.0 : widget.cornerRadius;
     final active = widget.enabled && widget.onTap != null;
-    final shift = (_pressed && active) ? widget.pressDepth : 0.0;
+    final down = _pressed && active;
+    final shift = down ? widget.pressDepth : 0.0;
 
     return GestureDetector(
       onTapDown: active ? (_) => setState(() => _pressed = true) : null,
@@ -75,47 +76,30 @@ class _NeoBrutalistPressBoxState extends State<NeoBrutalistPressBox> {
           : null,
       onTapCancel: active ? () => setState(() => _pressed = false) : null,
       behavior: HitTestBehavior.opaque,
-      child: AnimatedScale(
-        scale: (_pressed && active) ? 0.97 : 1.0,
-        duration: const Duration(milliseconds: 90),
-        curve: Curves.easeOutCubic,
-        child: Padding(
-          padding: EdgeInsets.only(right: widget.shadowOffset, bottom: widget.shadowOffset),
-          child: SizedBox(
-            width: widget.width,
-            height: widget.height,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // Pressable foreground face
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 80),
-                  curve: Curves.easeOutCubic,
-                  transform: Matrix4.translationValues(shift, shift, 0),
-                  width: widget.width,
-                  height: widget.height,
-                  padding: widget.padding,
-                  alignment: widget.alignment,
-                  decoration: BoxDecoration(
-                    color: bg,
-                    gradient: liquidSheen(neo.isDark, bg),
-                    shape: widget.isCircle ? BoxShape.circle : BoxShape.rectangle,
-                    borderRadius: widget.isCircle
-                        ? null
-                        : BorderRadius.circular(effectiveRadius),
-                    boxShadow: [
-                      BoxShadow(color: shadow, blurRadius: 3, offset: const Offset(0, 1)),
-                      BoxShadow(color: shadow, blurRadius: 12, offset: const Offset(0, 4)),
-                    ],
-                  ),
-                  foregroundDecoration: LiquidRimDecoration(
-                    color: border,
-                    radius: effectiveRadius,
-                    circle: widget.isCircle,
-                  ),
-                  child: widget.child,
-                ),
-              ],
+      child: Opacity(
+        opacity: widget.enabled ? 1 : 0.45,
+        child: AnimatedScale(
+          scale: down ? 0.97 : 1.0,
+          duration: const Duration(milliseconds: 90),
+          curve: Curves.easeOutCubic,
+          child: Padding(
+            padding: EdgeInsets.only(right: widget.shadowOffset, bottom: widget.shadowOffset),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 80),
+              curve: Curves.easeOutCubic,
+              transform: Matrix4.translationValues(0, shift, 0),
+              width: widget.width,
+              height: widget.height,
+              padding: widget.padding,
+              alignment: widget.alignment,
+              decoration: LuxDecoration(
+                black: widget.black,
+                dark: neo.isDark,
+                radius: effectiveRadius,
+                fill: widget.faceColor,
+                depth: down ? 1 : Lux.depth,
+              ),
+              child: widget.child,
             ),
           ),
         ),
@@ -344,7 +328,7 @@ class NeoPaperStackContainer extends StatelessWidget {
   }
 }
 
-/// Circular 3D Inked Stamp Button (Info, Settings, Search, Filter, Back).
+/// Nút tròn (thông tin, cài đặt, tìm kiếm, quay lại).
 class NeoCircleIconButton extends StatelessWidget {
   const NeoCircleIconButton({
     super.key,
@@ -352,7 +336,6 @@ class NeoCircleIconButton extends StatelessWidget {
     required this.child,
     this.size = 36,
     this.highlighted = false,
-    this.highlightBg = AppColors.amberGold,
     this.enabled = true,
   });
 
@@ -360,12 +343,10 @@ class NeoCircleIconButton extends StatelessWidget {
   final Widget child;
   final double size;
   final bool highlighted;
-  final Color highlightBg;
   final bool enabled;
 
   @override
   Widget build(BuildContext context) {
-    final neo = context.neo;
     return NeoBrutalistPressBox(
       onTap: onTap,
       enabled: enabled,
@@ -374,13 +355,13 @@ class NeoCircleIconButton extends StatelessWidget {
       height: size,
       shadowOffset: 2.5,
       pressDepth: 1.8,
-      containerColor: highlighted ? highlightBg : neo.paperSurface,
+      black: highlighted,
       child: child,
     );
   }
 }
 
-/// Swiss Neo-Brutalist Cobalt Primary 3D Pill Button.
+/// Nút chính: đen bóng, chữ vàng.
 class NeoPrimaryButton extends StatelessWidget {
   const NeoPrimaryButton({
     super.key,
@@ -388,8 +369,6 @@ class NeoPrimaryButton extends StatelessWidget {
     required this.onTap,
     this.height = 44,
     this.enabled = true,
-    this.color = AppColors.cobaltBlue,
-    this.textColor = Colors.white,
     this.leadingIcon,
   });
 
@@ -397,13 +376,10 @@ class NeoPrimaryButton extends StatelessWidget {
   final VoidCallback onTap;
   final double height;
   final bool enabled;
-  final Color color;
-  final Color textColor;
   final Widget? leadingIcon;
 
   @override
   Widget build(BuildContext context) {
-    final neo = context.neo;
     return NeoBrutalistPressBox(
       onTap: onTap,
       enabled: enabled,
@@ -412,8 +388,7 @@ class NeoPrimaryButton extends StatelessWidget {
       width: double.infinity,
       shadowOffset: 3,
       pressDepth: 2,
-      containerColor: enabled ? color : color.withValues(alpha: 0.45),
-      shadowColor: neo.isDark ? AppColors.neoShadowDark : AppColors.neoInkLight,
+      black: true,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -427,10 +402,10 @@ class NeoPrimaryButton extends StatelessWidget {
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
-                color: textColor,
+                color: Lux.goldOnBlack,
               ),
             ),
           ),
@@ -463,7 +438,6 @@ class NeoSurfacePillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final neo = context.neo;
     return NeoBrutalistPressBox(
       onTap: onTap,
       enabled: enabled,
@@ -472,7 +446,6 @@ class NeoSurfacePillButton extends StatelessWidget {
       width: double.infinity,
       shadowOffset: 3,
       pressDepth: 2,
-      containerColor: recessed ? neo.secondaryPaper : neo.paperSurface,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -551,7 +524,7 @@ class _TwoTapDeletePillButtonState extends State<TwoTapDeletePillButton> {
       isPill: true,
       shadowOffset: 2,
       pressDepth: 1.5,
-      containerColor: _armed ? AppColors.coralRed : AppColors.coralRedSoft,
+      faceColor: _armed ? AppColors.coralRed : null,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       child: Text(
         _armed ? widget.armedLabel : widget.label,
@@ -559,7 +532,9 @@ class _TwoTapDeletePillButtonState extends State<TwoTapDeletePillButton> {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w800,
-          color: _armed ? Colors.white : AppColors.coralRedText,
+          color: _armed
+              ? Colors.white
+              : (context.neo.isDark ? const Color(0xFFFF9D8F) : AppColors.coralRedText),
         ),
       ),
     );
@@ -593,7 +568,7 @@ Future<T?> showNeoFloatingDialog<T>({
                   decoration: BoxDecoration(
                     color: GlassBox.fill(neo.isDark),
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: neo.inkBorder, width: 1),
+                    border: Border.all(color: Lux.thread, width: 1.2),
                     boxShadow: const [
                       BoxShadow(
                         color: Color(0x40000000),

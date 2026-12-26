@@ -8,6 +8,7 @@ import '../../core/app_settings.dart';
 import '../macro/library/film_export.dart';
 import '../macro/library/macro_store.dart';
 import '../macro/youtube/yt_bg.dart';
+import '../music/ytm/ytm_account_card.dart';
 import 'accounts_card.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/glass.dart';
@@ -76,6 +77,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     RiseIn(index: n++, child: _ytMode()),
                     const SizedBox(height: 12),
                     RiseIn(index: n++, child: _exportFilms()),
+                    const SizedBox(height: 12),
+                    RiseIn(index: n++, child: const YtmAccountCard()),
                     const SizedBox(height: 12),
                     RiseIn(index: n++, child: const AccountsCard()),
                     const SizedBox(height: 16),
