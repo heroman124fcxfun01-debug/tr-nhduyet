@@ -86,6 +86,11 @@ String? _videoType(_Json watch) => _str(_at(watch, [
       'musicVideoType'
     ]));
 
+/// Nút phát mở hộp mời mua Premium thay vì phát.
+bool _premiumOnly(_Json play) =>
+    _str(_at(play, ['showDialogCommand', 'panelLoadingStrategy', 'requestTemplate', 'panelId'])) ==
+    'PApremium_upsell';
+
 String? _playlistOf(_Json play) => _str(_at(play, ['watchPlaylistEndpoint', 'playlistId']) ??
     _at(play, ['watchEndpoint', 'playlistId']));
 
@@ -177,15 +182,18 @@ YtmItem? _pageItem(
   required String thumbnail,
   required List<_Run> subtitle,
   required bool explicit,
-  required String? playlistId,
+  required _Json play,
+  required Object? menu,
 }) {
   if (page.pageType == _albumPage) {
     final i = _info(subtitle, labelFirst: true);
+    final premium = _premiumOnly(play);
     return AlbumItem(
       browseId: page.id,
       title: title,
       thumbnail: thumbnail,
-      playlistId: playlistId,
+      playlistId: premium ? null : _playlistOf(play) ?? _albumListInMenu(menu),
+      premiumOnly: premium,
       artists: i.artists,
       type: i.rest.isEmpty ? null : _join(i.rest.first),
       year: i.year,
@@ -238,7 +246,8 @@ YtmItem? _listItem(_Json r) {
         thumbnail: thumbnail,
         subtitle: subtitle.skip(1).toList(),
         explicit: explicit,
-        playlistId: _playlistOf(play) ?? _albumListInMenu(r['menu']));
+        play: play,
+        menu: r['menu']);
   }
 
   final watch = _map(play['watchEndpoint']);
@@ -257,6 +266,7 @@ YtmItem? _listItem(_Json r) {
     album: i.album,
     duration: i.duration ?? _duration(fixed),
     explicit: explicit,
+    premiumOnly: _premiumOnly(play),
   );
 }
 
@@ -276,8 +286,8 @@ YtmItem? _cardItem(_Json r) {
         thumbnail: thumbnail,
         subtitle: subtitle,
         explicit: explicit,
-        playlistId:
-            _playlistOf(_playEndpoint(r['thumbnailOverlay'])) ?? _albumListInMenu(r['menu']));
+        play: _playEndpoint(r['thumbnailOverlay']),
+        menu: r['menu']);
   }
   final watch = _map(endpoint['watchEndpoint']);
   final videoId = _str(watch['videoId']);

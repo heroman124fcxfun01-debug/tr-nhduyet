@@ -27,6 +27,7 @@ class SongItem extends YtmItem {
     this.album,
     this.duration,
     this.explicit = false,
+    this.premiumOnly = false,
   });
 
   final String videoId;
@@ -36,6 +37,9 @@ class SongItem extends YtmItem {
   /// Trang chủ không cho biết độ dài nên có thể là null.
   final Duration? duration;
   final bool explicit;
+
+  /// Chỉ người mua YouTube Music Premium nghe được: app không phát, chỉ báo cho người dùng.
+  final bool premiumOnly;
 
   String get artistText => artists.map((a) => a.name).join(', ');
   String get url => 'https://music.youtube.com/watch?v=$videoId';
@@ -55,6 +59,7 @@ class AlbumItem extends YtmItem {
     this.type,
     this.year,
     this.explicit = false,
+    this.premiumOnly = false,
   });
 
   final String browseId; // MPREb_...
@@ -63,6 +68,7 @@ class AlbumItem extends YtmItem {
   final String? type; // theo ngôn ngữ: "Đĩa đơn", "Đĩa nhạc", "EP"
   final int? year;
   final bool explicit;
+  final bool premiumOnly; // như ở bài hát
 
   String get artistText => artists.map((a) => a.name).join(', ');
 
