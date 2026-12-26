@@ -10,12 +10,15 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
 import '../../../core/widgets/cat_route.dart';
+import '../../../core/widgets/floating_nav.dart';
 import '../../../core/widgets/lux_widgets.dart';
+import '../../web/web_state.dart';
 import 'yt_account.dart';
 import 'yt_channel_api.dart';
 import 'yt_library_page.dart';
 import 'yt_login_page.dart';
 import 'yt_native_player.dart';
+import 'yt_player.dart';
 import 'yt_shorts.dart';
 import 'yt_tools.dart';
 
@@ -1626,6 +1629,31 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
         ),
       );
 
+  /// Lồng tiếng cần phụ đề lấy ngay trong trang YouTube: chuyển sang khung phát web nhỏ, tự bật lồng tiếng.
+  Future<void> _dub(YtVideo v) async {
+    final id = videoIdOf(v.url);
+    final start = yt.position.value ~/ 1000;
+    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    await yt.close();
+    YtPlayer.instance.open(id, v.title, start: start, dub: true);
+  }
+
+  /// Bình luận, thả like, đăng ký: mở đúng video trên tab web (nơi đã đăng nhập Google nếu có).
+  Future<void> _openOnWeb(YtVideo v) async {
+    final s = yt.position.value ~/ 1000;
+    final url = 'https://m.youtube.com/watch?v=${videoIdOf(v.url)}${s > 5 ? '&t=${s}s' : ''}';
+    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    await yt.pause();
+    NavController.current?.goDock(DockId.web);
+    final web = WebState.instance;
+    final open = web.openExternal;
+    if (open != null) {
+      open(url);
+    } else {
+      web.pendingUrl = url;
+    }
+  }
+
   Widget _info() {
     final v = yt.current!;
     final related = yt.related;
@@ -1697,6 +1725,8 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
                         () => unawaited(YtTools.saveSheet(context, videoIdOf(v.url), v.title))),
                     _chip(PhosphorIconsDuotone.downloadSimple, 'Tải xuống',
                         () => unawaited(YtTools.download(context, videoIdOf(v.url), v.title))),
+                    _chip(PhosphorIconsDuotone.waveform, 'Lồng tiếng', () => unawaited(_dub(v))),
+                    _chip(PhosphorIconsDuotone.chatCircleText, 'Bình luận', () => unawaited(_openOnWeb(v))),
                     _chip(PhosphorIconsDuotone.highDefinition, _qualityName, _qualitySheet),
                     _chip(PhosphorIconsDuotone.headphones, 'Chỉ nghe', () => unawaited(yt.setAudioOnly(!yt.audioOnly)),
                         on: yt.audioOnly),

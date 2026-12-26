@@ -92,7 +92,8 @@ class YtPlayer extends ChangeNotifier {
     autoDub = dub;
     final url = 'https://m.youtube.com/watch?v=$vid${start > 5 ? '&t=${start}s' : ''}';
     if (active) {
-      if (vid != id) {
+      // Cần tự bật lồng tiếng thì nạp lại cả khi đúng video đang mở (bật lúc trang nạp xong).
+      if (vid != id || dub) {
         id = vid;
         if (t.isNotEmpty) title.value = t;
         YtDub.i.stop();

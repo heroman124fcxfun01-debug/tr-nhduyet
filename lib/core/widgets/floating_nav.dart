@@ -195,8 +195,7 @@ class NavController extends ChangeNotifier {
   /// Vuốt lùi / nút Back khi đang ở Macro: trả về true nếu đã hoàn tác được một bước trong mục.
   bool Function()? macroBack;
   VoidCallback? onTabs;
-  VoidCallback? onNewTab;
-  VoidCallback? onDownloads;
+  VoidCallback? onTranslate;
 
   /// Phần giữa của dock do từng mục cung cấp (thanh địa chỉ web, thanh tủ phim của Macro).
   WidgetBuilder? webBar;
@@ -761,9 +760,9 @@ class _CatDockState extends State<CatDock> {
                           fontSize: 11, fontWeight: FontWeight.w900, color: cs.onSurface)),
                 ),
                 nav.onTabs),
-            item(PhosphorIcon(PhosphorIconsDuotone.plusSquare, size: 21, color: cs.onSurface), nav.onNewTab),
-            item(PhosphorIcon(PhosphorIconsDuotone.downloadSimple, size: 21, color: cs.onSurface),
-                nav.onDownloads),
+            item(PhosphorIcon(PhosphorIconsDuotone.translate, size: 21, color: cs.onSurface), nav.onTranslate),
+            // Menu đầy đủ của trình duyệt: tab mới, tải xuống, tìm trong trang, chia sẻ, chế độ đọc...
+            item(PhosphorIcon(PhosphorIconsDuotone.dotsThreeCircle, size: 22, color: cs.onSurface), nav.onMenu),
     ];
   }
 }

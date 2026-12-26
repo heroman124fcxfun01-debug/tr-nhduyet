@@ -17,7 +17,6 @@ import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
 import '../../../core/widgets/cat_route.dart';
 import '../../../core/widgets/cover_art.dart';
-import '../../../core/widgets/lux_widgets.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../web/web_tools.dart' show DownloadCenter, DlState;
 import '../youtube_kara/kara_screen.dart';

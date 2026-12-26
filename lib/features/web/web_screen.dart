@@ -256,8 +256,7 @@ class _WebScreenState extends State<WebScreen> {
     nav.onMenu = _menu;
     nav.webBar = (ctx) => _addressBar(ctx);
     nav.onTabs = _openTabs;
-    nav.onNewTab = () => _newTab();
-    nav.onDownloads = () => showDownloads(context);
+    nav.onTranslate = _translate;
     VideoCtl.instance.addListener(_fsWatch);
     _addressFocus.addListener(() {
       _syncAddress();
@@ -319,8 +318,7 @@ class _WebScreenState extends State<WebScreen> {
     widget.nav.onMenu = null;
     widget.nav.webBar = null;
     widget.nav.onTabs = null;
-    widget.nav.onNewTab = null;
-    widget.nav.onDownloads = null;
+    widget.nav.onTranslate = null;
     _suggT?.cancel();
     _address.removeListener(_onTyping);
     _address.dispose();
@@ -2019,8 +2017,9 @@ class _WebScreenState extends State<WebScreen> {
               ),
             if (!immersive && _searchOpen && _addrFocused && _sugg.isNotEmpty)
               _suggestions(context),
-            // Cài đặt riêng của Web: nút nhỏ ở góc phải trên cùng, lướt web thì tự ẩn, lướt ngược lại thì hiện.
-            if (!immersive && !_searchOpen)
+            // Cài đặt riêng của Web: nút nhỏ ở góc phải trên cùng, chỉ ở trang chủ. Trên trang web thì
+            // không đặt nút đè lên trang (che nút của trang): menu nằm trong nút công cụ cạnh thanh địa chỉ.
+            if (!immersive && !_searchOpen && t.isStart)
               Positioned(
                 key: const ValueKey('web-gear'),
                 top: MediaQuery.paddingOf(context).top + 6,
