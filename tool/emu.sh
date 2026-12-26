@@ -25,6 +25,11 @@ NOW=$(date +%s)000
 echo "{\"items\":[{\"extId\":\"khong_co\",\"url\":\"https://example.com/phim\",\"title\":\"Phim thu\",\"favorite\":true,\"watching\":true,\"episodeCount\":12,\"addedAt\":$NOW,\"openedAt\":$NOW}]}" > /tmp/shelf.json
 adb shell mkdir -p $D
 adb push /tmp/shelf.json $D/shelf.json
+adb shell mkdir -p $D/khong_co $D/toc_cache
+echo '{"id":"khong_co","name":"Nguon thu","version":1,"source":"https://example.com","type":"movie","scripts":{},"zipUrl":""}' > /tmp/meta.json
+adb push /tmp/meta.json $D/khong_co/meta.json
+python3 -c 'import json;print(json.dumps({"key":"khong_co|https://example.com/phim","eps":[[str(i),"https://example.com/%d"%i] for i in range(1,13)]}))' > /tmp/toc.json
+adb push /tmp/toc.json $D/toc_cache/a2hvbmdfY298aHR0cHM6Ly9leGFtcGxlLmNvbS9waGlt.json
 OWN=$(adb shell stat -c %U /data/data/$P | tr -d '\r')
 adb shell chown -R $OWN:$OWN /data/data/$P/app_flutter
 adb shell restorecon -R /data/data/$P

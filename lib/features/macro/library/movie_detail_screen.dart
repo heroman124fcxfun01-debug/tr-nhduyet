@@ -281,7 +281,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       });
       await _store.markLink(item, lost: false);
       // Lấy link tập trước để trang phim bắt đầu nạp sớm; thông tin phim (bìa, mô tả) lấy sau cùng.
-      _loadOptions();
+      Future<void>.delayed(const Duration(milliseconds: 650), () {
+        if (mounted && !_stop) _loadOptions();
+      });
       // Đã có bìa và mô tả từ lần trước thì khỏi chạy lại nguồn.
       if (refresh || item.description.isEmpty || item.cover.isEmpty) {
         _store.detail(ext, item).then((_) {
@@ -1688,7 +1690,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _twinBox(),
-                    if (_episodes.isEmpty) _optionsRow(),
                     if (_error.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
@@ -1709,7 +1710,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                           ),
                         ),
                       ),
-                    if (_episodes.isNotEmpty)
+                    if (_ext != null && _error.isEmpty)
                       RiseIn(
                         key: const ValueKey('episodes'), always: true,
                         index: 1,
@@ -1728,11 +1729,20 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                                 children: [
                                   _episodeHeader(),
                                   const SizedBox(height: 10),
-                                  ConstrainedBox(
-                                    constraints:
-                                        const BoxConstraints(maxHeight: 88),
-                                    child: SingleChildScrollView(
-                                        child: _episodeWrap()),
+                                  SizedBox(
+                                    height: 88,
+                                    child: AnimatedSwitcher(
+                                      duration: const Duration(milliseconds: 260),
+                                      layoutBuilder: (now, old) => Stack(
+                                        alignment: Alignment.topLeft,
+                                        children: [...old, if (now != null) now],
+                                      ),
+                                      child: _episodes.isEmpty
+                                          ? const SizedBox(key: ValueKey('ep-wait'))
+                                          : SingleChildScrollView(
+                                              key: const ValueKey('ep-list'),
+                                              child: _episodeWrap()),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -1756,7 +1766,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     return Row(
       children: [
         Expanded(
-          child: Text('Tập · ${_episodes.length}',
+          child: Text(
+              'Tập · ${_episodes.isNotEmpty ? _episodes.length : (item.episodeCount > 0 ? item.episodeCount : '…')}',
               style:
                   const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
         ),
@@ -1866,12 +1877,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         ),
       ));
     }
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.topCenter,
-      child: Wrap(spacing: 8, runSpacing: 8, children: children),
-    );
+    return Wrap(spacing: 8, runSpacing: 8, children: children);
   }
 
   Widget _dotsChip() {
@@ -1945,7 +1951,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                                 : cs.onSurfaceVariant),
                         const SizedBox(width: 6),
                         Flexible(
-                          child: Text(label,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            child: Text(label,
+                              key: ValueKey(label),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -1954,6 +1963,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                                   color: ready
                                       ? const Color(0xFF17130F)
                                       : cs.onSurfaceVariant)),
+                          ),
                         ),
                       ],
                     ),
@@ -1987,12 +1997,17 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 
   /// Tùy chọn phát xếp ngang, lướt để chọn, nằm ngay trên khung tập.
-  // Hàng tùy chọn đến sau khi tải xong: đẩy khung cao dần lên thay vì nhảy một phát.
-  Widget _optionsRow() => AnimatedSize(
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.bottomCenter,
-        child: _optionsBody(),
+  // Chừa sẵn chỗ: link 1080p, V2... đến sau chỉ mờ vào, không đẩy các khung khác.
+  Widget _optionsRow() => SizedBox(
+        height: MediaQuery.textScalerOf(context).scale(16) + 50,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 260),
+          child: KeyedSubtree(
+            key: ValueKey('opt-${_options.length}-$_optionsLoading'),
+            child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(), child: _optionsBody()),
+          ),
+        ),
       );
 
   Widget _optionsBody() {
@@ -2101,23 +2116,29 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          SizedBox(
+            height: 132,
+            child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               CoverImage(item.cover,
                   referer: _ext?.site ?? '', width: 92, height: 132, radius: 16),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
+                child: SingleChildScrollView(
+                  physics: const NeverScrollableScrollPhysics(),
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(item.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 4),
                     if (item.info.isNotEmpty)
                       Text(item.info,
-                          maxLines: 4,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 12, color: cs.onSurfaceVariant)),
@@ -2130,13 +2151,20 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         style: TextStyle(
                             fontSize: 11.5, color: cs.onSurfaceVariant)),
                   ],
-                ),
+                )),
               ),
             ],
           ),
-          if (item.description.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            GestureDetector(
+          ),
+          const SizedBox(height: 10),
+          // Ba dòng mô tả chừa sẵn; mô tả đến sau thì mờ vào đúng chỗ.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+                minHeight: MediaQuery.textScalerOf(context).scale(13) * 1.4 * 3 + 1),
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 300),
+              opacity: item.description.isEmpty ? 0 : 1,
+              child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => setState(() => _descOpen = !_descOpen),
               child: AnimatedSize(
@@ -2160,7 +2188,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         style: const TextStyle(height: 1.4, fontSize: 13)),
               ),
             ),
-          ],
+            ),
+          ),
         ],
       ),
     );
