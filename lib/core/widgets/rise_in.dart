@@ -58,7 +58,7 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
     } else if (!widget.animate) {
       return;
     }
-    _play(now ? Duration.zero : Duration(milliseconds: widget.index.clamp(0, 8) * 80));
+    _play(now ? Duration.zero : Duration(milliseconds: widget.index.clamp(0, 6) * 100));
   }
 
   void _play(Duration delay) {
