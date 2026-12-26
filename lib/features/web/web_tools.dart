@@ -11,6 +11,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/lux.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
@@ -773,7 +774,7 @@ Future<void> showSitePermissions(BuildContext context) async {
                                         style: TextStyle(
                                             fontSize: 12.5,
                                             color: it.value
-                                                ? AppColors.emeraldGreen
+                                                ? Lux.accentText(Lux.isDark(context))
                                                 : AppColors.coralRed)),
                                   ],
                                 ),

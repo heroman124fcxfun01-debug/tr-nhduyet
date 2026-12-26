@@ -2188,10 +2188,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (done)
-              const Padding(
-                padding: EdgeInsets.only(right: 4),
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
                 child: PhosphorIcon(PhosphorIconsDuotone.check,
-                    size: 14, color: current ? Lux.goldOnBlack : AppColors.emeraldGreen),
+                    size: 14, color: current ? Lux.goldOnBlack : Lux.thread),
               ),
             Text(shortEpisode(e.title.isEmpty ? '${index + 1}' : e.title),
                 style: TextStyle(

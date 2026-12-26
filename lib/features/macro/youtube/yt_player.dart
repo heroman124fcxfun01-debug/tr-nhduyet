@@ -7,6 +7,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/bg_audio.dart';
+import '../../../core/theme/lux.dart';
 import '../../../core/widgets/floating_nav.dart' show NavController;
 import '../../../core/widgets/mini_disc.dart';
 import '../../web/adblock.dart';
@@ -717,12 +718,8 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
     ];
     return Container(
       height: 46,
-      decoration: BoxDecoration(
-        color: const Color(0xEE1C1C1C),
-        borderRadius: BorderRadius.circular(23),
-        border: Border.all(color: Colors.white24),
-        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 12)],
-      ),
+      // Trình phát luôn tối nên dùng kiểu nút than viền vàng.
+      decoration: LuxDecoration(dark: true, depth: 2),
       child: Row(
         children: [
           for (var i = 0; i < icons.length; i++)
@@ -733,7 +730,7 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
                   _settle(false);
                   YouTubeView.goTab(i);
                 },
-                child: Center(child: Icon(icons[i], size: 24, color: Colors.white)),
+                child: Center(child: PhosphorIcon(icons[i], size: 24, color: Lux.goldOnBlack)),
               ),
             ),
         ],

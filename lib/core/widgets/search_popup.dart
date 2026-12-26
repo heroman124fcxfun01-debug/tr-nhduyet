@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../theme/lux.dart';
 import 'glass.dart';
 
 /// Chiều cao thanh tìm kiếm nổi (để các gợi ý xếp ngay bên dưới).
@@ -170,13 +171,12 @@ class _SearchPopupState extends State<SearchPopup>
                         child: Container(
                           width: 32,
                           height: 32,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: widget.listening ? const Color(0xFFE53935) : null,
-                          ),
+                          decoration: widget.listening
+                              ? LuxDecoration(black: true, dark: Lux.isDark(context), depth: 0, shadow: false)
+                              : null,
                           child: PhosphorIcon(PhosphorIconsDuotone.microphone,
                               size: 20,
-                              color: widget.listening ? Colors.white : cs.onSurfaceVariant),
+                              color: widget.listening ? Lux.goldOnBlack : cs.onSurfaceVariant),
                         ),
                       ),
                   ],

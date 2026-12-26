@@ -345,7 +345,6 @@ class _MusicScreenState extends State<MusicScreen> {
   }
 
   Widget _playBar(List<Track> list) {
-    final cs = Theme.of(context).colorScheme;
     Widget btn(PhosphorDuotoneIconData i, String t, VoidCallback f, {bool black = false}) => Padding(
           padding: const EdgeInsets.only(right: 8),
           child: LuxButton(icon: i, label: t, black: black, height: 36, onTap: f),

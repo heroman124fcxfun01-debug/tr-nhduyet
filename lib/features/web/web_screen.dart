@@ -1089,13 +1089,13 @@ class _WebScreenState extends State<WebScreen> {
     final cs = Theme.of(context).colorScheme;
     final t = _tab;
     final shieldOn = web.adblock && !(t.host.isNotEmpty && web.isExcepted(t.host));
-    Widget tap(PhosphorDuotoneIconData icon, VoidCallback onTap, {Color? color}) =>
+    Widget tap(PhosphorDuotoneIconData icon, VoidCallback onTap, {Color? color, bool filled = false}) =>
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: PhosphorIcon(icon, size: 19, color: color),
+            child: PhosphorIcon(icon, size: 19, color: color, duotoneSecondaryOpacity: filled ? 1 : 0.2),
           ),
         );
     return Container(
@@ -1106,7 +1106,8 @@ class _WebScreenState extends State<WebScreen> {
       child: Row(
         children: [
           tap(shieldOn ? PhosphorIconsDuotone.shieldCheck : PhosphorIconsDuotone.shield, _shield,
-              color: shieldOn ? AppColors.emeraldGreen : cs.onSurfaceVariant),
+              color: shieldOn ? Lux.accentText(cs.brightness == Brightness.dark) : cs.onSurfaceVariant,
+              filled: shieldOn),
           Expanded(
             child: TextField(
               controller: _address,

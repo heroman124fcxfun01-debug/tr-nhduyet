@@ -295,7 +295,7 @@ class ProgressStrip extends StatelessWidget {
       child: LinearProgressIndicator(
         value: value.clamp(0.0, 1.0).toDouble(),
         minHeight: height,
-        color: AppColors.emeraldGreen,
+        color: Lux.thread,
         backgroundColor: context.neo.secondaryPaper,
       ),
     );
@@ -414,7 +414,7 @@ class MovieCard extends StatelessWidget {
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                             color: item.finished
-                                ? AppColors.emeraldGreen
+                                ? Lux.accentText(Lux.isDark(context))
                                 : cs.onSurface)),
                     const SizedBox(height: 1),
                     Row(

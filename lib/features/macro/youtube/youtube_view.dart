@@ -1092,22 +1092,18 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => _navTo(i),
-              // Mục đang chọn có viên nền nhạt như bên Music.
+              // Mục đang chọn là viên đen bóng icon vàng, giống hệt bên Music.
               child: Center(
                 child: Container(
-                  width: 38,
+                  width: 42,
                   height: 34,
-                  decoration: BoxDecoration(
-                    color: i == cur
-                        ? const Color(0xFFE53935).withValues(alpha: 0.22)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(17),
-                  ),
-                  child: Icon(items[i].$1,
-                      size: 23,
-                      color: i == cur
-                          ? const Color(0xFFE53935)
-                          : cs.onSurface.withValues(alpha: 0.75)),
+                  alignment: Alignment.center,
+                  decoration: i == cur
+                      ? LuxDecoration(black: true, dark: Lux.isDark(context), depth: 2, shadow: false)
+                      : null,
+                  child: PhosphorIcon(items[i].$1,
+                      size: 22,
+                      color: i == cur ? Lux.goldOnBlack : cs.onSurface.withValues(alpha: 0.75)),
                 ),
               ),
             ),
@@ -1393,9 +1389,8 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     // Màu theo trang YouTube (sáng/tối), không theo giao diện app, để chữ luôn đọc được.
     final fg = _ytDark ? Colors.white : const Color(0xFF111111);
     final sub = _ytDark ? const Color(0xFFAAAAAA) : const Color(0xFF666666);
-    final fill = _ytDark ? const Color(0xFF2A2A2A) : const Color(0xFFEDEDED);
     final filtered = _fSort != 0 || _fDate != 0 || _fType != 0 || _fDur != 0;
-    const red = Color(0xFFE53935);
+    final accent = Lux.accentText(_ytDark);
     Widget ic(PhosphorDuotoneIconData i, VoidCallback f, {Color? c}) => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: f,
@@ -1412,10 +1407,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
           widthFactor: 5 / 6,
           child: Container(
             height: 30,
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.circular(15),
-            ),
+            decoration: LuxDecoration(dark: _ytDark, depth: 2, shadow: false),
             child: Row(
               children: [
                 const SizedBox(width: 10),
@@ -1430,7 +1422,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
                     onChanged: _suggest,
                     onTap: () => setState(() {}),
                     textAlignVertical: TextAlignVertical.center,
-                    cursorColor: red,
+                    cursorColor: accent,
                     style: TextStyle(fontSize: 13.5, color: fg),
                     decoration: InputDecoration(
                       isCollapsed: true,
@@ -1449,20 +1441,19 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
                     _qc.clear();
                     setState(() {});
                   }),
-                ic(PhosphorIconsDuotone.slidersHorizontal, _filterSheet, c: filtered ? red : null),
+                ic(PhosphorIconsDuotone.slidersHorizontal, _filterSheet, c: filtered ? accent : null),
                 Container(
                   width: 26,
                   height: 26,
                   margin: const EdgeInsets.only(right: 3, left: 1),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _listening ? red : null,
-                  ),
+                  decoration: _listening
+                      ? LuxDecoration(black: true, dark: _ytDark, depth: 0, shadow: false)
+                      : null,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _voice,
                     child: PhosphorIcon(PhosphorIconsDuotone.microphone,
-                        size: 18, color: _listening ? Colors.white : fg),
+                        size: 18, color: _listening ? Lux.goldOnBlack : fg),
                   ),
                 ),
               ],

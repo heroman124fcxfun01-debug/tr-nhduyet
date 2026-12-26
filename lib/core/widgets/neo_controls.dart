@@ -15,15 +15,18 @@ import '../theme/neo_shapes.dart';
 Decoration neoRaised(BuildContext context,
     {Color? color, double radius = 16, bool enabled = true}) {
   final neo = context.neo;
-  // Viên thuốc / nút tròn: kiểu nút trắng viền vàng có đế; màu nhấn cũ thì thành đen bóng.
-  if (radius >= 99) {
-    final black = color == AppColors.cobaltBlue ||
-        color == AppColors.amberGold ||
-        color == AppColors.emeraldGreen;
-    if (color == null || black) {
-      return LuxDecoration(
-          black: black, dark: neo.isDark, depth: enabled ? Lux.depth : 0, shadow: enabled);
-    }
+  // Màu nhấn cũ (xanh, vàng nhạt) ở mọi bo góc thành đen bóng viền vàng;
+  // viên thuốc / nút tròn không màu thì là nút trắng viền vàng có đế.
+  final black = color == AppColors.cobaltBlue ||
+      color == AppColors.amberGold ||
+      color == AppColors.emeraldGreen;
+  if (black || (radius >= 99 && color == null)) {
+    return LuxDecoration(
+        black: black,
+        dark: neo.isDark,
+        radius: radius,
+        depth: enabled ? Lux.depth : 0,
+        shadow: enabled);
   }
   final ink =
       enabled ? neo.inkBorder : neo.inkBorder.withValues(alpha: 0.25);

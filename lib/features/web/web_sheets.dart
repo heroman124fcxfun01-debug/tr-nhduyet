@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/lux.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/neo_components.dart';

@@ -442,7 +442,6 @@ class _CatDockState extends State<CatDock> {
 
   /// Thanh nhỏ phía trên dock chính: web (thanh địa chỉ, công cụ) hoặc tủ phim (tìm kiếm, cài đặt, sắp xếp).
   Widget _subBar(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     if (nav.tab == AppTab.web) {
       // Chỉ một nút công cụ nhỏ ở góc phải; bấm thì các công cụ xổ ngang sang trái.
       final open = nav.toolsOpen;

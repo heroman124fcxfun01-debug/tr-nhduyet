@@ -4,7 +4,6 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/bg_audio.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/lux.dart';
 import '../../core/video_ctl.dart';
 import '../../core/widgets/mini_disc.dart';
