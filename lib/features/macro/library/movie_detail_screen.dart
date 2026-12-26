@@ -1159,7 +1159,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     await Future<void>.delayed(const Duration(milliseconds: 90));
     if (!mounted) return;
     await Navigator.of(context)
-        .pushReplacement(lumiaRoute<void>((_) => MovieDetailScreen(item: it)));
+        .pushReplacement(cardsRoute<void>((_) => MovieDetailScreen(item: it)));
   }
 
   /// Hiện các nút điều khiển rồi tự ẩn sau vài giây để không che phim.
@@ -1677,7 +1677,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
       child: Column(
         children: [
-          RiseIn(key: const ValueKey('play-box'), index: 2, child: _playBox()),
+          RiseIn(key: const ValueKey('play-box'), always: true, index: 2, child: _playBox()),
           Expanded(
             child: Align(
               alignment: Alignment.bottomCenter,
@@ -1711,7 +1711,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       ),
                     if (_episodes.isNotEmpty)
                       RiseIn(
-                        key: const ValueKey('episodes'),
+                        key: const ValueKey('episodes'), always: true,
                         index: 1,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -1745,7 +1745,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               ),
             ),
           ),
-          RiseIn(key: const ValueKey('info-box'), index: 0, child: _infoBox()),
+          RiseIn(key: const ValueKey('info-box'), always: true, index: 0, child: _infoBox()),
         ],
       ),
     );
