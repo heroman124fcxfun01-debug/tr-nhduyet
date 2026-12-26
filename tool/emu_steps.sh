@@ -14,6 +14,7 @@ for n in re.findall(r"<node [^>]*>", open("/tmp/ui.xml",encoding="utf-8").read()
 }
 sleep 45; shot a1-home
 tap 1005 135 4
+find_tap "giao diện chung"
 for i in 1 2 3 4 5 6 7 8; do adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -q "file txt" && break; adb shell input swipe 540 1700 540 1000 300; sleep 2; done
 shot a2-settings
 find_tap "file txt"; sleep 3; shot a3-save
