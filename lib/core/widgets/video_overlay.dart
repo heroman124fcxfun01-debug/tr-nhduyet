@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../video_ctl.dart';
+import 'lux_widgets.dart';
 
 /// Thanh điều khiển video của app, phủ lên video của trang lúc toàn màn hình.
 /// Chạm giữa màn hình để ẩn hiện; chạm đúp trái/phải để tua 10 giây.
@@ -161,7 +163,7 @@ class _VideoOverlayState extends State<VideoOverlay> {
                           ),
                           child: Row(
                             children: [
-                              _roundBtn(Icons.close_rounded, widget.onExit, tip: 'Thoát'),
+                              _roundBtn(PhosphorIconsDuotone.x, widget.onExit, tip: 'Thoát'),
                               const SizedBox(width: 8),
                               // Nhiều nút quá thì lướt ngang, để tốc độ / xoay / thu nhỏ luôn nằm sát mép phải.
                               Expanded(
@@ -210,11 +212,11 @@ class _VideoOverlayState extends State<VideoOverlay> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              _roundBtn(Icons.screen_rotation_rounded, widget.onRotate,
+                              _roundBtn(PhosphorIconsDuotone.deviceRotate, widget.onRotate,
                                   tip: 'Xoay'),
                               if (widget.onMini != null) ...[
                                 const SizedBox(width: 8),
-                                _roundBtn(Icons.picture_in_picture_alt_rounded,
+                                _roundBtn(PhosphorIconsDuotone.pictureInpicture,
                                     widget.onMini!,
                                     tip: 'Thu nhỏ'),
                               ],
@@ -227,23 +229,23 @@ class _VideoOverlayState extends State<VideoOverlay> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            _roundBtn(Icons.replay_10_rounded, () {
+                            _roundBtn(PhosphorIconsDuotone.arrowCounterClockwise, () {
                               widget.onCommand('by', -10);
                               _arm();
-                            }, size: 30),
+                            }, size: 30, face: const LuxSkipIcon(forward: false, size: 30, color: Colors.white)),
                             const SizedBox(width: 28),
                             _roundBtn(
                                 c.playing
-                                    ? Icons.pause_rounded
-                                    : Icons.play_arrow_rounded, () {
+                                    ? PhosphorIconsDuotone.pause
+                                    : PhosphorIconsDuotone.play, () {
                               widget.onCommand('toggle');
                               _arm();
                             }, size: 44, pad: 14),
                             const SizedBox(width: 28),
-                            _roundBtn(Icons.forward_10_rounded, () {
+                            _roundBtn(PhosphorIconsDuotone.arrowClockwise, () {
                               widget.onCommand('by', 10);
                               _arm();
-                            }, size: 30),
+                            }, size: 30, face: const LuxSkipIcon(forward: true, size: 30, color: Colors.white)),
                           ],
                         ),
                       ),
@@ -318,8 +320,8 @@ class _VideoOverlayState extends State<VideoOverlay> {
     );
   }
 
-  Widget _roundBtn(IconData icon, VoidCallback onTap,
-      {double size = 22, double pad = 8, String? tip}) {
+  Widget _roundBtn(PhosphorDuotoneIconData icon, VoidCallback onTap,
+      {double size = 22, double pad = 8, String? tip, Widget? face}) {
     return Tooltip(
       message: tip ?? '',
       child: GestureDetector(
@@ -328,7 +330,7 @@ class _VideoOverlayState extends State<VideoOverlay> {
         child: Container(
           padding: EdgeInsets.all(pad),
           decoration: const BoxDecoration(color: Colors.black45, shape: BoxShape.circle),
-          child: Icon(icon, color: Colors.white, size: size),
+          child: face ?? PhosphorIcon(icon, color: Colors.white, size: size),
         ),
       ),
     );

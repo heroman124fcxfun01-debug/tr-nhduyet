@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/lux.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
@@ -39,10 +41,10 @@ Future<void> showTabSwitcher(
                     return NeoTile(
                       child: ListTile(
                         selected: i == current,
-                        leading: Icon(
+                        leading: PhosphorIcon(
                             t.incognito
-                                ? Icons.visibility_off_outlined
-                                : Icons.language_rounded,
+                                ? PhosphorIconsDuotone.eyeSlash
+                                : PhosphorIconsDuotone.globe,
                             size: 22),
                         title: Text(t.isStart ? 'Tab mới' : t.label,
                             maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -55,9 +57,10 @@ Future<void> showTabSwitcher(
                           children: [
                             if (onPin != null)
                               IconButton(
-                                icon: Icon(
-                                    t.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                                    size: 20),
+                                icon: PhosphorIcon(PhosphorIconsDuotone.pushPin,
+                                    size: 20,
+                                    color: t.pinned ? Lux.thread : null,
+                                    duotoneSecondaryOpacity: t.pinned ? 1 : 0.2),
                                 onPressed: () {
                                   onPin(i);
                                   refresh(() {});
@@ -65,7 +68,7 @@ Future<void> showTabSwitcher(
                               ),
                             if (!t.pinned)
                               IconButton(
-                                icon: const Icon(Icons.close_rounded),
+                                icon: const PhosphorIcon(PhosphorIconsDuotone.x),
                                 onPressed: () {
                                   onClose(i);
                                   if (tabs.isEmpty) {
@@ -93,7 +96,7 @@ Future<void> showTabSwitcher(
                     Expanded(
                       child: NeoBlockButton(
                         text: 'Tab mới',
-                        icon: Icons.add_rounded,
+                        icon: PhosphorIconsDuotone.plus,
                         onTap: () {
                           Navigator.of(ctx).pop();
                           onNew();
@@ -104,7 +107,7 @@ Future<void> showTabSwitcher(
                     Expanded(
                       child: NeoBlockButton(
                         text: 'Tab riêng tư',
-                        icon: Icons.visibility_off_outlined,
+                        icon: PhosphorIconsDuotone.eyeSlash,
                         onTap: () {
                           Navigator.of(ctx).pop();
                           onNewPrivate();
@@ -187,8 +190,8 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
                               final b = bookmarks[i];
                               return NeoTile(
                                 child: ListTile(
-                                  leading: const Icon(Icons.star_rounded,
-                                      color: AppColors.amberGold),
+                                  leading: const PhosphorIcon(PhosphorIconsDuotone.star,
+                                      color: Lux.thread, duotoneSecondaryOpacity: 1),
                                   title: Text(b.title,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis),
@@ -196,7 +199,7 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis),
                                   trailing: IconButton(
-                                    icon: const Icon(Icons.delete_outline),
+                                    icon: const PhosphorIcon(PhosphorIconsDuotone.trash),
                                     onPressed: () => web.removeBookmark(b),
                                   ),
                                   onTap: () => widget.onOpen(b.url),
@@ -220,7 +223,7 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
                                     return NeoTile(
                                       child: ListTile(
                                         leading:
-                                            const Icon(Icons.history_rounded),
+                                            const PhosphorIcon(PhosphorIconsDuotone.clockCounterClockwise),
                                         title: Text(
                                             h.title.isEmpty ? h.url : h.title,
                                             maxLines: 1,
@@ -239,7 +242,7 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
                                     const EdgeInsets.fromLTRB(16, 4, 16, 16),
                                 child: NeoBlockButton(
                                   text: 'Xóa lịch sử',
-                                  icon: Icons.delete_sweep_outlined,
+                                  icon: PhosphorIconsDuotone.broom,
                                   onTap: web.clearHistory,
                                 ),
                               ),
@@ -349,7 +352,7 @@ class _ShieldSheetState extends State<_ShieldSheet> {
                   padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
                   children: [
                     NeoSwitchRow(
-                      icon: Icons.shield_rounded,
+                      icon: PhosphorIconsDuotone.shieldCheck,
                       title: 'Chặn quảng cáo và theo dõi',
                       subtitle: 'Công tắc chính',
                       value: web.adblock,
@@ -360,14 +363,14 @@ class _ShieldSheetState extends State<_ShieldSheet> {
                     ),
                     if (host.isNotEmpty && web.adblock)
                       NeoSwitchRow(
-                        icon: Icons.language_rounded,
+                        icon: PhosphorIconsDuotone.globe,
                         title: 'Chặn trên $host',
                         subtitle: 'Tắt nếu trang này bị lỗi vì bộ chặn',
                         value: !web.isExcepted(host),
                         onChanged: (v) => web.setException(host, !v),
                       ),
                     NeoSwitchRow(
-                      icon: Icons.visibility_off_outlined,
+                      icon: PhosphorIconsDuotone.eyeSlash,
                       title: 'Ẩn khung quảng cáo',
                       subtitle: 'Che chỗ trống quảng cáo để lại',
                       value: web.cosmetic,
@@ -377,7 +380,7 @@ class _ShieldSheetState extends State<_ShieldSheet> {
                       },
                     ),
                     NeoSwitchRow(
-                      icon: Icons.open_in_new_off_rounded,
+                      icon: PhosphorIconsDuotone.prohibit,
                       title: 'Chặn cửa sổ bật lên',
                       subtitle: 'Trang tự mở tab mới sẽ bị chặn',
                       value: web.blockPopups,
@@ -387,7 +390,7 @@ class _ShieldSheetState extends State<_ShieldSheet> {
                       },
                     ),
                     NeoSwitchRow(
-                      icon: Icons.alt_route_rounded,
+                      icon: PhosphorIconsDuotone.arrowsSplit,
                       title: 'Chặn tự chuyển sang trang khác',
                       subtitle: 'Chặn quảng cáo đẩy bạn đi khi chưa bấm gì',
                       value: web.blockRedirects,
@@ -397,7 +400,7 @@ class _ShieldSheetState extends State<_ShieldSheet> {
                       },
                     ),
                     NeoSwitchRow(
-                      icon: Icons.cookie_outlined,
+                      icon: PhosphorIconsDuotone.cookie,
                       title: 'Chặn cookie bên thứ ba',
                       subtitle: 'Áp dụng cho tab mở sau khi đổi',
                       value: web.blockThirdPartyCookies,
@@ -407,7 +410,7 @@ class _ShieldSheetState extends State<_ShieldSheet> {
                       },
                     ),
                     NeoSwitchRow(
-                      icon: Icons.smart_display_outlined,
+                      icon: PhosphorIconsDuotone.youtubeLogo,
                       title: 'Bỏ qua quảng cáo YouTube (thử nghiệm)',
                       subtitle: 'Áp dụng cho tab mở sau khi đổi; YouTube hay '
                           'đổi nên có lúc không hiệu quả',
@@ -438,7 +441,7 @@ class _ShieldSheetState extends State<_ShieldSheet> {
                     ),
                     const SizedBox(height: 10),
                     NeoSwitchRow(
-                      icon: Icons.security_rounded,
+                      icon: PhosphorIconsDuotone.shield,
                       title: 'Danh sách nâng cao (EasyList, EasyPrivacy)',
                       subtitle: web.advCount == 0
                           ? 'Chặn nhiều hơn, như Brave. Cần tải về trước.'
@@ -460,7 +463,7 @@ class _ShieldSheetState extends State<_ShieldSheet> {
                           text: _updating
                               ? 'Đang tải danh sách…'
                               : 'Cập nhật danh sách nâng cao',
-                          icon: Icons.cloud_download_outlined,
+                          icon: PhosphorIconsDuotone.cloudArrowDown,
                           enabled: !_updating,
                           onTap: _updateAdvanced,
                         ),
@@ -470,7 +473,7 @@ class _ShieldSheetState extends State<_ShieldSheet> {
                       text: _updating
                           ? 'Đang tải danh sách…'
                           : 'Cập nhật danh sách chặn',
-                      icon: Icons.cloud_download_outlined,
+                      icon: PhosphorIconsDuotone.cloudArrowDown,
                       enabled: !_updating,
                       onTap: _update,
                     ),

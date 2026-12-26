@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/bg_audio.dart';
 import '../../../core/widgets/glass.dart';
@@ -227,14 +228,14 @@ class WebNowCard extends StatelessWidget {
       listenable: n,
       builder: (context, _) {
         if (!n.active) return const SizedBox.shrink();
-        Widget btn(IconData i, VoidCallback f, [double size = 26]) => GestureDetector(
+        Widget btn(PhosphorDuotoneIconData i, VoidCallback f, [double size = 26]) => GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: f,
               child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                  child: Icon(i, size: size, color: cs.onSurface)),
+                  child: PhosphorIcon(i, size: size, color: cs.onSurface)),
             );
-        final note = Icon(Icons.music_note_rounded, color: cs.primary);
+        final note = PhosphorIcon(PhosphorIconsDuotone.musicNote, color: cs.primary);
         // Vuốt ngang để tắt và cất thanh nhạc.
         return Dismissible(
           key: const ValueKey('webnow'),
@@ -277,10 +278,10 @@ class WebNowCard extends StatelessWidget {
                 ],
               ),
             ),
-            btn(Icons.skip_previous_rounded, n.prev),
-            btn(n.playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded, n.toggle, 34),
-            btn(Icons.skip_next_rounded, n.next),
-            btn(Icons.close_rounded, n.close, 20),
+            btn(PhosphorIconsDuotone.skipBack, n.prev),
+            btn(n.playing ? PhosphorIconsDuotone.pauseCircle : PhosphorIconsDuotone.playCircle, n.toggle, 34),
+            btn(PhosphorIconsDuotone.skipForward, n.next),
+            btn(PhosphorIconsDuotone.x, n.close, 20),
           ]),
         ));
       },

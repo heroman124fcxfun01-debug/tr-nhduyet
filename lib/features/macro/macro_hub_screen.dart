@@ -4,11 +4,13 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/widgets/rise_in.dart';
 import '../../core/app_settings.dart';
 import '../../core/text_utils.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/lux.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/cover_art.dart';
@@ -327,19 +329,19 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   void _gearMenu() {
     showNeoMenu(context, [
-      NeoMenuItem('Thông tin về Macro', Icons.info_outline_rounded,
+      NeoMenuItem('Thông tin về Macro', PhosphorIconsDuotone.info,
           () => showMacroInfoDialog(context)),
-      NeoMenuItem('Kho tiện ích', Icons.inventory_2_outlined, _openStore),
-      NeoMenuItem('Cài đặt giao diện chung', Icons.tune_rounded, () {
+      NeoMenuItem('Kho tiện ích', PhosphorIconsDuotone.package, _openStore),
+      NeoMenuItem('Cài đặt giao diện chung', PhosphorIconsDuotone.slidersHorizontal, () {
         Navigator.of(context).push(lumiaRoute<void>((_) => const AppSettingsScreen()));
       }),
-      NeoMenuItem('Kiểm tra nguồn', Icons.health_and_safety_outlined, _checkSources),
-      NeoMenuItem('Nhập macro (.zip)', Icons.file_open_outlined, _importZip),
-      NeoMenuItem('Thêm nguồn từ link', Icons.add_link_rounded, _addRepoDialog),
-      NeoMenuItem('Quản lý nguồn của tôi', Icons.folder_open_rounded, _manageRepos),
+      NeoMenuItem('Kiểm tra nguồn', PhosphorIconsDuotone.shieldPlus, _checkSources),
+      NeoMenuItem('Nhập macro (.zip)', PhosphorIconsDuotone.fileArrowUp, _importZip),
+      NeoMenuItem('Thêm nguồn từ link', PhosphorIconsDuotone.linkSimple, _addRepoDialog),
+      NeoMenuItem('Quản lý nguồn của tôi', PhosphorIconsDuotone.folderOpen, _manageRepos),
       NeoMenuItem(
           _store.showAdult ? 'Ẩn nguồn 18+' : 'Hiện nguồn 18+',
-          Icons.visibility_outlined, () {
+          PhosphorIconsDuotone.eye, () {
         _store.showAdult = !_store.showAdult;
         _store.saveShelf();
       }),
@@ -496,7 +498,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   Widget _selMark(MovieItem it, Widget child) {
     if (!_mergeMode) return child;
     final on = _sel.contains(it.key);
-    const blue = Color(0xFF1D5CD6);
     return Stack(
       fit: StackFit.passthrough,
       children: [
@@ -507,8 +508,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
               duration: const Duration(milliseconds: 160),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: on ? blue : Colors.transparent, width: 3),
-                color: on ? blue.withValues(alpha: 0.16) : Colors.transparent,
+                border: Border.all(color: on ? Lux.thread : Colors.transparent, width: 3),
+                color: on ? Lux.ink.withValues(alpha: 0.22) : Colors.transparent,
               ),
             ),
           ),
@@ -517,8 +518,14 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           top: 8,
           right: 8,
           child: IgnorePointer(
-            child: Icon(on ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                size: 22, color: on ? blue : Colors.white70),
+            child: on
+                ? Container(
+                    width: 24,
+                    height: 24,
+                    decoration: const LuxDecoration(black: true, depth: 0, shadow: false),
+                    child: const PhosphorIcon(PhosphorIconsDuotone.check, size: 15, color: Lux.goldOnBlack),
+                  )
+                : const PhosphorIcon(PhosphorIconsDuotone.circle, size: 22, color: Colors.white70),
           ),
         ),
       ],
@@ -544,22 +551,21 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   void _itemMenu(MovieItem item) {
     showNeoMenu(context, [
-      NeoMenuItem(item.favorite ? 'Bỏ yêu thích' : 'Yêu thích',
-          item.favorite ? Icons.star_outline_rounded : Icons.star_rounded,
-          () => _store.toggleFavorite(item)),
+      NeoMenuItem(item.favorite ? 'Bỏ yêu thích' : 'Yêu thích', PhosphorIconsDuotone.star,
+          () => _store.toggleFavorite(item), filled: item.favorite),
       // Bìa web không có bảng thông tin phim nên mở bảng phân loại từ đây.
       if (item.isWeb)
-        NeoMenuItem('Phân loại', Icons.label_outline_rounded, () => showFilmMarks(context, item)),
-      NeoMenuItem('Sửa bìa và tên', Icons.edit_rounded,
+        NeoMenuItem('Phân loại', PhosphorIconsDuotone.tag, () => showFilmMarks(context, item)),
+      NeoMenuItem('Sửa bìa và tên', PhosphorIconsDuotone.pencilSimple,
           () => showEditInfoSheet(context, item,
               onPickStyle: () => _pickCoverStyle(item, own: true))),
-      NeoMenuItem('Sửa bìa chung', Icons.style_rounded,
+      NeoMenuItem('Sửa bìa chung', PhosphorIconsDuotone.swatches,
           () => _pickCoverStyle(item)),
-      NeoMenuItem('Quản lý nguồn', Icons.link_rounded, () => _manageSources(item)),
+      NeoMenuItem('Quản lý nguồn', PhosphorIconsDuotone.link, () => _manageSources(item)),
       if (item.merged.isNotEmpty)
-        NeoMenuItem('Mở bằng Web (link chính)', Icons.language_rounded,
+        NeoMenuItem('Mở bằng Web (link chính)', PhosphorIconsDuotone.globe,
             () => _openGroup(item, web: true)),
-      NeoMenuItem('Xóa khỏi tủ (mất tiến độ)', Icons.delete_outline_rounded,
+      NeoMenuItem('Xóa khỏi tủ (mất tiến độ)', PhosphorIconsDuotone.trash,
           () => _store.removeFromShelf(item),
           color: AppColors.coralRed),
     ], origin: Alignment.center);
@@ -746,10 +752,10 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                                           ? const Color(0xFFE08A00)
                                           : null)),
                               const SizedBox(height: 2),
-                              Icon(
+                              PhosphorIcon(
                                   on
-                                      ? Icons.check_circle_rounded
-                                      : Icons.circle_outlined,
+                                      ? PhosphorIconsDuotone.checkCircle
+                                      : PhosphorIconsDuotone.circle,
                                   size: 16,
                                   color: on ? const Color(0xFFE08A00) : null),
                             ],
@@ -922,7 +928,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             : YouTubeView(bottomPad: dockStackTop(inset) + 14 + kYtNavH, nav: widget.nav),
       );
 
-  Widget _glassIcon(IconData icon, VoidCallback onTap) {
+  Widget _glassIcon(PhosphorDuotoneIconData icon, VoidCallback onTap) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -930,7 +936,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         width: 32,
         height: 32,
         blur: 0,
-        child: Icon(icon,
+        child: PhosphorIcon(icon,
             size: 16, color: Theme.of(context).colorScheme.onSurface),
       ),
     );
@@ -942,32 +948,31 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _barIcon(Icons.search_rounded, _openSearch, _search.text.isNotEmpty),
-        _barIcon(Icons.settings_outlined, _gearMenu, false),
-        _barIcon(shelf ? Icons.sort_rounded : Icons.grid_view_rounded, _toggleSort, _sortOpen),
+        _barIcon(PhosphorIconsDuotone.magnifyingGlass, _openSearch, _search.text.isNotEmpty),
+        _barIcon(PhosphorIconsDuotone.gearSix, _gearMenu, false),
+        _barIcon(shelf ? PhosphorIconsDuotone.sortAscending : PhosphorIconsDuotone.squaresFour, _toggleSort, _sortOpen),
         // Gộp nguồn: bật rồi chọn các phim cùng tên, bấm Xong ở góc phải.
-        if (shelf) _barIcon(Icons.merge_type_rounded, _toggleMerge, _mergeMode),
+        if (shelf) _barIcon(PhosphorIconsDuotone.arrowsMerge, _toggleMerge, _mergeMode),
         // Nguồn trang: bấm để sang, bấm lần nữa để về Tủ phim.
         _barIcon(
-            Icons.extension_outlined,
+            PhosphorIconsDuotone.puzzlePiece,
             () => _selectTab(shelf ? _HubTab.mine : _HubTab.shelf),
             !shelf),
       ],
     );
   }
 
-  Widget _barIcon(IconData icon, VoidCallback onTap, bool active) {
+  Widget _barIcon(PhosphorDuotoneIconData icon, VoidCallback onTap, bool active) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: SizedBox(
+      child: Container(
         width: 34,
         height: 34,
-        child: Icon(icon,
-            size: 19,
-            color: active
-                ? const Color(0xFF1D5CD6)
-                : Theme.of(context).colorScheme.onSurface),
+        alignment: Alignment.center,
+        decoration: active ? LuxDecoration(black: true, dark: Lux.isDark(context), depth: 0) : null,
+        child: PhosphorIcon(icon,
+            size: 19, color: active ? Lux.goldOnBlack : Lux.icon(Lux.isDark(context))),
       ),
     );
   }
@@ -978,7 +983,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       key: const ValueKey('search'),
       children: [
         const SizedBox(width: 10),
-        Icon(Icons.search_rounded, size: 17, color: cs.onSurfaceVariant),
+        PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 17, color: cs.onSurfaceVariant),
         const SizedBox(width: 6),
         Expanded(
           child: TextField(
@@ -1008,7 +1013,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           child: const SizedBox(
             width: 34,
             height: 34,
-            child: Icon(Icons.close_rounded, size: 18),
+            child: PhosphorIcon(PhosphorIconsDuotone.x, size: 18),
           ),
         ),
       ],
@@ -1159,19 +1164,12 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(99),
-          color: selected
-              ? const Color(0xFFFFD66B).withValues(alpha: 0.85)
-              : Colors.white.withValues(alpha: 0.28),
-          border: Border.all(
-              color: Colors.white.withValues(alpha: selected ? 0.9 : 0.55)),
-        ),
+        decoration: LuxDecoration(black: selected, dark: Lux.isDark(context), depth: 2, shadow: false),
         child: Text(label,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w800,
-              color: selected ? const Color(0xFF17130F) : cs.onSurface,
+              color: selected ? Lux.goldOnBlack : cs.onSurface,
             )),
       ),
     );
@@ -1207,7 +1205,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             ),
             IconButton(
               iconSize: 20,
-              icon: const Icon(Icons.stop_circle_rounded),
+              icon: const PhosphorIcon(PhosphorIconsDuotone.stopCircle),
               onPressed: _store.checkStopping ? null : _store.stopCheck,
             ),
           ],
@@ -1373,7 +1371,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     if (list.isEmpty) {
       return const EmptyHint(
           'Chưa cài nguồn nào.\nVào "Kho tiện ích" để cài, hoặc bánh răng > "Nhập macro".',
-          icon: Icons.extension_outlined);
+          icon: PhosphorIconsDuotone.puzzlePiece);
     }
     final bad = list.where((e) => _store.broken.containsKey(e.id)).toList();
     final good = list.where((e) => !_store.broken.containsKey(e.id)).toList();
@@ -1464,7 +1462,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                 ClipRRect(borderRadius: BorderRadius.circular(12), child: _sourceCover(e)),
                 if (_store.pinned.contains(e.id))
                   const Positioned(
-                      left: 4, top: 4, child: Icon(Icons.push_pin_rounded, size: 16, color: Colors.white)),
+                      left: 4, top: 4, child: PhosphorIcon(PhosphorIconsDuotone.pushPin, size: 16, color: Colors.white)),
                 Positioned(
                   right: 2,
                   top: 2,
@@ -1474,7 +1472,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(3),
                       decoration: const BoxDecoration(color: Colors.black45, shape: BoxShape.circle),
-                      child: const Icon(Icons.more_vert_rounded, size: 16, color: Colors.white),
+                      child: const PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 16, color: Colors.white),
                     ),
                   ),
                 ),
@@ -1498,9 +1496,10 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   void _mineMenu(MacroInfo e) {
     final pinned = _store.pinned.contains(e.id);
     showNeoMenu(context, [
-      NeoMenuItem('Đổi ảnh bìa', Icons.image_rounded, () => _sourceCoverPicker(e)),
-      NeoMenuItem(pinned ? 'Bỏ ghim' : 'Ghim', Icons.push_pin_rounded, () => _store.togglePin(e.id)),
-      NeoMenuItem('Tùy chỉnh / gỡ nguồn', Icons.tune_rounded, () => _manage(e)),
+      NeoMenuItem('Đổi ảnh bìa', PhosphorIconsDuotone.image, () => _sourceCoverPicker(e)),
+      NeoMenuItem(pinned ? 'Bỏ ghim' : 'Ghim', PhosphorIconsDuotone.pushPin, () => _store.togglePin(e.id),
+          filled: pinned),
+      NeoMenuItem('Tùy chỉnh / gỡ nguồn', PhosphorIconsDuotone.slidersHorizontal, () => _manage(e)),
     ]);
   }
 
@@ -1560,9 +1559,10 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             onTap: () => _store.togglePin(e.id),
             child: Padding(
               padding: const EdgeInsets.all(6),
-              child: Icon(
-                  pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                  size: 18),
+              child: PhosphorIcon(PhosphorIconsDuotone.pushPin,
+                  size: 18,
+                  color: pinned ? Lux.thread : null,
+                  duotoneSecondaryOpacity: pinned ? 1 : 0.2),
             ),
           ),
           GestureDetector(
@@ -1570,7 +1570,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             onTap: () => _manage(e),
             child: const Padding(
               padding: EdgeInsets.all(6),
-              child: Icon(Icons.tune_rounded, size: 18),
+              child: PhosphorIcon(PhosphorIconsDuotone.slidersHorizontal, size: 18),
             ),
           ),
         ],

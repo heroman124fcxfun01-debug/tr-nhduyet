@@ -2,11 +2,14 @@ import '../../core/widgets/rise_in.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/app_settings.dart';
+import '../../core/theme/lux.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/lux_widgets.dart';
 import '../../core/widgets/neo_controls.dart';
 import 'music_models.dart';
 import 'online/embed_player.dart';
@@ -189,7 +192,7 @@ class _MusicScreenState extends State<MusicScreen> {
   /// Thanh dưới của mục Music: thư viện, các trang nhạc và nút thao tác.
   Widget _navBar() {
     final cs = Theme.of(context).colorScheme;
-    Widget item(int i, String tip, IconData icon, Color color) {
+    Widget item(int i, String tip, PhosphorDuotoneIconData icon) {
       final on = _sec == i;
       return Expanded(
         child: Tooltip(
@@ -207,13 +210,13 @@ class _MusicScreenState extends State<MusicScreen> {
             },
             child: Center(
               child: Container(
-                width: 38,
+                width: 42,
                 height: 34,
-                decoration: BoxDecoration(
-                  color: on ? color.withValues(alpha: 0.22) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(17),
-                ),
-                child: Icon(icon, size: 23, color: on ? color : cs.onSurface.withValues(alpha: 0.75)),
+                alignment: Alignment.center,
+                decoration: on
+                    ? LuxDecoration(black: true, dark: Lux.isDark(context), depth: 2, shadow: false)
+                    : null,
+                child: PhosphorIcon(icon, size: 22, color: on ? Lux.goldOnBlack : cs.onSurface.withValues(alpha: 0.75)),
               ),
             ),
           ),
@@ -223,16 +226,15 @@ class _MusicScreenState extends State<MusicScreen> {
 
     return Row(
       children: [
-        item(0, 'Thư viện', Icons.library_music_rounded, cs.primary),
+        item(0, 'Thư viện', PhosphorIconsDuotone.playlist),
         for (var i = 0; i < _kPlat.length; i++)
           item(i + 1, musicSrc(_kPlat[i]).name,
-              _kPlat[i] == 'ytmusic' ? Icons.play_circle_fill_rounded : musicSrc(_kPlat[i]).icon,
-              musicSrc(_kPlat[i]).color),
+              _kPlat[i] == 'ytmusic' ? PhosphorIconsDuotone.playCircle : musicSrc(_kPlat[i]).icon),
         Expanded(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: _moreMenu,
-            child: Center(child: Icon(Icons.more_horiz_rounded, size: 24, color: cs.onSurface)),
+            child: Center(child: PhosphorIcon(PhosphorIconsDuotone.dotsThree, size: 24, color: cs.onSurface)),
           ),
         ),
       ],
@@ -246,11 +248,11 @@ class _MusicScreenState extends State<MusicScreen> {
       return;
     }
     showNeoMenu(context, [
-      NeoMenuItem('Lùi', Icons.arrow_back_rounded, () => _web.currentState?.back()),
-      NeoMenuItem('Trang chủ', Icons.home_rounded, () => _web.currentState?.home()),
-      NeoMenuItem('Tải lại', Icons.refresh_rounded, () => _web.currentState?.reload()),
+      NeoMenuItem('Lùi', PhosphorIconsDuotone.arrowLeft, () => _web.currentState?.back()),
+      NeoMenuItem('Trang chủ', PhosphorIconsDuotone.house, () => _web.currentState?.home()),
+      NeoMenuItem('Tải lại', PhosphorIconsDuotone.arrowClockwise, () => _web.currentState?.reload()),
       if (_kPlat[_sec - 1] != 'zing')
-        NeoMenuItem('Đổi kiểu máy tính / điện thoại', Icons.desktop_windows_rounded,
+        NeoMenuItem('Đổi kiểu máy tính / điện thoại', PhosphorIconsDuotone.desktop,
             () => _web.currentState?.toggleDesktop()),
     ]);
   }
@@ -280,14 +282,20 @@ class _MusicScreenState extends State<MusicScreen> {
         Widget tab(int i, String label) {
           final on = _tab == i;
           return Padding(
-            padding: const EdgeInsets.only(right: 18),
+            padding: const EdgeInsets.only(right: 6),
             child: GestureDetector(
               onTap: () => setState(() => _tab = i),
-              child: Text(label,
-                  style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: on ? FontWeight.w900 : FontWeight.w600,
-                      color: on ? cs.primary : cs.onSurface.withValues(alpha: 0.6))),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: on
+                    ? LuxDecoration(black: true, dark: Lux.isDark(context), depth: 2, shadow: false)
+                    : null,
+                child: Text(label,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: on ? FontWeight.w900 : FontWeight.w600,
+                        color: on ? Lux.goldOnBlack : cs.onSurface.withValues(alpha: 0.6))),
+              ),
             ),
           );
         }
@@ -338,30 +346,18 @@ class _MusicScreenState extends State<MusicScreen> {
 
   Widget _playBar(List<Track> list) {
     final cs = Theme.of(context).colorScheme;
-    Widget btn(IconData i, String t, VoidCallback f) => Padding(
+    Widget btn(PhosphorDuotoneIconData i, String t, VoidCallback f, {bool black = false}) => Padding(
           padding: const EdgeInsets.only(right: 8),
-          child: GestureDetector(
-            onTap: f,
-            child: GlassBox(
-              radius: 99,
-              blur: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(i, size: 19, color: cs.primary),
-                const SizedBox(width: 6),
-                Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-              ]),
-            ),
-          ),
+          child: LuxButton(icon: i, label: t, black: black, height: 36, onTap: f),
         );
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
       child: Row(children: [
-        btn(Icons.play_arrow_rounded, 'Phát tất cả', () {
+        btn(PhosphorIconsDuotone.play, 'Phát tất cả', () {
           MusicPlayer.instance.shuffle = false;
           MusicPlayer.instance.playQueue(list, 0);
-        }),
-        btn(Icons.shuffle_rounded, 'Ngẫu nhiên', () {
+        }, black: true),
+        btn(PhosphorIconsDuotone.shuffle, 'Ngẫu nhiên', () {
           MusicPlayer.instance.shuffle = true;
           MusicPlayer.instance.playQueue(list, (list.length * (DateTime.now().millisecond / 1000)).floor());
         }),
@@ -428,7 +424,7 @@ class _MusicScreenState extends State<MusicScreen> {
             height: 46,
             decoration: BoxDecoration(
                 color: cs.primary.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(12)),
-            child: Icon(Icons.add_rounded, color: cs.primary, size: 28),
+            child: PhosphorIcon(PhosphorIconsDuotone.plus, color: cs.primary, size: 28),
           ),
           title: const Text('Tạo danh sách phát', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         ),
@@ -446,7 +442,7 @@ class _MusicScreenState extends State<MusicScreen> {
               subtitle: Text(
                   '${l.keys.length} bài · ${l.mine ? 'Của bạn' : musicSrc(l.source).name}',
                   style: const TextStyle(fontSize: 13.5)),
-              trailing: const Icon(Icons.chevron_right_rounded),
+              trailing: const PhosphorIcon(PhosphorIconsDuotone.caretRight),
             ),
       ],
     );
@@ -464,7 +460,7 @@ class _MusicScreenState extends State<MusicScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(
               children: [
-                Icon(Icons.search_rounded, size: 26, color: cs.onSurface.withValues(alpha: 0.7)),
+                PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 26, color: cs.onSurface.withValues(alpha: 0.7)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
@@ -487,7 +483,7 @@ class _MusicScreenState extends State<MusicScreen> {
                 else
                   IconButton(
                     onPressed: _search,
-                    icon: Icon(Icons.arrow_forward_rounded, color: cs.primary, size: 26),
+                    icon: PhosphorIcon(PhosphorIconsDuotone.arrowRight, color: cs.primary, size: 26),
                   ),
               ],
             ),
@@ -546,11 +542,11 @@ class _MusicScreenState extends State<MusicScreen> {
   void _addMenu() {
     final st = MusicStore.instance;
     showNeoMenu(context, [
-      NeoMenuItem('Thêm nhạc từ máy', Icons.folder_open_rounded, () async {
+      NeoMenuItem('Thêm nhạc từ máy', PhosphorIconsDuotone.folderOpen, () async {
         final n = await st.addLocalFiles();
         if (mounted && n > 0) showToast(context, 'Đã thêm $n bài vào thư viện riêng.');
       }),
-      NeoMenuItem('Dán link âm thanh', Icons.link_rounded, () async {
+      NeoMenuItem('Dán link âm thanh', PhosphorIconsDuotone.link, () async {
         final u = await askText(context, 'Link mp3 / m4a / m3u8', '', hint: 'https://...');
         if (u == null || !u.trim().startsWith('http')) return;
         if (!mounted) return;
@@ -558,7 +554,7 @@ class _MusicScreenState extends State<MusicScreen> {
         st.addUrl(u, n ?? '');
         if (mounted) showToast(context, 'Đã lưu link vào thư viện riêng.');
       }),
-      NeoMenuItem('Nhập danh sách phát YouTube', Icons.playlist_add_check_rounded, () async {
+      NeoMenuItem('Nhập danh sách phát YouTube', PhosphorIconsDuotone.listChecks, () async {
         final u = await askText(context, 'Link danh sách phát YouTube', '', hint: 'https://youtube.com/playlist?list=...');
         if (u == null || u.trim().isEmpty) return;
         if (mounted) showToast(context, 'Đang đọc danh sách…');
@@ -570,7 +566,7 @@ class _MusicScreenState extends State<MusicScreen> {
           if (mounted) showToast(context, 'Không đọc được danh sách: $e');
         }
       }),
-      NeoMenuItem('Tạo danh sách phát', Icons.queue_music_rounded, () async {
+      NeoMenuItem('Tạo danh sách phát', PhosphorIconsDuotone.queue, () async {
         final n = await askText(context, 'Tên danh sách phát', '');
         if (n != null) st.createPlaylist(n);
         if (mounted) setState(() => _tab = 1);
@@ -640,21 +636,9 @@ class _PlaylistDetail extends StatelessWidget {
       builder: (context, _) {
         final list = st.tracksOf(pl);
         final src = musicSrc(pl.source);
-        Widget btn(IconData i, String t, VoidCallback f) => Padding(
+        Widget btn(PhosphorDuotoneIconData i, String t, VoidCallback f, {bool black = false}) => Padding(
               padding: const EdgeInsets.only(right: 8, bottom: 6),
-              child: GestureDetector(
-                onTap: f,
-                child: GlassBox(
-                  radius: 99,
-                  blur: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(i, size: 19, color: cs.primary),
-                    const SizedBox(width: 5),
-                    Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                  ]),
-                ),
-              ),
+              child: LuxButton(icon: i, label: t, black: black, height: 36, onTap: f),
             );
         return Column(
           children: [
@@ -664,7 +648,7 @@ class _PlaylistDetail extends StatelessWidget {
                 children: [
                   IconButton(
                       onPressed: onBack,
-                      icon: Icon(Icons.arrow_back_rounded, size: 28, color: cs.onSurface)),
+                      icon: PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 28, color: cs.onSurface)),
                   GestureDetector(
                     onTap: () => pickPlaylistCover(context, pl),
                     child: PlaylistCover(pl, size: 56),
@@ -686,17 +670,17 @@ class _PlaylistDetail extends StatelessWidget {
                   if (pl.mine)
                     IconButton(
                       onPressed: () => showNeoMenu(context, [
-                        NeoMenuItem('Đổi ảnh bìa', Icons.image_rounded, () => pickPlaylistCover(context, pl)),
-                        NeoMenuItem('Đổi tên', Icons.edit_rounded, () async {
+                        NeoMenuItem('Đổi ảnh bìa', PhosphorIconsDuotone.image, () => pickPlaylistCover(context, pl)),
+                        NeoMenuItem('Đổi tên', PhosphorIconsDuotone.pencilSimple, () async {
                           final n = await askText(context, 'Tên danh sách phát', pl.name);
                           if (n != null) st.rename(pl, n);
                         }),
-                        NeoMenuItem('Xóa danh sách', Icons.delete_outline_rounded, () {
+                        NeoMenuItem('Xóa danh sách', PhosphorIconsDuotone.trash, () {
                           st.deletePlaylist(pl);
                           onBack();
                         }, color: Colors.redAccent),
                       ]),
-                      icon: Icon(Icons.more_vert_rounded, size: 28, color: cs.onSurface),
+                      icon: PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 28, color: cs.onSurface),
                     )
                   else
                     IconButton(
@@ -705,7 +689,7 @@ class _PlaylistDetail extends StatelessWidget {
                         st.deletePlaylist(pl);
                         onBack();
                       },
-                      icon: const Icon(Icons.delete_outline_rounded, size: 26, color: Colors.redAccent),
+                      icon: const PhosphorIcon(PhosphorIconsDuotone.trash, size: 26, color: Colors.redAccent),
                     ),
                 ],
               ),
@@ -714,16 +698,16 @@ class _PlaylistDetail extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
                 child: Wrap(children: [
-                  btn(Icons.play_arrow_rounded, 'Phát tất cả', () {
+                  btn(PhosphorIconsDuotone.play, 'Phát tất cả', () {
                     MusicPlayer.instance.shuffle = false;
                     MusicPlayer.instance.playQueue(list, 0);
-                  }),
-                  btn(Icons.bookmark_add_rounded, 'Lưu tất cả vào thư viện', () {
+                  }, black: true),
+                  btn(PhosphorIconsDuotone.bookmarkSimple, 'Lưu tất cả vào thư viện', () {
                     final n = st.saveAll(list);
                     showToast(context, 'Đã lưu $n bài mới vào thư viện riêng.');
                   }),
                   if (list.any((t) => t.canDownload))
-                    btn(Icons.download_rounded, 'Tải các bài tải được', () async {
+                    btn(PhosphorIconsDuotone.downloadSimple, 'Tải các bài tải được', () async {
                       var n = 0;
                       for (final t in list) {
                         if (t.canDownload && !st.downloads.containsKey(t.key)) {

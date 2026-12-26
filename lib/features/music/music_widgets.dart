@@ -1,11 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/theme/lux.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/cover_art.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/lux_widgets.dart';
 import '../../core/widgets/neo_controls.dart';
 import '../../core/widgets/select.dart';
 import 'music_models.dart';
@@ -26,7 +29,7 @@ class TrackCover extends StatelessWidget {
       width: size,
       height: size,
       color: src.color.withValues(alpha: 0.22),
-      child: Icon(src.icon, color: src.color, size: size * 0.5),
+      child: PhosphorIcon(src.icon, color: src.color, size: size * 0.5),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(size * 0.22),
@@ -82,7 +85,7 @@ class DlButton extends StatelessWidget {
           return IconButton(
             tooltip: 'Đã tải về máy',
             onPressed: () => showToast(context, 'Đã tải về máy, nghe được không cần mạng.'),
-            icon: const Icon(Icons.download_done_rounded, size: 26, color: Color(0xFF16A34A)),
+            icon: const PhosphorIcon(PhosphorIconsDuotone.checkCircle, size: 26, color: Color(0xFF16A34A)),
           );
         }
         if (store.failed.containsKey(t.key) && t.canDownload) {
@@ -92,7 +95,7 @@ class DlButton extends StatelessWidget {
               final e = await store.download(t);
               if (e != null && context.mounted) showToast(context, 'Không tải được: $e');
             },
-            icon: const Icon(Icons.refresh_rounded, size: 26, color: Colors.redAccent),
+            icon: const PhosphorIcon(PhosphorIconsDuotone.arrowClockwise, size: 26, color: Colors.redAccent),
           );
         }
         if (!t.canDownload) return const SizedBox.shrink();
@@ -103,7 +106,7 @@ class DlButton extends StatelessWidget {
             final e = await store.download(t);
             if (e != null && context.mounted) showToast(context, 'Không tải được: $e');
           },
-          icon: Icon(Icons.download_rounded, size: 26, color: cs.onSurface),
+          icon: PhosphorIcon(PhosphorIconsDuotone.downloadSimple, size: 26, color: cs.onSurface),
         );
       },
     );
@@ -133,8 +136,8 @@ class SaveButton extends StatelessWidget {
               showToast(context, 'Đã lưu vào thư viện riêng.');
             }
           },
-          icon: Icon(on ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
-              size: 26, color: on ? cs.primary : cs.onSurface),
+          icon: PhosphorIcon(PhosphorIconsDuotone.bookmarkSimple,
+              size: 26, color: on ? Lux.thread : cs.onSurface, duotoneSecondaryOpacity: on ? 1 : 0.2),
         );
       },
     );
@@ -190,7 +193,7 @@ class TrackTile extends StatelessWidget {
                           color: Colors.black.withValues(alpha: 0.45),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 26),
+                        child: const PhosphorIcon(PhosphorIconsDuotone.waveform, color: Colors.white, size: 26),
                       ),
                   ],
                 ),
@@ -205,11 +208,11 @@ class TrackTile extends StatelessWidget {
                           style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
-                              color: on ? cs.primary : cs.onSurface)),
+                              color: on ? Lux.accentText(Lux.isDark(context)) : cs.onSurface)),
                       const SizedBox(height: 2),
                       Row(
                         children: [
-                          Icon(src.icon, size: 14, color: src.color),
+                          PhosphorIcon(src.icon, size: 14, color: src.color),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
@@ -230,7 +233,7 @@ class TrackTile extends StatelessWidget {
                 IconButton(
                   tooltip: 'Thêm',
                   onPressed: () => trackMenu(context, t, onRemove: onRemove, removeLabel: removeLabel),
-                  icon: Icon(Icons.more_vert_rounded, size: 26, color: cs.onSurface),
+                  icon: PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 26, color: cs.onSurface),
                 ),
               ],
             ),
@@ -246,23 +249,23 @@ void trackMenu(BuildContext context, Track t,
     {VoidCallback? onRemove, String removeLabel = 'Xóa khỏi danh sách này'}) {
   final store = MusicStore.instance;
   showNeoMenu(context, [
-    NeoMenuItem('Thông tin bài', Icons.info_outline_rounded, () => showTrackInfo(context, t)),
-    NeoMenuItem('Phát tiếp', Icons.queue_music_rounded, () {
+    NeoMenuItem('Thông tin bài', PhosphorIconsDuotone.info, () => showTrackInfo(context, t)),
+    NeoMenuItem('Phát tiếp', PhosphorIconsDuotone.queue, () {
       MusicPlayer.instance.enqueue(t);
       showToast(context, 'Đã thêm vào hàng đợi.');
     }),
-    NeoMenuItem('Thêm vào danh sách phát', Icons.playlist_add_rounded,
+    NeoMenuItem('Thêm vào danh sách phát', PhosphorIconsDuotone.listPlus,
         () => pickPlaylist(context, t)),
     if (!store.isSaved(t.key))
-      NeoMenuItem('Lưu vào thư viện riêng', Icons.bookmark_add_rounded, () {
+      NeoMenuItem('Lưu vào thư viện riêng', PhosphorIconsDuotone.bookmarkSimple, () {
         store.save(t);
         showToast(context, 'Đã lưu vào thư viện riêng.');
       })
     else
-      NeoMenuItem('Bỏ khỏi thư viện riêng', Icons.bookmark_remove_rounded, () => store.unsave(t.key)),
-    if (onRemove != null) NeoMenuItem(removeLabel, Icons.remove_circle_outline_rounded, onRemove),
+      NeoMenuItem('Bỏ khỏi thư viện riêng', PhosphorIconsDuotone.bookmarkSimple, () => store.unsave(t.key)),
+    if (onRemove != null) NeoMenuItem(removeLabel, PhosphorIconsDuotone.minusCircle, onRemove),
     if (t.hasFile && t.source != 'local')
-      NeoMenuItem('Xóa tệp đã tải', Icons.delete_outline_rounded, () => store.deleteFile(t),
+      NeoMenuItem('Xóa tệp đã tải', PhosphorIconsDuotone.trash, () => store.deleteFile(t),
           color: Colors.redAccent),
   ]);
 }
@@ -308,7 +311,7 @@ Future<void> showTrackInfo(BuildContext context, Track t) {
           if (url.isNotEmpty)
             TextButton.icon(
               onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-              icon: const Icon(Icons.open_in_new_rounded),
+              icon: const PhosphorIcon(PhosphorIconsDuotone.arrowSquareOut),
               label: Text('Mở trên ${src.name}'),
             ),
         ]),
@@ -334,7 +337,7 @@ Future<void> pickPlaylist(BuildContext context, Track t) async {
         SimpleDialogOption(
           onPressed: () => Navigator.pop(ctx, '__new'),
           child: const Row(children: [
-            Icon(Icons.add_rounded),
+            PhosphorIcon(PhosphorIconsDuotone.plus),
             SizedBox(width: 8),
             Text('Danh sách mới', style: TextStyle(fontSize: 16)),
           ]),
@@ -451,7 +454,7 @@ class MiniPlayer extends StatelessWidget {
                     ),
                     IconButton(
                       onPressed: p.prev,
-                      icon: Icon(Icons.skip_previous_rounded, size: 30, color: cs.onSurface),
+                      icon: PhosphorIcon(PhosphorIconsDuotone.skipBack, size: 30, color: cs.onSurface),
                     ),
                     p.loading
                         ? const Padding(
@@ -461,16 +464,16 @@ class MiniPlayer extends StatelessWidget {
                                 height: 24,
                                 child: CircularProgressIndicator(strokeWidth: 3)),
                           )
-                        : IconButton(
-                            onPressed: p.toggle,
-                            icon: Icon(
-                                p.playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
-                                size: 40,
-                                color: cs.primary),
+                        : LuxRoundButton(
+                            p.playing ? PhosphorIconsDuotone.pause : PhosphorIconsDuotone.play,
+                            black: true,
+                            size: 40,
+                            iconSize: 20,
+                            onTap: p.toggle,
                           ),
                     IconButton(
                       onPressed: p.next,
-                      icon: Icon(Icons.skip_next_rounded, size: 30, color: cs.onSurface),
+                      icon: PhosphorIcon(PhosphorIconsDuotone.skipForward, size: 30, color: cs.onSurface),
                     ),
                   ],
                 ),
@@ -634,32 +637,38 @@ class _NowPlayingState extends State<_NowPlaying> {
                   children: [
                     IconButton(
                       onPressed: p.toggleShuffle,
-                      icon: Icon(Icons.shuffle_rounded,
-                          size: 28, color: p.shuffle ? cs.primary : cs.onSurface.withValues(alpha: 0.6)),
+                      icon: PhosphorIcon(PhosphorIconsDuotone.shuffle,
+                          size: 28,
+                          color: p.shuffle ? Lux.accentText(Lux.isDark(context)) : cs.onSurface.withValues(alpha: 0.6),
+                          duotoneSecondaryOpacity: p.shuffle ? 1 : 0.2),
                     ),
                     IconButton(
                         onPressed: p.prev,
-                        icon: Icon(Icons.skip_previous_rounded, size: 40, color: cs.onSurface)),
+                        icon: PhosphorIcon(PhosphorIconsDuotone.skipBack, size: 40, color: cs.onSurface)),
                     p.loading
                         ? const Padding(
                             padding: EdgeInsets.all(14),
                             child: SizedBox(
                                 width: 34, height: 34, child: CircularProgressIndicator(strokeWidth: 3.5)),
                           )
-                        : IconButton(
-                            onPressed: p.toggle,
-                            icon: Icon(
-                                p.playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
-                                size: 64,
-                                color: cs.primary),
+                        : LuxRoundButton(
+                            p.playing ? PhosphorIconsDuotone.pause : PhosphorIconsDuotone.play,
+                            black: true,
+                            size: 64,
+                            iconSize: 30,
+                            onTap: p.toggle,
                           ),
                     IconButton(
                         onPressed: p.next,
-                        icon: Icon(Icons.skip_next_rounded, size: 40, color: cs.onSurface)),
+                        icon: PhosphorIcon(PhosphorIconsDuotone.skipForward, size: 40, color: cs.onSurface)),
                     IconButton(
                       onPressed: p.cycleRepeat,
-                      icon: Icon(p.repeat == 2 ? Icons.repeat_one_rounded : Icons.repeat_rounded,
-                          size: 28, color: p.repeat == 0 ? cs.onSurface.withValues(alpha: 0.6) : cs.primary),
+                      icon: PhosphorIcon(p.repeat == 2 ? PhosphorIconsDuotone.repeatOnce : PhosphorIconsDuotone.repeat,
+                          size: 28,
+                          color: p.repeat == 0
+                              ? cs.onSurface.withValues(alpha: 0.6)
+                              : Lux.accentText(Lux.isDark(context)),
+                          duotoneSecondaryOpacity: p.repeat == 0 ? 0.2 : 1),
                     ),
                   ],
                 ),
@@ -674,7 +683,7 @@ class _NowPlayingState extends State<_NowPlaying> {
                     IconButton(
                       tooltip: 'Thêm vào danh sách phát',
                       onPressed: () => pickPlaylist(context, t),
-                      icon: Icon(Icons.playlist_add_rounded, size: 28, color: cs.onSurface),
+                      icon: PhosphorIcon(PhosphorIconsDuotone.listPlus, size: 28, color: cs.onSurface),
                     ),
                     const SizedBox(width: 18),
                     IconButton(
@@ -683,7 +692,7 @@ class _NowPlayingState extends State<_NowPlaying> {
                         p.stop();
                         Navigator.pop(context);
                       },
-                      icon: Icon(Icons.stop_circle_outlined, size: 28, color: cs.onSurface),
+                      icon: PhosphorIcon(PhosphorIconsDuotone.stopCircle, size: 28, color: cs.onSurface),
                     ),
                   ],
                 ),
@@ -711,7 +720,7 @@ class PlaylistCover extends StatelessWidget {
         ColoredBox(
           color: color.withValues(alpha: 0.2),
           child: Center(
-              child: Icon(pl.mine ? Icons.queue_music_rounded : musicSrc(pl.source).icon,
+              child: PhosphorIcon(pl.mine ? PhosphorIconsDuotone.queue : musicSrc(pl.source).icon,
                   color: color, size: size * 0.5)),
         );
     Widget child = plain;

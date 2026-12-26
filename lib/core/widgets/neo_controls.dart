@@ -55,7 +55,7 @@ class NeoDropletButton extends StatelessWidget {
     this.iconColor,
   });
 
-  final IconData icon;
+  final PhosphorDuotoneIconData icon;
   final VoidCallback? onTap;
   final double size;
   final Color? iconColor;
@@ -70,7 +70,7 @@ class NeoDropletButton extends StatelessWidget {
         height: size,
         child: NeoLiquidGlassDropletPill(
           child: Center(
-            child: Icon(icon,
+            child: PhosphorIcon(icon,
                 size: size * 0.46,
                 color: iconColor ?? Theme.of(context).colorScheme.onSurface),
           ),
@@ -234,7 +234,7 @@ class NeoStepper extends StatelessWidget {
           children: [
             Expanded(
                 child: Text(label, style: const TextStyle(fontSize: 13.5))),
-            round(Icons.remove_rounded, -step),
+            round(PhosphorIconsDuotone.minus, -step),
             const SizedBox(width: 8),
             Container(
               width: 68,
@@ -247,7 +247,7 @@ class NeoStepper extends StatelessWidget {
               child: Text(format(value), style: const TextStyle(fontSize: 12)),
             ),
             const SizedBox(width: 8),
-            round(Icons.add_rounded, step),
+            round(PhosphorIconsDuotone.plus, step),
           ],
         ),
       ),
@@ -500,7 +500,7 @@ class NeoBlockButton extends StatelessWidget {
 
 class NeoMenuItem {
   const NeoMenuItem(this.label, this.icon, this.onTap,
-      {this.color, this.tintText = false, this.custom});
+      {this.color, this.tintText = false, this.custom, this.filled = false});
 
   final String label;
   final PhosphorDuotoneIconData icon;
@@ -510,6 +510,9 @@ class NeoMenuItem {
 
   /// Dòng tự vẽ (ví dụ bộ chỉnh cỡ chữ), bấm không đóng menu.
   final Widget? custom;
+
+  /// Đang bật (ví dụ đã yêu thích): tô đặc lớp nền của icon.
+  final bool filled;
 }
 
 /// Menu kính nổi: bung ra mượt từ góc [origin] (mặc định góc dưới phải, chỗ
@@ -635,7 +638,8 @@ class _GlassMenuPage extends StatelessWidget {
                           horizontal: 16, vertical: 13),
                       child: Row(
                         children: [
-                          PhosphorIcon(item.icon, size: 20, color: item.color),
+                          PhosphorIcon(item.icon,
+                              size: 20, color: item.color, duotoneSecondaryOpacity: item.filled ? 1 : 0.2),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Text(item.label,

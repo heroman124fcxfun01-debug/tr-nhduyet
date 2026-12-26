@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import 'yt_account.dart';
 import 'yt_fast.dart';
@@ -82,14 +83,14 @@ class _YtLoginPageState extends State<YtLoginPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(onPressed: _finish, icon: const Icon(Icons.close_rounded)),
+          leading: IconButton(onPressed: _finish, icon: const PhosphorIcon(PhosphorIconsDuotone.x)),
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('Đăng nhập Google', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               // Luôn cho thấy đang gõ mật khẩu ở trang nào.
               Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.lock_rounded, size: 12),
+                const PhosphorIcon(PhosphorIconsDuotone.lock, size: 12),
                 const SizedBox(width: 4),
                 Flexible(child: Text(_host, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
               ]),

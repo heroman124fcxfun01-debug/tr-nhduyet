@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cubix/core/theme/app_theme.dart';
 import 'package:cubix/core/widgets/floating_nav.dart';
 import 'package:cubix/core/widgets/liquid_glass.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 Future<void> _loadIcons() async {
   final p = Platform.environment['MATERIAL_ICONS'] ?? '';
@@ -109,15 +110,15 @@ Widget _scene(NavController nav, {required bool dark, required CustomPainter bg}
 /// Thanh phụ của tủ phim: tìm kiếm, bộ lọc, sắp xếp.
 Widget _macroBar(BuildContext c) {
   final col = Theme.of(c).colorScheme.onSurface;
-  Widget ic(IconData d) => SizedBox(
+  Widget ic(PhosphorDuotoneIconData d) => SizedBox(
         width: 40,
         height: 38,
-        child: Icon(d, size: 21, color: col),
+        child: PhosphorIcon(d, size: 21, color: col),
       );
   return Row(mainAxisSize: MainAxisSize.min, children: [
-    ic(Icons.search_rounded),
-    ic(Icons.tune_rounded),
-    ic(Icons.sort_rounded),
+    ic(PhosphorIconsDuotone.magnifyingGlass),
+    ic(PhosphorIconsDuotone.slidersHorizontal),
+    ic(PhosphorIconsDuotone.sortAscending),
   ]);
 }
 

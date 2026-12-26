@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/bg_audio.dart';
@@ -660,18 +661,18 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
 
   Widget _topBar() {
     // Không dùng IconButton: giao diện chung tô nền kính cho nó nên ra vòng tròn trắng.
-    Widget ib(IconData ic, VoidCallback f, {Color? color}) => GestureDetector(
+    Widget ib(PhosphorDuotoneIconData ic, VoidCallback f, {Color? color}) => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: f,
           child: SizedBox(
             width: 42,
             height: 42,
-            child: Icon(ic, size: 24, color: color ?? Colors.white),
+            child: PhosphorIcon(ic, size: 24, color: color ?? Colors.white),
           ),
         );
     return Row(
       children: [
-        ib(Icons.keyboard_arrow_down_rounded, () => _settle(false)),
+        ib(PhosphorIconsDuotone.caretDown, () => _settle(false)),
         Expanded(
           child: ValueListenableBuilder<String>(
             valueListenable: _p.title,
@@ -694,13 +695,13 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
                     child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                   ),
                 )
-              : ib(Icons.record_voice_over_rounded,
+              : ib(PhosphorIconsDuotone.userSound,
                   () => YtTools.toggleDub(context, _p.ctrl, _p.id, say: _p.say),
                   color: YtDub.i.on ? const Color(0xFF6EA8FF) : null),
         ),
-        ib(Icons.bookmark_add_outlined, _save),
-        ib(Icons.download_rounded, _download),
-        ib(Icons.close_rounded, () => _p.close()),
+        ib(PhosphorIconsDuotone.bookmarkSimple, _save),
+        ib(PhosphorIconsDuotone.downloadSimple, _download),
+        ib(PhosphorIconsDuotone.x, () => _p.close()),
       ],
     );
   }
@@ -708,11 +709,11 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
   /// Thanh YouTube nằm đáy cửa sổ xem lớn: bấm một mục thì thu video nhỏ lại và mở mục đó.
   Widget _dock() {
     const icons = [
-      Icons.home_outlined,
-      Icons.slow_motion_video_rounded,
-      Icons.subscriptions_outlined,
-      Icons.account_circle_outlined,
-      Icons.video_library_outlined,
+      PhosphorIconsDuotone.house,
+      PhosphorIconsDuotone.gauge,
+      PhosphorIconsDuotone.monitorPlay,
+      PhosphorIconsDuotone.userCircle,
+      PhosphorIconsDuotone.filmReel,
     ];
     return Container(
       height: 46,
@@ -756,7 +757,7 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
               child: ValueListenableBuilder<YtSt>(
                 valueListenable: _p.st,
                 builder: (context, s, _) => VideoRoundButton(
-                  icon: s.paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                  icon: s.paused ? PhosphorIconsDuotone.play : PhosphorIconsDuotone.pause,
                   size: 18,
                   pad: 6,
                   onTap: () => _p.cmd('toggle'),
@@ -767,7 +768,7 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
               top: 4,
               right: 4,
               child: VideoRoundButton(
-                icon: Icons.close_rounded,
+                icon: PhosphorIconsDuotone.x,
                 size: 18,
                 pad: 6,
                 onTap: () => _p.close(),
@@ -1028,10 +1029,10 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
                         ),
                       ),
                       child: Center(
-                        child: Icon(
+                        child: PhosphorIcon(
                           _dockSide < 0
-                              ? Icons.chevron_right_rounded
-                              : Icons.chevron_left_rounded,
+                              ? PhosphorIconsDuotone.caretRight
+                              : PhosphorIconsDuotone.caretLeft,
                           color: Colors.white,
                           size: 30,
                         ),

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -12,6 +13,7 @@ import '../../../core/app_settings.dart';
 import '../../../core/text_utils.dart';
 import '../../../core/net_speed.dart';
 import '../../../core/widgets/lumia_dots.dart';
+import '../../../core/widgets/lux_widgets.dart';
 import '../../web/web_state.dart';
 import 'embed_resolver.dart';
 import 'macro_models.dart';
@@ -401,7 +403,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             for (var i = 0; i < info.sources.length; i++)
               ListTile(
                 title: Text(info.sources[i].label),
-                trailing: i == _quality ? const Icon(Icons.check_rounded) : null,
+                trailing: i == _quality ? const PhosphorIcon(PhosphorIconsDuotone.check) : null,
                 onTap: () => Navigator.of(ctx).pop(i),
               ),
           ],
@@ -432,7 +434,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             for (final s in speeds)
               ListTile(
                 title: Text('${s}x'),
-                trailing: s == _speed ? const Icon(Icons.check_rounded) : null,
+                trailing: s == _speed ? const PhosphorIcon(PhosphorIconsDuotone.check) : null,
                 onTap: () => Navigator.of(ctx).pop(s),
               ),
           ],
@@ -586,7 +588,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_rounded, color: Colors.white70, size: 40),
+            const PhosphorIcon(PhosphorIconsDuotone.cloudSlash, color: Colors.white70, size: 40),
             const SizedBox(height: 10),
             const Text('Chưa lấy được luồng phát trực tiếp',
                 style: TextStyle(
@@ -673,7 +675,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           children: [
             IconButton(
               color: Colors.white,
-              icon: const Icon(Icons.arrow_back_rounded),
+              icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft),
               onPressed: () => Navigator.of(context).maybePop(),
             ),
             Expanded(
@@ -686,19 +688,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
             if (_index > 0)
               IconButton(
                 color: Colors.white,
-                icon: const Icon(Icons.skip_previous_rounded),
+                icon: const PhosphorIcon(PhosphorIconsDuotone.skipBack),
                 onPressed: () => _open(_index - 1),
               ),
             if (_index + 1 < widget.episodes.length)
               IconButton(
                 color: Colors.white,
-                icon: const Icon(Icons.skip_next_rounded),
+                icon: const PhosphorIcon(PhosphorIconsDuotone.skipForward),
                 onPressed: () => _open(_index + 1),
               ),
             if ((_stream?.sources.length ?? 0) > 1)
               IconButton(
                 color: Colors.white,
-                icon: const Icon(Icons.high_quality_rounded),
+                icon: const PhosphorIcon(PhosphorIconsDuotone.highDefinition),
                 onPressed: () async {
                   final info = _stream!;
                   final picked = await showModalBottomSheet<int>(
@@ -711,7 +713,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             ListTile(
                               title: Text(info.sources[i].label),
                               trailing: i == _quality
-                                  ? const Icon(Icons.check_rounded)
+                                  ? const PhosphorIcon(PhosphorIconsDuotone.check)
                                   : null,
                               onTap: () => Navigator.of(ctx).pop(i),
                             ),
@@ -758,7 +760,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               children: [
                 IconButton(
                   color: Colors.white,
-                  icon: const Icon(Icons.arrow_back_rounded),
+                  icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft),
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
                 Expanded(
@@ -779,33 +781,33 @@ class _PlayerScreenState extends State<PlayerScreen> {
               IconButton(
                 iconSize: 38,
                 color: Colors.white,
-                icon: const Icon(Icons.skip_previous_rounded),
+                icon: const PhosphorIcon(PhosphorIconsDuotone.skipBack),
                 onPressed: _index > 0 ? () => _open(_index - 1) : null,
               ),
               IconButton(
                 iconSize: 34,
                 color: Colors.white,
-                icon: const Icon(Icons.replay_10_rounded),
+                icon: const LuxSkipIcon(forward: false),
                 onPressed: () => _seekBy(-10),
               ),
               IconButton(
                 iconSize: 56,
                 color: Colors.white,
-                icon: Icon(v.value.isPlaying
-                    ? Icons.pause_circle_filled_rounded
-                    : Icons.play_circle_filled_rounded),
+                icon: PhosphorIcon(v.value.isPlaying
+                    ? PhosphorIconsDuotone.pauseCircle
+                    : PhosphorIconsDuotone.playCircle),
                 onPressed: _togglePlay,
               ),
               IconButton(
                 iconSize: 34,
                 color: Colors.white,
-                icon: const Icon(Icons.forward_10_rounded),
+                icon: const LuxSkipIcon(forward: true),
                 onPressed: () => _seekBy(10),
               ),
               IconButton(
                 iconSize: 38,
                 color: Colors.white,
-                icon: const Icon(Icons.skip_next_rounded),
+                icon: const PhosphorIcon(PhosphorIconsDuotone.skipForward),
                 onPressed: _index + 1 < widget.episodes.length
                     ? () => _open(_index + 1)
                     : null,
@@ -846,14 +848,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 if ((_stream?.sources.length ?? 0) > 1)
                   IconButton(
                     color: Colors.white,
-                    icon: const Icon(Icons.high_quality_rounded),
+                    icon: const PhosphorIcon(PhosphorIconsDuotone.highDefinition),
                     onPressed: _pickQuality,
                   ),
                 IconButton(
                   color: Colors.white,
-                  icon: Icon(_full
-                      ? Icons.fullscreen_exit_rounded
-                      : Icons.fullscreen_rounded),
+                  icon: PhosphorIcon(_full
+                      ? PhosphorIconsDuotone.cornersIn
+                      : PhosphorIconsDuotone.cornersOut),
                   onPressed: _toggleFull,
                 ),
               ],

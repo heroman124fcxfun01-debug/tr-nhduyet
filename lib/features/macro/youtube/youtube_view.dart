@@ -8,12 +8,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../../../core/app_settings.dart';
 import '../../../core/bg_audio.dart';
 import '../../../core/text_utils.dart';
+import '../../../core/theme/lux.dart';
 import '../../../core/widgets/lumia_dots.dart';
 import '../../../core/toast.dart';
 import '../../../core/widgets/cat_route.dart';
@@ -1012,7 +1014,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
                   ),
                 ListTile(
                   dense: true,
-                  leading: const Icon(Icons.add_rounded),
+                  leading: const PhosphorIcon(PhosphorIconsDuotone.plus),
                   title: const Text('Bộ sưu tập mới'),
                   onTap: () async {
                     final n = await _askName('Bộ sưu tập mới');
@@ -1076,12 +1078,12 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
                     ? 3
                     : -1;
     const items = [
-      (Icons.home_outlined, 'Trang chủ', 'https://m.youtube.com'),
-      (Icons.slow_motion_video_rounded, 'Shorts', 'https://m.youtube.com/shorts'),
-      (Icons.subscriptions_outlined, 'Đăng ký', 'https://m.youtube.com/feed/subscriptions'),
-      (Icons.account_circle_outlined, 'Bạn', 'https://m.youtube.com/feed/account'),
+      (PhosphorIconsDuotone.house, 'Trang chủ', 'https://m.youtube.com'),
+      (PhosphorIconsDuotone.gauge, 'Shorts', 'https://m.youtube.com/shorts'),
+      (PhosphorIconsDuotone.monitorPlay, 'Đăng ký', 'https://m.youtube.com/feed/subscriptions'),
+      (PhosphorIconsDuotone.userCircle, 'Bạn', 'https://m.youtube.com/feed/account'),
       // Thư viện riêng của app (bộ sưu tập đã lưu); không có địa chỉ web.
-      (Icons.video_library_outlined, 'Thư viện', ''),
+      (PhosphorIconsDuotone.filmReel, 'Thư viện', ''),
     ];
     return Row(
       children: [
@@ -1116,7 +1118,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
             behavior: HitTestBehavior.opaque,
             onTap: _moreMenu,
             child: Center(
-              child: Icon(Icons.more_vert_rounded, size: 24, color: cs.onSurface),
+              child: PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 24, color: cs.onSurface),
             ),
           ),
         ),
@@ -1212,7 +1214,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
                     height: 46,
                     child: Row(
                       children: [
-                        Icon(Icons.search_rounded, size: 20, color: cs.onSurfaceVariant),
+                        PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 20, color: cs.onSurfaceVariant),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Text(t,
@@ -1229,7 +1231,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
                           },
                           child: Padding(
                             padding: const EdgeInsets.all(10),
-                            child: Icon(Icons.north_west_rounded,
+                            child: PhosphorIcon(PhosphorIconsDuotone.arrowUpLeft,
                                 size: 18, color: cs.onSurfaceVariant),
                           ),
                         ),
@@ -1394,13 +1396,13 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     final fill = _ytDark ? const Color(0xFF2A2A2A) : const Color(0xFFEDEDED);
     final filtered = _fSort != 0 || _fDate != 0 || _fType != 0 || _fDur != 0;
     const red = Color(0xFFE53935);
-    Widget ic(IconData i, VoidCallback f, {Color? c}) => GestureDetector(
+    Widget ic(PhosphorDuotoneIconData i, VoidCallback f, {Color? c}) => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: f,
           child: SizedBox(
             width: 30,
             height: 30,
-            child: Icon(i, size: 18, color: c ?? fg),
+            child: PhosphorIcon(i, size: 18, color: c ?? fg),
           ),
         );
     return Padding(
@@ -1417,7 +1419,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
             child: Row(
               children: [
                 const SizedBox(width: 10),
-                Icon(Icons.search_rounded, size: 18, color: fg),
+                PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 18, color: fg),
                 const SizedBox(width: 6),
                 Expanded(
                   child: TextField(
@@ -1443,11 +1445,11 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
                   ),
                 ),
                 if (_qc.text.isNotEmpty)
-                  ic(Icons.close_rounded, () {
+                  ic(PhosphorIconsDuotone.x, () {
                     _qc.clear();
                     setState(() {});
                   }),
-                ic(Icons.tune_rounded, _filterSheet, c: filtered ? red : null),
+                ic(PhosphorIconsDuotone.slidersHorizontal, _filterSheet, c: filtered ? red : null),
                 Container(
                   width: 26,
                   height: 26,
@@ -1459,7 +1461,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _voice,
-                    child: Icon(Icons.mic_rounded,
+                    child: PhosphorIcon(PhosphorIconsDuotone.microphone,
                         size: 18, color: _listening ? Colors.white : fg),
                   ),
                 ),
@@ -1491,7 +1493,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
 
   /// Thanh mỏng phía trên khi xem video: thu nhỏ, tên video, lưu, menu. Không phủ lên video.
   Widget _watchBar() {
-    Widget btn(IconData ic, String tip, VoidCallback f) => Tooltip(
+    Widget btn(PhosphorDuotoneIconData ic, String tip, VoidCallback f) => Tooltip(
           message: tip,
           triggerMode: TooltipTriggerMode.longPress,
           child: GestureDetector(
@@ -1500,7 +1502,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
             child: SizedBox(
               width: 44,
               height: kWatchBarH,
-              child: Icon(ic, size: 24, color: _fg),
+              child: PhosphorIcon(ic, size: 24, color: _fg),
             ),
           ),
         );
@@ -1508,7 +1510,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
       listenable: YtDub.i,
       builder: (context, _) => Row(
       children: [
-        btn(Icons.keyboard_arrow_down_rounded, 'Thu nhỏ', _minimize),
+        btn(PhosphorIconsDuotone.caretDown, 'Thu nhỏ', _minimize),
         Expanded(
           child: Text(
             _curTitle.isEmpty ? 'YouTube' : _curTitle,
@@ -1531,15 +1533,15 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
                       padding: EdgeInsets.all(12),
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : Icon(Icons.record_voice_over_rounded,
-                      size: 24, color: YtDub.i.on ? const Color(0xFF1D5CD6) : _fg),
+                  : PhosphorIcon(PhosphorIconsDuotone.userSound,
+                      size: 24, color: YtDub.i.on ? Lux.thread : _fg),
             ),
           ),
         ),
-        btn(Icons.download_rounded, 'Tải video',
+        btn(PhosphorIconsDuotone.downloadSimple, 'Tải video',
             () => YtTools.download(context, _curId, _curTitle)),
-        btn(Icons.bookmark_add_outlined, 'Lưu', () => _saveSheet(_curId, _curTitle)),
-        btn(Icons.more_vert_rounded, 'Thêm', _moreMenu),
+        btn(PhosphorIconsDuotone.bookmarkSimple, 'Lưu', () => _saveSheet(_curId, _curTitle)),
+        btn(PhosphorIconsDuotone.dotsThreeVertical, 'Thêm', _moreMenu),
       ],
       ),
     );
@@ -1547,49 +1549,49 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
 
   /// Mọi công cụ YouTube gom vào một menu (thay cho hàng nút xổ trên dock).
   void _moreMenu() {
-    const blue = Color(0xFF1D5CD6);
+    const on = Lux.thread; // đang bật
     final watch = _sub == 0 && _isWatch();
     showNeoMenu(context, [
-      NeoMenuItem('Tải video trực tiếp (nhẹ, không dùng web)', Icons.bolt_rounded, () {
+      NeoMenuItem('Tải video trực tiếp (nhẹ, không dùng web)', PhosphorIconsDuotone.lightning, () {
         // Dừng tiếng bên web trước khi chuyển.
         _c?.evaluateJavascript(source: "document.querySelectorAll('video').forEach(function(v){v.pause()})");
         AppSettings.instance.update(() => AppSettings.instance.ytNative = true);
       }),
       NeoMenuItem(YtFast.h264 ? 'Video H.264 mượt hơn: đang bật' : 'Video H.264 mượt hơn: đang tắt',
-          Icons.speed_rounded, () async {
+          PhosphorIconsDuotone.gauge, () async {
         await YtFast.setH264(!YtFast.h264);
         if (mounted) setState(() {});
         // Mã này chạy từ lúc trang bắt đầu tải nên cần nạp lại trang mới có hiệu lực.
         await _applyMode();
-      }, color: YtFast.h264 ? blue : null, tintText: YtFast.h264),
-      NeoMenuItem('YouTube + lời bài hát (mới)', Icons.lyrics_outlined,
+      }, color: YtFast.h264 ? on : null, tintText: YtFast.h264),
+      NeoMenuItem('YouTube + lời bài hát (mới)', PhosphorIconsDuotone.microphoneStage,
           () => Navigator.of(context)
               .push(lumiaRoute<void>((_) => const KaraScreen()))),
-      NeoMenuItem('Lưu vào bộ sưu tập', Icons.bookmark_add_outlined,
+      NeoMenuItem('Lưu vào bộ sưu tập', PhosphorIconsDuotone.bookmarkSimple,
           () => _saveSheet(_curId, _curTitle)),
       if (watch) ...[
-        NeoMenuItem('Tải video', Icons.download_rounded,
+        NeoMenuItem('Tải video', PhosphorIconsDuotone.downloadSimple,
             () => YtTools.download(context, _curId, _curTitle)),
         NeoMenuItem(YtDub.i.on ? 'Tắt lồng tiếng' : 'Lồng tiếng (đọc phụ đề tiếng Việt)',
-            Icons.record_voice_over_rounded,
+            PhosphorIconsDuotone.userSound,
             () => YtTools.toggleDub(context, _c, _curId),
-            color: YtDub.i.on ? blue : null, tintText: YtDub.i.on),
-        NeoMenuItem('Cửa sổ nhỏ (giữ video)', Icons.picture_in_picture_alt_rounded,
+            color: YtDub.i.on ? on : null, tintText: YtDub.i.on),
+        NeoMenuItem('Cửa sổ nhỏ (giữ video)', PhosphorIconsDuotone.pictureInpicture,
             () => _popup(_curId, _curTitle)),
-        NeoMenuItem('Thu nhỏ và tìm video khác', Icons.keyboard_arrow_down_rounded,
+        NeoMenuItem('Thu nhỏ và tìm video khác', PhosphorIconsDuotone.caretDown,
             _minimize),
       ],
       NeoMenuItem(_ytTheme == 0 ? 'Nền YouTube: Tối (bấm để đổi sáng)' : 'Nền YouTube: Sáng (bấm để đổi tối)',
-          _ytTheme == 0 ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+          _ytTheme == 0 ? PhosphorIconsDuotone.moon : PhosphorIconsDuotone.sun,
           _toggleYtTheme),
       NeoMenuItem(_syncing ? 'Đang đồng bộ…' : 'Đồng bộ với YouTube',
-          _syncing ? Icons.sync_rounded : Icons.sync_alt_rounded, () => _runSync()),
-      NeoMenuItem('Tự động đồng bộ', Icons.autorenew_rounded, () {
+          _syncing ? PhosphorIconsDuotone.arrowsClockwise : PhosphorIconsDuotone.arrowsLeftRight, () => _runSync()),
+      NeoMenuItem('Tự động đồng bộ', PhosphorIconsDuotone.arrowsClockwise, () {
         YtBg.setAuto(!YtBg.auto).then((_) {
           if (mounted) setState(() {});
           if (YtBg.auto) _runSync(silent: true);
         });
-      }, color: YtBg.auto ? blue : null, tintText: YtBg.auto),
+      }, color: YtBg.auto ? on : null, tintText: YtBg.auto),
     ]);
   }
 
@@ -1846,7 +1848,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
   /// Ảnh bìa 16:9: ưu tiên bản lớn, không có thì dùng bản thường.
   Widget _img(YtItem it, {bool hi = false}) {
     Widget ph() => ColoredBox(
-        color: _chip, child: Icon(Icons.play_circle_outline_rounded, color: _subc));
+        color: _chip, child: PhosphorIcon(PhosphorIconsDuotone.playCircle, color: _subc));
     Widget norm() => Image.network(it.thumb,
         fit: BoxFit.cover, cacheWidth: 720, errorBuilder: (_, __, ___) => ph());
     if (!hi) return norm();
@@ -1887,7 +1889,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
   /// Hình bìa của bộ: ảnh riêng (từ máy hoặc của một video) nếu đã chọn, không thì video đầu tiên.
   Widget _collPic(YtColl c, bool hi) {
     Widget empty() => ColoredBox(
-        color: _chip, child: Icon(Icons.video_library_outlined, color: _subc));
+        color: _chip, child: PhosphorIcon(PhosphorIconsDuotone.filmReel, color: _subc));
     if (CoverTemplate.isTemplate(c.cover)) {
       return CoverTemplate(c.cover,
           original: c.items.isEmpty ? null : _img(c.items.first, hi: hi));
@@ -1917,7 +1919,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
             decoration: BoxDecoration(
                 color: Colors.black54, borderRadius: BorderRadius.circular(8)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.playlist_play_rounded, size: 14, color: Colors.white),
+              const PhosphorIcon(PhosphorIconsDuotone.playlist, size: 14, color: Colors.white),
               const SizedBox(width: 2),
               Text('${c.items.length}',
                   style: const TextStyle(
@@ -1970,7 +1972,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
                 onTap: () => _collMenu(c),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                  child: Icon(Icons.more_vert_rounded, size: 20, color: _fg),
+                  child: PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 20, color: _fg),
                 ),
               ),
             ],
@@ -2154,10 +2156,10 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
                 for (final d in live)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(
+                    leading: PhosphorIcon(
                         d.state == DlState.failed
-                            ? Icons.error_outline_rounded
-                            : Icons.downloading_rounded,
+                            ? PhosphorIconsDuotone.warningCircle
+                            : PhosphorIconsDuotone.arrowCircleDown,
                         color: _fg),
                     title: Text(d.name,
                         maxLines: 1,
@@ -2175,17 +2177,17 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
                     trailing: d.state == DlState.failed
                         ? GestureDetector(
                             onTap: () => DownloadCenter.instance.remove(d),
-                            child: Icon(Icons.close_rounded, color: _fg))
+                            child: PhosphorIcon(PhosphorIconsDuotone.x, color: _fg))
                         : null,
                   ),
                 for (final f in files)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(
+                    leading: PhosphorIcon(
                         RegExp(r'\.(m4a|mp3|opus|weba)$', caseSensitive: false)
                                 .hasMatch(f.path)
-                            ? Icons.music_note_rounded
-                            : Icons.movie_outlined,
+                            ? PhosphorIconsDuotone.musicNote
+                            : PhosphorIconsDuotone.filmStrip,
                         color: _fg),
                     title: Text(f.uri.pathSegments.last,
                         maxLines: 2,
@@ -2197,7 +2199,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
                       onTap: () => _dlMenu(f),
                       child: Padding(
                           padding: const EdgeInsets.all(6),
-                          child: Icon(Icons.more_vert_rounded, color: _fg)),
+                          child: PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, color: _fg)),
                     ),
                     onTap: () => _dlOpen(f),
                   ),
@@ -2218,8 +2220,8 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
 
   void _dlMenu(FileSystemEntity f) {
     showNeoMenu(context, [
-      NeoMenuItem('Mở', Icons.play_arrow_rounded, () => _dlOpen(f)),
-      NeoMenuItem('Xóa tệp', Icons.delete_outline_rounded, () {
+      NeoMenuItem('Mở', PhosphorIconsDuotone.play, () => _dlOpen(f)),
+      NeoMenuItem('Xóa tệp', PhosphorIconsDuotone.trash, () {
         try {
           f.deleteSync();
         } catch (_) {}
@@ -2243,7 +2245,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
               onTap: _newColl,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
-                child: Icon(Icons.add_rounded, size: 26, color: _fg),
+                child: PhosphorIcon(PhosphorIconsDuotone.plus, size: 26, color: _fg),
               ),
             ),
             GestureDetector(
@@ -2251,7 +2253,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
               onTap: _collSheet,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
-                child: Icon(Icons.sort_rounded, size: 26, color: _fg),
+                child: PhosphorIcon(PhosphorIconsDuotone.sortAscending, size: 26, color: _fg),
               ),
             ),
           ],
@@ -2309,17 +2311,18 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(99),
-              color: on ? const Color(0xFFFFD66B) : _chip,
-              border: Border.all(
-                  color: on ? const Color(0xFFFFD66B) : _subc.withValues(alpha: 0.45)),
-            ),
+            decoration: on
+                ? LuxDecoration(black: true, dark: _ytDark, depth: 2, shadow: false)
+                : BoxDecoration(
+                    borderRadius: BorderRadius.circular(99),
+                    color: _chip,
+                    border: Border.all(color: _subc.withValues(alpha: 0.45)),
+                  ),
             child: Text(label,
                 style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: on ? const Color(0xFF17130F) : _fg)),
+                    color: on ? Lux.goldOnBlack : _fg)),
           ),
         );
     Widget group(String title, List<Widget> chips) => Padding(
@@ -2466,7 +2469,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
             onTap: () => setState(() => _inColl = false),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-              child: Icon(Icons.arrow_back_rounded, size: 24, color: _fg),
+              child: PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 24, color: _fg),
             ),
           ),
           Expanded(
@@ -2492,7 +2495,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
             onTap: _collSheet,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
-              child: Icon(Icons.sort_rounded, size: 26, color: _fg),
+              child: PhosphorIcon(PhosphorIconsDuotone.sortAscending, size: 26, color: _fg),
             ),
           ),
         ]),
@@ -2573,7 +2576,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
                 behavior: HitTestBehavior.opaque,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                  child: Icon(Icons.more_vert_rounded, size: 20, color: _fg),
+                  child: PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 20, color: _fg),
                 ),
               ),
             ],
@@ -2598,7 +2601,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
       onTap: () => _itemMenu(coll, it),
       child: Padding(
         padding: EdgeInsets.fromLTRB(dense ? 2 : 6, 0, 0, 0),
-        child: Icon(Icons.more_vert_rounded, size: dense ? 15 : (small ? 20 : 22), color: _fg),
+        child: PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: dense ? 15 : (small ? 20 : 22), color: _fg),
       ),
     );
     return GestureDetector(
@@ -2643,10 +2646,10 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
 
   void _itemMenu(YtColl coll, YtItem it) {
     showNeoMenu(context, [
-      NeoMenuItem('Xem', Icons.play_arrow_rounded, () => _open(it)),
-      NeoMenuItem('Cửa sổ nhỏ', Icons.picture_in_picture_alt_rounded,
+      NeoMenuItem('Xem', PhosphorIconsDuotone.play, () => _open(it)),
+      NeoMenuItem('Cửa sổ nhỏ', PhosphorIconsDuotone.pictureInpicture,
           () => _popup(it.id, it.title)),
-      NeoMenuItem('Xóa khỏi bộ sưu tập', Icons.delete_outline_rounded, () {
+      NeoMenuItem('Xóa khỏi bộ sưu tập', PhosphorIconsDuotone.trash, () {
         coll.items.remove(it);
         lib.changed();
       }, color: Colors.redAccent),
@@ -2731,13 +2734,13 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
 
   void _coverMenu(YtColl c) {
     showNeoMenu(context, [
-      NeoMenuItem('Mẫu ảnh bìa', Icons.auto_awesome_rounded, () => _coverTemplates(c)),
-      NeoMenuItem('Ảnh từ máy', Icons.photo_library_outlined, () => _coverFromDevice(c)),
+      NeoMenuItem('Mẫu ảnh bìa', PhosphorIconsDuotone.sparkle, () => _coverTemplates(c)),
+      NeoMenuItem('Ảnh từ máy', PhosphorIconsDuotone.images, () => _coverFromDevice(c)),
       if (c.items.isNotEmpty)
-        NeoMenuItem('Ảnh của một video trong bộ', Icons.video_library_outlined,
+        NeoMenuItem('Ảnh của một video trong bộ', PhosphorIconsDuotone.filmReel,
             () => _coverFromVideo(c)),
       if (c.cover.isNotEmpty)
-        NeoMenuItem('Về bìa mặc định', Icons.restore_rounded, () {
+        NeoMenuItem('Về bìa mặc định', PhosphorIconsDuotone.arrowCounterClockwise, () {
           _dropCoverFile(c);
           c.cover = '';
           lib.changed();
@@ -2750,8 +2753,8 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
     showNeoMenu(context, [
       // Bộ "Xem sau" (bộ đầu tiên) không đổi ảnh bìa.
       if (!identical(c, lib.colls.first))
-        NeoMenuItem('Đổi ảnh bìa', Icons.image_outlined, () => _coverMenu(c)),
-      NeoMenuItem('Đổi tên', Icons.edit_outlined, () async {
+        NeoMenuItem('Đổi ảnh bìa', PhosphorIconsDuotone.image, () => _coverMenu(c)),
+      NeoMenuItem('Đổi tên', PhosphorIconsDuotone.pencilSimple, () async {
         final n = await _askName('Đổi tên', c.name);
         if (n != null && n.isNotEmpty) {
           c.name = n;
@@ -2759,7 +2762,7 @@ class _YouTubeViewState extends State<YouTubeView> with SingleTickerProviderStat
         }
       }),
       if (lib.colls.length > 1)
-        NeoMenuItem('Xóa bộ sưu tập', Icons.delete_outline_rounded, () {
+        NeoMenuItem('Xóa bộ sưu tập', PhosphorIconsDuotone.trash, () {
           lib.colls.remove(c);
           _collIdx = 0;
           _inColl = false;

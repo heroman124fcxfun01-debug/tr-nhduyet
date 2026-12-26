@@ -6,6 +6,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yx;
 
 import '../../../core/toast.dart';
@@ -101,7 +102,7 @@ class YtTools {
                   ),
                 ListTile(
                   dense: true,
-                  leading: const Icon(Icons.add_rounded),
+                  leading: const PhosphorIcon(PhosphorIconsDuotone.plus),
                   title: const Text('Bộ sưu tập mới'),
                   onTap: () async {
                     final n = await ask();
@@ -360,9 +361,9 @@ class _DlSheetState extends State<_DlSheet> {
             for (final o in _opts!)
               ListTile(
                 key: ValueKey('dl-${o.label}'),
-                leading: Icon(o.label.startsWith('Chỉ âm')
-                    ? Icons.music_note_rounded
-                    : Icons.movie_outlined),
+                leading: PhosphorIcon(o.label.startsWith('Chỉ âm')
+                    ? PhosphorIconsDuotone.musicNote
+                    : PhosphorIconsDuotone.filmStrip),
                 title: Text(o.label),
                 subtitle: Text(_mb(o.bytes)),
                 onTap: () => _go(o),
@@ -392,7 +393,7 @@ class _DlSheetState extends State<_DlSheet> {
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
               child: Row(
                 children: [
-                  const Icon(Icons.download_rounded),
+                  const PhosphorIcon(PhosphorIconsDuotone.downloadSimple),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(

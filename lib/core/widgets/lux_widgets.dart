@@ -160,3 +160,37 @@ class LuxRoundButton extends StatelessWidget {
     );
   }
 }
+
+/// Nút tua 10 giây: mũi tên vòng kèm số 10 ở giữa (bộ Phosphor không có sẵn hình này).
+class LuxSkipIcon extends StatelessWidget {
+  const LuxSkipIcon({super.key, required this.forward, this.size, this.color, this.shadows});
+
+  final bool forward;
+  final double? size;
+  final Color? color;
+  final List<Shadow>? shadows;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = IconTheme.of(context);
+    final s = size ?? theme.size ?? 24;
+    final c = color ?? theme.color ?? Lux.ink;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        PhosphorIcon(
+            forward ? PhosphorIconsDuotone.arrowClockwise : PhosphorIconsDuotone.arrowCounterClockwise,
+            size: s,
+            color: c,
+            shadows: shadows),
+        Padding(
+          padding: EdgeInsets.only(top: s * 0.06),
+          child: Text('10',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                  fontSize: s * 0.3, height: 1, fontWeight: FontWeight.w800, color: c, shadows: shadows)),
+        ),
+      ],
+    );
+  }
+}

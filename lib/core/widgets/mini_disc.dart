@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 /// Đĩa nhạc xoay (khi đang phát) dùng làm nút thu gọn của trình phát nổi.
 class MiniDisc extends StatefulWidget {
@@ -56,7 +57,7 @@ class _MiniDiscState extends State<MiniDisc> with SingleTickerProviderStateMixin
         child: Stack(
           alignment: Alignment.center,
           children: [
-            const Icon(Icons.album_rounded, color: Colors.white70, size: 40),
+            const PhosphorIcon(PhosphorIconsDuotone.vinylRecord, color: Colors.white70, size: 40),
             Container(
               width: 10,
               height: 10,
@@ -75,7 +76,7 @@ class VideoRoundButton extends StatelessWidget {
   const VideoRoundButton(
       {super.key, required this.icon, required this.onTap, this.size = 22, this.pad = 8});
 
-  final IconData icon;
+  final PhosphorDuotoneIconData icon;
   final VoidCallback onTap;
   final double size;
   final double pad;
@@ -88,7 +89,7 @@ class VideoRoundButton extends StatelessWidget {
       child: Container(
         padding: EdgeInsets.all(pad),
         decoration: const BoxDecoration(color: Colors.black45, shape: BoxShape.circle),
-        child: Icon(icon, color: Colors.white, size: size),
+        child: PhosphorIcon(icon, color: Colors.white, size: size),
       ),
     );
   }

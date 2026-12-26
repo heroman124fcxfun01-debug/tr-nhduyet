@@ -7,6 +7,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -586,12 +587,12 @@ Future<void> showDownloads(BuildContext context) {
                         };
                         return NeoTile(
                           child: ListTile(
-                            leading: Icon(
+                            leading: PhosphorIcon(
                                 d.state == DlState.done
-                                    ? Icons.insert_drive_file_outlined
+                                    ? PhosphorIconsDuotone.file
                                     : d.state == DlState.failed
-                                        ? Icons.error_outline_rounded
-                                        : Icons.downloading_rounded),
+                                        ? PhosphorIconsDuotone.warningCircle
+                                        : PhosphorIconsDuotone.arrowCircleDown),
                             title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                             subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -605,7 +606,7 @@ Future<void> showDownloads(BuildContext context) {
                               ],
                             ),
                             trailing: IconButton(
-                              icon: const Icon(Icons.close_rounded),
+                              icon: const PhosphorIcon(PhosphorIconsDuotone.x),
                               onPressed: () => center.remove(d),
                             ),
                             onTap: d.state == DlState.done
@@ -783,7 +784,7 @@ Future<void> showSitePermissions(BuildContext context) async {
                                   PermissionMemory.remove(it.key);
                                   setS(() {});
                                 },
-                                icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                                icon: const PhosphorIcon(PhosphorIconsDuotone.trash, size: 20),
                               ),
                             ],
                           ),
@@ -1044,7 +1045,7 @@ class WebErrorPage extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(onProceed != null ? Icons.gpp_maybe_outlined : Icons.cloud_off_rounded,
+              PhosphorIcon(onProceed != null ? PhosphorIconsDuotone.shieldWarning : PhosphorIconsDuotone.cloudSlash,
                   size: 54, color: cs.onSurfaceVariant),
               const SizedBox(height: 14),
               Text(onProceed != null ? 'Kết nối không an toàn' : 'Không mở được trang',

@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/neo_components.dart';
@@ -21,10 +23,10 @@ const List<String> kGenres = [
   'Trinh thám',
 ];
 
-const Color _gold = Color(0xFFFFD66B);
+const Color _gold = Lux.thread;
 
 Widget _chipBox(BuildContext context, String label, bool on, VoidCallback onTap,
-    {IconData? icon}) {
+    {PhosphorDuotoneIconData? icon}) {
   final cs = Theme.of(context).colorScheme;
   return GestureDetector(
     behavior: HitTestBehavior.opaque,
@@ -32,23 +34,19 @@ Widget _chipBox(BuildContext context, String label, bool on, VoidCallback onTap,
     child: AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(99),
-        color: on ? _gold.withValues(alpha: 0.9) : Colors.white.withValues(alpha: 0.28),
-        border: Border.all(color: Colors.white.withValues(alpha: on ? 0.9 : 0.55)),
-      ),
+      decoration: LuxDecoration(black: on, dark: Lux.isDark(context), depth: 2, shadow: false),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 14, color: on ? const Color(0xFF17130F) : cs.onSurface),
+            PhosphorIcon(icon, size: 14, color: on ? Lux.goldOnBlack : cs.onSurface),
             const SizedBox(width: 4),
           ],
           Text(label,
               style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
-                  color: on ? const Color(0xFF17130F) : cs.onSurface)),
+                  color: on ? Lux.goldOnBlack : cs.onSurface)),
         ],
       ),
     ),
@@ -91,7 +89,7 @@ Future<void> showFilmMarks(BuildContext context, MovieItem item) async {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                 child: Row(children: [
-                  Icon(on ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                  PhosphorIcon(on ? PhosphorIconsDuotone.checkSquare : PhosphorIconsDuotone.square,
                       size: 24, color: on ? _gold : cs.onSurfaceVariant),
                   const SizedBox(width: 12),
                   Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
@@ -183,7 +181,7 @@ Future<void> showEditInfoSheet(BuildContext context, MovieItem item,
                         _chipBox(ctx, 'Kiểu bìa riêng', false, () {
                           Navigator.of(ctx).pop();
                           onPickStyle();
-                        }, icon: Icons.auto_awesome_rounded),
+                        }, icon: PhosphorIconsDuotone.sparkle),
                         _chipBox(ctx, 'Nhập ảnh nền', false, () async {
                           final p = await importCoverImage(
                               oldPath: picked ?? (item.coverLock ? item.cover : null));
@@ -191,14 +189,14 @@ Future<void> showEditInfoSheet(BuildContext context, MovieItem item,
                             picked = p;
                             clear = false;
                           });
-                        }, icon: Icons.image_outlined),
+                        }, icon: PhosphorIconsDuotone.image),
                         if (item.coverLock || picked != null)
                           _chipBox(ctx, 'Bỏ ảnh riêng', false, () {
                             set(() {
                               picked = null;
                               clear = true;
                             });
-                          }, icon: Icons.undo_rounded),
+                          }, icon: PhosphorIconsDuotone.arrowUUpLeft),
                       ],
                     ),
                   ),
@@ -418,7 +416,7 @@ Future<bool> showMergeSheet(
                     children: [
                       Row(
                         children: [
-                          Icon(m.isWeb ? Icons.public_rounded : Icons.extension_outlined,
+                          PhosphorIcon(m.isWeb ? PhosphorIconsDuotone.globe : PhosphorIconsDuotone.puzzlePiece,
                               size: 16),
                           const SizedBox(width: 6),
                           Expanded(
@@ -442,7 +440,7 @@ Future<bool> showMergeSheet(
                               },
                               child: const Padding(
                                 padding: EdgeInsets.all(4),
-                                child: Icon(Icons.link_off_rounded, size: 18),
+                                child: PhosphorIcon(PhosphorIconsDuotone.linkBreak, size: 18),
                               ),
                             ),
                         ],
@@ -460,10 +458,10 @@ Future<bool> showMergeSheet(
                           if (!m.isWeb)
                             _chipBox(ctx, 'Macro chính', macroKey == m.key,
                                 () => set(() => macroKey = m.key),
-                                icon: Icons.play_circle_outline_rounded),
+                                icon: PhosphorIconsDuotone.playCircle),
                           _chipBox(ctx, 'Web chính', webKey == m.key,
                               () => set(() => webKey = m.key),
-                              icon: Icons.language_rounded),
+                              icon: PhosphorIconsDuotone.globe),
                           if (manage && onOpen != null) ...[
                             if (!m.isWeb)
                               _chipBox(ctx, 'Mở Macro', false, () {
@@ -558,11 +556,11 @@ Future<void> showSingleSourceSheet(BuildContext context, MovieItem m,
               _chipBox(ctx, 'Mở bằng Macro', false, () {
                 Navigator.of(ctx).pop();
                 onOpen(m, false);
-              }, icon: Icons.play_circle_outline_rounded),
+              }, icon: PhosphorIconsDuotone.playCircle),
             _chipBox(ctx, 'Mở bằng Web', false, () {
               Navigator.of(ctx).pop();
               onOpen(m, true);
-            }, icon: Icons.language_rounded),
+            }, icon: PhosphorIconsDuotone.globe),
           ],
         ),
         const SizedBox(height: 10),

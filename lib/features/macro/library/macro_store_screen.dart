@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/text_utils.dart';
 import '../../../core/toast.dart';
@@ -84,7 +85,7 @@ class _MacroStoreScreenState extends State<MacroStoreScreen> {
     if (mounted) setState(() => _busy.remove(info.id));
   }
 
-  Widget _glassIcon(IconData icon, VoidCallback onTap) {
+  Widget _glassIcon(PhosphorDuotoneIconData icon, VoidCallback onTap) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -92,7 +93,7 @@ class _MacroStoreScreenState extends State<MacroStoreScreen> {
         width: 34,
         height: 34,
         blur: 0,
-        child: Icon(icon,
+        child: PhosphorIcon(icon,
             size: 17, color: Theme.of(context).colorScheme.onSurface),
       ),
     );
@@ -110,11 +111,11 @@ class _MacroStoreScreenState extends State<MacroStoreScreen> {
     if (_store.repos.isEmpty) {
       body = const EmptyHint(
           'Chưa có kho nào.\nBấm bánh răng ở Macro > "Thêm nguồn từ link" và dán link GitHub của kho.',
-          icon: Icons.inventory_2_outlined);
+          icon: PhosphorIconsDuotone.package);
     } else if (_loading) {
       body = const Center(child: CircularProgressIndicator());
     } else if (_error.isNotEmpty) {
-      body = EmptyHint(_error, icon: Icons.cloud_off_rounded);
+      body = EmptyHint(_error, icon: PhosphorIconsDuotone.cloudSlash);
     } else if (items.isEmpty) {
       body = const EmptyHint('Kho này chưa có nguồn phim nào.');
     } else {
@@ -135,7 +136,7 @@ class _MacroStoreScreenState extends State<MacroStoreScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
                   child: Row(
                     children: [
-                      _glassIcon(Icons.arrow_back_ios_new_rounded,
+                      _glassIcon(PhosphorIconsDuotone.caretLeft,
                           () => Navigator.of(context).pop()),
                       const SizedBox(width: 8),
                       Expanded(
@@ -158,7 +159,7 @@ class _MacroStoreScreenState extends State<MacroStoreScreen> {
                       ),
                       const SizedBox(width: 8),
                       _glassIcon(
-                          Icons.refresh_rounded, () => _loadRepo(force: true)),
+                          PhosphorIconsDuotone.arrowClockwise, () => _loadRepo(force: true)),
                     ],
                   ),
                 ),

@@ -3,8 +3,10 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/app_settings.dart';
+import '../../core/theme/lux.dart';
 import '../macro/library/film_export.dart';
 import '../macro/library/macro_store.dart';
 import '../macro/youtube/yt_bg.dart';
@@ -12,6 +14,8 @@ import '../music/ytm/ytm_account_card.dart';
 import 'accounts_card.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/lux_widgets.dart';
+import '../../core/widgets/neo_controls.dart';
 import '../../core/widgets/rise_in.dart';
 
 /// Cài đặt giao diện chung của cả ứng dụng. Mọi thay đổi áp dụng và lưu ngay.
@@ -43,17 +47,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                   children: [
                     Row(
                       children: [
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => Navigator.of(context).pop(),
-                          child: GlassBox(
-                            blur: 0,
-                            width: 40,
-                            height: 40,
-                            child: Icon(Icons.arrow_back_ios_new_rounded,
-                                size: 18, color: cs.onSurface),
-                          ),
-                        ),
+                        LuxRoundButton(PhosphorIconsDuotone.caretLeft,
+                            size: 40, onTap: () => Navigator.of(context).pop()),
                         const SizedBox(width: 12),
                         const Text('Cài đặt giao diện',
                             style: TextStyle(
@@ -83,7 +78,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     RiseIn(index: n++, child: const AccountsCard()),
                     const SizedBox(height: 16),
                     Center(
-                      child: GestureDetector(
+                      child: LuxButton(
+                        icon: PhosphorIconsDuotone.arrowCounterClockwise,
+                        label: 'Đặt lại mặc định',
                         onTap: () async {
                           await st.reset();
                           if (!mounted) return;
@@ -92,14 +89,6 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                             showToast(context, 'Đã đặt lại giao diện.');
                           }
                         },
-                        child: GlassBox(
-                          blur: 0,
-                          height: 40,
-                          padding: const EdgeInsets.symmetric(horizontal: 18),
-                          child: const Text('Đặt lại mặc định',
-                              style: TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w800)),
-                        ),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -123,7 +112,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     );
   }
 
-  Widget _card(String title, List<Widget> children) {
+  Widget _card(PhosphorDuotoneIconData icon, String title, List<Widget> children) {
     return GlassBox(
       blur: 0,
       radius: 24,
@@ -132,40 +121,16 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(title,
-              style:
-                  const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 10),
+          LuxCardHeader(icon, title),
+          const SizedBox(height: 12),
           ...children,
         ],
       ),
     );
   }
 
-  Widget _chip(String label, bool on, VoidCallback onTap) {
-    final cs = Theme.of(context).colorScheme;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(99),
-          color: on
-              ? const Color(0xFFFFD66B).withValues(alpha: 0.92)
-              : Colors.white.withValues(alpha: 0.3),
-          border: Border.all(
-              color: Colors.white.withValues(alpha: on ? 0.95 : 0.55)),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-                color: on ? const Color(0xFF17130F) : cs.onSurface)),
-      ),
-    );
-  }
+  Widget _chip(PhosphorDuotoneIconData icon, String label, bool on, VoidCallback onTap) =>
+      LuxButton(icon: icon, label: label, black: on, height: 38, fontSize: 12.5, onTap: onTap);
 
   Widget _slider(String label, String value, double v, double min, double max,
       ValueChanged<double> onChanged,
@@ -184,37 +149,30 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     fontSize: 12.5, fontWeight: FontWeight.w900)),
           ],
         ),
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 5,
-            thumbShape:
-                const RoundSliderThumbShape(enabledThumbRadius: 10, elevation: 2),
-          ),
-          child: Slider(
-            value: v.clamp(min, max).toDouble(),
-            min: min,
-            max: max,
-            divisions: divisions,
-            onChanged: onChanged,
-            onChangeEnd: onEnd,
-          ),
+        Slider(
+          value: v.clamp(min, max).toDouble(),
+          min: min,
+          max: max,
+          divisions: divisions,
+          onChanged: onChanged,
+          onChangeEnd: onEnd,
         ),
       ],
     );
   }
 
   Widget _mode() {
-    return _card('Chế độ sáng / tối', [
+    return _card(PhosphorIconsDuotone.sun, 'Chế độ sáng / tối', [
       Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
           for (final e in const [
-            (0, 'Theo hệ thống'),
-            (1, 'Sáng'),
-            (2, 'Tối'),
+            (0, 'Theo hệ thống', PhosphorIconsDuotone.deviceMobile),
+            (1, 'Sáng', PhosphorIconsDuotone.sun),
+            (2, 'Tối', PhosphorIconsDuotone.moon),
           ])
-            _chip(e.$2, st.themeMode == e.$1,
+            _chip(e.$3, e.$2, st.themeMode == e.$1,
                 () => st.update(() => st.themeMode = e.$1)),
         ],
       ),
@@ -222,19 +180,19 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   }
 
   Widget _transition() {
-    return _card('Chuyển cảnh', [
+    return _card(PhosphorIconsDuotone.cube, 'Chuyển cảnh', [
       Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
           for (final e in const [
-            (0, 'Mặc định'),
-            (1, 'Lò xo'),
-            (2, 'Trục chung'),
-            (3, 'Lật 3D'),
-            (4, 'Phóng sâu'),
+            (0, 'Mặc định', PhosphorIconsDuotone.deviceMobile),
+            (1, 'Lò xo', PhosphorIconsDuotone.waveSine),
+            (2, 'Trục chung', PhosphorIconsDuotone.arrowsHorizontal),
+            (3, 'Lật 3D', PhosphorIconsDuotone.cube),
+            (4, 'Phóng sâu', PhosphorIconsDuotone.frameCorners),
           ])
-            _chip(e.$2, st.transStyle == e.$1,
+            _chip(e.$3, e.$2, st.transStyle == e.$1,
                 () => st.update(() => st.transStyle = e.$1)),
         ],
       ),
@@ -242,7 +200,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   }
 
   Widget _glass() {
-    return _card('Thanh kính', [
+    return _card(PhosphorIconsDuotone.drop, 'Thanh kính', [
       // Xem trước ngay khi chỉnh.
       Center(
         child: GlassBox(
@@ -265,14 +223,12 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       const Text('Màu pha vào kính',
           style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      NeoPressEffect(
         onTap: _pickTint,
-        child: GlassBox(
-          blur: 0,
+        child: Container(
           height: 44,
-          radius: 22,
           padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: LuxDecoration(dark: Lux.isDark(context)),
           child: Row(
             children: [
               _dot(st.glassTint, 24),
@@ -283,7 +239,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     style: const TextStyle(
                         fontSize: 13, fontWeight: FontWeight.w700)),
               ),
-              const Icon(Icons.palette_outlined, size: 20),
+              const PhosphorIcon(PhosphorIconsDuotone.palette, size: 20),
             ],
           ),
         ),
@@ -319,12 +275,12 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         shape: BoxShape.circle,
         color: c,
         border: Border.all(
-          color: on ? const Color(0xFFFFB400) : Colors.black26,
+          color: on ? Lux.thread : Colors.black26,
           width: on ? 3 : 1,
         ),
       ),
       child: color == 0
-          ? Icon(Icons.block_rounded, size: size * 0.5, color: Colors.black38)
+          ? PhosphorIcon(PhosphorIconsDuotone.prohibit, size: size * 0.5, color: Colors.black38)
           : null,
     );
   }
@@ -374,19 +330,19 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
 
   Widget _background() {
     final has = st.bgPath.isNotEmpty;
-    return _card('Hình nền', [
+    return _card(PhosphorIconsDuotone.image, 'Hình nền', [
       Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
-          _chip(has ? 'Đổi ảnh' : 'Chọn ảnh', false, () async {
+          _chip(PhosphorIconsDuotone.image, has ? 'Đổi ảnh' : 'Chọn ảnh', false, () async {
             try {
               await st.pickBackground();
             } catch (e) {
               if (mounted) showToast(context, 'Không chọn được ảnh: $e');
             }
           }),
-          if (has) _chip('Bỏ hình nền', false, st.clearBackground),
+          if (has) _chip(PhosphorIconsDuotone.trash, 'Bỏ hình nền', false, st.clearBackground),
         ],
       ),
       if (has) ...[
@@ -404,17 +360,12 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   }
 
   Widget _text() {
-    return _card('Chữ', [
+    return _card(PhosphorIconsDuotone.textT, 'Chữ', [
       Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (final e in AppSettings.fonts.entries)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => st.update(() => st.font = e.key),
-              child: _fontChip(e.key, e.value, st.font == e.key),
-            ),
+          for (final e in AppSettings.fonts.entries) _fontChip(e.key, e.value, st.font == e.key),
         ],
       ),
       const SizedBox(height: 8),
@@ -430,30 +381,17 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     ]);
   }
 
-  Widget _fontChip(String key, String label, bool on) {
-    final cs = Theme.of(context).colorScheme;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(99),
-        color: on
-            ? const Color(0xFFFFD66B).withValues(alpha: 0.92)
-            : Colors.white.withValues(alpha: 0.3),
-        border: Border.all(
-            color: Colors.white.withValues(alpha: on ? 0.95 : 0.55)),
-      ),
-      child: Text(label,
-          style: TextStyle(
-              fontFamily: key == 'default' ? null : key,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: on ? const Color(0xFF17130F) : cs.onSurface)),
-    );
-  }
+  Widget _fontChip(String key, String label, bool on) => LuxButton(
+        icon: PhosphorIconsDuotone.textAa,
+        label: label,
+        black: on,
+        height: 38,
+        fontFamily: key == 'default' ? null : key,
+        onTap: () => st.update(() => st.font = key),
+      );
 
   Widget _zoomCard() {
-    return _card('Thu phóng ứng dụng', [
+    return _card(PhosphorIconsDuotone.magnifyingGlassPlus, 'Thu phóng ứng dụng', [
       _slider(
         'Mức thu phóng',
         '${(_zoom * 100).round()}%',
@@ -497,31 +435,16 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   }
 
   Widget _exportFilms() {
-    return _card('Danh sách phim', [
+    return _card(PhosphorIconsDuotone.fileText, 'Danh sách phim', [
       Text('Xuất tên tất cả phim trong tủ và tập đang xem đến ra tệp .txt, phim yêu thích có ghi chú. Để sau mở xem lại.',
           style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       const SizedBox(height: 10),
-      GestureDetector(
-        onTap: _saveFilms,
-        child: const GlassBox(
-          blur: 0,
-          height: 40,
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.description_outlined, size: 18),
-              SizedBox(width: 8),
-              Text('Xuất file txt', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-            ],
-          ),
-        ),
-      ),
+      LuxButton(icon: PhosphorIconsDuotone.fileText, label: 'Xuất file txt', expand: true, onTap: _saveFilms),
     ]);
   }
 
   Widget _ytMode() {
-    return _card('Mục YouTube', [
+    return _card(PhosphorIconsDuotone.youtubeLogo, 'Mục YouTube', [
       Row(
         children: [
           const Expanded(
@@ -538,7 +461,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   }
 
   Widget _ytSync() {
-    return _card('Đồng bộ YouTube', [
+    return _card(PhosphorIconsDuotone.arrowsClockwise, 'Đồng bộ YouTube', [
       ValueListenableBuilder<int>(
         valueListenable: YtBg.tick,
         builder: (_, __, ___) => Row(
@@ -560,7 +483,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   }
 
   Widget _play() {
-    return _card('Phát phim', [
+    return _card(PhosphorIconsDuotone.playCircle, 'Phát phim', [
       Row(
         children: [
           const Expanded(

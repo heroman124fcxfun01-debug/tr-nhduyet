@@ -9,6 +9,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:path_provider/path_provider.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/secure_screen.dart';
@@ -17,6 +18,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/bg_audio.dart';
 import '../../core/frame_meter.dart';
 import '../../core/net_speed.dart';
+import '../../core/theme/lux.dart';
 import '../../core/video_assist.dart';
 import '../../core/widgets/lumia_dots.dart';
 import '../../core/widgets/cat_route.dart';
@@ -28,6 +30,7 @@ import '../../core/widgets/mini_disc.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/lux_widgets.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
 import '../macro/youtube/yt_account.dart';
@@ -723,7 +726,7 @@ class _WebScreenState extends State<WebScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   child: Row(
                     children: [
-                      Icon(s.local ? Icons.history_rounded : Icons.search_rounded,
+                      PhosphorIcon(s.local ? PhosphorIconsDuotone.clockCounterClockwise : PhosphorIconsDuotone.magnifyingGlass,
                           size: 18, color: cs.onSurfaceVariant),
                       const SizedBox(width: 10),
                       Expanded(
@@ -870,7 +873,7 @@ class _WebScreenState extends State<WebScreen> {
     showNeoMenu(context, [
       NeoMenuItem(
           'Các tab (${_tabs.length})',
-          Icons.tab_rounded,
+          PhosphorIconsDuotone.tabs,
           () => showTabSwitcher(
                 context,
                 tabs: _tabs,
@@ -882,37 +885,37 @@ class _WebScreenState extends State<WebScreen> {
                 onPin: _pinTab,
               )),
       if (t.canForward)
-        NeoMenuItem('Trang sau', Icons.arrow_forward_rounded,
+        NeoMenuItem('Trang sau', PhosphorIconsDuotone.arrowRight,
             () => t.controller?.goForward()),
-      NeoMenuItem('Tab mới', Icons.add_box_outlined, _newTab),
-      NeoMenuItem('Tab riêng tư (thử nghiệm)', Icons.visibility_off_outlined,
+      NeoMenuItem('Tab mới', PhosphorIconsDuotone.plusSquare, _newTab),
+      NeoMenuItem('Tab riêng tư (thử nghiệm)', PhosphorIconsDuotone.eyeSlash,
           () => _newTab(incognito: true)),
       if (!t.isStart)
         NeoMenuItem(marked ? 'Bỏ yêu thích' : 'Thêm vào yêu thích',
-            marked ? Icons.star_rounded : Icons.star_border_rounded, () {
+            PhosphorIconsDuotone.star, () {
           web.toggleBookmark(t.label, t.url);
           setState(() {});
-        }),
+        }, filled: marked),
       if (!t.isStart && t.url.startsWith('http'))
         NeoMenuItem(
             t.shelfKey != null && MacroStore.instance.shelf.containsKey(t.shelfKey)
                 ? 'Cập nhật link trong Tủ phim'
                 : 'Lưu vào Tủ phim',
-            Icons.video_library_outlined,
+            PhosphorIconsDuotone.filmReel,
             () => _saveToShelf(t)),
       if (_closedTabs.isNotEmpty)
-        NeoMenuItem('Mở lại tab vừa đóng (${_closedTabs.length})', Icons.restore_page_outlined, () {
+        NeoMenuItem('Mở lại tab vừa đóng (${_closedTabs.length})', PhosphorIconsDuotone.clockCounterClockwise, () {
           final u = _closedTabs.removeLast();
           _newTab(url: u);
         }),
-      NeoMenuItem('Yêu thích và lịch sử', Icons.bookmarks_outlined, () {
+      NeoMenuItem('Yêu thích và lịch sử', PhosphorIconsDuotone.bookmarksSimple, () {
         showBookmarksAndHistory(context, onOpen: _openInCurrent);
       }),
       if (!t.isStart)
-        NeoMenuItem('Tìm trong trang', Icons.find_in_page_outlined, _openFind),
+        NeoMenuItem('Tìm trong trang', PhosphorIconsDuotone.fileMagnifyingGlass, _openFind),
       NeoMenuItem(
           web.desktop ? 'Tắt trang web máy tính' : 'Bật trang web máy tính',
-          Icons.desktop_windows_outlined,
+          PhosphorIconsDuotone.desktop,
           () {
         web.setDesktop(!web.desktop);
         for (final tab in _tabs) {
@@ -921,7 +924,7 @@ class _WebScreenState extends State<WebScreen> {
       }),
       NeoMenuItem(
           web.darkWeb ? 'Tắt chế độ tối cho trang web' : 'Bật chế độ tối cho trang web',
-          web.darkWeb ? Icons.light_mode_outlined : Icons.dark_mode_outlined, () {
+          web.darkWeb ? PhosphorIconsDuotone.sun : PhosphorIconsDuotone.moon, () {
         web.setDarkWeb(!web.darkWeb);
         for (final tab in _tabs) {
           tab.controller?.evaluateJavascript(
@@ -930,20 +933,20 @@ class _WebScreenState extends State<WebScreen> {
       }),
       if (!t.isStart && t.url.startsWith('http')) ...[
         NeoMenuItem(t.pinned ? 'Bỏ ghim tab' : 'Ghim tab',
-            t.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-            () => _pinTab(_current)),
-        NeoMenuItem('Dịch trang sang tiếng Việt', Icons.translate_rounded, _translate),
-        NeoMenuItem('Lưu trang thành PDF', Icons.picture_as_pdf_outlined, _savePdf),
-        NeoMenuItem('Chụp màn hình trang', Icons.screenshot_outlined, _shot),
+            PhosphorIconsDuotone.pushPin,
+            () => _pinTab(_current), filled: t.pinned),
+        NeoMenuItem('Dịch trang sang tiếng Việt', PhosphorIconsDuotone.translate, _translate),
+        NeoMenuItem('Lưu trang thành PDF', PhosphorIconsDuotone.filePdf, _savePdf),
+        NeoMenuItem('Chụp màn hình trang', PhosphorIconsDuotone.camera, _shot),
       ],
-      NeoMenuItem('Hình trong hình', Icons.picture_in_picture_alt_rounded, _pip),
-      NeoMenuItem('Quyền của trang', Icons.lock_person_outlined,
+      NeoMenuItem('Hình trong hình', PhosphorIconsDuotone.pictureInpicture, _pip),
+      NeoMenuItem('Quyền của trang', PhosphorIconsDuotone.lockKey,
           () => showSitePermissions(context)),
       NeoMenuItem(
           web.bgAudio ? 'Tắt nghe nền' : 'Bật nghe nền',
           web.bgAudio
-              ? Icons.headset_off_outlined
-              : Icons.headphones_outlined, () {
+              ? PhosphorIconsDuotone.speakerSimpleSlash
+              : PhosphorIconsDuotone.headphones, () {
         web.bgAudio = !web.bgAudio;
         BgAudio.instance.enabled = web.bgAudio;
         web.save();
@@ -954,71 +957,71 @@ class _WebScreenState extends State<WebScreen> {
                 : 'Đã tắt nghe nền.');
       }),
       if (!t.isStart && t.url.startsWith('http'))
-        NeoMenuItem('Chế độ đọc', Icons.chrome_reader_mode_outlined, () async {
+        NeoMenuItem('Chế độ đọc', PhosphorIconsDuotone.bookOpenText, () async {
           final r = await t.controller?.evaluateJavascript(source: readerJs);
           if (r == 'none' && mounted) {
             showToast(context, 'Trang này không có bài viết để đọc.');
           }
         }),
       if (!t.isStart && t.url.startsWith('http'))
-        NeoMenuItem('Chia sẻ trang', Icons.share_outlined,
+        NeoMenuItem('Chia sẻ trang', PhosphorIconsDuotone.shareNetwork,
             () => Share.share(t.url, subject: t.label)),
       NeoMenuItem(
           web.antiTrack ? 'Tắt chống theo dõi nâng cao' : 'Bật chống theo dõi nâng cao',
-          Icons.privacy_tip_outlined, () {
+          PhosphorIconsDuotone.shieldCheck, () {
         web.setAntiTrack(!web.antiTrack);
         showToast(context, 'Mở lại trang để áp dụng.');
       }),
       NeoMenuItem(
           web.httpsUpgrade ? 'Tắt tự nâng lên HTTPS' : 'Bật tự nâng lên HTTPS',
-          Icons.https_outlined,
+          PhosphorIconsDuotone.lockSimple,
           () => web.setHttpsUpgrade(!web.httpsUpgrade)),
       NeoMenuItem(
           web.videoCtl ? 'Tắt điều khiển video của app' : 'Bật điều khiển video của app',
-          Icons.smart_display_outlined, () {
+          PhosphorIconsDuotone.youtubeLogo, () {
         web.setVideoCtl(!web.videoCtl);
         showToast(context, 'Mở lại trang để áp dụng.');
       }),
       NeoMenuItem(
           VideoCtl.auto ? 'Tắt tự phóng to khi phát video' : 'Bật tự phóng to khi phát video',
-          Icons.fullscreen_rounded, () {
+          PhosphorIconsDuotone.cornersOut, () {
         VideoCtl.setAuto(!VideoCtl.auto);
         showToast(context, 'Mở lại trang để áp dụng.');
       }),
-      NeoMenuItem('Dạy nút phóng to cho trình phát', Icons.ads_click_rounded, () {
+      NeoMenuItem('Dạy nút phóng to cho trình phát', PhosphorIconsDuotone.cursorClick, () {
         VideoCtl.startLearn(_tab.controller);
       }),
-      NeoMenuItem('Quên các nút đã dạy', Icons.restart_alt_rounded, () {
+      NeoMenuItem('Quên các nút đã dạy', PhosphorIconsDuotone.arrowCounterClockwise, () {
         VideoCtl.forget();
         showToast(context, 'Đã xóa. Mở lại trang để áp dụng.');
       }),
-      NeoMenuItem('Script của bạn', Icons.code_rounded,
+      NeoMenuItem('Script của bạn', PhosphorIconsDuotone.code,
           () => showUserScripts(context)),
-      NeoMenuItem('Sao lưu và khôi phục', Icons.backup_outlined,
+      NeoMenuItem('Sao lưu và khôi phục', PhosphorIconsDuotone.cloudArrowUp,
           () => showBackup(context)),
-      NeoMenuItem('Tải xuống', Icons.download_rounded,
+      NeoMenuItem('Tải xuống', PhosphorIconsDuotone.downloadSimple,
           () => showDownloads(context)),
-      NeoMenuItem(FrameMeter.on.value ? 'Tắt đo khung hình' : 'Bật đo khung hình', Icons.speed_rounded,
+      NeoMenuItem(FrameMeter.on.value ? 'Tắt đo khung hình' : 'Bật đo khung hình', PhosphorIconsDuotone.gauge,
           FrameMeter.toggle),
-      NeoMenuItem('Cỡ chữ: ${web.textZoom}%', Icons.text_fields_rounded, () {
+      NeoMenuItem('Cỡ chữ: ${web.textZoom}%', PhosphorIconsDuotone.textT, () {
         const steps = [80, 100, 120, 150, 180];
         final i = steps.indexWhere((v) => v > web.textZoom);
         web.setTextZoom(i < 0 ? steps.first : steps[i]);
       }),
       NeoMenuItem(
           web.pullRefresh ? 'Tắt kéo xuống để tải lại' : 'Bật kéo xuống để tải lại',
-          Icons.swipe_down_alt_rounded,
+          PhosphorIconsDuotone.arrowLineDown,
           () => web.setPullRefresh(!web.pullRefresh)),
-      NeoMenuItem('Chặn quảng cáo', Icons.shield_outlined, _shield),
-      NeoMenuItem('Cài đặt giao diện chung', Icons.tune_rounded, () {
+      NeoMenuItem('Chặn quảng cáo', PhosphorIconsDuotone.shield, _shield),
+      NeoMenuItem('Cài đặt giao diện chung', PhosphorIconsDuotone.slidersHorizontal, () {
         Navigator.of(context).push(lumiaRoute<void>((_) => const AppSettingsScreen()));
       }),
       if (!t.isStart)
-        NeoMenuItem('Sao chép địa chỉ', Icons.copy_rounded, () {
+        NeoMenuItem('Sao chép địa chỉ', PhosphorIconsDuotone.copy, () {
           Clipboard.setData(ClipboardData(text: t.url));
           showToast(context, 'Đã sao chép địa chỉ.');
         }),
-      NeoMenuItem('Xóa dữ liệu duyệt web', Icons.delete_sweep_outlined,
+      NeoMenuItem('Xóa dữ liệu duyệt web', PhosphorIconsDuotone.broom,
           _clearData,
           color: AppColors.coralRed),
     ]);
@@ -1062,19 +1065,19 @@ class _WebScreenState extends State<WebScreen> {
               iconSize: 20,
               visualDensity: VisualDensity.compact,
               onPressed: () => _tab.controller?.findNext(forward: false),
-              icon: const Icon(Icons.keyboard_arrow_up_rounded),
+              icon: const PhosphorIcon(PhosphorIconsDuotone.caretUp),
             ),
             IconButton(
               iconSize: 20,
               visualDensity: VisualDensity.compact,
               onPressed: () => _tab.controller?.findNext(forward: true),
-              icon: const Icon(Icons.keyboard_arrow_down_rounded),
+              icon: const PhosphorIcon(PhosphorIconsDuotone.caretDown),
             ),
             IconButton(
               iconSize: 18,
               visualDensity: VisualDensity.compact,
               onPressed: _closeFind,
-              icon: const Icon(Icons.close_rounded),
+              icon: const PhosphorIcon(PhosphorIconsDuotone.x),
             ),
           ],
         ),
@@ -1086,13 +1089,13 @@ class _WebScreenState extends State<WebScreen> {
     final cs = Theme.of(context).colorScheme;
     final t = _tab;
     final shieldOn = web.adblock && !(t.host.isNotEmpty && web.isExcepted(t.host));
-    Widget tap(IconData icon, VoidCallback onTap, {Color? color}) =>
+    Widget tap(PhosphorDuotoneIconData icon, VoidCallback onTap, {Color? color}) =>
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Icon(icon, size: 19, color: color),
+            child: PhosphorIcon(icon, size: 19, color: color),
           ),
         );
     return Container(
@@ -1102,7 +1105,7 @@ class _WebScreenState extends State<WebScreen> {
           tint: t.incognito ? const Color(0xFF7C4DFF) : null),
       child: Row(
         children: [
-          tap(shieldOn ? Icons.shield_rounded : Icons.shield_outlined, _shield,
+          tap(shieldOn ? PhosphorIconsDuotone.shieldCheck : PhosphorIconsDuotone.shield, _shield,
               color: shieldOn ? AppColors.emeraldGreen : cs.onSurfaceVariant),
           Expanded(
             child: TextField(
@@ -1127,7 +1130,7 @@ class _WebScreenState extends State<WebScreen> {
             ),
           ),
           if (!t.isStart)
-            tap(t.loading ? Icons.close_rounded : Icons.refresh_rounded, () {
+            tap(t.loading ? PhosphorIconsDuotone.x : PhosphorIconsDuotone.arrowClockwise, () {
               if (t.loading) {
                 t.controller?.stopLoading();
               } else {
@@ -1565,25 +1568,25 @@ class _WebScreenState extends State<WebScreen> {
       context,
       [
         if (okLink) ...[
-          NeoMenuItem('Mở trong tab mới', Icons.open_in_new_rounded,
+          NeoMenuItem('Mở trong tab mới', PhosphorIconsDuotone.arrowSquareOut,
               () => _newTab(url: link)),
-          NeoMenuItem('Mở trong tab riêng tư', Icons.visibility_off_outlined,
+          NeoMenuItem('Mở trong tab riêng tư', PhosphorIconsDuotone.eyeSlash,
               () => _newTab(url: link, incognito: true)),
-          NeoMenuItem('Sao chép link', Icons.link_rounded, () {
+          NeoMenuItem('Sao chép link', PhosphorIconsDuotone.link, () {
             Clipboard.setData(ClipboardData(text: link));
             showToast(context, 'Đã sao chép link.');
           }),
-          NeoMenuItem('Chia sẻ link', Icons.share_outlined,
+          NeoMenuItem('Chia sẻ link', PhosphorIconsDuotone.shareNetwork,
               () => Share.share(link)),
         ],
         if (okImage) ...[
-          NeoMenuItem('Tải ảnh về', Icons.download_rounded,
+          NeoMenuItem('Tải ảnh về', PhosphorIconsDuotone.downloadSimple,
               () => _download(image, ua: ua, referer: t.url)),
           if (image.startsWith('http'))
-            NeoMenuItem('Mở ảnh trong tab mới', Icons.image_outlined,
+            NeoMenuItem('Mở ảnh trong tab mới', PhosphorIconsDuotone.image,
                 () => _newTab(url: image)),
           if (image.startsWith('http'))
-            NeoMenuItem('Sao chép link ảnh', Icons.copy_rounded, () {
+            NeoMenuItem('Sao chép link ảnh', PhosphorIconsDuotone.copy, () {
               Clipboard.setData(ClipboardData(text: image));
               showToast(context, 'Đã sao chép link ảnh.');
             }),
@@ -1706,7 +1709,7 @@ class _WebScreenState extends State<WebScreen> {
                         child: LinearProgressIndicator(
                           value: prog,
                           minHeight: 2.5,
-                          color: AppColors.cobaltBlue,
+                          color: Lux.thread,
                           backgroundColor: Colors.white24,
                         ),
                       ),
@@ -1718,8 +1721,8 @@ class _WebScreenState extends State<WebScreen> {
                         Center(
                           child: VideoRoundButton(
                             icon: ctl.playing
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
+                                ? PhosphorIconsDuotone.pause
+                                : PhosphorIconsDuotone.play,
                             size: 28,
                             pad: 8,
                             onTap: () {
@@ -1732,7 +1735,7 @@ class _WebScreenState extends State<WebScreen> {
                           top: 4,
                           left: 4,
                           child: VideoRoundButton(
-                              icon: Icons.open_in_full_rounded,
+                              icon: PhosphorIconsDuotone.arrowsOut,
                               size: 15,
                               pad: 5,
                               onTap: _miniExpand),
@@ -1741,7 +1744,7 @@ class _WebScreenState extends State<WebScreen> {
                           top: 4,
                           right: 4,
                           child: VideoRoundButton(
-                              icon: Icons.close_rounded,
+                              icon: PhosphorIconsDuotone.x,
                               size: 15,
                               pad: 5,
                               onTap: _miniClose),
@@ -1750,7 +1753,7 @@ class _WebScreenState extends State<WebScreen> {
                           bottom: 8,
                           right: 4,
                           child: VideoRoundButton(
-                              icon: Icons.keyboard_double_arrow_right_rounded,
+                              icon: PhosphorIconsDuotone.caretDoubleRight,
                               size: 15,
                               pad: 5,
                               onTap: () => _miniToDisc(true)),
@@ -1808,7 +1811,7 @@ class _WebScreenState extends State<WebScreen> {
                             opacity: t.loading ? 1 : 0,
                             child: t.loading
                                 ? LumiaDots(
-                                    color: AppColors.cobaltBlue,
+                                    color: Lux.thread,
                                     dot: 5,
                                     width: MediaQuery.sizeOf(context).width * 0.7,
                                   )
@@ -1852,7 +1855,7 @@ class _WebScreenState extends State<WebScreen> {
                         onMini: _miniStart,
                         topActions: [
                           VideoRoundButton(
-                              icon: Icons.ads_click_rounded,
+                              icon: PhosphorIconsDuotone.cursorClick,
                               onTap: () {
                                 VideoCtl.send(_tab.controller, 'exit');
                                 VideoCtl.startLearn(_tab.controller);
@@ -1895,7 +1898,6 @@ class _WebScreenState extends State<WebScreen> {
                   listenable: widget.nav,
                   builder: (context, _) {
                     final show = widget.nav.visible && widget.nav.tab == AppTab.web;
-                    final cs = Theme.of(context).colorScheme;
                     return IgnorePointer(
                       ignoring: !show,
                       child: AnimatedSlide(
@@ -1905,17 +1907,7 @@ class _WebScreenState extends State<WebScreen> {
                         child: AnimatedOpacity(
                           duration: const Duration(milliseconds: 180),
                           opacity: show ? 1 : 0,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: _menu,
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: raisedPill(cs),
-                              child: Icon(Icons.settings_outlined,
-                                  size: 20, color: cs.onSurface),
-                            ),
-                          ),
+                          child: LuxRoundButton(PhosphorIconsDuotone.gearSix, size: 40, onTap: _menu),
                         ),
                       ),
                     );
@@ -1940,7 +1932,7 @@ class _WebScreenState extends State<WebScreen> {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.visibility_off_rounded, size: 12, color: Colors.white),
+                          PhosphorIcon(PhosphorIconsDuotone.eyeSlash, size: 12, color: Colors.white),
                           SizedBox(width: 5),
                           Text('Riêng tư',
                               style: TextStyle(

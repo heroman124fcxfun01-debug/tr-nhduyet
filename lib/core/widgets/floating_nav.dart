@@ -662,7 +662,7 @@ class _CatDockState extends State<CatDock> {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: Row(
                     children: [
-                      Icon(t.icon,
+                      PhosphorIcon(t.icon,
                           size: 19,
                           color: t == nav.tab ? cs.primary : cs.onSurface),
                       const SizedBox(width: 10),
@@ -675,7 +675,7 @@ class _CatDockState extends State<CatDock> {
                                 color: cs.onSurface)),
                       ),
                       if (t == nav.tab)
-                        Icon(Icons.check_rounded, size: 17, color: cs.primary),
+                        PhosphorIcon(PhosphorIconsDuotone.check, size: 17, color: cs.primary),
                     ],
                   ),
                 ),
@@ -697,15 +697,17 @@ class _CatDockState extends State<CatDock> {
         );
     final marked = nav.bookmarked.value;
     return [
-            item(Icon(Icons.arrow_back_rounded, size: 20, color: c(nav.canBack.value)),
+            item(PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 20, color: c(nav.canBack.value)),
                 nav.canBack.value ? nav.onBack : null),
-            item(Icon(Icons.arrow_forward_rounded, size: 20, color: c(nav.canForward.value)),
+            item(PhosphorIcon(PhosphorIconsDuotone.arrowRight, size: 20, color: c(nav.canForward.value)),
                 nav.canForward.value ? nav.onForward : null),
             item(
-                Icon(marked ? Icons.star_rounded : Icons.star_border_rounded,
-                    size: 21, color: marked ? const Color(0xFFE0A100) : cs.onSurface),
+                PhosphorIcon(PhosphorIconsDuotone.star,
+                    size: 21,
+                    color: marked ? Lux.thread : cs.onSurface,
+                    duotoneSecondaryOpacity: marked ? 1 : 0.2),
                 nav.onBookmark),
-            item(Icon(Icons.home_rounded, size: 21, color: cs.onSurface), nav.onHome),
+            item(PhosphorIcon(PhosphorIconsDuotone.house, size: 21, color: cs.onSurface), nav.onHome),
             item(
                 Container(
                   width: 22,
@@ -720,8 +722,8 @@ class _CatDockState extends State<CatDock> {
                           fontSize: 11, fontWeight: FontWeight.w900, color: cs.onSurface)),
                 ),
                 nav.onTabs),
-            item(Icon(Icons.add_box_outlined, size: 21, color: cs.onSurface), nav.onNewTab),
-            item(Icon(Icons.download_rounded, size: 21, color: cs.onSurface),
+            item(PhosphorIcon(PhosphorIconsDuotone.plusSquare, size: 21, color: cs.onSurface), nav.onNewTab),
+            item(PhosphorIcon(PhosphorIconsDuotone.downloadSimple, size: 21, color: cs.onSurface),
                 nav.onDownloads),
     ];
   }

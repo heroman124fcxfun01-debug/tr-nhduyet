@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 /// Một nguồn nhạc: nhãn, màu và biểu tượng hiện trên từng bài.
 class MusicSrc {
@@ -8,19 +9,19 @@ class MusicSrc {
   final String id;
   final String name;
   final Color color;
-  final IconData icon;
+  final PhosphorDuotoneIconData icon;
 }
 
 const List<MusicSrc> kMusicSrcs = [
-  MusicSrc('local', 'Trong máy', Color(0xFF5B8DEF), Icons.folder_rounded),
-  MusicSrc('youtube', 'YouTube', Color(0xFFFF2D2D), Icons.smart_display_rounded),
-  MusicSrc('url', 'Link', Color(0xFF7A7A85), Icons.link_rounded),
-  MusicSrc('ytmusic', 'YouTube Music', Color(0xFFFF0033), Icons.library_music_rounded),
-  MusicSrc('spotify', 'Spotify', Color(0xFF1DB954), Icons.graphic_eq_rounded),
-  MusicSrc('zing', 'Zing MP3', Color(0xFF8D22C3), Icons.album_rounded),
-  MusicSrc('nct', 'NhacCuaTui', Color(0xFF00A8FF), Icons.headphones_rounded),
-  MusicSrc('soundcloud', 'SoundCloud', Color(0xFFFF5500), Icons.cloud_rounded),
-  MusicSrc('deezer', 'Deezer', Color(0xFFA238FF), Icons.equalizer_rounded),
+  MusicSrc('local', 'Trong máy', Color(0xFF5B8DEF), PhosphorIconsDuotone.folder),
+  MusicSrc('youtube', 'YouTube', Color(0xFFFF2D2D), PhosphorIconsDuotone.youtubeLogo),
+  MusicSrc('url', 'Link', Color(0xFF7A7A85), PhosphorIconsDuotone.link),
+  MusicSrc('ytmusic', 'YouTube Music', Color(0xFFFF0033), PhosphorIconsDuotone.playlist),
+  MusicSrc('spotify', 'Spotify', Color(0xFF1DB954), PhosphorIconsDuotone.waveform),
+  MusicSrc('zing', 'Zing MP3', Color(0xFF8D22C3), PhosphorIconsDuotone.vinylRecord),
+  MusicSrc('nct', 'NhacCuaTui', Color(0xFF00A8FF), PhosphorIconsDuotone.headphones),
+  MusicSrc('soundcloud', 'SoundCloud', Color(0xFFFF5500), PhosphorIconsDuotone.cloud),
+  MusicSrc('deezer', 'Deezer', Color(0xFFA238FF), PhosphorIconsDuotone.equalizer),
 ];
 
 MusicSrc musicSrc(String id) =>

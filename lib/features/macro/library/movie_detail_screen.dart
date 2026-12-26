@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/cat_route.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/app_settings.dart';
 import '../../../core/bg_audio.dart';
@@ -19,6 +20,7 @@ import '../../../core/video_ctl.dart';
 import '../../../core/widgets/learn_banner.dart';
 import '../../../core/widgets/video_overlay.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
 import '../../../core/widgets/rise_in.dart';
 import '../../../core/widgets/glass.dart';
@@ -780,19 +782,18 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(99),
-          color: on
-              ? const Color(0xFFFFD66B)
-              : Colors.white.withValues(alpha: 0.16),
-          border: Border.all(
-              color: Colors.white.withValues(alpha: on ? 0.95 : 0.35)),
-        ),
+        decoration: on
+            ? const LuxDecoration(black: true, depth: 2, shadow: false)
+            : BoxDecoration(
+                borderRadius: BorderRadius.circular(99),
+                color: Colors.white.withValues(alpha: 0.16),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+              ),
         child: Text(text,
             style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w800,
-                color: on ? const Color(0xFF17130F) : Colors.white)),
+                color: on ? Lux.goldOnBlack : Colors.white)),
       ),
     );
   }
@@ -875,10 +876,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                                   height: 38,
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 12),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(99),
-                                  ),
+                                  decoration: const LuxDecoration(depth: 2, shadow: false),
                                   child: TextField(
                                     controller: _panelJump,
                                     keyboardType: TextInputType.number,
@@ -906,11 +904,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                                 child: Container(
                                   width: 38,
                                   height: 38,
-                                  decoration: const BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: Color(0xFFFFD66B)),
-                                  child: const Icon(Icons.arrow_forward_rounded,
-                                      size: 20, color: Color(0xFF17130F)),
+                                  decoration: const LuxDecoration(black: true, depth: 2),
+                                  child: const PhosphorIcon(PhosphorIconsDuotone.arrowRight,
+                                      size: 20, color: Lux.goldOnBlack),
                                 ),
                               ),
                             ],
@@ -1038,7 +1034,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           children: [
             Row(
               children: [
-                Icon(Icons.layers_rounded, size: 18, color: cs.onSurfaceVariant),
+                PhosphorIcon(PhosphorIconsDuotone.stack, size: 18, color: cs.onSurfaceVariant),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text('Phim này cũng có ở ${twins.length} nguồn khác',
@@ -1073,14 +1069,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(99),
-          color: danger
-              ? const Color(0xFFE5484D)
-              : (filled
-                  ? const Color(0xFFFFD66B).withValues(alpha: 0.92)
-                  : Colors.white.withValues(alpha: 0.32)),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+        decoration: LuxDecoration(
+          black: filled && !danger,
+          dark: Lux.isDark(context),
+          depth: 2,
+          shadow: false,
+          fill: danger ? const Color(0xFFE5484D) : null,
         ),
         child: Text(label,
             style: TextStyle(
@@ -1089,7 +1083,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 color: danger
                     ? Colors.white
                     : (filled
-                        ? const Color(0xFF17130F)
+                        ? Lux.goldOnBlack
                         : Theme.of(context).colorScheme.onSurface))),
       ),
     );
@@ -1292,7 +1286,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     );
   }
 
-  Widget _theaterBtn(IconData icon, VoidCallback onTap) =>
+  Widget _theaterBtn(PhosphorDuotoneIconData icon, VoidCallback onTap) =>
       VideoRoundButton(icon: icon, onTap: onTap);
 
   /// Viên thuốc nền đen mờ dùng chung cho chữ trong hàng nút (tập, tốc độ mạng).
@@ -1335,25 +1329,25 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       runSpacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        _theaterBtn(Icons.close_rounded, _exitTheater),
+                        _theaterBtn(PhosphorIconsDuotone.x, _exitTheater),
                         const SizedBox(width: 8),
-                        _theaterBtn(Icons.ads_click_rounded, _startLearn),
+                        _theaterBtn(PhosphorIconsDuotone.cursorClick, _startLearn),
                         const SizedBox(width: 8),
                         _theaterBtn(
                             _landscape
-                                ? Icons.stay_current_portrait_rounded
-                                : Icons.screen_rotation_rounded, () {
+                                ? PhosphorIconsDuotone.deviceMobile
+                                : PhosphorIconsDuotone.deviceRotate, () {
                           _setLandscape(!_landscape);
                           _showControls();
                         }),
                         if (_embedEp > 0) ...[
                           const SizedBox(width: 8),
-                          _theaterBtn(Icons.skip_previous_rounded,
+                          _theaterBtn(PhosphorIconsDuotone.skipBack,
                               () => _confirmSwitch(-1)),
                         ],
                         if (_embedEp + 1 < _episodes.length) ...[
                           const SizedBox(width: 8),
-                          _theaterBtn(Icons.skip_next_rounded,
+                          _theaterBtn(PhosphorIconsDuotone.skipForward,
                               () => _confirmSwitch(1)),
                         ],
                         const SizedBox(width: 8),
@@ -1369,7 +1363,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                                       fontSize: 13,
                                       fontWeight: FontWeight.w800)),
                               const SizedBox(width: 2),
-                              const Icon(Icons.expand_more_rounded,
+                              const PhosphorIcon(PhosphorIconsDuotone.caretDown,
                                   size: 18, color: Colors.white),
                             ],
                           )),
@@ -1584,14 +1578,14 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         topActions: [
                           // Dạy nút phóng to ngay khi đang xem: thoát phóng to giả, rồi chạm nút của trình phát.
                           VideoRoundButton(
-                              icon: Icons.ads_click_rounded, onTap: _teachNow),
+                              icon: PhosphorIconsDuotone.cursorClick, onTap: _teachNow),
                           if (_embedEp > 0)
                             VideoRoundButton(
-                                icon: Icons.skip_previous_rounded,
+                                icon: PhosphorIconsDuotone.skipBack,
                                 onTap: () => _confirmSwitch(-1)),
                           if (_embedEp + 1 < _episodes.length)
                             VideoRoundButton(
-                                icon: Icons.skip_next_rounded,
+                                icon: PhosphorIconsDuotone.skipForward,
                                 onTap: () => _confirmSwitch(1)),
                           GestureDetector(
                             behavior: HitTestBehavior.opaque,
@@ -1611,7 +1605,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                                           fontWeight: FontWeight.w800,
                                           fontSize: 13)),
                                   const SizedBox(width: 2),
-                                  const Icon(Icons.expand_more_rounded,
+                                  const PhosphorIcon(PhosphorIconsDuotone.caretDown,
                                       size: 18, color: Colors.white),
                                 ],
                               ),
@@ -1768,14 +1762,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           width: 124,
           height: 38,
           padding: const EdgeInsets.only(left: 12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(99),
-            boxShadow: const [
-              BoxShadow(
-                  color: Color(0x22000000), blurRadius: 8, offset: Offset(0, 2)),
-            ],
-          ),
+          decoration: const LuxDecoration(),
           child: Row(
             children: [
               Expanded(
@@ -1809,7 +1796,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 child: const SizedBox(
                   width: 38,
                   height: 38,
-                  child: Icon(Icons.arrow_forward_rounded,
+                  child: PhosphorIcon(PhosphorIconsDuotone.arrowRight,
                       size: 20, color: Color(0xFF17130F)),
                 ),
               ),
@@ -1887,8 +1874,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     );
   }
 
-  Widget _circle(IconData icon, VoidCallback onTap,
-      {double size = 38, Color? color}) {
+  Widget _circle(PhosphorDuotoneIconData icon, VoidCallback onTap,
+      {double size = 38, Color? color, bool filled = false}) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -1896,9 +1883,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         blur: 0,
         width: size,
         height: size,
-        child: Icon(icon,
+        child: PhosphorIcon(icon,
             size: size * 0.52,
-            color: color ?? Theme.of(context).colorScheme.onSurface),
+            color: color ?? Theme.of(context).colorScheme.onSurface,
+            duotoneSecondaryOpacity: filled ? 1 : 0.2),
       ),
     );
   }
@@ -1922,7 +1910,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         children: [
           Row(
             children: [
-              _circle(Icons.arrow_back_ios_new_rounded, _leave, size: 40),
+              _circle(PhosphorIconsDuotone.caretLeft, _leave, size: 40),
               const SizedBox(width: 10),
               Expanded(
                 child: GestureDetector(
@@ -1930,18 +1918,16 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   onTapUp: ready
                       ? (d) => _play(_targetIndex, from: d.globalPosition)
                       : null,
-                  child: GlassBox(
-                    blur: 0,
+                  child: Container(
                     height: 46,
-                    tint: ready ? const Color(0xFFFFD66B) : null,
+                    alignment: Alignment.center,
+                    decoration: LuxDecoration(black: ready, dark: Lux.isDark(context)),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.play_arrow_rounded,
+                        PhosphorIcon(PhosphorIconsDuotone.play,
                             size: 24,
-                            color: ready
-                                ? const Color(0xFF17130F)
-                                : cs.onSurfaceVariant),
+                            color: ready ? Lux.goldOnBlack : cs.onSurfaceVariant),
                         const SizedBox(width: 6),
                         Flexible(
                           child: AnimatedSwitcher(
@@ -1953,9 +1939,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                               style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w900,
-                                  color: ready
-                                      ? const Color(0xFF17130F)
-                                      : cs.onSurfaceVariant)),
+                                  color: ready ? Lux.goldOnBlack : cs.onSurfaceVariant)),
                           ),
                         ),
                       ],
@@ -1965,10 +1949,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               ),
               const SizedBox(width: 10),
               _circle(
-                item.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
+                PhosphorIconsDuotone.star,
                 () => showFilmMarks(context, item),
                 size: 40,
-                color: item.favorite ? AppColors.amberGold : null,
+                color: item.favorite ? Lux.thread : null,
+                filled: item.favorite,
               ),
             ],
           ),
@@ -2084,20 +2069,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(99),
-          color: selected
-              ? const Color(0xFFFFD66B).withValues(alpha: 0.9)
-              : Colors.white.withValues(alpha: 0.3),
-          border: Border.all(
-              color: Colors.white.withValues(alpha: selected ? 0.95 : 0.55)),
-        ),
+        decoration: LuxDecoration(black: selected, dark: Lux.isDark(context), depth: 2, shadow: false),
         child: Text(label,
             style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
                 color: selected
-                    ? const Color(0xFF17130F)
+                    ? Lux.goldOnBlack
                     : Theme.of(context).colorScheme.onSurface)),
       ),
     );
@@ -2212,14 +2190,14 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             if (done)
               const Padding(
                 padding: EdgeInsets.only(right: 4),
-                child: Icon(Icons.check_rounded,
-                    size: 14, color: AppColors.emeraldGreen),
+                child: PhosphorIcon(PhosphorIconsDuotone.check,
+                    size: 14, color: current ? Lux.goldOnBlack : AppColors.emeraldGreen),
               ),
             Text(shortEpisode(e.title.isEmpty ? '${index + 1}' : e.title),
                 style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
-                    color: current ? const Color(0xFF17130F) : null)),
+                    color: current ? Lux.goldOnBlack : null)),
           ],
         ),
       ),

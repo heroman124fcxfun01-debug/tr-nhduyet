@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/widgets/cat_route.dart';
 
@@ -308,11 +309,9 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
                     decoration: raisedPill(cs),
                     child: Row(
                       children: [
-                        Icon(Icons.search_rounded,
+                        PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass,
                             size: 22,
-                            color: _query.isNotEmpty
-                                ? const Color(0xFF1D5CD6)
-                                : cs.onSurface),
+                            color: _query.isNotEmpty ? Lux.thread : cs.onSurface),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -343,7 +342,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
             height: _kBarH,
             alignment: Alignment.center,
             decoration: raisedPill(cs),
-            child: Icon(Icons.arrow_back_rounded, size: 22, color: cs.onSurface),
+            child: PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 22, color: cs.onSurface),
           ),
         ),
       ],
@@ -363,7 +362,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
           child: SizedBox(
             width: 40,
             height: _kBarH,
-            child: Icon(Icons.arrow_back_rounded, size: 22, color: cs.onSurface),
+            child: PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 22, color: cs.onSurface),
           ),
         ),
         Expanded(
@@ -395,7 +394,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
           child: SizedBox(
             width: 40,
             height: _kBarH,
-            child: Icon(Icons.close_rounded, size: 20, color: cs.onSurface),
+            child: PhosphorIcon(PhosphorIconsDuotone.x, size: 20, color: cs.onSurface),
           ),
         ),
       ],
@@ -413,7 +412,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           EmptyHint(_error.isEmpty ? 'Không có phim nào.' : _error,
-              icon: Icons.cloud_off_rounded),
+              icon: PhosphorIconsDuotone.cloudSlash),
           const SizedBox(height: 4),
           GestureDetector(
             onTap: _tabs.isEmpty ? _start : _loadFirst,

@@ -3,10 +3,14 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
+import '../theme/lux.dart';
 
 /// Mẫu ảnh bìa vẽ sẵn trong app (không kèm tệp ảnh, không nặng thêm APK).
 /// Mã lưu: 't:<n>' = mẫu màu riêng (không dùng ảnh gốc), 'o:<n>' = hiệu ứng phủ lên ảnh gốc.
 
+// Ảnh bìa vẽ sẵn giữ nguyên hình như trước (không đổi sang bộ icon mới).
 const List<IconData> _icons = [
   Icons.music_note_rounded,
   Icons.headphones_rounded,
@@ -137,7 +141,7 @@ Future<String?> showCoverPicker(BuildContext context, {Widget? original, require
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: code == current ? cs.primary : Colors.transparent, width: 3),
+                border: Border.all(color: code == current ? Lux.thread : Colors.transparent, width: 3),
               ),
               child: ClipRRect(borderRadius: BorderRadius.circular(11), child: child),
             ),
@@ -160,11 +164,11 @@ Future<String?> showCoverPicker(BuildContext context, {Widget? original, require
                   child: Wrap(spacing: 8, runSpacing: 8, children: [
                     FilledButton.icon(
                         onPressed: () => Navigator.pop(ctx, 'import'),
-                        icon: const Icon(Icons.photo_library_rounded, size: 18),
+                        icon: const PhosphorIcon(PhosphorIconsDuotone.images, size: 18),
                         label: const Text('Nhập ảnh từ máy')),
                     OutlinedButton.icon(
                         onPressed: () => Navigator.pop(ctx, ''),
-                        icon: const Icon(Icons.restore_rounded, size: 18),
+                        icon: const PhosphorIcon(PhosphorIconsDuotone.arrowCounterClockwise, size: 18),
                         label: const Text('Dùng ảnh gốc')),
                   ]),
                 ),

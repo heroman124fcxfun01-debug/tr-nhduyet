@@ -39,6 +39,9 @@ abstract final class Lux {
   /// Màu biểu tượng theo chế độ sáng / tối.
   static Color icon(bool dark) => dark ? goldOnBlack : ink;
 
+  /// Chữ / icon đang bật trên nền sáng (đồng đậm cho đủ tương phản) hoặc nền tối (vàng sáng).
+  static Color accentText(bool dark) => dark ? goldOnBlack : const Color(0xFF8C6D2F);
+
   /// Mặt nút thường: trắng chuyển xám ngà; chế độ tối là than chì.
   static LinearGradient face(bool dark) => LinearGradient(
         begin: Alignment.topCenter,

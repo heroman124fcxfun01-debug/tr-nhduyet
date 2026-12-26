@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/toast.dart';
 import '../../core/widgets/neo_components.dart';
@@ -75,11 +76,11 @@ Future<void> showBackup(BuildContext context) {
               ),
             ),
             NeoBlockButton(
-                text: 'Sao lưu ra tệp', icon: Icons.upload_file_rounded, onTap: export),
+                text: 'Sao lưu ra tệp', icon: PhosphorIconsDuotone.fileArrowUp, onTap: export),
             const SizedBox(height: 10),
             NeoBlockButton(
                 text: 'Khôi phục từ tệp',
-                icon: Icons.download_for_offline_outlined,
+                icon: PhosphorIconsDuotone.arrowCircleDown,
                 onTap: restore),
           ],
         ),

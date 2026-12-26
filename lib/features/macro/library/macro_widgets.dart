@@ -4,10 +4,12 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/app_settings.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/lux.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_controls.dart';
@@ -49,7 +51,7 @@ class MacroHeader extends StatelessWidget {
                 blur: 0,
                 width: 40,
                 height: 40,
-                child: const Icon(Icons.arrow_back_ios_new_rounded, size: 17),
+                child: const PhosphorIcon(PhosphorIconsDuotone.caretLeft, size: 17),
               ),
             ),
             const SizedBox(width: 10),
@@ -122,7 +124,7 @@ class MacroSearchPill extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(
               children: [
-                Icon(Icons.search_rounded, size: 20, color: cs.onSurfaceVariant),
+                PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 20, color: cs.onSurfaceVariant),
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
@@ -152,7 +154,7 @@ class MacroSearchPill extends StatelessWidget {
                             controller.clear();
                             onChanged?.call('');
                           },
-                          child: Icon(Icons.close_rounded,
+                          child: PhosphorIcon(PhosphorIconsDuotone.x,
                               size: 18, color: cs.onSurfaceVariant),
                         ),
                 ),
@@ -180,15 +182,15 @@ class MacroPill extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: GlassBox(
-        blur: 0,
-        tint: selected ? const Color(0xFFFFD66B) : null,
+      child: Container(
+        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: LuxDecoration(black: selected, dark: Lux.isDark(context), depth: 2, shadow: false),
         child: Text(label,
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w800,
-              color: selected ? const Color(0xFF17130F) : null,
+              color: selected ? Lux.goldOnBlack : null,
             )),
       ),
     );
@@ -245,7 +247,7 @@ class CoverImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final fallback = ColoredBox(
       color: context.neo.secondaryPaper,
-      child: const Center(child: Icon(Icons.movie_outlined)),
+      child: const Center(child: PhosphorIcon(PhosphorIconsDuotone.filmStrip)),
     );
     return Container(
       width: width,
@@ -302,10 +304,10 @@ class ProgressStrip extends StatelessWidget {
 
 /// Dòng chữ hướng dẫn ở giữa màn hình khi danh sách trống.
 class EmptyHint extends StatelessWidget {
-  const EmptyHint(this.text, {super.key, this.icon = Icons.movie_filter_outlined});
+  const EmptyHint(this.text, {super.key, this.icon = PhosphorIconsDuotone.filmSlate});
 
   final String text;
-  final IconData icon;
+  final PhosphorDuotoneIconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -316,7 +318,7 @@ class EmptyHint extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 42, color: cs.onSurfaceVariant),
+            PhosphorIcon(icon, size: 42, color: cs.onSurfaceVariant),
             const SizedBox(height: 12),
             Text(text,
                 textAlign: TextAlign.center,
@@ -399,8 +401,8 @@ class MovieCard extends StatelessWidget {
                         if (item.favorite)
                           const Padding(
                             padding: EdgeInsets.only(left: 4),
-                            child: Icon(Icons.star_rounded,
-                                size: 15, color: AppColors.amberGold),
+                            child: PhosphorIcon(PhosphorIconsDuotone.star,
+                                size: 15, color: Lux.thread, duotoneSecondaryOpacity: 1),
                           ),
                       ],
                     ),
@@ -420,7 +422,7 @@ class MovieCard extends StatelessWidget {
                         if (expired)
                           const Padding(
                             padding: EdgeInsets.only(right: 4),
-                            child: Icon(Icons.error_outline_rounded,
+                            child: PhosphorIcon(PhosphorIconsDuotone.warningCircle,
                                 size: 12, color: AppColors.coralRed),
                           ),
                         Expanded(
@@ -445,7 +447,7 @@ class MovieCard extends StatelessWidget {
                 onTap: onMenu,
                 child: const Padding(
                   padding: EdgeInsets.fromLTRB(6, 6, 2, 6),
-                  child: Icon(Icons.more_vert_rounded, size: 18),
+                  child: PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 18),
                 ),
               ),
             ],
@@ -533,12 +535,13 @@ class PosterTile extends StatelessWidget {
                       blur: 0,
                       width: 26,
                       height: 26,
-                      child: Icon(
+                      child: PhosphorIcon(
                           item.favorite
-                              ? Icons.star_rounded
-                              : Icons.bookmark_added_rounded,
+                              ? PhosphorIconsDuotone.star
+                              : PhosphorIconsDuotone.bookmarkSimple,
                           size: 16,
-                          color: AppColors.amberGold),
+                          color: Lux.thread,
+                          duotoneSecondaryOpacity: 1),
                     ),
                   ),
               ],
@@ -1346,7 +1349,7 @@ class ShelfPoster extends StatelessWidget {
                       blur: 0,
                       width: dense ? 20 : 26,
                       height: dense ? 20 : 26,
-                      child: Icon(Icons.public_rounded, size: dense ? 13 : 16),
+                      child: PhosphorIcon(PhosphorIconsDuotone.globe, size: dense ? 13 : 16),
                     ),
                   ),
                 if (item.favorite)
@@ -1357,8 +1360,8 @@ class ShelfPoster extends StatelessWidget {
                       blur: 0,
                       width: dense ? 20 : 26,
                       height: dense ? 20 : 26,
-                      child: Icon(Icons.star_rounded,
-                          size: dense ? 13 : 17, color: AppColors.amberGold),
+                      child: PhosphorIcon(PhosphorIconsDuotone.star,
+                          size: dense ? 13 : 17, color: Lux.thread, duotoneSecondaryOpacity: 1),
                     ),
                   ),
                 // Lưới: vệt sáng tiến độ nằm sát đáy bìa.

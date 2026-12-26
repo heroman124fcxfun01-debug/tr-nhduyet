@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/widgets/cat_route.dart';
 import 'kara_feed.dart';
@@ -223,7 +224,7 @@ class _KaraScreenState extends State<KaraScreen> {
                   IconButton(
                     color: Colors.white,
                     onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.arrow_back_rounded),
+                    icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft),
                   ),
                   Expanded(
                     child: TextField(

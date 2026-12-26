@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import 'glass.dart';
 
@@ -121,7 +122,7 @@ class _SearchPopupState extends State<SearchPopup>
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Row(
                   children: [
-                    Icon(Icons.search_rounded, size: 20, color: cs.onSurfaceVariant),
+                    PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 20, color: cs.onSurfaceVariant),
                     const SizedBox(width: 10),
                     Expanded(
                       child: TextField(
@@ -157,7 +158,7 @@ class _SearchPopupState extends State<SearchPopup>
                               },
                               child: Padding(
                                 padding: const EdgeInsets.all(6),
-                                child: Icon(Icons.close_rounded,
+                                child: PhosphorIcon(PhosphorIconsDuotone.x,
                                     size: 18, color: cs.onSurfaceVariant),
                               ),
                             ),
@@ -173,7 +174,7 @@ class _SearchPopupState extends State<SearchPopup>
                             shape: BoxShape.circle,
                             color: widget.listening ? const Color(0xFFE53935) : null,
                           ),
-                          child: Icon(Icons.mic_rounded,
+                          child: PhosphorIcon(PhosphorIconsDuotone.microphone,
                               size: 20,
                               color: widget.listening ? Colors.white : cs.onSurfaceVariant),
                         ),

@@ -4,9 +4,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../core/bg_audio.dart';
+import '../../../core/widgets/lux_widgets.dart';
 import '../../web/adblock.dart';
 import '../../web/web_state.dart';
 import 'kara_lyrics.dart';
@@ -398,7 +400,7 @@ class _KaraPlayerState extends State<KaraPlayer> {
         IconButton(
           color: Colors.white,
           onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft),
         ),
         Expanded(
           child: Text(widget.video.title,
@@ -455,21 +457,21 @@ class _KaraPlayerState extends State<KaraPlayer> {
                   color: Colors.white,
                   iconSize: 28,
                   onPressed: () => _seekBy(-10),
-                  icon: const Icon(Icons.replay_10_rounded),
+                  icon: const LuxSkipIcon(forward: false),
                 ),
                 IconButton(
                   color: Colors.white,
                   iconSize: 40,
                   onPressed: () => _cmd(s.paused ? 'play' : 'pause'),
-                  icon: Icon(s.paused
-                      ? Icons.play_circle_fill_rounded
-                      : Icons.pause_circle_filled_rounded),
+                  icon: PhosphorIcon(s.paused
+                      ? PhosphorIconsDuotone.playCircle
+                      : PhosphorIconsDuotone.pauseCircle),
                 ),
                 IconButton(
                   color: Colors.white,
                   iconSize: 28,
                   onPressed: () => _seekBy(10),
-                  icon: const Icon(Icons.forward_10_rounded),
+                  icon: const LuxSkipIcon(forward: true),
                 ),
                 TextButton(
                   onPressed: _cycleRate,
@@ -502,7 +504,7 @@ class _KaraPlayerState extends State<KaraPlayer> {
               color: Colors.white,
               tooltip: 'Lời chậm lại 0,5 giây',
               onPressed: () => _shift(-500),
-              icon: const Icon(Icons.remove_circle_outline_rounded, size: 20),
+              icon: const PhosphorIcon(PhosphorIconsDuotone.minusCircle, size: 20),
             ),
             Text('${_offset >= 0 ? '+' : ''}${(_offset / 1000).toStringAsFixed(1)}s',
                 style: const TextStyle(color: Colors.white, fontSize: 12)),
@@ -511,7 +513,7 @@ class _KaraPlayerState extends State<KaraPlayer> {
               color: Colors.white,
               tooltip: 'Lời nhanh lên 0,5 giây',
               onPressed: () => _shift(500),
-              icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
+              icon: const PhosphorIcon(PhosphorIconsDuotone.plusCircle, size: 20),
             ),
           ],
           TextButton(onPressed: _pickLyrics, child: const Text('Đổi lời')),
@@ -742,7 +744,7 @@ class _LyricsPickerState extends State<_LyricsPicker> {
                   suffixIcon: IconButton(
                     color: Colors.white,
                     onPressed: _go,
-                    icon: const Icon(Icons.search_rounded),
+                    icon: const PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass),
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),

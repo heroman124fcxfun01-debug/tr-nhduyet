@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/toast.dart';
@@ -261,7 +262,7 @@ class _PlatformPageState extends State<PlatformPage> {
 
   // ---------------------------------------------------------------- giao diện
 
-  Widget _field(TextEditingController c, String hint, IconData icon, VoidCallback go, {Widget? extra}) {
+  Widget _field(TextEditingController c, String hint, PhosphorDuotoneIconData icon, VoidCallback go, {Widget? extra}) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
@@ -271,7 +272,7 @@ class _PlatformPageState extends State<PlatformPage> {
         height: 46,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(children: [
-          Icon(icon, size: 21, color: cs.onSurface.withValues(alpha: 0.7)),
+          PhosphorIcon(icon, size: 21, color: cs.onSurface.withValues(alpha: 0.7)),
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
@@ -295,7 +296,7 @@ class _PlatformPageState extends State<PlatformPage> {
           IconButton(
             visualDensity: VisualDensity.compact,
             onPressed: go,
-            icon: Icon(Icons.arrow_forward_rounded, size: 22, color: cs.primary),
+            icon: PhosphorIcon(PhosphorIconsDuotone.arrowRight, size: 22, color: cs.primary),
           ),
         ]),
       ),
@@ -407,13 +408,13 @@ class _PlatformPageState extends State<PlatformPage> {
     final mine = [for (final p in st.playlists) if (p.source == pf) p];
     final ready = MusicKeys.ready(pf);
     return [
-      if (ready) _field(_q, 'Tìm trên ${src.name}', Icons.search_rounded, _search),
-      _field(_link, 'Dán link ${src.name}', Icons.link_rounded, () => _fromLink(),
+      if (ready) _field(_q, 'Tìm trên ${src.name}', PhosphorIconsDuotone.magnifyingGlass, _search),
+      _field(_link, 'Dán link ${src.name}', PhosphorIconsDuotone.link, () => _fromLink(),
           extra: IconButton(
             visualDensity: VisualDensity.compact,
             tooltip: 'Dán và mở',
             onPressed: _paste,
-            icon: Icon(Icons.content_paste_rounded, size: 21, color: cs.onSurface.withValues(alpha: 0.75)),
+            icon: PhosphorIcon(PhosphorIconsDuotone.clipboardText, size: 21, color: cs.onSurface.withValues(alpha: 0.75)),
           )),
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 10, 4),
@@ -426,7 +427,7 @@ class _PlatformPageState extends State<PlatformPage> {
             IconButton(
               tooltip: 'Khóa API',
               onPressed: _editKeys,
-              icon: Icon(Icons.key_rounded, size: 22, color: ready ? cs.primary : cs.onSurface),
+              icon: PhosphorIcon(PhosphorIconsDuotone.key, size: 22, color: ready ? cs.primary : cs.onSurface),
             ),
         ]),
       ),
@@ -480,7 +481,7 @@ class _PlatformPageState extends State<PlatformPage> {
                   IconButton(
                     tooltip: 'Phát tất cả',
                     onPressed: () => MusicPlayer.instance.playQueue(s.tracks, 0),
-                    icon: Icon(Icons.play_circle_fill_rounded, size: 30, color: cs.primary),
+                    icon: PhosphorIcon(PhosphorIconsDuotone.playCircle, size: 30, color: cs.primary),
                   ),
                   IconButton(
                     tooltip: 'Lưu thành playlist',
@@ -488,7 +489,7 @@ class _PlatformPageState extends State<PlatformPage> {
                       final p = st.importPlaylist(source: pf, name: s.title, remote: '', list: s.tracks);
                       showToast(context, 'Đã lưu playlist "${p.name}".');
                     },
-                    icon: const Icon(Icons.playlist_add_check_rounded, size: 28),
+                    icon: const PhosphorIcon(PhosphorIconsDuotone.listChecks, size: 28),
                   ),
                 ]),
         ),

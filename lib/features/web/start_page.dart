@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/widgets/rise_in.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/lux.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
 import '../../core/widgets/cat_route.dart';
+import '../../core/widgets/lux_widgets.dart';
 import '../macro/library/macro_models.dart';
 import '../macro/library/macro_store.dart';
 import '../macro/library/movie_detail_screen.dart';
@@ -63,35 +66,41 @@ class _StartPageState extends State<StartPage> {
     return best;
   }
 
-  Widget _thumb(String url, double w, double h, IconData fallback) {
+  Widget _thumb(String url, double w, double h, PhosphorDuotoneIconData fallback) {
     final cs = Theme.of(context).colorScheme;
     Widget ph() => Container(
           width: w,
           height: h,
           color: cs.surfaceContainerHighest,
-          child: Icon(fallback, color: cs.onSurfaceVariant),
+          child: PhosphorIcon(fallback, color: cs.onSurfaceVariant),
         );
-    if (url.isEmpty) return ClipRRect(borderRadius: BorderRadius.circular(10), child: ph());
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: Image.network(url,
-          width: w,
-          height: h,
-          fit: BoxFit.cover,
-          cacheWidth: 480,
-          gaplessPlayback: true,
-          errorBuilder: (_, __, ___) => ph()),
+    // Ảnh giữ nguyên, chỉ thêm khung vàng.
+    return Container(
+      foregroundDecoration: const GoldFrame(radius: 12),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: url.isEmpty
+            ? ph()
+            : Image.network(url,
+                width: w,
+                height: h,
+                fit: BoxFit.cover,
+                cacheWidth: 480,
+                gaplessPlayback: true,
+                errorBuilder: (_, __, ___) => ph()),
+      ),
     );
   }
 
   /// Thẻ nổi: tiêu đề mục, hình, tên và nút bấm.
   Widget _card({
     required String head,
-    required IconData icon,
+    required PhosphorDuotoneIconData icon,
     required Widget thumb,
     required String title,
     String sub = '',
     required String action,
+    required PhosphorDuotoneIconData actionIcon,
     required VoidCallback onTap,
   }) {
     final cs = Theme.of(context).colorScheme;
@@ -105,13 +114,7 @@ class _StartPageState extends State<StartPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(children: [
-                Icon(icon, size: 18, color: cs.primary),
-                const SizedBox(width: 6),
-                Text(head,
-                    style: const TextStyle(
-                        fontSize: 13.5, fontWeight: FontWeight.w900)),
-              ]),
+              LuxCardHeader(icon, head),
               const SizedBox(height: 10),
               Row(children: [
                 thumb,
@@ -137,19 +140,7 @@ class _StartPageState extends State<StartPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: cs.primary,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Text(action,
-                      style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: cs.onPrimary)),
-                ),
+                LuxButton(label: action, icon: actionIcon, black: true, height: 38, onTap: onTap),
               ]),
             ],
           ),
@@ -187,12 +178,13 @@ class _StartPageState extends State<StartPage> {
                       index: movie != null ? 2 : 1,
                       child: _card(
                       head: 'YouTube',
-                      icon: Icons.smart_display_rounded,
+                      icon: PhosphorIconsDuotone.youtubeLogo,
                       thumb: _thumb('https://i.ytimg.com/vi/${yt.id}/mqdefault.jpg',
-                          96, 54, Icons.smart_display_rounded),
+                          96, 54, PhosphorIconsDuotone.youtubeLogo),
                       title: yt.title.isEmpty ? 'Video xem gần đây' : yt.title,
                       sub: 'Xem gần đây',
                       action: 'Mở',
+                      actionIcon: PhosphorIconsDuotone.play,
                       onTap: () => YtPlayer.instance.open(yt.id, yt.title),
                     )),
                   if (movie != null)
@@ -201,8 +193,8 @@ class _StartPageState extends State<StartPage> {
                       index: 1,
                       child: _card(
                       head: 'Tủ phim',
-                      icon: Icons.movie_filter_rounded,
-                      thumb: _thumb(movie.cover, 54, 76, Icons.movie_rounded),
+                      icon: PhosphorIconsDuotone.filmSlate,
+                      thumb: _thumb(movie.cover, 54, 76, PhosphorIconsDuotone.filmStrip),
                       title: movie.customTitle.isNotEmpty
                           ? movie.customTitle
                           : movie.title,
@@ -210,6 +202,7 @@ class _StartPageState extends State<StartPage> {
                           ? 'Tập ${movie.episodeIndex + 1}/${movie.episodeCount}'
                           : movie.info,
                       action: 'Xem tiếp',
+                      actionIcon: PhosphorIconsDuotone.skipForward,
                       onTap: () => _openMovie(movie),
                     )),
                   RiseIn(
@@ -221,13 +214,7 @@ class _StartPageState extends State<StartPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(children: [
-                          Icon(Icons.public_rounded, size: 18, color: cs.primary),
-                          const SizedBox(width: 6),
-                          const Text('Duyệt web',
-                              style: TextStyle(
-                                  fontSize: 13.5, fontWeight: FontWeight.w900)),
-                        ]),
+                        const LuxCardHeader(PhosphorIconsDuotone.globe, 'Duyệt web'),
                         const SizedBox(height: 10),
                         GestureDetector(
                           onTap: widget.onFocusAddress,
@@ -237,8 +224,8 @@ class _StartPageState extends State<StartPage> {
                             decoration: neoCapsuleDecoration(context),
                             child: Row(
                               children: [
-                                Icon(Icons.search_rounded,
-                                    color: cs.onSurfaceVariant),
+                                PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass,
+                                    color: Lux.icon(Lux.isDark(context))),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text('Tìm kiếm hoặc nhập địa chỉ',
@@ -264,11 +251,11 @@ class _StartPageState extends State<StartPage> {
                                     child: Column(
                                       children: [
                                         Container(
-                                          width: 28,
-                                          height: 28,
+                                          width: 40,
+                                          height: 40,
                                           alignment: Alignment.center,
-                                          decoration:
-                                              neoRaised(context, radius: 9),
+                                          decoration: LuxDecoration(
+                                              black: true, dark: Lux.isDark(context), radius: 12, depth: 2),
                                           child: Text(
                                             b.title.isEmpty
                                                 ? '?'
@@ -276,11 +263,12 @@ class _StartPageState extends State<StartPage> {
                                                         b.title.runes.first)
                                                     .toUpperCase(),
                                             style: const TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w900),
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w900,
+                                                color: Lux.goldOnBlack),
                                           ),
                                         ),
-                                        const SizedBox(height: 3),
+                                        const SizedBox(height: 5),
                                         Text(b.title,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,

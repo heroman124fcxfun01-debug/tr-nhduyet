@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/cookies.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/lux_widgets.dart';
 import '../macro/youtube/yt_account.dart';
 import '../music/ytm/ytm_session.dart';
 import '../web/web_state.dart';
@@ -145,7 +147,12 @@ class _AccountsCardState extends State<AccountsCard> {
                     fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ]),
         ),
-        TextButton(onPressed: _busy ? null : () => _logout(a), child: const Text('Đăng xuất')),
+        LuxButton(
+            label: 'Đăng xuất',
+            icon: PhosphorIconsDuotone.signOut,
+            height: 34,
+            fontSize: 12,
+            onTap: _busy ? null : () => _logout(a)),
       ]),
     );
   }
@@ -161,9 +168,8 @@ class _AccountsCardState extends State<AccountsCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('Tài khoản đã đăng nhập',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 10),
+          const LuxCardHeader(PhosphorIconsDuotone.userCircle, 'Tài khoản đã đăng nhập'),
+          const SizedBox(height: 12),
           if (found == null)
             const Text('Đang kiểm tra…', style: TextStyle(fontSize: 12.5))
           else ...[
@@ -172,10 +178,12 @@ class _AccountsCardState extends State<AccountsCard> {
             for (final a in found) _row(a, 'Đã đăng nhập'),
             for (final a in _other) _row(a, 'Có lưu cookie (có thể đã đăng nhập)'),
           ],
-          TextButton.icon(
-            onPressed: _busy ? null : _logoutAll,
-            icon: const Icon(Icons.delete_forever_rounded, size: 20),
-            label: const Text('Đăng xuất và xóa tất cả'),
+          const SizedBox(height: 4),
+          LuxButton(
+            label: 'Đăng xuất và xóa tất cả',
+            icon: PhosphorIconsDuotone.trash,
+            height: 38,
+            onTap: _busy ? null : _logoutAll,
           ),
         ],
       ),

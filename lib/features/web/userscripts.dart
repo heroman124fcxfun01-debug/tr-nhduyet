@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/toast.dart';
@@ -199,7 +200,7 @@ Future<void> showUserScripts(BuildContext context) {
                               },
                             ),
                             trailing: IconButton(
-                              icon: const Icon(Icons.delete_outline_rounded),
+                              icon: const PhosphorIcon(PhosphorIconsDuotone.trash),
                               onPressed: () {
                                 store.items.remove(it);
                                 store.save();
@@ -215,7 +216,7 @@ Future<void> showUserScripts(BuildContext context) {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                   child: NeoBlockButton(
                     text: 'Thêm script',
-                    icon: Icons.add_rounded,
+                    icon: PhosphorIconsDuotone.plus,
                     onTap: () => _edit(ctx, null),
                   ),
                 ),

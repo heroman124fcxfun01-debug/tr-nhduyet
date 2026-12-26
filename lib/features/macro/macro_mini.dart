@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/bg_audio.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/lux.dart';
 import '../../core/video_ctl.dart';
 import '../../core/widgets/mini_disc.dart';
 import '../../core/widgets/video_overlay.dart';
@@ -406,7 +408,7 @@ class _MiniWindowState extends State<_MiniWindow> {
                           child: LinearProgressIndicator(
                             value: prog,
                             minHeight: 2.5,
-                            color: AppColors.cobaltBlue,
+                            color: Lux.thread,
                             backgroundColor: Colors.white24,
                           ),
                         ),
@@ -417,8 +419,8 @@ class _MiniWindowState extends State<_MiniWindow> {
                           Center(
                             child: VideoRoundButton(
                               icon: c.playing
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
+                                  ? PhosphorIconsDuotone.pause
+                                  : PhosphorIconsDuotone.play,
                               size: 28,
                               onTap: () => VideoCtl.send(m.ctrl, 'toggle'),
                             ),
@@ -427,7 +429,7 @@ class _MiniWindowState extends State<_MiniWindow> {
                             top: 4,
                             left: 4,
                             child: VideoRoundButton(
-                                icon: Icons.open_in_full_rounded,
+                                icon: PhosphorIconsDuotone.arrowsOut,
                                 size: 15,
                                 pad: 5,
                                 onTap: _openFull),
@@ -436,7 +438,7 @@ class _MiniWindowState extends State<_MiniWindow> {
                             top: 4,
                             right: 4,
                             child: VideoRoundButton(
-                                icon: Icons.close_rounded,
+                                icon: PhosphorIconsDuotone.x,
                                 size: 15,
                                 pad: 5,
                                 onTap: () => MacroMini.instance.close()),
@@ -520,7 +522,7 @@ class _MacroMiniFullPageState extends State<MacroMiniFullPage> {
                   },
                   topActions: [
                     VideoRoundButton(
-                      icon: Icons.stop_rounded,
+                      icon: PhosphorIconsDuotone.stop,
                       onTap: () => MacroMini.instance.close(),
                     ),
                   ],
