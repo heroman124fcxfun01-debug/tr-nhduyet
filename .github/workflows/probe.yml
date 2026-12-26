@@ -1,0 +1,25 @@
+name: Thử gọi YouTube (không phát hành gì)
+on:
+  push:
+    branches: [emu-probe]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - run: dart run tool/dump.dart
+      - name: Đẩy kết quả lên nhánh emu-probe-out
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp -r out /tmp/po && cd /tmp/po
+          git init -q -b emu-probe-out
+          git config user.name "emu-bot"
+          git config user.email "emu-bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "Dữ liệu thử ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" emu-probe-out
