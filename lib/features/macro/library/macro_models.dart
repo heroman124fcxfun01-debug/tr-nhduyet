@@ -189,6 +189,9 @@ class MacroInfo {
       );
 }
 
+/// Các mục phân loại người dùng tự tích cho phim.
+const List<String> kFilmTags = ['Anime', 'Hoạt hình', 'Âu Mỹ', 'Trung Quốc', 'Hàn Quốc', 'Khác'];
+
 /// Một phim; cũng là mục trong "Tủ phim" cùng tiến độ xem.
 class MovieItem {
   MovieItem({
@@ -216,8 +219,10 @@ class MovieItem {
     this.mainMacro = '',
     this.mainWeb = '',
     List<String>? merged,
+    List<String>? tags,
     List<int>? done,
   })  : merged = merged ?? [],
+        tags = tags ?? [],
         done = done ?? [];
 
   final String extId;
@@ -253,6 +258,7 @@ class MovieItem {
   String info;
   String description;
   bool favorite;
+  final List<String> tags;
 
   /// Đã bấm xem: phim nằm trong tủ kể cả khi chưa yêu thích.
   bool watching;
@@ -273,7 +279,10 @@ class MovieItem {
 
   String get key => '$extId|$url';
 
-  bool get inShelf => favorite || watching;
+  bool get inShelf => favorite || watching || tags.isNotEmpty;
+
+  /// Thuộc mục [t]: đã tích, hoặc trùng với thể loại đã chọn khi sửa bìa.
+  bool hasTag(String t) => tags.contains(t) || genre == t;
 
   /// Tập cuối đã xem xong thì coi như xem hết.
   bool get finished =>
@@ -302,6 +311,7 @@ class MovieItem {
         'cover': cover,
         'info': info,
         'favorite': favorite,
+        'tags': tags,
         'watching': watching,
         'episodeIndex': episodeIndex,
         'episodeCount': episodeCount,
@@ -329,6 +339,7 @@ class MovieItem {
         cover: '${j['cover'] ?? ''}',
         info: '${j['info'] ?? ''}',
         favorite: j['favorite'] == true,
+        tags: [for (final t in (j['tags'] as List? ?? const [])) '$t'],
         watching: j['watching'] == true,
         episodeIndex: int.tryParse('${j['episodeIndex']}') ?? 0,
         episodeCount: int.tryParse('${j['episodeCount']}') ?? 0,

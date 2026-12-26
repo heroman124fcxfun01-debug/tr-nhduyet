@@ -75,6 +75,59 @@ Future<T?> _sheet<T>(BuildContext context, WidgetBuilder body) {
   );
 }
 
+/// Bảng tích khi bấm ngôi sao: Yêu thích và các mục phân loại. Chỉ lưu khi bấm OK.
+Future<void> showFilmMarks(BuildContext context, MovieItem item) async {
+  // Phim chưa tích gì thì tích sẵn "Yêu thích".
+  var favorite = item.favorite || item.tags.isEmpty;
+  final tags = {...item.tags};
+  await _sheet<void>(context, (ctx) {
+    return StatefulBuilder(
+      builder: (ctx, set) {
+        final cs = Theme.of(ctx).colorScheme;
+        Widget row(String label, bool on, VoidCallback onTap) => GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => set(onTap),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                child: Row(children: [
+                  Icon(on ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                      size: 24, color: on ? _gold : cs.onSurfaceVariant),
+                  const SizedBox(width: 12),
+                  Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                ]),
+              ),
+            );
+        return SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Lưu phim vào mục', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              row('Yêu thích', favorite, () => favorite = !favorite),
+              for (final t in kFilmTags)
+                row(t, tags.contains(t), () => tags.contains(t) ? tags.remove(t) : tags.add(t)),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerRight,
+                child: NeoPrimaryButton(
+                  text: 'OK',
+                  height: 38,
+                  onTap: () async {
+                    Navigator.of(ctx).pop();
+                    await MacroStore.instance.setMarks(item,
+                        favorite: favorite, tags: [for (final t in kFilmTags) if (tags.contains(t)) t]);
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  });
+}
+
 /// Chép ảnh người dùng chọn vào thư mục của app (bìa không phụ thuộc file gốc) và trả đường dẫn mới.
 Future<String?> importCoverImage({String? oldPath}) async {
   final res = await FilePicker.platform.pickFiles(type: FileType.image);

@@ -33,7 +33,23 @@ import '../music/np_screen.dart';
 
 enum _HubTab { shelf, mine, youtube }
 
-enum _ShelfFilter { all, watching, favorite }
+enum _ShelfFilter {
+  all('Tất cả'),
+  watching('Đang xem'),
+  favorite('Yêu thích'),
+  anime('Anime', 'Anime'),
+  cartoon('Hoạt hình', 'Hoạt hình'),
+  western('Âu Mỹ', 'Âu Mỹ'),
+  china('Trung Quốc', 'Trung Quốc'),
+  korea('Hàn Quốc', 'Hàn Quốc'),
+  other('Khác', 'Khác');
+
+  const _ShelfFilter(this.label, [this.tag]);
+  final String label;
+
+  /// Mục phân loại cần lọc (rỗng với ba mục đầu).
+  final String? tag;
+}
 
 enum _ShelfSort { recent, name, added }
 
@@ -528,6 +544,9 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       NeoMenuItem(item.favorite ? 'Bỏ yêu thích' : 'Yêu thích',
           item.favorite ? Icons.star_outline_rounded : Icons.star_rounded,
           () => _store.toggleFavorite(item)),
+      // Bìa web không có bảng thông tin phim nên mở bảng phân loại từ đây.
+      if (item.isWeb)
+        NeoMenuItem('Phân loại', Icons.label_outline_rounded, () => showFilmMarks(context, item)),
       NeoMenuItem('Sửa bìa và tên', Icons.edit_rounded,
           () => showEditInfoSheet(context, item,
               onPickStyle: () => _pickCoverStyle(item, own: true))),
@@ -1085,11 +1104,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                   _sheetGroup(0, open, 'Hiển thị', [
                     for (final f in _ShelfFilter.values)
                       _chip(
-                        switch (f) {
-                          _ShelfFilter.all => 'Tất cả',
-                          _ShelfFilter.watching => 'Đang xem',
-                          _ShelfFilter.favorite => 'Yêu thích',
-                        },
+                        f.label,
                         _filter == f,
                         () => setState(() => _filter = f),
                       ),
@@ -1238,6 +1253,11 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         return false;
       }
       if (_filter == _ShelfFilter.favorite && !i.favorite) return false;
+      final tag = _filter.tag;
+      // Bìa gộp: tích ở nguồn nào cũng tính.
+      if (tag != null && !i.hasTag(tag) && !i.merged.any((k) => _store.shelf[k]?.hasTag(tag) ?? false)) {
+        return false;
+      }
       if (_source.isNotEmpty && i.extId != _source) return false;
       if (q.isNotEmpty && !foldVietnamese(i.title).contains(q)) return false;
       return true;
