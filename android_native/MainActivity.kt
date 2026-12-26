@@ -50,6 +50,7 @@ class MainActivity : FlutterActivity() {
         ExtRuntime.register(this, flutterEngine.dartExecutor.binaryMessenger)
         //endregion [KOTLIN-IOS-1]
         NetSpeed.register(flutterEngine.dartExecutor.binaryMessenger) // [KOTLIN-IOS-2]
+        YtExtract.register(flutterEngine.dartExecutor.binaryMessenger) // [KOTLIN-IOS-8]
         BgAudio.register(this, flutterEngine.dartExecutor.binaryMessenger) // [KOTLIN-IOS-3]
         SyncBg.register(this, flutterEngine.dartExecutor.binaryMessenger) // [KOTLIN-IOS-5]
         //region [KOTLIN-IOS-6] Hình trong hình (PiP)

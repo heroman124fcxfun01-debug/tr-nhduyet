@@ -51,6 +51,16 @@ jobs:
           cp android_native/NetSpeed.kt "$DST/NetSpeed.kt"
           cp android_native/BgAudio.kt "$DST/BgAudio.kt"
           cp android_native/SyncBg.kt "$DST/SyncBg.kt"
+          cp android_native/YtExtract.kt "$DST/YtExtract.kt"
+
+      # Nền cửa sổ Android mặc định trắng khi máy để chế độ sáng: lộ ra lúc chuyển tab có WebView.
+      - name: Nền cửa sổ tối (khỏi nháy trắng)
+        run: |
+          for f in android/app/src/main/res/values*/styles.xml; do
+            sed -i 's#<item name="android:windowBackground">[^<]*</item>#<item name="android:windowBackground">@color/cat_window</item>#' "$f"
+          done
+          printf '<resources><color name="cat_window">#FF141416</color></resources>\n' > android/app/src/main/res/values/cat_window.xml
+          grep -h windowBackground android/app/src/main/res/values*/styles.xml
 
       # Biểu tượng con mèo (tạo bởi android_native/make_icon.py).
       - name: Chép biểu tượng ứng dụng
@@ -138,6 +148,29 @@ jobs:
                   else:
                       g = re.sub(r'(release\s*\{)', r'\1\n            minifyEnabled false\n            shrinkResources false', g, count=1)
                   open(gp, "w", encoding="utf-8").write(g)
+
+          # [KOTLIN-IOS-8] NewPipeExtractor (JitPack) + OkHttp. minSdk dưới 33 nên cần desugaring.
+          for gp, kts in (("android/app/build.gradle.kts", True), ("android/app/build.gradle", False)):
+              if not os.path.isfile(gp):
+                  continue
+              g = open(gp, encoding="utf-8").read()
+              if "NewPipeExtractor" not in g:
+                  flag = "isCoreLibraryDesugaringEnabled = true" if kts else "coreLibraryDesugaringEnabled true"
+                  g += ("\nandroid {\n    compileOptions {\n        " + flag + "\n    }\n}\n"
+                        "\ndependencies {\n"
+                        '    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.2")\n'
+                        '    implementation("com.squareup.okhttp3:okhttp:4.12.0")\n'
+                        '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")\n'
+                        "}\n")
+                  open(gp, "w", encoding="utf-8").write(g)
+          for rp, kts in (("android/build.gradle.kts", True), ("android/build.gradle", False)):
+              if not os.path.isfile(rp):
+                  continue
+              g = open(rp, encoding="utf-8").read()
+              if "jitpack.io" not in g:
+                  repo = 'maven("https://jitpack.io")' if kts else 'maven { url "https://jitpack.io" }'
+                  g = g.replace("mavenCentral()", "mavenCentral()\n        " + repo)
+                  open(rp, "w", encoding="utf-8").write(g)
 
           # Một số plugin còn khai báo compileSdk cũ -> ép lên 36, tắt lint release.
           open("android/compile-sdk.gradle", "w", encoding="utf-8").write(

@@ -7,6 +7,7 @@ Toàn bộ mã Kotlin của app nằm trong thư mục này. Tìm mọi chỗ (c
 | Nhãn | Việc | Tệp Kotlin | Kênh và lệnh | Nơi Dart gọi | Trên iOS nếu chưa viết Swift |
 |---|---|---|---|---|---|
 | KOTLIN-IOS-1 | Chạy nguồn phim (macro) kiểu VBook, tải trước trang | MainActivity.kt, ExtRuntime.kt | `cubix/ext`: `run`, `prefetch` | lib/features/macro/macro_store.dart | **Nguồn phim không chạy được**, phải viết Swift |
+| KOTLIN-IOS-8 | Lấy luồng YouTube bằng NewPipeExtractor (đang ở bước kiểm tra) | YtExtract.kt | `cubix/newpipe`: probe | lib/features/settings/app_settings_screen.dart (_probeYt) | Thư viện Java, iOS không chạy được: phải dùng cách khác |
 | KOTLIN-IOS-2 | Đọc tổng byte đã tải để hiện tốc độ mạng | NetSpeed.kt (đăng ký trong MainActivity.kt) | `cubix/net`: `rx` | lib/core/net_speed.dart | Không hiện tốc độ (chấm tốc độ tự ẩn), có thể viết Swift đọc `getifaddrs` |
 | KOTLIN-IOS-5 | Đồng bộ YouTube chạy nền: dịch vụ hiện thông báo, giữ app sống khi xuống nền | SyncBg.kt | `cubix/syncbg`: show(text), stop | không có | iOS không có dịch vụ nền tương đương: chỉ đồng bộ khi mở app (hoặc BGAppRefreshTask) |
 | KOTLIN-IOS-4 | Xin tần số quét cao nhất của màn hình (90/120Hz) | MainActivity.kt | không có kênh | không có (tự chạy khi mở app) | Bật bằng `CADisableMinimumFrameDurationOnPhone` trong Info.plist, không cần Swift |

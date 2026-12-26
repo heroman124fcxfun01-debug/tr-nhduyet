@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/app_settings.dart';
 import '../macro/library/film_export.dart';
@@ -60,6 +61,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
+                    RiseIn(index: n++, child: _ytProbe()),
                     RiseIn(index: n++, child: _mode()),
                     RiseIn(index: n++, child: _transition()),
                     const SizedBox(height: 12),
@@ -509,6 +511,54 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               Icon(Icons.description_outlined, size: 18),
               SizedBox(width: 8),
               Text('Xuất file txt', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+            ],
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  bool _probing = false;
+
+  /// Thử lấy luồng YouTube trực tiếp bằng NewPipeExtractor (phần Kotlin [KOTLIN-IOS-8]).
+  Future<void> _probeYt() async {
+    if (_probing) return;
+    setState(() => _probing = true);
+    String report;
+    try {
+      report = await const MethodChannel('cubix/newpipe').invokeMethod<String>('probe') ?? 'Không có kết quả.';
+    } catch (e) {
+      report = 'Lỗi: $e';
+    }
+    if (!mounted) return;
+    setState(() => _probing = false);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Kết quả thử'),
+        content: SingleChildScrollView(child: SelectableText(report, style: const TextStyle(fontSize: 13))),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng'))],
+      ),
+    );
+  }
+
+  Widget _ytProbe() {
+    return _card('YouTube trực tiếp (thử)', [
+      const Text('Thử lấy video thẳng bằng NewPipeExtractor, không qua trang web. Chụp kết quả gửi lại.'),
+      const SizedBox(height: 10),
+      GestureDetector(
+        onTap: _probeYt,
+        child: GlassBox(
+          blur: 0,
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.science_rounded, size: 18),
+              const SizedBox(width: 8),
+              Text(_probing ? 'Đang thử...' : 'Kiểm tra',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
             ],
           ),
         ),
