@@ -638,6 +638,16 @@ class NativeYt extends ChangeNotifier {
 
   Future<void> enterPip() => _pip.invokeMethod('enter', {'video': true});
 
+  /// Thoát app bằng nút Back khi đang phát: chỉ đưa app xuống nền để nghe tiếp. false = cứ thoát như thường.
+  Future<bool> moveToBackground() async {
+    if (current == null || !playing) return false;
+    try {
+      return await _pip.invokeMethod<bool>('background') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Lớp phủ của cả app, để lúc thu thành khung nhỏ chỉ còn hình video.
   OverlayState? overlay;
   OverlayEntry? _pipLayer;

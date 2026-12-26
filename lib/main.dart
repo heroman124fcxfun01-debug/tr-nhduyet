@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'core/app_settings.dart';
 import 'core/bg_audio.dart';
 import 'features/macro/youtube/yt_bg.dart';
+import 'features/macro/youtube/yt_native_player.dart';
 import 'core/toast.dart';
 import 'core/video_ctl.dart';
 import 'core/theme/app_theme.dart';
@@ -197,6 +198,12 @@ class _ShellState extends State<Shell>
 
   DateTime? _lastBack;
 
+  /// Thoát app. Đang nghe YouTube trực tiếp thì chỉ đưa xuống nền, điều khiển trên thanh thông báo.
+  Future<void> _leave() async {
+    if (await NativeYt.i.moveToBackground()) return;
+    await SystemNavigator.pop();
+  }
+
   Future<void> _onBack() async {
     // Trình phát YouTube đang mở lớn: Back = thu nhỏ.
     if (YtPlayer.instance.onBack()) return;
@@ -211,7 +218,7 @@ class _ShellState extends State<Shell>
     // Hết bước để lùi: lùi hai lần liên tiếp mới thoát app, tránh thoát nhầm.
     final now = DateTime.now();
     if (_lastBack != null && now.difference(_lastBack!) < const Duration(seconds: 2)) {
-      SystemNavigator.pop();
+      await _leave();
       return;
     }
     _lastBack = now;
@@ -219,7 +226,7 @@ class _ShellState extends State<Shell>
       showToast(context, 'Lùi thêm lần nữa để thoát');
       return;
     }
-    SystemNavigator.pop();
+    await _leave();
   }
 
   @override

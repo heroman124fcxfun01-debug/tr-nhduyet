@@ -113,6 +113,8 @@ class MainActivity : FlutterActivity() {
         pip.setMethodCallHandler { call, result ->
             when (call.method) {
                 "enter" -> result.success(enterPip(call.argument<Boolean>("video") == true))
+                // Đang nghe YouTube mà bấm Back thoát app: đưa xuống nền (đóng hẳn thì mất tiếng).
+                "background" -> result.success(moveTaskToBack(true))
                 else -> result.notImplemented()
             }
         }
