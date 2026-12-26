@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -750,7 +751,7 @@ class _Screen extends StatelessWidget {
   }
 }
 
-/// Khung phát nhỏ gạt ngang được: quá một phần ba (hoặc vuốt nhanh) thì giấu sang mép đó.
+/// Khung phát nhỏ gạt ngang được: kéo quá một phần tư (hoặc vuốt nhanh) thì giấu sang mép đó.
 class _MiniSlide extends StatefulWidget {
   const _MiniSlide();
 
@@ -782,12 +783,13 @@ class _MiniSlideState extends State<_MiniSlide> with SingleTickerProviderStateMi
   Future<void> _end(DragEndDetails d) async {
     final speed = d.primaryVelocity ?? 0;
     final x = _x.value;
-    final fling = speed.abs() > 700 && speed.sign == x.sign;
-    if (x == 0 || (x.abs() < _width * 0.33 && !fling)) {
+    // Vuốt nhanh thì tính theo hướng vuốt, dù ngón tay mới đi được một đoạn ngắn.
+    final fling = speed.abs() > 500 && (x == 0 || speed.sign == x.sign);
+    if (!fling && x.abs() < _width * 0.25) {
       await _x.animateTo(0, duration: const Duration(milliseconds: 180), curve: Curves.easeOutCubic);
       return;
     }
-    final side = x > 0 ? 1 : -1;
+    final side = (fling ? speed : x) > 0 ? 1 : -1;
     await _x.animateTo(side * (_width + 16), duration: const Duration(milliseconds: 160), curve: Curves.easeOut);
     if (mounted) NativeYt.i.hideMini(side);
   }
@@ -797,6 +799,8 @@ class _MiniSlideState extends State<_MiniSlide> with SingleTickerProviderStateMi
         builder: (context, box) {
           _width = box.maxWidth;
           return GestureDetector(
+            // Tính cả đoạn đầu của cú vuốt, không bỏ mất khoảng nhận dạng.
+            dragStartBehavior: DragStartBehavior.down,
             onHorizontalDragStart: (_) => _x.stop(),
             onHorizontalDragUpdate: (d) => _x.value += d.primaryDelta ?? 0,
             onHorizontalDragEnd: _end,
