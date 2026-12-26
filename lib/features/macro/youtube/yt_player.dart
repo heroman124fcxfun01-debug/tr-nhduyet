@@ -698,7 +698,7 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
                 )
               : ib(PhosphorIconsDuotone.userSound,
                   () => YtTools.toggleDub(context, _p.ctrl, _p.id, say: _p.say),
-                  color: YtDub.i.on ? const Color(0xFF6EA8FF) : null),
+                  color: YtDub.i.on ? Lux.goldOnBlack : null),
         ),
         ib(PhosphorIconsDuotone.bookmarkSimple, _save),
         ib(PhosphorIconsDuotone.downloadSimple, _download),
@@ -780,7 +780,7 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
                 builder: (context, s, _) => LinearProgressIndicator(
                   value: s.d > 0 ? (s.t / s.d).clamp(0.0, 1.0).toDouble() : 0.0,
                   minHeight: 2.5,
-                  color: const Color(0xFFFF3B30),
+                  color: Lux.goldOnBlack,
                   backgroundColor: Colors.white24,
                 ),
               ),

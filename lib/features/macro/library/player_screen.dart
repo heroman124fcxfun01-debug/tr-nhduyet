@@ -12,6 +12,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../../core/app_settings.dart';
 import '../../../core/text_utils.dart';
 import '../../../core/net_speed.dart';
+import '../../../core/theme/lux.dart';
 import '../../../core/widgets/lumia_dots.dart';
 import '../../../core/widgets/lux_widgets.dart';
 import '../../web/web_state.dart';
@@ -570,7 +571,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     borderRadius: BorderRadius.circular(14)),
                 child: const NetSpeedText(
                     style: TextStyle(
-                        color: Color(0xFF7CFFB2),
+                        color: Lux.goldOnBlack,
                         fontSize: 11,
                         fontWeight: FontWeight.w800)),
               ),

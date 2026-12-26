@@ -15,9 +15,18 @@ import 'yt_login_page.dart';
 import 'yt_native_player.dart';
 import 'yt_shorts.dart';
 
-const Color _red = Color(0xFFFF2D2D);
+const Color _live = Color(0xFFFF2D2D);
+const Color _gold = Lux.goldOnBlack;
 const Color _card = Color(0xFF17171A);
 const Color _dim = Color(0xFF9B9BA3);
+
+/// Mặt chip trên nền đen: đang chọn là đen bóng viền vàng, còn lại ô tối viền vàng mảnh.
+Decoration _chipFace(bool on) => on
+    ? const LuxDecoration(black: true, dark: true, depth: 2, shadow: false)
+    : BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Lux.thread.withValues(alpha: 0.35)));
 
 ThemeData? _darkTheme;
 String? _darkFont;
@@ -33,9 +42,9 @@ ThemeData _dark() {
   return _darkTheme = base.copyWith(
     colorScheme: base.colorScheme.copyWith(surface: Colors.black, onSurface: Colors.white),
     scaffoldBackgroundColor: Colors.black,
-    iconTheme: const IconThemeData(color: Colors.white),
+    iconTheme: const IconThemeData(color: _gold),
     textTheme: base.textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white),
-    listTileTheme: const ListTileThemeData(textColor: Colors.white, iconColor: Colors.white),
+    listTileTheme: const ListTileThemeData(textColor: Colors.white, iconColor: _gold),
     // Nút phẳng: kiểu kính nổi khối của app đặt trên nền đen / trên video trông thành đĩa xám.
     iconButtonTheme: const IconButtonThemeData(),
     textButtonTheme: const TextButtonThemeData(),
@@ -306,7 +315,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
       return CircleAvatar(radius: r, backgroundColor: _card, backgroundImage: NetworkImage(photo));
     }
     return PhosphorIcon(PhosphorIconsDuotone.userCircle,
-        size: r * 2, color: signed ? Colors.white : _dim, duotoneSecondaryOpacity: signed ? 1 : 0.2);
+        size: r * 2, color: signed ? _gold : _dim, duotoneSecondaryOpacity: signed ? 1 : 0.2);
   }
 
   void _pickFeed(String id) {
@@ -485,7 +494,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
         onChanged: _typed,
         onSubmitted: (_) => _search(),
         style: const TextStyle(fontSize: 16, color: Colors.white),
-        cursorColor: _red,
+        cursorColor: _gold,
         decoration: InputDecoration(
           isDense: true,
           filled: true,
@@ -497,7 +506,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                   onPressed: () => _focus.unfocus(),
                   icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft),
                 )
-              : const PhosphorIcon(PhosphorIconsDuotone.youtubeLogo, color: _red),
+              : const PhosphorIcon(PhosphorIconsDuotone.youtubeLogo, color: _gold),
           suffixIcon: yt.busy
               ? const Padding(
                   padding: EdgeInsets.all(12),
@@ -569,7 +578,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
         if (loading || yt.loadingMore) {
           return const Padding(
             padding: EdgeInsets.all(32),
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2.5, color: _red)),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2.5, color: _gold)),
           );
         }
         if (yt.listError.isNotEmpty) {
@@ -579,9 +588,11 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
               children: [
                 Text(yt.listError, textAlign: TextAlign.center, style: const TextStyle(color: _dim, fontSize: 15)),
                 const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () => searching ? yt.search(yt.query) : yt.loadHome(),
-                  child: const Text('Thử lại'),
+                LuxButton(
+                  label: 'Thử lại',
+                  icon: PhosphorIconsDuotone.arrowClockwise,
+                  black: true,
+                  onTap: () => searching ? yt.search(yt.query) : yt.loadHome(),
                 ),
                 if (!searching && yt.account == true)
                   TextButton(onPressed: _signIn, child: const Text('Đăng nhập lại')),
@@ -598,20 +609,23 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
         padding: const EdgeInsets.fromLTRB(10, 2, 10, 14),
         child: Container(
           padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-          decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(
+              color: _card,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Lux.thread.withValues(alpha: 0.55))),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const PhosphorIcon(PhosphorIconsDuotone.userCircle, size: 34, color: _dim),
+                  const PhosphorIcon(PhosphorIconsDuotone.userCircle, size: 34, color: _gold),
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text('Đăng nhập để xem đề xuất và kênh đăng ký của bạn',
                         style: TextStyle(fontSize: 13.5, height: 1.3)),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton(onPressed: _signIn, child: const Text('Đăng nhập')),
+                  LuxButton(label: 'Đăng nhập', icon: PhosphorIconsDuotone.signIn, black: true, height: 38, onTap: _signIn),
                 ],
               ),
               if (yt.signInNotice.isNotEmpty)
@@ -632,20 +646,20 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
   ];
 
   Widget _chip(String label, bool on, VoidCallback onTap, {PhosphorDuotoneIconData? icon}) => Padding(
-        padding: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.only(right: 8, bottom: 3),
         child: GestureDetector(
           onTap: onTap,
           child: Container(
             height: 34,
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(color: on ? Colors.white : _card, borderRadius: BorderRadius.circular(20)),
+            decoration: _chipFace(on),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (icon != null) ...[PhosphorIcon(icon, size: 17, color: _red), const SizedBox(width: 4)],
+                if (icon != null) ...[PhosphorIcon(icon, size: 17, color: _gold), const SizedBox(width: 4)],
                 Text(label,
                     style: TextStyle(
-                        fontSize: 13.5, fontWeight: FontWeight.w700, color: on ? Colors.black : Colors.white)),
+                        fontSize: 13.5, fontWeight: FontWeight.w700, color: on ? _gold : Colors.white)),
               ],
             ),
           ),
@@ -694,7 +708,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
             const Padding(
               padding: EdgeInsets.fromLTRB(14, 0, 14, 10),
               child: Row(children: [
-                PhosphorIcon(PhosphorIconsDuotone.lightning, color: _red, size: 22),
+                PhosphorIcon(PhosphorIconsDuotone.lightning, color: _gold, size: 22),
                 SizedBox(width: 4),
                 Text('Shorts', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               ]),
@@ -866,7 +880,7 @@ class _Thumb extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                 decoration: BoxDecoration(
-                  color: v.live ? _red : Colors.black.withValues(alpha: 0.8),
+                  color: v.live ? _live : Colors.black.withValues(alpha: 0.8),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(v.live ? 'TRỰC TIẾP' : _time(v.duration),
@@ -876,7 +890,7 @@ class _Thumb extends StatelessWidget {
             if (seen > 0)
               Align(
                 alignment: Alignment.bottomLeft,
-                child: FractionallySizedBox(widthFactor: seen, child: Container(height: 3, color: _red)),
+                child: FractionallySizedBox(widthFactor: seen, child: Container(height: 3, color: _gold)),
               ),
           ],
         ),
@@ -1156,7 +1170,7 @@ class _Mini extends StatelessWidget {
                 builder: (_, p, __) => LinearProgressIndicator(
                   value: yt.duration > 0 ? (p / yt.duration).clamp(0.0, 1.0) : 0,
                   minHeight: 2,
-                  color: _red,
+                  color: _gold,
                   backgroundColor: Colors.transparent,
                 ),
               ),
@@ -1390,7 +1404,7 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
                   spacing: 8,
                   alignment: WrapAlignment.center,
                   children: [
-                    FilledButton(onPressed: yt.retry, child: const Text('Thử lại')),
+                    LuxButton(label: 'Thử lại', icon: PhosphorIconsDuotone.arrowClockwise, black: true, onTap: yt.retry),
                     OutlinedButton(
                       onPressed: () async {
                         // close() xong thì trang tự đóng (xem _changed).
@@ -1480,11 +1494,11 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
                             : SliderTheme(
                                 data: SliderTheme.of(context).copyWith(
                                   trackHeight: 3,
-                                  activeTrackColor: _red,
+                                  // Trên video tối: rãnh chuyển vàng đồng sang vàng nhạt cho dễ thấy, núm đen viền vàng.
+                                  trackShape: const LuxSliderTrackShape(colors: [Color(0xFF8C6D2F), _gold]),
                                   inactiveTrackColor: Colors.white30,
                                   secondaryActiveTrackColor: Colors.white54,
-                                  thumbColor: _red,
-                                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                                  thumbShape: const LuxSliderThumbShape(radius: 7),
                                   overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
                                 ),
                                 child: Slider(
@@ -1530,7 +1544,7 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
         Widget row(String label, bool on, VoidCallback tap) => ListTile(
               dense: true,
               title: Text(label, style: const TextStyle(fontSize: 16, color: Colors.white)),
-              trailing: on ? const PhosphorIcon(PhosphorIconsDuotone.check, color: _red) : null,
+              trailing: on ? const PhosphorIcon(PhosphorIconsDuotone.check, color: _gold) : null,
               onTap: () {
                 Navigator.pop(ctx);
                 tap();
@@ -1596,17 +1610,14 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
           child: Container(
             height: 34,
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: on ? Colors.white : _card,
-              borderRadius: BorderRadius.circular(20),
-            ),
+            decoration: _chipFace(on),
             child: Row(
               children: [
-                PhosphorIcon(icon, size: 18, color: on ? Colors.black : Colors.white),
+                PhosphorIcon(icon, size: 18, color: _gold, duotoneSecondaryOpacity: on ? 1 : 0.2),
                 const SizedBox(width: 6),
                 Text(label,
                     style: TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w700, color: on ? Colors.black : Colors.white)),
+                        fontSize: 13, fontWeight: FontWeight.w700, color: on ? _gold : Colors.white)),
               ],
             ),
           ),

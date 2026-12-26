@@ -28,6 +28,7 @@ import 'library/macro_store_screen.dart';
 import 'library/macro_widgets.dart';
 import 'library/shelf_edit.dart' hide importCoverImage;
 import '../../core/widgets/cat_route.dart';
+import '../../core/widgets/lux_widgets.dart';
 import '../../core/widgets/search_popup.dart';
 import 'library/movie_detail_screen.dart';
 import 'youtube/yt_fast.dart';
@@ -455,21 +456,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   Widget _mergeBar() {
     Widget pill(String text, VoidCallback onTap, {bool primary = false}) =>
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: GlassBox(
-            blur: 0,
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            tint: primary ? const Color(0xFFFFB400) : null,
-            child: Text(text,
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w900,
-                    color: primary ? Colors.black87 : null)),
-          ),
-        );
+        LuxButton(label: text, black: primary, height: 36, onTap: onTap);
     return Material(
       type: MaterialType.transparency,
       child: Row(
@@ -643,33 +630,12 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: GestureDetector(
-                            onTap: () => Navigator.pop(ctx),
-                            child: const GlassBox(
-                              blur: 0,
-                              height: 40,
-                              child: Text('Hủy',
-                                  style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800)),
-                            ),
-                          ),
+                          child: LuxButton(label: 'Hủy', height: 40, expand: true, onTap: () => Navigator.pop(ctx)),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: GestureDetector(
-                            onTap: () => Navigator.pop(ctx, c.text),
-                            child: GlassBox(
-                              blur: 0,
-                              height: 40,
-                              tint: const Color(0xFFFFB400),
-                              child: const Text('Lưu',
-                                  style: TextStyle(
-                                      color: Colors.black87,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w900)),
-                            ),
-                          ),
+                          child: LuxButton(
+                              label: 'Lưu', black: true, height: 40, expand: true, onTap: () => Navigator.pop(ctx, c.text)),
                         ),
                       ],
                     ),
@@ -748,16 +714,15 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                                       fontWeight: on
                                           ? FontWeight.w900
                                           : FontWeight.w600,
-                                      color: on
-                                          ? const Color(0xFFE08A00)
-                                          : null)),
+                                      color: on ? Lux.accentText(Lux.isDark(context)) : null)),
                               const SizedBox(height: 2),
                               PhosphorIcon(
                                   on
                                       ? PhosphorIconsDuotone.checkCircle
                                       : PhosphorIconsDuotone.circle,
                                   size: 16,
-                                  color: on ? const Color(0xFFE08A00) : null),
+                                  duotoneSecondaryOpacity: on ? 1 : 0.2,
+                                  color: on ? Lux.accentText(Lux.isDark(context)) : null),
                             ],
                           ),
                         ),

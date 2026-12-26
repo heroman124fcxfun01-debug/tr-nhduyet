@@ -288,9 +288,12 @@ class LuxShape extends OutlinedBorder {
 
 /// Đường rãnh thanh trượt: phần đã chọn chuyển đen sang vàng đồng.
 class LuxSliderTrackShape extends SliderTrackShape with BaseSliderTrackShape {
-  const LuxSliderTrackShape();
+  const LuxSliderTrackShape({this.colors = const [Lux.blackBottom, Color(0xFF5A4A2E), bronze]});
 
   static const bronze = Color(0xFFB8904A);
+
+  /// Màu phần đã chọn, từ đầu thanh tới núm.
+  final List<Color> colors;
 
   @override
   void paint(
@@ -318,6 +321,13 @@ class LuxSliderTrackShape extends SliderTrackShape with BaseSliderTrackShape {
     canvas.drawRRect(RRect.fromRectAndRadius(rect, r),
         Paint()..color = sliderTheme.inactiveTrackColor ?? const Color(0x33000000));
     final ltr = textDirection == TextDirection.ltr;
+    // Đoạn đã tải trước (thanh tua video).
+    final buffered = sliderTheme.secondaryActiveTrackColor;
+    if (secondaryOffset != null && buffered != null && ltr && secondaryOffset.dx > thumbCenter.dx) {
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTRB(rect.left, rect.top, secondaryOffset.dx, rect.bottom), r),
+          Paint()..color = buffered);
+    }
     final active = ltr
         ? Rect.fromLTRB(rect.left, rect.top, thumbCenter.dx, rect.bottom)
         : Rect.fromLTRB(thumbCenter.dx, rect.top, rect.right, rect.bottom);
@@ -328,7 +338,7 @@ class LuxSliderTrackShape extends SliderTrackShape with BaseSliderTrackShape {
         ..shader = LinearGradient(
           begin: ltr ? Alignment.centerLeft : Alignment.centerRight,
           end: ltr ? Alignment.centerRight : Alignment.centerLeft,
-          colors: const [Lux.blackBottom, Color(0xFF5A4A2E), bronze],
+          colors: colors,
         ).createShader(rect),
     );
   }

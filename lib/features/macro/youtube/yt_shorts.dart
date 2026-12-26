@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/theme/lux.dart';
 import 'yt_account.dart';
 import 'yt_native_player.dart';
 
@@ -271,7 +272,7 @@ class _Short extends StatelessWidget {
                     builder: (_, p, __) => LinearProgressIndicator(
                       value: yt.duration > 0 ? (p / yt.duration).clamp(0.0, 1.0) : 0.0,
                       minHeight: 2,
-                      color: const Color(0xFFFF2D2D),
+                      color: Lux.goldOnBlack,
                       backgroundColor: Colors.white24,
                     ),
                   ),

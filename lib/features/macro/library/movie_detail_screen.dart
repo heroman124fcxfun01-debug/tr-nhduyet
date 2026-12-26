@@ -25,6 +25,7 @@ import '../../../core/toast.dart';
 import '../../../core/widgets/rise_in.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lumia_dots.dart';
+import '../../../core/widgets/lux_widgets.dart';
 import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../web/web_state.dart';
@@ -722,32 +723,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: GestureDetector(
-                        onTap: () => Navigator.pop(ctx, false),
-                        child: const GlassBox(
-                          blur: 0,
-                          height: 40,
-                          child: Text('Ở lại',
-                              style: TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w800)),
-                        ),
-                      ),
+                      child: LuxButton(
+                          label: 'Ở lại', height: 40, expand: true, onTap: () => Navigator.pop(ctx, false)),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: GestureDetector(
-                        onTap: () => Navigator.pop(ctx, true),
-                        child: GlassBox(
-                          blur: 0,
-                          height: 40,
-                          tint: const Color(0xFFFFB400),
-                          child: Text(okText,
-                              style: const TextStyle(
-                                  color: Colors.black87,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w900)),
-                        ),
-                      ),
+                      child: LuxButton(
+                          label: okText, black: true, height: 40, expand: true, onTap: () => Navigator.pop(ctx, true)),
                     ),
                   ],
                 ),
@@ -1372,7 +1354,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         // [KOTLIN-IOS-2] tốc độ mạng
                         _pillBox(const NetSpeedText(
                             style: TextStyle(
-                                color: Color(0xFF7CFFB2),
+                                color: Lux.goldOnBlack,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w800))),
                       ],
@@ -1400,7 +1382,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               ],
               const NetSpeedText(
                   style: TextStyle(
-                      color: Color(0xFF7CFFB2),
+                      color: Lux.goldOnBlack,
                       fontSize: 11,
                       fontWeight: FontWeight.w800)),
             ],
@@ -1614,7 +1596,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                           // [KOTLIN-IOS-2] tốc độ mạng
                           _pillBox(const NetSpeedText(
                               style: TextStyle(
-                                  color: Color(0xFF7CFFB2),
+                                  color: Lux.goldOnBlack,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800))),
                         ],
