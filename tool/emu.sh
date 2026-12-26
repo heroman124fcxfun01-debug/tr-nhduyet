@@ -34,6 +34,7 @@ OWN=$(adb shell stat -c %U /data/data/$P | tr -d '\r')
 adb shell chown -R $OWN:$OWN /data/data/$P/app_flutter
 adb shell restorecon -R /data/data/$P
 adb logcat -c
+python3 -m http.server 8000 --directory tool/emu_media > /tmp/shots/http.log 2>&1 &
 "$SDK/platform-tools/adb" logcat > /tmp/logcat.txt &
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
 shot() { timeout 30 adb exec-out screencap -p > /tmp/shots/$1.png; echo "$(date +%T) $1" >> /tmp/shots/steps.txt; }
