@@ -30,6 +30,7 @@ import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
+import '../macro/youtube/yt_account.dart';
 import '../macro/library/macro_store.dart';
 import '../settings/app_settings_screen.dart';
 import 'adblock.dart';
@@ -856,6 +857,7 @@ class _WebScreenState extends State<WebScreen> {
     if (ok != true) return;
     await CookieManager.instance().deleteAllCookies();
     await InAppWebViewController.clearAllCache();
+    YtAccount.i.changed();
     web.clearHistory();
     if (mounted) showToast(context, 'Đã xóa dữ liệu duyệt web.');
   }

@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'yt_account.dart';
+
 /// Một video YouTube (kết quả tìm, lịch sử, gợi ý).
 class YtVideo {
   const YtVideo({
@@ -98,6 +100,7 @@ class NativeYt extends ChangeNotifier {
       if (call.method == 'changed') _setPip(call.arguments == true);
       return null;
     });
+    YtAccount.i.addListener(_accountChanged);
   }
 
   static final NativeYt i = NativeYt._();
@@ -126,7 +129,15 @@ class NativeYt extends ChangeNotifier {
   bool homeBusy = false;
   String listError = '';
   int _searchSeq = 0;
+  int _homeSeq = 0;
   bool _loaded = false;
+
+  // ---------------- Theo tài khoản ----------------
+
+  /// null = chưa biết, true = đang đăng nhập (trang chủ lấy theo tài khoản).
+  bool? account;
+  String feed = YtAccount.home;
+  String _feedNext = '';
 
   Future<void> load() async {
     if (_loaded) return;
@@ -152,28 +163,77 @@ class NativeYt extends ChangeNotifier {
     return [for (final x in (m?['items'] as List? ?? [])) YtVideo.fromMap(x as Map)];
   }
 
-  /// Trang chủ: thịnh hành; không lấy được thì tìm sẵn một từ khóa.
+  /// Trang chủ: đã đăng nhập thì theo tài khoản; chưa thì thịnh hành, không lấy được nữa thì tìm sẵn một từ khóa.
   Future<void> loadHome() async {
-    if (homeBusy) return;
+    final seq = ++_homeSeq;
     homeBusy = true;
-    listError = '';
+    if (query.isEmpty) listError = '';
     notifyListeners();
-    final seq = _searchSeq;
+    var error = '';
     try {
-      List<YtVideo> r = [];
-      try {
-        r = await _list('trending').timeout(const Duration(seconds: 20));
-      } catch (_) {}
-      if (r.isEmpty && seq == _searchSeq) {
-        r = await _list('search', 'nhạc trẻ mới nhất').timeout(const Duration(seconds: 30));
+      final signed = await YtAccount.i.hasSession();
+      if (seq != _homeSeq) return;
+      account = signed;
+      var list = <YtVideo>[];
+      var next = '';
+      if (signed) {
+        notifyListeners();
+        final page = await YtAccount.i.feed(feed);
+        list = page.items;
+        next = page.next;
+        if (list.isEmpty) {
+          error = feed == YtAccount.home
+              ? 'YouTube chưa gửi video đề xuất cho tài khoản này (thường do đang tắt lịch sử xem).'
+              : 'Chưa có video mới từ kênh đăng ký.';
+        }
+      } else {
+        try {
+          list = await _list('trending').timeout(const Duration(seconds: 20));
+        } catch (_) {}
+        if (list.isEmpty && seq == _homeSeq) {
+          list = await _list('search', 'nhạc trẻ mới nhất').timeout(const Duration(seconds: 30));
+        }
       }
-      home = r;
+      if (seq != _homeSeq) return;
+      home = list;
+      _feedNext = next;
     } catch (e) {
-      listError = _message(e);
+      error = account == true ? YtAccount.friendly(e) : _message(e);
     } finally {
-      homeBusy = false;
+      if (seq == _homeSeq) {
+        homeBusy = false;
+        if (query.isEmpty) listError = error;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Đổi giữa "Đề xuất" và "Đăng ký".
+  void setFeed(String id) {
+    if (feed == id) return;
+    feed = id;
+    home = [];
+    _feedNext = '';
+    unawaited(loadHome());
+  }
+
+  void _accountChanged() {
+    account = null;
+    feed = YtAccount.home;
+    home = [];
+    _feedNext = '';
+    if (_loaded) {
+      unawaited(loadHome());
+    } else {
       notifyListeners();
     }
+  }
+
+  /// Đăng nhập / đăng xuất ở bản web hay trong Cài đặt: nạp lại trang chủ cho khớp.
+  Future<void> checkAccount() async {
+    if (account == null) return;
+    final signed = await YtAccount.i.hasSession();
+    if (account != null && signed != account) YtAccount.i.changed();
   }
 
   Future<void> search(String text) async {
@@ -208,7 +268,8 @@ class NativeYt extends ChangeNotifier {
   }
 
   Future<void> more() async {
-    if (loadingMore || busy || !hasMore || query.isEmpty) return;
+    if (query.isEmpty) return _moreFeed();
+    if (loadingMore || busy || !hasMore) return;
     final seq = _searchSeq;
     loadingMore = true;
     notifyListeners();
@@ -219,6 +280,28 @@ class NativeYt extends ChangeNotifier {
       results = [...results, ...r.where((v) => !seen.contains(v.url))];
     } catch (_) {
       hasMore = false;
+    } finally {
+      loadingMore = false;
+      notifyListeners();
+    }
+  }
+
+  /// Cuộn gần hết trang chủ theo tài khoản: lấy đoạn kế.
+  Future<void> _moreFeed() async {
+    if (loadingMore || homeBusy || account != true || _feedNext.isEmpty) return;
+    final seq = _homeSeq;
+    loadingMore = true;
+    notifyListeners();
+    try {
+      final page = await YtAccount.i.feed(feed, token: _feedNext);
+      if (seq != _homeSeq) return;
+      final seen = {for (final v in home) v.url};
+      final fresh = [for (final v in page.items) if (!seen.contains(v.url)) v];
+      home = [...home, ...fresh];
+      // Đoạn không có gì mới thì dừng, khỏi gọi lặp.
+      _feedNext = fresh.isEmpty ? '' : page.next;
+    } catch (_) {
+      if (seq == _homeSeq) _feedNext = '';
     } finally {
       loadingMore = false;
       notifyListeners();
@@ -288,7 +371,25 @@ class NativeYt extends ChangeNotifier {
   int _openSeq = 0;
   int _savedAt = 0;
 
-  /// Trang xem lớn đang mở (để tự thu thành khung nhỏ khi rời app).
+  /// Khung phát nhỏ đã gạt sang mép màn hình: -1 mép trái, 1 mép phải, 0 đang hiện.
+  int miniHidden = 0;
+
+  /// Vừa bấm mũi tên mở lại: khung trượt vào từ mép này (dùng một lần).
+  int miniEnter = 0;
+
+  void hideMini(int side) {
+    miniHidden = side;
+    notifyListeners();
+  }
+
+  void showMini() {
+    if (miniHidden == 0) return;
+    miniEnter = miniHidden;
+    miniHidden = 0;
+    notifyListeners();
+  }
+
+  /// Trang xem lớn đang mở (để giữ sáng màn hình).
   bool _fullOpen = false;
   bool get fullOpen => _fullOpen;
   set fullOpen(bool v) {
@@ -314,6 +415,7 @@ class NativeYt extends ChangeNotifier {
     current = v;
     playError = '';
     if (!same) {
+      miniHidden = 0;
       firstFrame = false;
       playing = false;
       ended = false;
@@ -473,6 +575,7 @@ class NativeYt extends ChangeNotifier {
     _savePosition(force: true);
     _openSeq++;
     current = null;
+    miniHidden = 0;
     opening = false;
     playing = false;
     firstFrame = false;
@@ -521,16 +624,11 @@ class NativeYt extends ChangeNotifier {
   }
 
   // ---------------- Máy: giữ sáng màn hình, hình trong hình ----------------
+  // Rời app thì chỉ phát tiếp tiếng, điều khiển trên thanh thông báo; khung nhỏ chỉ hiện khi bấm nút.
 
-  bool _auto = false;
   bool _awake = false;
 
   void _syncPhone() {
-    final auto = _fullOpen && playing && !audioOnly && playError.isEmpty;
-    if (auto != _auto) {
-      _auto = auto;
-      unawaited(_pip.invokeMethod('auto', {'on': auto}).catchError((_) => null));
-    }
     final awake = _fullOpen && playing && !audioOnly;
     if (awake != _awake) {
       _awake = awake;

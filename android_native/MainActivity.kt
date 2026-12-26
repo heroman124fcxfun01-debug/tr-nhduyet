@@ -47,7 +47,6 @@ class MainActivity : FlutterActivity() {
 
     //region [KOTLIN-IOS-6] PiP: tiện ích và vòng đời
     private var pipChannel: MethodChannel? = null
-    private var pipAuto = false
     private var started = false
 
     private fun pipParams(video: Boolean): PictureInPictureParams.Builder {
@@ -69,11 +68,6 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             false
         }
-    }
-
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (pipAuto && Build.VERSION.SDK_INT in 26..30 && YtPlayer.isPlaying()) enterPip(true)
     }
 
     override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: Configuration) {
@@ -119,17 +113,6 @@ class MainActivity : FlutterActivity() {
         pip.setMethodCallHandler { call, result ->
             when (call.method) {
                 "enter" -> result.success(enterPip(call.argument<Boolean>("video") == true))
-                // Đang xem toàn màn hình trình phát riêng: rời app thì tự thu thành khung nhỏ.
-                "auto" -> {
-                    pipAuto = call.argument<Boolean>("on") == true
-                    if (Build.VERSION.SDK_INT >= 31) {
-                        try {
-                            setPictureInPictureParams(pipParams(true).setAutoEnterEnabled(pipAuto).build())
-                        } catch (e: Exception) {
-                        }
-                    }
-                    result.success(true)
-                }
                 else -> result.notImplemented()
             }
         }

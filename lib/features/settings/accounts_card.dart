@@ -3,6 +3,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../core/toast.dart';
 import '../../core/widgets/glass.dart';
+import '../macro/youtube/yt_account.dart';
 import '../web/web_state.dart';
 
 /// Một dịch vụ hoặc trang web đang lưu phiên đăng nhập trong app.
@@ -142,6 +143,7 @@ class _AccountsCardState extends State<AccountsCard> {
     }
     setState(() => _busy = true);
     await _wipe(a);
+    YtAccount.i.changed();
     await _scan();
     if (!mounted) return;
     setState(() => _busy = false);
@@ -159,6 +161,7 @@ class _AccountsCardState extends State<AccountsCard> {
       await WebStorageManager.instance().deleteAllData();
       await InAppWebViewController.clearAllCache();
     } catch (_) {}
+    YtAccount.i.changed();
     await _scan();
     if (!mounted) return;
     setState(() => _busy = false);

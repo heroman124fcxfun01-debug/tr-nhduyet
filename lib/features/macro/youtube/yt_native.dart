@@ -4,24 +4,37 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/app_settings.dart';
+import '../../../core/theme/app_theme.dart';
+import 'yt_account.dart';
+import 'yt_login_page.dart';
 import 'yt_native_player.dart';
 
 const Color _red = Color(0xFFFF2D2D);
 const Color _card = Color(0xFF17171A);
 const Color _dim = Color(0xFF9B9BA3);
 
+ThemeData? _darkTheme;
+String? _darkFont;
+
 /// Mục YouTube luôn nền đen (AMOLED), bất kể app đang ở giao diện sáng hay tối.
-ThemeData _dark(BuildContext context) {
-  final base = Theme.of(context);
-  final scheme = ColorScheme.fromSeed(seedColor: base.colorScheme.primary, brightness: Brightness.dark)
-      .copyWith(surface: Colors.black, onSurface: Colors.white);
-  return base.copyWith(
-    brightness: Brightness.dark,
-    colorScheme: scheme,
+ThemeData _dark() {
+  final font = AppSettings.instance.fontFamily;
+  final cached = _darkTheme;
+  if (cached != null && font == _darkFont) return cached;
+  // Lấy giao diện tối của app làm gốc (lấy giao diện đang dùng thì ở chế độ sáng nút bị nền trắng che biểu tượng).
+  final base = AppTheme.dark(font: font);
+  _darkFont = font;
+  return _darkTheme = base.copyWith(
+    colorScheme: base.colorScheme.copyWith(surface: Colors.black, onSurface: Colors.white),
     scaffoldBackgroundColor: Colors.black,
     iconTheme: const IconThemeData(color: Colors.white),
     textTheme: base.textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white),
     listTileTheme: const ListTileThemeData(textColor: Colors.white, iconColor: Colors.white),
+    // Nút phẳng: kiểu kính nổi khối của app đặt trên nền đen / trên video trông thành đĩa xám.
+    iconButtonTheme: const IconButtonThemeData(),
+    textButtonTheme: const TextButtonThemeData(),
+    filledButtonTheme: const FilledButtonThemeData(),
+    outlinedButtonTheme: const OutlinedButtonThemeData(),
   );
 }
 
@@ -51,18 +64,19 @@ String _when(String date) {
   return '${l.day}/${l.month}/${l.year}';
 }
 
-/// Thư viện lấy dữ liệu YouTube bằng tiếng Anh ("2 days ago"): đổi sang tiếng Việt.
+/// Thư viện lấy dữ liệu YouTube bằng tiếng Anh ("2 days ago", "1 mo ago"): đổi sang tiếng Việt.
 String _viAgo(String s) {
-  final m = RegExp(r'(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago').firstMatch(s);
+  // "mo" phải đứng trước để "month" không bị hiểu thành phút.
+  final m = RegExp(r'(\d+)\s*(mo|[smhdwy])[a-z]*\s+ago').firstMatch(s);
   if (m == null) return s;
   const unit = {
-    'second': 'giây',
-    'minute': 'phút',
-    'hour': 'giờ',
-    'day': 'ngày',
-    'week': 'tuần',
-    'month': 'tháng',
-    'year': 'năm',
+    's': 'giây',
+    'm': 'phút',
+    'h': 'giờ',
+    'd': 'ngày',
+    'w': 'tuần',
+    'mo': 'tháng',
+    'y': 'năm',
   };
   final head = s.startsWith('Streamed') ? 'Đã phát trực tiếp ' : '';
   return '$head${m[1]} ${unit[m[2]]} trước';
@@ -105,6 +119,8 @@ void openYtVideo(BuildContext context, YtVideo v) {
 void showYtPlayer(BuildContext context) {
   if (NativeYt.i.fullOpen) return;
   NativeYt.i.fullOpen = true;
+  // Đã mở trang xem thì lúc thu lại phải thấy khung nhỏ.
+  NativeYt.i.miniHidden = 0;
   Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
     opaque: false,
     transitionDuration: const Duration(milliseconds: 280),
@@ -194,6 +210,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
   void initState() {
     super.initState();
     unawaited(yt.load());
+    unawaited(yt.checkAccount());
     NativeYtScreen._leaveSearch = () {
       if (!_focus.hasFocus) return false;
       _focus.unfocus();
@@ -210,9 +227,24 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
   }
 
   @override
+  void didUpdateWidget(NativeYtScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Quay lại mục này sau khi đăng nhập / đăng xuất ở tab khác thì danh sách đổi theo.
+    unawaited(yt.checkAccount());
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     yt.overlay = Overlay.of(context, rootOverlay: true);
+  }
+
+  Future<void> _signIn() async {
+    _focus.unfocus();
+    final done = await Navigator.of(context, rootNavigator: true)
+        .push<bool>(MaterialPageRoute(builder: (_) => const YtLoginPage()));
+    // Đăng nhập xong rồi mới bấm đóng vẫn tính.
+    if (done == true || await YtAccount.i.hasSession()) YtAccount.i.changed();
   }
 
   @override
@@ -264,16 +296,16 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = _dark(context);
     return Theme(
-      data: theme,
+      data: _dark(),
       child: Material(
         color: Colors.black,
         child: ListenableBuilder(
           listenable: Listenable.merge([yt, yt.view]),
           builder: (context, _) {
             final mini = yt.current != null;
-            final bottom = widget.bottomPad + (mini ? 70 : 8);
+            final hidden = yt.miniHidden;
+            final bottom = widget.bottomPad + (mini && hidden == 0 ? 70 : 8);
             return Stack(
               children: [
                 Column(
@@ -286,8 +318,15 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                     ),
                   ],
                 ),
-                if (mini)
-                  Positioned(left: 8, right: 8, bottom: widget.bottomPad - 8, child: _Mini()),
+                if (mini && hidden == 0)
+                  Positioned(left: 8, right: 8, bottom: widget.bottomPad - 8, child: const _MiniSlide()),
+                if (mini && hidden != 0)
+                  Positioned(
+                    left: hidden < 0 ? 0 : null,
+                    right: hidden > 0 ? 0 : null,
+                    bottom: widget.bottomPad - 8,
+                    child: _MiniTab(side: hidden),
+                  ),
               ],
             );
           },
@@ -362,14 +401,18 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
             .where((v) => v.position > 10 && (v.duration <= 0 || v.position < v.duration - 15))
             .take(10)
             .toList();
-    final head = resume.isEmpty ? 0 : 1;
+    final head = <Widget>[
+      if (!searching && yt.account == false) _signInCard(),
+      if (!searching && yt.account == true) _feedChips(),
+      if (resume.isNotEmpty) _resume(resume),
+    ];
     return ListView.builder(
       controller: _sc,
       padding: EdgeInsets.only(bottom: bottom),
-      itemCount: head + list.length + 1,
+      itemCount: head.length + list.length + 1,
       itemBuilder: (context, i) {
-        if (i < head) return _resume(resume);
-        final k = i - head;
+        if (i < head.length) return head[i];
+        final k = i - head.length;
         if (k < list.length) {
           return _Appear(
             order: k,
@@ -393,12 +436,63 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                   onPressed: () => searching ? yt.search(yt.query) : yt.loadHome(),
                   child: const Text('Thử lại'),
                 ),
+                if (!searching && yt.account == true)
+                  TextButton(onPressed: _signIn, child: const Text('Đăng nhập lại')),
               ],
             ),
           );
         }
         return const SizedBox(height: 24);
       },
+    );
+  }
+
+  Widget _signInCard() => Padding(
+        padding: const EdgeInsets.fromLTRB(10, 2, 10, 14),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+          decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(16)),
+          child: Row(
+            children: [
+              const Icon(Icons.account_circle_rounded, size: 34, color: _dim),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text('Đăng nhập để xem đề xuất và kênh đăng ký của bạn',
+                    style: TextStyle(fontSize: 13.5, height: 1.3)),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(onPressed: _signIn, child: const Text('Đăng nhập')),
+            ],
+          ),
+        ),
+      );
+
+  Widget _feedChips() {
+    Widget chip(String label, String id) {
+      final on = yt.feed == id;
+      return Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: GestureDetector(
+          onTap: () {
+            if (on) return;
+            if (_sc.hasClients) _sc.jumpTo(0);
+            yt.setFeed(id);
+          },
+          child: Container(
+            height: 34,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(color: on ? Colors.white : _card, borderRadius: BorderRadius.circular(20)),
+            child: Text(label,
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: on ? Colors.black : Colors.white)),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
+      child: Row(children: [chip('Đề xuất', YtAccount.home), chip('Đăng ký', YtAccount.subscriptions)]),
     );
   }
 
@@ -656,6 +750,101 @@ class _Screen extends StatelessWidget {
   }
 }
 
+/// Khung phát nhỏ gạt ngang được: quá một phần ba (hoặc vuốt nhanh) thì giấu sang mép đó.
+class _MiniSlide extends StatefulWidget {
+  const _MiniSlide();
+
+  @override
+  State<_MiniSlide> createState() => _MiniSlideState();
+}
+
+class _MiniSlideState extends State<_MiniSlide> with SingleTickerProviderStateMixin {
+  late final AnimationController _x = AnimationController.unbounded(vsync: this);
+  double _width = 360;
+
+  @override
+  void initState() {
+    super.initState();
+    final from = NativeYt.i.miniEnter;
+    if (from != 0) {
+      NativeYt.i.miniEnter = 0;
+      _x.value = from * 420.0;
+      _x.animateTo(0, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+    }
+  }
+
+  @override
+  void dispose() {
+    _x.dispose();
+    super.dispose();
+  }
+
+  Future<void> _end(DragEndDetails d) async {
+    final speed = d.primaryVelocity ?? 0;
+    final x = _x.value;
+    final fling = speed.abs() > 700 && speed.sign == x.sign;
+    if (x == 0 || (x.abs() < _width * 0.33 && !fling)) {
+      await _x.animateTo(0, duration: const Duration(milliseconds: 180), curve: Curves.easeOutCubic);
+      return;
+    }
+    final side = x > 0 ? 1 : -1;
+    await _x.animateTo(side * (_width + 16), duration: const Duration(milliseconds: 160), curve: Curves.easeOut);
+    if (mounted) NativeYt.i.hideMini(side);
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) {
+          _width = box.maxWidth;
+          return GestureDetector(
+            onHorizontalDragStart: (_) => _x.stop(),
+            onHorizontalDragUpdate: (d) => _x.value += d.primaryDelta ?? 0,
+            onHorizontalDragEnd: _end,
+            child: AnimatedBuilder(
+              animation: _x,
+              child: _Mini(),
+              builder: (_, child) => Transform.translate(offset: Offset(_x.value, 0), child: child),
+            ),
+          );
+        },
+      );
+}
+
+/// Thanh mũi tên ở mép màn hình khi khung nhỏ đã được giấu: bấm hoặc kéo vào để mở lại.
+class _MiniTab extends StatelessWidget {
+  const _MiniTab({required this.side});
+
+  /// -1 mép trái, 1 mép phải.
+  final int side;
+
+  @override
+  Widget build(BuildContext context) {
+    final right = side > 0;
+    const r = Radius.circular(16);
+    return Semantics(
+      label: 'Hiện khung phát nhỏ',
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: NativeYt.i.showMini,
+        onHorizontalDragEnd: (d) {
+          if ((d.primaryVelocity ?? 0) * side < 0) NativeYt.i.showMini();
+        },
+        child: Container(
+          width: 32,
+          height: 62,
+          decoration: BoxDecoration(
+            color: _card,
+            borderRadius: right ? const BorderRadius.horizontal(left: r) : const BorderRadius.horizontal(right: r),
+            border: Border.all(color: Colors.white24),
+          ),
+          child: Icon(right ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, size: 28, color: Colors.white),
+        ),
+      ),
+    );
+  }
+}
+
 class _Mini extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -824,7 +1013,7 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: _dark(context),
+      data: _dark(),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: PopScope(
@@ -967,12 +1156,14 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
         ),
       );
 
-  Widget _round(IconData icon, VoidCallback onTap, {double size = 30}) => IconButton(
+  Widget _round(IconData icon, VoidCallback onTap, {double size = 30, bool disc = false}) => IconButton(
         onPressed: () {
           onTap();
           _armHide();
         },
-        icon: Icon(icon, size: size, color: Colors.white, shadows: const [Shadow(blurRadius: 10)]),
+        style: disc ? IconButton.styleFrom(backgroundColor: Colors.black.withValues(alpha: 0.42)) : null,
+        padding: disc ? const EdgeInsets.all(10) : const EdgeInsets.all(8),
+        icon: Icon(icon, size: size, color: Colors.white, shadows: disc ? null : const [Shadow(blurRadius: 10)]),
       );
 
   Widget _overlay() {
@@ -1004,12 +1195,12 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _round(Icons.replay_10_rounded, () => unawaited(yt.skip(-10)), size: 34),
-                    const SizedBox(width: 26),
+                    _round(Icons.replay_10_rounded, () => unawaited(yt.skip(-10)), size: 28, disc: true),
+                    const SizedBox(width: 30),
                     _round(yt.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                        () => unawaited(yt.toggle()), size: 52),
-                    const SizedBox(width: 26),
-                    _round(Icons.forward_10_rounded, () => unawaited(yt.skip(10)), size: 34),
+                        () => unawaited(yt.toggle()), size: 44, disc: true),
+                    const SizedBox(width: 30),
+                    _round(Icons.forward_10_rounded, () => unawaited(yt.skip(10)), size: 28, disc: true),
                   ],
                 ),
               ),
@@ -1088,18 +1279,21 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
                 tap();
               },
             );
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (final h in heights)
-                  row('${h}p', !yt.audioOnly && yt.quality == h, () => unawaited(yt.setQuality(h))),
-                row('Chỉ nghe (đỡ tốn mạng)', yt.audioOnly, () => unawaited(yt.setAudioOnly(true))),
-                if (yt.audioOnly && heights.isEmpty)
-                  row('Hiện hình lại', false, () => unawaited(yt.setAudioOnly(false))),
-              ],
+        return Theme(
+          data: _dark(),
+          child: SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final h in heights)
+                    row('${h}p', !yt.audioOnly && yt.quality == h, () => unawaited(yt.setQuality(h))),
+                  row('Chỉ nghe (đỡ tốn mạng)', yt.audioOnly, () => unawaited(yt.setAudioOnly(true))),
+                  if (yt.audioOnly && heights.isEmpty)
+                    row('Hiện hình lại', false, () => unawaited(yt.setAudioOnly(false))),
+                ],
+              ),
             ),
           ),
         );
@@ -1112,7 +1306,7 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
       context: context,
       backgroundColor: _card,
       builder: (ctx) => Theme(
-        data: _dark(context),
+        data: _dark(),
         child: SafeArea(
           child: Padding(
           padding: const EdgeInsets.all(16),
