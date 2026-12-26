@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../../core/native_player.dart';
 import 'yt_account.dart';
 
 /// Một video YouTube (kết quả tìm, lịch sử, gợi ý).
@@ -95,7 +96,8 @@ class YtVideo {
 /// Phần lấy luồng và phát viết bằng Kotlin: YtExtract.kt [KOTLIN-IOS-8], YtPlayer.kt [KOTLIN-IOS-9].
 class NativeYt extends ChangeNotifier {
   NativeYt._() {
-    _events.receiveBroadcastStream().listen(_onEvent, onError: (_) {});
+    NativePlayer.events.listen(_onEvent, onError: (_) {});
+    NativePlayer.register(this, _giveUp);
     _pip.setMethodCallHandler((call) async {
       if (call.method == 'changed') _setPip(call.arguments == true);
       return null;
@@ -106,8 +108,7 @@ class NativeYt extends ChangeNotifier {
   static final NativeYt i = NativeYt._();
 
   static const _data = MethodChannel('cubix/newpipe'); // [KOTLIN-IOS-8]
-  static const _player = MethodChannel('cubix/ytplayer'); // [KOTLIN-IOS-9]
-  static const _events = EventChannel('cubix/ytplayer/events'); // [KOTLIN-IOS-9]
+  static const _player = NativePlayer.control; // [KOTLIN-IOS-9]
   static const _pip = MethodChannel('cubix/pip'); // [KOTLIN-IOS-6]
 
   // ---------------- Tìm kiếm ----------------
@@ -470,6 +471,7 @@ class NativeYt extends ChangeNotifier {
     }
     // Đang xem dở video dài thì nhớ chỗ trước khi chuyển.
     _savePosition(force: true);
+    NativePlayer.claim(this);
     shorts = true;
     current = v;
     _resetPlayback(0, v);
@@ -505,6 +507,7 @@ class NativeYt extends ChangeNotifier {
       return;
     }
     _savePosition(force: true);
+    NativePlayer.claim(this);
     var from = same ? position.value : 0;
     if (!same) {
       final old = history.where((h) => h.url == v.url);
@@ -568,7 +571,8 @@ class NativeYt extends ChangeNotifier {
   Future<void> retry() => _openAt(position.value);
 
   void _onEvent(dynamic e) {
-    if (e is! Map || current == null || e['url'] != current!.url) return;
+    // Lệnh bài trước / sau chỉ dành cho mục Nhạc.
+    if (e is! Map || current == null || e['url'] != current!.url || e['command'] != null) return;
     final p = (e['position'] as num).toInt();
     final d = (e['duration'] as num).toInt();
     buffered = (e['buffered'] as num).toInt();
@@ -667,6 +671,11 @@ class NativeYt extends ChangeNotifier {
 
   /// Đóng hẳn: tắt tiếng, bỏ thông báo, bỏ cửa sổ nhỏ.
   Future<void> close() async {
+    _forget();
+    await _player.invokeMethod('stop');
+  }
+
+  void _forget() {
     _savePosition(force: true);
     _openSeq++;
     current = null;
@@ -678,7 +687,11 @@ class NativeYt extends ChangeNotifier {
     playError = '';
     notifyListeners();
     _syncPhone();
-    await _player.invokeMethod('stop');
+  }
+
+  /// Mục Nhạc sắp dùng trình phát: cất video đang giữ (không tắt, trình phát nhận bài mới ngay).
+  void _giveUp() {
+    if (current != null) _forget();
   }
 
   // ---------------- Lịch sử ----------------

@@ -1,10 +1,8 @@
 import '../../core/widgets/rise_in.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-import '../../core/app_settings.dart';
 import '../../core/theme/lux.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
@@ -13,36 +11,42 @@ import '../../core/widgets/lux_widgets.dart';
 import '../../core/widgets/neo_controls.dart';
 import 'music_models.dart';
 import 'online/embed_player.dart';
-import 'online/web_now.dart';
-import 'online/web_platform.dart';
 import 'music_player.dart';
 import 'music_store.dart';
 import 'music_widgets.dart';
 import 'music_yt.dart';
+import 'ytm/ytm_nav.dart';
+import 'ytm/ytm_now_playing.dart';
+import 'ytm/ytm_player.dart';
+import 'ytm/ytm_store.dart';
+import 'ytm/ytm_views.dart';
+import 'ytm/ytm_widgets.dart';
 
-/// Mục Music: thư viện riêng + 4 mục nền tảng (Zing MP3, NhacCuaTui, YouTube Music, Spotify),
-/// mỗi mục mở thẳng trang web chính thức của nền tảng (`online/web_platform.dart`).
-const List<String> _kPlat = ['zing', 'nct', 'ytmusic', 'spotify'];
-
+/// Mục Music: YouTube Music (trang chủ, tìm kiếm, thư viện đồng bộ với tài khoản, phát nền ngay trong
+/// app) và thư viện nhạc trên máy.
 class MusicScreen extends StatefulWidget {
   const MusicScreen({super.key, required this.nav});
 
   final NavController nav;
 
-  /// Nút Back của máy: lùi trong trang nhạc đang xem, nếu có.
+  /// Nút Back của máy: đóng trang con / kết quả tìm / về trang chủ của mục.
   static Future<bool> Function()? back;
 
-  /// Đang xem thư viện riêng (không phải trang web nhạc).
+  /// Trang toàn thẻ, danh sách (để chuyển mục hiện từng khối).
   static bool Function()? library;
 
   @override
   State<MusicScreen> createState() => _MusicScreenState();
 }
 
+/// Phần của dock phụ: 0 trang chủ, 1 tìm kiếm, 2 thư viện tài khoản, 3 nhạc trên máy.
+const int _secLocal = 3;
+
 class _MusicScreenState extends State<MusicScreen> {
-  // 0 = thư viện riêng, 1.. = nền tảng theo _kPlat.
   int _sec = 0;
-  // Trong thư viện: 0 bài hát, 1 danh sách phát, 2 tìm kiếm, 3 đã tải.
+  // Đã mở qua phần nào thì giữ nguyên trạng thái của phần đó.
+  final Set<int> _visited = {0};
+  // Trong nhạc trên máy: 0 bài hát, 1 danh sách phát, 2 tìm kiếm, 3 đã tải.
   int _tab = 0;
   MusicPlaylist? _open;
 
@@ -51,62 +55,55 @@ class _MusicScreenState extends State<MusicScreen> {
   bool _searching = false;
   String _searchErr = '';
 
-  final GlobalKey<MusicWebHostState> _web = GlobalKey<MusicWebHostState>();
-
-  // Đang xem một trang nhạc: tràn viền (ẩn thanh trạng thái và thanh điều hướng của máy).
-  bool _fullOn = false;
-  bool get _full => widget.nav.tab == AppTab.music && _sec > 0 && _open == null;
-
-  void _applyUi() {
-    // Đổi thanh hệ thống làm cả màn đổi cỡ: đợi trang trượt xong mới đổi để không khựng giữa chừng.
-    _uiT?.cancel();
-    if (_full == _fullOn) return;
-    // Vào trang: chờ trượt xong. Rời đi: trả thanh ngay, không để trang chủ hiện ra rồi mới bị đẩy khung.
-    _uiT = Timer(Duration(milliseconds: _full ? 420 : 0), () {
-      if (!mounted || _full == _fullOn) return;
-      _fullOn = _full;
-      SystemChrome.setEnabledSystemUIMode(_fullOn ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
-    });
-  }
-
-  Timer? _uiT;
-
-  // Vuốt lên trên trang thì ẩn thanh, vuốt xuống thì hiện (như YouTube). Đo ngón tay nên đúng cả với
-  // trang cuộn trong khung riêng.
-  int _fingers = 0;
-  double _drag = 0;
-
-  void _onDrag(PointerMoveEvent e) {
-    final dy = e.delta.dy;
-    if (_fingers != 1 || dy.abs() <= e.delta.dx.abs()) return;
-    _drag = (dy > 0) == (_drag > 0) ? _drag + dy : dy;
-    if (_drag < -28) widget.nav.setVisible(false);
-    if (_drag > 28) widget.nav.setVisible(true);
-  }
-
-  void _onUp(PointerEvent _) {
-    if (_fingers > 0) _fingers--;
-  }
-
   @override
   void initState() {
     super.initState();
-    widget.nav.addListener(_applyUi);
     widget.nav.musicBar = () => _navBar();
+    // Chỉ khi trình phát nhúng cũ (WebView) đang mở thì menu mới bỏ hiệu ứng cho đỡ giật.
+    widget.nav.musicHeavy = () => MusicPlayer.instance.embed;
     MusicStore.instance.load();
-    MusicScreen.library = () => _sec == 0 || _open != null;
-    MusicScreen.back = () async => _sec > 0 && (await _web.currentState?.back() ?? false);
+    MusicPlayer.instance.addListener(_localStarted);
+    MusicScreen.library = () => true;
+    MusicScreen.back = () async {
+      if (YtmNav.i.pop()) return true;
+      if (_sec == 1 && (YtmSearchView.back?.call() ?? false)) return true;
+      if (_sec == _secLocal && _open != null) {
+        setState(() => _open = null);
+        return true;
+      }
+      if (_sec != 0) {
+        _show(0);
+        return true;
+      }
+      return false;
+    };
   }
 
   @override
   void dispose() {
-    _uiT?.cancel();
-    widget.nav.removeListener(_applyUi);
+    MusicPlayer.instance.removeListener(_localStarted);
     widget.nav.musicBar = null;
+    widget.nav.musicHeavy = null;
     MusicScreen.back = null;
     MusicScreen.library = null;
     _q.dispose();
     super.dispose();
+  }
+
+  /// Bắt đầu phát nhạc trên máy thì tắt trình phát YouTube Music, khỏi có hai thanh phát.
+  void _localStarted() {
+    if (MusicPlayer.instance.loading && YtmPlayer.i.current != null) unawaited(YtmPlayer.i.stop());
+  }
+
+  void _show(int i) {
+    YtmNav.i.clear();
+    setState(() {
+      _sec = i;
+      _visited.add(i);
+      _open = null;
+    });
+    widget.nav.setVisible(true);
+    widget.nav.bump();
   }
 
   Future<void> _search() async {
@@ -141,34 +138,14 @@ class _MusicScreenState extends State<MusicScreen> {
         const GlassBackdrop(),
         SafeArea(
           bottom: false,
-          top: !_full,
-          left: !_full,
-          right: !_full,
           child: _PlayerInset(
-            builder: (extra) => Stack(
-              fit: StackFit.expand,
-              children: [
-                // Khung nhạc nằm trên đầu nên danh sách chừa chỗ phía trên.
-                if (_sec == 0 || _open != null)
-                  Padding(padding: EdgeInsets.only(top: extra > 12 ? extra : 0), child: _body(barTop + 12)),
-                // Luôn nằm trong cây để trang đang phát không bị tắt khi đổi mục.
-                // Trang web chiếm trọn màn hình, thanh chọn nguồn nổi lên trên và tự ẩn khi vuốt.
-                Listener(
-                  onPointerDown: (_) {
-                    _fingers++;
-                    _drag = 0;
-                  },
-                  onPointerMove: _onDrag,
-                  onPointerUp: _onUp,
-                  onPointerCancel: _onUp,
-                  child: MusicWebHost(
-                      key: _web, platform: _sec > 0 && _open == null ? _kPlat[_sec - 1] : null),
-                ),
-              ],
-            ),
+            builder: (extra) {
+              final pad = (top: extra > 12 ? extra : 8.0, bottom: barTop + 12);
+              return YtmPageStack(pad: pad, root: _sections(pad));
+            },
           ),
         ),
-        // Trình phát nhạc nằm trên đầu; thanh chọn nguồn do dock chung vẽ.
+        // Trình phát nằm trên đầu; thanh chọn phần do dock chung vẽ.
         Positioned(
           key: const ValueKey('music-player'),
           left: 12,
@@ -181,7 +158,7 @@ class _MusicScreenState extends State<MusicScreen> {
               EmbedHost(),
               SizedBox(height: 4),
               MiniPlayer(),
-              WebNowCard(),
+              YtmMiniPlayer(),
             ],
           ),
         ),
@@ -189,7 +166,24 @@ class _MusicScreenState extends State<MusicScreen> {
     );
   }
 
-  /// Thanh dưới của mục Music: thư viện, các trang nhạc và nút thao tác.
+  Widget _sections(YtmPad pad) {
+    Widget view(int i) => switch (i) {
+          0 => YtmHomeView(pad: pad),
+          1 => YtmSearchView(pad: pad),
+          2 => YtmLibraryView(pad: pad),
+          _ => Padding(padding: EdgeInsets.only(top: pad.top), child: _body(pad.bottom)),
+        };
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (var i = 0; i <= _secLocal; i++)
+          if (_visited.contains(i))
+            _SectionPane(key: ValueKey('music-sec-$i'), active: i == _sec, child: view(i)),
+      ],
+    );
+  }
+
+  /// Thanh dưới của mục Music: các phần và nút thao tác.
   Widget _navBar() {
     final cs = Theme.of(context).colorScheme;
     Widget item(int i, String tip, PhosphorDuotoneIconData icon) {
@@ -199,15 +193,7 @@ class _MusicScreenState extends State<MusicScreen> {
           message: tip,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () {
-              setState(() {
-                _sec = i;
-                _open = null;
-              });
-              widget.nav.setVisible(true);
-              widget.nav.bump();
-              _applyUi();
-            },
+            onTap: () => _show(i),
             child: Center(child: LuxDockSlot(icon: icon, on: on)),
           ),
         ),
@@ -216,10 +202,10 @@ class _MusicScreenState extends State<MusicScreen> {
 
     return Row(
       children: [
-        item(0, 'Thư viện', PhosphorIconsDuotone.playlist),
-        for (var i = 0; i < _kPlat.length; i++)
-          item(i + 1, musicSrc(_kPlat[i]).name,
-              _kPlat[i] == 'ytmusic' ? PhosphorIconsDuotone.playCircle : musicSrc(_kPlat[i]).icon),
+        item(0, 'Trang chủ', PhosphorIconsDuotone.houseSimple),
+        item(1, 'Tìm kiếm', PhosphorIconsDuotone.magnifyingGlass),
+        item(2, 'Thư viện', PhosphorIconsDuotone.books),
+        item(_secLocal, 'Nhạc trên máy', PhosphorIconsDuotone.folderSimple),
         Expanded(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -231,19 +217,29 @@ class _MusicScreenState extends State<MusicScreen> {
     );
   }
 
-  /// Nút ba chấm: ở Thư viện là thêm nhạc, ở trang web là lùi / trang chủ / tải lại.
+  /// Nút ba chấm: nhạc trên máy là thêm nhạc; còn lại là tải lại, đồng bộ, tài khoản.
   void _moreMenu() {
-    if (_sec == 0) {
+    if (_sec == _secLocal) {
       _addMenu();
       return;
     }
+    final signed = YtmStore.i.signedIn == true;
     showNeoMenu(context, [
-      NeoMenuItem('Lùi', PhosphorIconsDuotone.arrowLeft, () => _web.currentState?.back()),
-      NeoMenuItem('Trang chủ', PhosphorIconsDuotone.house, () => _web.currentState?.home()),
-      NeoMenuItem('Tải lại', PhosphorIconsDuotone.arrowClockwise, () => _web.currentState?.reload()),
-      if (_kPlat[_sec - 1] != 'zing')
-        NeoMenuItem('Đổi kiểu máy tính / điện thoại', PhosphorIconsDuotone.desktop,
-            () => _web.currentState?.toggleDesktop()),
+      NeoMenuItem('Tải lại trang chủ', PhosphorIconsDuotone.arrowClockwise, () {
+        _show(0);
+        YtmStore.i.refreshHome();
+      }),
+      if (signed)
+        NeoMenuItem('Đồng bộ thư viện', PhosphorIconsDuotone.arrowsClockwise, () async {
+          _show(2);
+          await YtmStore.i.loadLibrary(force: true);
+          if (mounted && YtmStore.i.libraryError.isEmpty) showToast(context, 'Đã đồng bộ thư viện.');
+        })
+      else
+        NeoMenuItem('Đăng nhập Google', PhosphorIconsDuotone.signIn, () => ytmSignIn(context)),
+      NeoMenuItem('Tài khoản và đăng xuất', PhosphorIconsDuotone.userCircle, () => widget.nav.onSettings?.call()),
+      if (YtmPlayer.i.current != null)
+        NeoMenuItem('Tắt nhạc', PhosphorIconsDuotone.stopCircle, () => YtmPlayer.i.stop()),
     ]);
   }
 
@@ -360,7 +356,7 @@ class _MusicScreenState extends State<MusicScreen> {
       ..sort((a, b) => b.addedAt.compareTo(a.addedAt));
     if (list.isEmpty) {
       return _empty(
-          'Thư viện riêng đang trống.\n\nBấm dấu + để thêm nhạc từ máy, hoặc vào "Tìm kiếm" để nghe nhạc YouTube, hoặc đồng bộ danh sách phát từ YouTube Music, Spotify... rồi bấm biểu tượng lưu cạnh bài.');
+          'Nhạc trên máy đang trống.\n\nBấm ba chấm để thêm nhạc từ máy, hoặc vào tab "Tìm kiếm" ở trên rồi bấm biểu tượng lưu cạnh bài.');
     }
     return Column(
       children: [
@@ -505,7 +501,7 @@ class _MusicScreenState extends State<MusicScreen> {
     ]..sort((a, b) => b.addedAt.compareTo(a.addedAt));
     if (list.isEmpty) {
       return _empty(
-          'Chưa có bài nào nghe được không cần mạng.\n\nBấm biểu tượng mũi tên xuống cạnh bài YouTube hoặc link âm thanh để tải về máy. Bài SoundCloud tải được khi nghệ sĩ bật cho tải. YouTube Music, Spotify, Deezer chỉ nghe online.');
+          'Chưa có bài nào nghe được không cần mạng.\n\nBấm biểu tượng mũi tên xuống cạnh bài trong tab "Tìm kiếm", hoặc "Tải về máy" trong menu bài YouTube Music.');
     }
     return Column(
       children: [
@@ -564,7 +560,7 @@ class _MusicScreenState extends State<MusicScreen> {
   }
 }
 
-/// Chừa chỗ cuối trang cho trình phát. Chỉ dựng lại trang khi chiều cao trình phát đổi, không phải
+/// Chừa chỗ đầu trang cho trình phát. Chỉ dựng lại trang khi chiều cao trình phát đổi, không phải
 /// mỗi lần thanh tiến độ nhích (trước đây cả màn Music bị dựng lại liên tục khi đang phát).
 class _PlayerInset extends StatefulWidget {
   const _PlayerInset({required this.builder});
@@ -580,9 +576,9 @@ class _PlayerInsetState extends State<_PlayerInset> {
   static double _measure() {
     final p = MusicPlayer.instance;
     final t = p.current;
-    final web = WebNow.instance.active ? 60.0 : 0.0;
-    if (t == null) return web > 0 ? web + 8 : 12;
-    return 92 + web + (p.embed ? embedHeight(t.source) + 4 : 0);
+    final yt = YtmPlayer.i.current != null ? kYtmMiniHeight : 0.0;
+    if (t == null) return yt > 0 ? yt + 8 : 12;
+    return 92 + yt + (p.embed ? embedHeight(t.source) + 4 : 0);
   }
 
   void _changed() {
@@ -594,18 +590,64 @@ class _PlayerInsetState extends State<_PlayerInset> {
   void initState() {
     super.initState();
     MusicPlayer.instance.addListener(_changed);
-    WebNow.instance.addListener(_changed);
+    YtmPlayer.i.addListener(_changed);
   }
 
   @override
   void dispose() {
     MusicPlayer.instance.removeListener(_changed);
-    WebNow.instance.removeListener(_changed);
+    YtmPlayer.i.removeListener(_changed);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => widget.builder(_extra);
+}
+
+/// Một phần của mục Music: ẩn thì giữ trạng thái, mở ra thì trượt nhẹ từ dưới lên.
+class _SectionPane extends StatefulWidget {
+  const _SectionPane({super.key, required this.active, required this.child});
+  final bool active;
+  final Widget child;
+
+  @override
+  State<_SectionPane> createState() => _SectionPaneState();
+}
+
+class _SectionPaneState extends State<_SectionPane> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 260), value: 1);
+  late final Animation<double> _t = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+
+  @override
+  void didUpdateWidget(_SectionPane old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Offstage(
+      offstage: !widget.active,
+      child: TickerMode(
+        enabled: widget.active,
+        child: FadeTransition(
+          opacity: _t,
+          child: AnimatedBuilder(
+            animation: _t,
+            child: widget.child,
+            builder: (_, child) => Transform.translate(offset: Offset(0, (1 - _t.value) * 28), child: child),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Chi tiết một danh sách phát (của mình hoặc đồng bộ từ nền tảng).

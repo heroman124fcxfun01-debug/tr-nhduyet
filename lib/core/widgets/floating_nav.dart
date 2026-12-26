@@ -70,8 +70,11 @@ class NavController extends ChangeNotifier {
   /// Bộ điều khiển đang dùng của app (để menu biết có đang nằm trên trang web nặng không).
   static NavController? current;
 
-  /// Phía sau là một WebView (tab Web hoặc mục YouTube): hiệu ứng xổ ra làm giật nên bỏ.
-  bool get overWebView => tab == AppTab.web || tab == AppTab.music || heavy.value;
+  /// Phía sau là một WebView (tab Web, mục YouTube web, trình phát nhúng): hiệu ứng xổ ra làm giật nên bỏ.
+  bool get overWebView => tab == AppTab.web || heavy.value || (tab == AppTab.music && (musicHeavy?.call() ?? false));
+
+  /// Màn Music báo đang có WebView phía sau.
+  bool Function()? musicHeavy;
 
   AppTab tab = AppTab.web;
 

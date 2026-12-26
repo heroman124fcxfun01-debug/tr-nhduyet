@@ -3,7 +3,7 @@ package com.cubix.cubix
 // ===== MÃ KOTLIN (CHỈ ANDROID) [KOTLIN-IOS-9] =====
 // Trình phát YouTube riêng bằng AndroidX Media3 (ExoPlayer): ghép hình độ phân giải cao với tiếng,
 // phát nền + thông báo điều khiển (MediaSessionService), hình vẽ vào Texture để Flutter hiển thị.
-// Giao diện nằm hết ở Dart (lib/features/macro/youtube/yt_native.dart).
+// Giao diện nằm hết ở Dart (lib/features/macro/youtube/yt_native.dart và lib/features/music/ytm/).
 // iOS: viết lại bằng AVPlayer + MPNowPlayingInfoCenter, giữ nguyên tên kênh và lệnh.
 
 import android.app.Activity
@@ -15,11 +15,13 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.VideoSize
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -33,6 +35,8 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
@@ -56,6 +60,7 @@ object YtPlayer {
     private var producer: TextureRegistry.SurfaceProducer? = null
 
     private var player: ExoPlayer? = null
+    private var face: Face? = null
     var session: MediaSession? = null
         private set
     var service: YtPlayerService? = null
@@ -74,6 +79,14 @@ object YtPlayer {
     private var seq = 0
     private var retriedAt = 0L
 
+    /** Mục Nhạc: nút trên thông báo / màn khoá là bài trước, bài sau (thay vì lùi, tới 10 giây). */
+    private var music = false
+
+    /** Tên bài, nghệ sĩ, ảnh do mục Nhạc đưa sang (đẹp hơn tên video của YouTube); rỗng = lấy của video. */
+    private var label = Label("", "", "")
+
+    private class Label(val title: String, val artist: String, val art: String)
+
     fun register(activity: Activity, engine: FlutterEngine) {
         app = activity.applicationContext
         registry = engine.renderer
@@ -81,14 +94,22 @@ object YtPlayer {
         val messenger = engine.dartExecutor.binaryMessenger
         MethodChannel(messenger, "cubix/ytplayer").setMethodCallHandler { call, result ->
             when (call.method) {
-                "open" -> open(
-                    call.argument<String>("url") ?: "",
-                    call.argument<Int>("height") ?: 720,
-                    call.argument<Boolean>("audioOnly") ?: false,
-                    (call.argument<Number>("position") ?: 0).toLong(),
-                    call.argument<Boolean>("play") ?: true,
-                    result
-                )
+                "open" -> {
+                    music = call.argument<Boolean>("music") ?: false
+                    label = Label(
+                        call.argument<String>("title") ?: "",
+                        call.argument<String>("artist") ?: "",
+                        call.argument<String>("art") ?: ""
+                    )
+                    open(
+                        call.argument<String>("url") ?: "",
+                        call.argument<Int>("height") ?: 720,
+                        call.argument<Boolean>("audioOnly") ?: false,
+                        (call.argument<Number>("position") ?: 0).toLong(),
+                        call.argument<Boolean>("play") ?: true,
+                        result
+                    )
+                }
                 "play" -> {
                     player?.let {
                         if (it.playbackState == Player.STATE_ENDED) it.seekTo(0)
@@ -219,8 +240,88 @@ object YtPlayer {
         return p
     }
 
+    /**
+     * Mặt ngoài của trình phát đưa cho MediaSession: ở mục Nhạc thì có nút bài trước / bài sau dù ExoPlayer
+     * chỉ giữ một bài, bấm vào là báo sang Dart (hàng đợi nằm ở Dart).
+     */
+    private class Face(inner: Player) : ForwardingSimpleBasePlayer(inner) {
+        fun refresh() = invalidateState()
+
+        override fun getState(): SimpleBasePlayer.State {
+            val state = super.getState()
+            if (!YtPlayer.music) return state
+            return state.buildUpon()
+                .setAvailableCommands(
+                    state.availableCommands.buildUpon()
+                        .addAll(
+                            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM
+                        )
+                        .build()
+                )
+                .build()
+        }
+
+        override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
+            if (YtPlayer.music) {
+                when (seekCommand) {
+                    Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> {
+                        YtPlayer.command("next")
+                        return Futures.immediateVoidFuture()
+                    }
+                    Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> {
+                        YtPlayer.command("prev")
+                        return Futures.immediateVoidFuture()
+                    }
+                }
+            }
+            return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
+        }
+    }
+
+    private fun command(name: String) {
+        sink?.success(mapOf("url" to url, "command" to name))
+    }
+
+    private fun buttons(): List<CommandButton> = if (music) {
+        listOf(
+            CommandButton.Builder(CommandButton.ICON_PREVIOUS)
+                .setDisplayName("Bài trước")
+                .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS)
+                .setSlots(CommandButton.SLOT_BACK)
+                .build(),
+            CommandButton.Builder(CommandButton.ICON_NEXT)
+                .setDisplayName("Bài sau")
+                .setPlayerCommand(Player.COMMAND_SEEK_TO_NEXT)
+                .setSlots(CommandButton.SLOT_FORWARD)
+                .build()
+        )
+    } else {
+        listOf(
+            CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10)
+                .setDisplayName("Lùi 10 giây")
+                .setPlayerCommand(Player.COMMAND_SEEK_BACK)
+                .setSlots(CommandButton.SLOT_BACK)
+                .build(),
+            CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_10)
+                .setDisplayName("Tới 10 giây")
+                .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
+                .setSlots(CommandButton.SLOT_FORWARD)
+                .build()
+        )
+    }
+
+    private var shownMusic = false
+
     private fun ensurePlayer(): ExoPlayer {
-        player?.let { return it }
+        player?.let {
+            if (shownMusic != music) {
+                shownMusic = music
+                face?.refresh()
+                session?.setMediaButtonPreferences(buttons())
+            }
+            return it
+        }
         val load = DefaultLoadControl.Builder()
             .setBufferDurationsMs(20_000, 50_000, 800, 2_000)
             .build()
@@ -242,23 +343,13 @@ object YtPlayer {
         val open = PendingIntent.getActivity(
             app, 9, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        session = MediaSession.Builder(app, p)
+        val f = Face(p)
+        face = f
+        shownMusic = music
+        session = MediaSession.Builder(app, f)
             .setId("cubix_youtube")
             .setSessionActivity(open)
-            .setMediaButtonPreferences(
-                listOf(
-                    CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10)
-                        .setDisplayName("Lùi 10 giây")
-                        .setPlayerCommand(Player.COMMAND_SEEK_BACK)
-                        .setSlots(CommandButton.SLOT_BACK)
-                        .build(),
-                    CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_10)
-                        .setDisplayName("Tới 10 giây")
-                        .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
-                        .setSlots(CommandButton.SLOT_FORWARD)
-                        .build()
-                )
-            )
+            .setMediaButtonPreferences(buttons())
             .build()
         return p
     }
@@ -275,6 +366,7 @@ object YtPlayer {
         session = null
         player?.release()
         player = null
+        face = null
         url = ""
         error = ""
         frame = false
@@ -309,9 +401,14 @@ object YtPlayer {
         result: MethodChannel.Result
     ) {
         if (newUrl != url) {
-            // Video khác: dừng cái đang phát để khỏi nghe tiếng cũ trong lúc chờ lấy luồng.
-            player?.stop()
-            player?.clearMediaItems()
+            // Video khác: dừng cái đang phát để khỏi nghe tiếng cũ trong lúc chờ lấy luồng. Nghe nhạc thì chỉ
+            // tạm dừng, để thông báo (nhất là khi đang tắt màn hình) không biến mất giữa hai bài.
+            if (music) {
+                player?.pause()
+            } else {
+                player?.stop()
+                player?.clearMediaItems()
+            }
             frame = false
             videoW = 0
             videoH = 0
@@ -353,10 +450,11 @@ object YtPlayer {
         val wantUrl = url
         val wantHeight = maxHeight
         val wantAudio = audioOnly
+        val wantLabel = label
         YtExtract.background({
             val info = YtExtract.info(wantUrl, fresh)
             // fresh = lần thử lại sau lỗi: bỏ cách chia đoạn, phát thẳng tệp.
-            build(info, wantHeight, wantAudio, fresh)
+            build(info, wantHeight, wantAudio, fresh, wantLabel)
         }) { loaded, e ->
             if (mine != seq) {
                 done(null, null)
@@ -463,14 +561,14 @@ object YtPlayer {
         return ProgressiveMediaSource.Factory(http()).createMediaSource(withUri)
     }
 
-    private fun build(info: StreamInfo, maxH: Int, onlyAudio: Boolean, plain: Boolean): Loaded {
+    private fun build(info: StreamInfo, maxH: Int, onlyAudio: Boolean, plain: Boolean, name: Label): Loaded {
         val item = MediaItem.Builder()
             .setMediaId(info.url)
             .setMediaMetadata(
                 MediaMetadata.Builder()
-                    .setTitle(info.name)
-                    .setArtist(info.uploaderName ?: "")
-                    .setArtworkUri(Uri.parse(YtExtract.image(info.thumbnails, 640)))
+                    .setTitle(name.title.ifEmpty { info.name })
+                    .setArtist(name.artist.ifEmpty { info.uploaderName ?: "" })
+                    .setArtworkUri(Uri.parse(name.art.ifEmpty { YtExtract.image(info.thumbnails, 640) }))
                     .build()
             )
             .build()

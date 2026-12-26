@@ -117,6 +117,86 @@ class YtmClient {
     return YtmPage<T>(page.items.whereType<T>().toList(), page.next);
   }
 
+  // ---- Trang album, playlist, nghệ sĩ, hàng đợi ----
+
+  /// [browseId]: `MPREb_...` (album) hoặc `VL...` (playlist).
+  Future<YtmCollection> collection(String browseId) =>
+      _call('browse', {'browseId': browseId}, parseCollectionPage);
+
+  Future<({List<SongItem> songs, YtmNext? next})> listMore(YtmNext next) =>
+      _continue('browse', next, parseListMore);
+
+  Future<YtmArtistPage> artist(String browseId) => _call('browse', {'browseId': browseId}, parseArtistPage);
+
+  Future<({List<YtmItem> items, YtmNext? next})> more(YtmMore more) => _call(
+      'browse',
+      {'browseId': more.browseId, if (more.params != null) 'params': more.params},
+      parseMorePage);
+
+  Future<({List<YtmItem> items, YtmNext? next})> moreNext(YtmNext next) =>
+      _continue('browse', next, parseMorePage);
+
+  /// Hàng đợi tự động: quanh [videoId], hoặc theo [playlistId] (đài của nghệ sĩ, album...).
+  Future<YtmQueue> queue({String? videoId, String? playlistId}) => _call(
+      'next',
+      {
+        if (videoId != null) 'videoId': videoId,
+        'playlistId': playlistId ?? 'RDAMVM$videoId',
+        'isAudioOnly': true,
+        'enablePersistentPlaylistPanel': true,
+      },
+      parseQueue);
+
+  Future<YtmQueue> queueMore(String continuation, {required String videoId, String? playlistId}) => _continue(
+      'next', YtmNext(continuation), parseQueue, {
+        'videoId': videoId,
+        'playlistId': playlistId ?? 'RDAMVM$videoId',
+        'isAudioOnly': true,
+        'enablePersistentPlaylistPanel': true,
+      });
+
+  Future<List<String>> suggestions(String input) =>
+      _call('music/get_search_suggestions', {'input': input}, parseSuggestions);
+
+  // ---- Ghi vào thư viện (cần đăng nhập) ----
+
+  /// Thích / bỏ thích một bài (hiện trong "Bài hát đã thích").
+  Future<void> like(String videoId, bool on) => _write(on ? 'like/like' : 'like/removelike', {
+        'target': {'videoId': videoId}
+      });
+
+  /// Lưu / bỏ lưu một album hoặc playlist trong thư viện.
+  Future<void> savePlaylist(String playlistId, bool on) =>
+      _write(on ? 'like/like' : 'like/removelike', {
+        'target': {'playlistId': playlistId}
+      });
+
+  /// Thêm một bài vào playlist của mình.
+  Future<void> addToPlaylist(String playlistId, String videoId) => _write('browse/edit_playlist', {
+        'playlistId': playlistId,
+        'actions': [
+          {'action': 'ACTION_ADD_VIDEO', 'addedVideoId': videoId}
+        ],
+      });
+
+  /// Tạo playlist riêng tư mới, kèm một bài.
+  Future<void> createPlaylist(String title, String videoId) => _write('playlist/create', {
+        'title': title,
+        'privacyStatus': 'PRIVATE',
+        'videoIds': [videoId],
+      });
+
+  Future<void> _write(String endpoint, Map<String, Object?> body) async {
+    if (await cookie?.call() == null) throw const YtmException('Đăng nhập YouTube Music để làm việc này.');
+    final failed = await _call(endpoint, body, _writeFailed);
+    if (failed) throw const YtmException('YouTube Music không nhận thao tác này.');
+  }
+
+  static bool _writeFailed(Map<String, dynamic> j) {
+    final status = j['status'];
+    return j['error'] != null || (status is String && status != 'STATUS_SUCCEEDED');
+  }
+
   // ---- Thư viện cá nhân (cần đăng nhập) ----
 
   /// Playlist trong thư viện: tự tạo và đã lưu.
@@ -127,6 +207,12 @@ class YtmClient {
 
   /// Bài hát đã lưu vào thư viện (thẻ "Bài hát" của thư viện).
   Future<YtmPage<SongItem>> librarySongs() => _library({'browseId': 'FEmusic_liked_videos'});
+
+  /// Album đã lưu.
+  Future<YtmPage<AlbumItem>> libraryAlbums() => _library({'browseId': 'FEmusic_liked_albums'});
+
+  /// Nghệ sĩ đã đăng ký.
+  Future<YtmPage<ArtistItem>> libraryArtists() => _library({'browseId': 'FEmusic_library_corpus_artists'});
 
   /// Trang tiếp của một danh sách trong thư viện.
   Future<YtmPage<T>> libraryMore<T extends YtmItem>(YtmNext next) async {
@@ -145,12 +231,13 @@ class YtmClient {
 
   // ---- Gửi và đọc ----
 
-  Future<R> _continue<R>(String endpoint, YtmNext next, R Function(Map<String, dynamic>) parse) {
+  Future<R> _continue<R>(String endpoint, YtmNext next, R Function(Map<String, dynamic>) parse,
+      [Map<String, Object?> body = const {}]) {
     // Mã đã được mã hoá sẵn cho đường dẫn, ghép thẳng để không bị mã hoá lần nữa.
     final t = next.token;
     return next.inQuery
-        ? _call(endpoint, const {}, parse, '&ctoken=$t&continuation=$t&type=next')
-        : _call(endpoint, {'continuation': t}, parse);
+        ? _call(endpoint, body, parse, '&ctoken=$t&continuation=$t&type=next')
+        : _call(endpoint, {...body, 'continuation': t}, parse);
   }
 
   Future<R> _call<R>(String endpoint, Map<String, Object?> body,

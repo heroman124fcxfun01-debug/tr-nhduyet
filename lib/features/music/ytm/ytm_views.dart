@@ -1,0 +1,1193 @@
+/// Các trang của mục Nhạc: trang chủ, tìm kiếm, thư viện của tài khoản, album / playlist, nghệ sĩ,
+/// "Xem thêm" và chồng trang con.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../core/theme/lux.dart';
+import '../../../core/toast.dart';
+import '../../../core/widgets/glass.dart';
+import '../../../core/widgets/lux_widgets.dart';
+import '../../../core/widgets/rise_in.dart';
+import 'ytm_client.dart';
+import 'ytm_models.dart';
+import 'ytm_nav.dart';
+import 'ytm_player.dart';
+import 'ytm_store.dart';
+import 'ytm_widgets.dart';
+
+/// Chừa đầu trang cho thanh phát và cuối trang cho dock.
+typedef YtmPad = ({double top, double bottom});
+
+Widget _rise(int i, Widget child) => i < 7 ? RiseIn(index: i, child: child) : child;
+
+/// Cuộn gần cuối thì gọi [onEnd].
+class _NearEnd extends StatelessWidget {
+  const _NearEnd({required this.onEnd, required this.child});
+  final VoidCallback onEnd;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<ScrollUpdateNotification>(
+        onNotification: (n) {
+          if (n.depth == 0 && n.metrics.extentAfter < 600) onEnd();
+          return false;
+        },
+        child: child,
+      );
+}
+
+const _moreSpinner = Padding(
+  padding: EdgeInsets.all(16),
+  child: Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))),
+);
+
+// ---------------------------------------------------------------- Trang chủ
+
+class YtmHomeView extends StatefulWidget {
+  const YtmHomeView({super.key, required this.pad});
+  final YtmPad pad;
+
+  @override
+  State<YtmHomeView> createState() => _YtmHomeViewState();
+}
+
+class _YtmHomeViewState extends State<YtmHomeView> {
+  bool _busy = false;
+  bool _more = false;
+  String _error = '';
+  int _seq = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    YtmStore.i.addListener(_changed);
+    unawaited(YtmStore.i.refreshSession().then((_) {
+      if (mounted && YtmStore.i.home == null) _load();
+    }));
+  }
+
+  @override
+  void dispose() {
+    YtmStore.i.removeListener(_changed);
+    super.dispose();
+  }
+
+  /// Đăng nhập / đăng xuất xong thì trang chủ bị xoá: tải lại.
+  void _changed() {
+    if (mounted && YtmStore.i.home == null && !_busy) _load();
+  }
+
+  Future<void> _load() async {
+    final seq = ++_seq;
+    setState(() {
+      _busy = true;
+      _error = '';
+    });
+    try {
+      final home = await YtmStore.i.client.home();
+      if (!mounted || seq != _seq) return;
+      YtmStore.i.home = home;
+      if (home.sections.isEmpty) _error = 'Chưa có gợi ý nào.';
+    } catch (e) {
+      if (mounted && seq == _seq) _error = YtmStore.message(e);
+    } finally {
+      if (mounted && seq == _seq) setState(() => _busy = false);
+    }
+    // Trang đầu của YouTube Music thường chỉ 1-3 hàng: lấy thêm một đoạn cho đủ một màn.
+    if (mounted && seq == _seq && (YtmStore.i.home?.sections.length ?? 0) < 4) unawaited(_loadMore());
+  }
+
+  Future<void> _loadMore() async {
+    final home = YtmStore.i.home;
+    final next = home?.next;
+    if (next == null || _more || _busy) return;
+    final seq = _seq;
+    setState(() => _more = true);
+    try {
+      final r = await YtmStore.i.client.homeMore(next);
+      if (!mounted || seq != _seq || !identical(YtmStore.i.home, home)) return;
+      YtmStore.i.home = YtmHome([...home!.sections, ...r.sections], r.next);
+    } catch (_) {
+      if (identical(YtmStore.i.home, home) && home != null) YtmStore.i.home = YtmHome(home.sections);
+    } finally {
+      if (mounted) setState(() => _more = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sections = YtmStore.i.home?.sections ?? const <YtmSection>[];
+    return RefreshIndicator(
+      edgeOffset: widget.pad.top,
+      onRefresh: () async {
+        YtmStore.i.home = null;
+        await _load();
+      },
+      child: _NearEnd(
+        onEnd: _loadMore,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.only(top: widget.pad.top, bottom: widget.pad.bottom),
+          children: [
+            if (sections.isEmpty && _busy) const YtmSkeleton(),
+            if (sections.isEmpty && !_busy && _error.isNotEmpty) YtmError(_error, onRetry: _load),
+            for (var i = 0; i < sections.length; i++)
+              _rise(i, YtmShelf(sections[i], key: ValueKey('${sections[i].title}-$i'))),
+            if (_more) _moreSpinner,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Tìm kiếm
+
+const _filters = ['Tất cả', 'Bài hát', 'Album', 'Nghệ sĩ', 'Playlist'];
+
+class YtmSearchView extends StatefulWidget {
+  const YtmSearchView({super.key, required this.pad});
+  final YtmPad pad;
+
+  /// Nút Back: đang có kết quả thì bỏ kết quả trước.
+  static bool Function()? back;
+
+  @override
+  State<YtmSearchView> createState() => _YtmSearchViewState();
+}
+
+class _YtmSearchViewState extends State<YtmSearchView> {
+  final TextEditingController _q = TextEditingController();
+  final FocusNode _focus = FocusNode();
+  Timer? _debounce;
+  List<String> _suggest = const [];
+  List<String> _recent = const [];
+
+  String _query = '';
+  int _filter = 0;
+  YtmSearch? _all;
+  YtmPage<YtmItem>? _one;
+  bool _busy = false;
+  bool _more = false;
+  String _error = '';
+  int _seq = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => _recent = p.getStringList('ytm_recent') ?? const []);
+    });
+    _focus.addListener(() => setState(() {}));
+    YtmSearchView.back = () {
+      if (_focus.hasFocus && _query.isNotEmpty) {
+        _focus.unfocus();
+        return true;
+      }
+      if (_query.isEmpty) return false;
+      setState(() {
+        _query = '';
+        _q.clear();
+        _all = null;
+        _one = null;
+        _error = '';
+        _seq++;
+        _busy = false;
+      });
+      return true;
+    };
+  }
+
+  @override
+  void dispose() {
+    YtmSearchView.back = null;
+    _debounce?.cancel();
+    _q.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _typed(String text) {
+    _debounce?.cancel();
+    final t = text.trim();
+    if (t.isEmpty) {
+      setState(() => _suggest = const []);
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 220), () async {
+      try {
+        final r = await YtmStore.i.client.suggestions(t);
+        if (mounted && _q.text.trim() == t) setState(() => _suggest = r);
+      } catch (_) {}
+    });
+  }
+
+  Future<void> _search(String text, {int? filter}) async {
+    final q = text.trim();
+    if (q.isEmpty) return;
+    _debounce?.cancel();
+    _q.text = q;
+    _focus.unfocus();
+    final seq = ++_seq;
+    final f = filter ?? _filter;
+    setState(() {
+      _query = q;
+      _filter = f;
+      _busy = true;
+      _error = '';
+      _all = null;
+      _one = null;
+      _suggest = const [];
+    });
+    final recent = [q, ..._recent.where((e) => e != q)].take(12).toList();
+    _recent = recent;
+    unawaited(SharedPreferences.getInstance().then((p) => p.setStringList('ytm_recent', recent)));
+    try {
+      if (f == 0) {
+        final r = await YtmStore.i.client.searchAll(q);
+        if (!mounted || seq != _seq) return;
+        setState(() {
+          _all = r;
+          if (r.isEmpty) _error = 'Không thấy kết quả.';
+        });
+      } else {
+        final r = await YtmStore.i.client.search(q, YtmFilter.values[f - 1]);
+        if (!mounted || seq != _seq) return;
+        setState(() {
+          _one = r;
+          if (r.items.isEmpty) _error = 'Không thấy kết quả.';
+        });
+      }
+    } catch (e) {
+      if (mounted && seq == _seq) setState(() => _error = YtmStore.message(e));
+    } finally {
+      if (mounted && seq == _seq) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _loadMore() async {
+    final page = _one;
+    final next = page?.next;
+    if (page == null || next == null || _more) return;
+    final seq = _seq;
+    setState(() => _more = true);
+    try {
+      final r = await YtmStore.i.client.searchMore<YtmItem>(next);
+      if (!mounted || seq != _seq) return;
+      final seen = {for (final x in page.items) x.id};
+      setState(() => _one = YtmPage([...page.items, ...r.items.where((x) => !seen.contains(x.id))], r.next));
+    } catch (_) {
+      if (mounted && seq == _seq) setState(() => _one = YtmPage(page.items));
+    } finally {
+      if (mounted) setState(() => _more = false);
+    }
+  }
+
+  void _setFilter(int f) {
+    if (f == _filter) return;
+    if (_query.isEmpty) {
+      setState(() => _filter = f);
+    } else {
+      _search(_query, filter: f);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final showHints = _focus.hasFocus || _query.isEmpty;
+    return Padding(
+      padding: EdgeInsets.only(top: widget.pad.top),
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
+          child: GlassBox(
+            radius: 99,
+            blur: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(children: [
+              PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 22, color: cs.onSurface.withValues(alpha: 0.7)),
+              const SizedBox(width: 9),
+              Expanded(
+                child: TextField(
+                  controller: _q,
+                  focusNode: _focus,
+                  textInputAction: TextInputAction.search,
+                  onChanged: _typed,
+                  onSubmitted: _search,
+                  style: const TextStyle(fontSize: 16),
+                  decoration: const InputDecoration(
+                    hintText: 'Tìm bài hát, album, nghệ sĩ...',
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                  ),
+                ),
+              ),
+              if (_q.text.isNotEmpty)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    _q.clear();
+                    setState(() => _suggest = const []);
+                    _focus.requestFocus();
+                  },
+                  icon: const PhosphorIcon(PhosphorIconsDuotone.x, size: 18),
+                ),
+            ]),
+          ),
+        ),
+        SizedBox(
+          height: 36,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            itemCount: _filters.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 7),
+            itemBuilder: (_, i) =>
+                LuxButton(label: _filters[i], height: 34, black: i == _filter, onTap: () => _setFilter(i)),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Expanded(child: showHints ? _hints(cs) : _results()),
+      ]),
+    );
+  }
+
+  Widget _hints(ColorScheme cs) {
+    final typing = _q.text.trim().isNotEmpty;
+    final list = typing ? _suggest : _recent;
+    return ListView(
+      padding: EdgeInsets.only(bottom: widget.pad.bottom),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      children: [
+        for (final s in list)
+          ListTile(
+            dense: true,
+            leading: PhosphorIcon(
+                typing ? PhosphorIconsDuotone.magnifyingGlass : PhosphorIconsDuotone.clockCounterClockwise,
+                size: 20),
+            title: Text(s, style: const TextStyle(fontSize: 14.5)),
+            trailing: IconButton(
+              onPressed: () {
+                _q.text = s;
+                _q.selection = TextSelection.collapsed(offset: s.length);
+                _focus.requestFocus();
+                _typed(s);
+              },
+              icon: const PhosphorIcon(PhosphorIconsDuotone.arrowUpLeft, size: 18),
+            ),
+            onTap: () => _search(s),
+          ),
+        if (!typing && list.isEmpty)
+          const YtmError('Gõ tên bài hát, album, nghệ sĩ hay playlist để tìm trong YouTube Music.'),
+        if (!typing && list.isNotEmpty)
+          TextButton(
+            onPressed: () async {
+              setState(() => _recent = const []);
+              (await SharedPreferences.getInstance()).remove('ytm_recent');
+            },
+            child: const Text('Xoá lịch sử tìm'),
+          ),
+      ],
+    );
+  }
+
+  Widget _results() {
+    if (_busy) return const Align(alignment: Alignment.topCenter, child: YtmSkeleton());
+    if (_error.isNotEmpty) return YtmError(_error, onRetry: () => _search(_query));
+    final all = _all;
+    final bottom = EdgeInsets.only(bottom: widget.pad.bottom);
+    if (_filter == 0) {
+      if (all == null) return const SizedBox.shrink();
+      return ListView(padding: bottom, keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
+        if (all.songs.items.isNotEmpty) ...[
+          YtmSectionTitle('Bài hát', onMore: () => _setFilter(1)),
+          for (final (i, s) in all.songs.items.take(5).indexed)
+            _rise(i, YtmSongTile(s, onTap: () => YtmPlayer.i.playSong(s))),
+        ],
+        if (all.artists.items.isNotEmpty)
+          YtmShelf(YtmSection('Nghệ sĩ', all.artists.items)),
+        if (all.albums.items.isNotEmpty) YtmShelf(YtmSection('Album', all.albums.items)),
+        if (all.playlists.items.isNotEmpty) YtmShelf(YtmSection('Playlist', all.playlists.items)),
+      ]);
+    }
+    final page = _one;
+    if (page == null) return const SizedBox.shrink();
+    final items = page.items;
+    return _NearEnd(
+      onEnd: _loadMore,
+      child: ListView.builder(
+        padding: bottom,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        itemCount: items.length + (_more ? 1 : 0),
+        itemBuilder: (context, i) {
+          if (i == items.length) return _moreSpinner;
+          return _rise(i, YtmItemRow(items[i]));
+        },
+      ),
+    );
+  }
+}
+
+/// Một mục dạng dòng (bài hát, album, nghệ sĩ, playlist).
+class YtmItemRow extends StatelessWidget {
+  const YtmItemRow(this.item, {super.key});
+  final YtmItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final it = item;
+    if (it is SongItem) return YtmSongTile(it, onTap: () => YtmPlayer.i.playSong(it));
+    final soft = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
+    final sub = switch (it) {
+      AlbumItem a => [if (a.type != null) a.type!, a.artistText, if (a.year != null) '${a.year}']
+          .where((e) => e.isNotEmpty)
+          .join(' • '),
+      ArtistItem r => r.subtitle ?? 'Nghệ sĩ',
+      PlaylistItem p => p.subtitle ?? 'Danh sách phát',
+      SongItem s => s.artistText,
+    };
+    return InkWell(
+      onTap: () => openYtmItem(context, it),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+        child: Row(children: [
+          YtmArt(it.thumbnail, size: 52, circle: it is ArtistItem),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(it.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft)),
+            ]),
+          ),
+          PhosphorIcon(PhosphorIconsDuotone.caretRight, size: 18, color: soft),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Thư viện của tài khoản
+
+class YtmLibraryView extends StatefulWidget {
+  const YtmLibraryView({super.key, required this.pad});
+  final YtmPad pad;
+
+  @override
+  State<YtmLibraryView> createState() => _YtmLibraryViewState();
+}
+
+class _YtmLibraryViewState extends State<YtmLibraryView> {
+  int _tab = 0; // 0 playlist, 1 đã thích, 2 album, 3 nghệ sĩ
+  bool _more = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(YtmStore.i.loadLibrary());
+  }
+
+  Future<void> _moreLiked() async {
+    final page = YtmStore.i.likedSongs;
+    final next = page?.next;
+    if (page == null || next == null || _more) return;
+    setState(() => _more = true);
+    try {
+      final r = await YtmStore.i.client.libraryMore<SongItem>(next);
+      if (!identical(YtmStore.i.likedSongs, page)) return;
+      final seen = {for (final s in page.items) s.videoId};
+      YtmStore.i.likedSongs = YtmPage([...page.items, ...r.items.where((s) => !seen.contains(s.videoId))], r.next);
+      YtmStore.i.liked.addAll([for (final s in r.items) s.videoId]);
+    } catch (_) {
+      if (identical(YtmStore.i.likedSongs, page)) YtmStore.i.likedSongs = YtmPage(page.items);
+    } finally {
+      if (mounted) setState(() => _more = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: YtmStore.i,
+      builder: (context, _) {
+        final st = YtmStore.i;
+        if (st.signedIn != true) return _signedOut(cs, st.signedIn == null);
+        final liked = st.likedSongs;
+        final loading = st.loadingLibrary && liked == null;
+        const tabs = ['Danh sách phát', 'Đã thích', 'Album', 'Nghệ sĩ'];
+        final items = <YtmItem>[
+          if (_tab == 0) ...st.playlists,
+          if (_tab == 1) ...?liked?.items,
+          if (_tab == 2) ...st.albums,
+          if (_tab == 3) ...st.artists,
+        ];
+        return RefreshIndicator(
+          edgeOffset: widget.pad.top,
+          onRefresh: () => st.loadLibrary(force: true),
+          child: _NearEnd(
+            onEnd: () {
+              if (_tab == 1) _moreLiked();
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.only(top: widget.pad.top, bottom: widget.pad.bottom),
+              children: [
+                SizedBox(
+                  height: 38,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    itemCount: tabs.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 7),
+                    itemBuilder: (_, i) =>
+                        LuxButton(label: tabs[i], height: 34, black: i == _tab, onTap: () => setState(() => _tab = i)),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                if (st.libraryError.isNotEmpty)
+                  YtmError(st.libraryError, onRetry: () => st.loadLibrary(force: true)),
+                if (loading) const YtmSkeleton(),
+                if (_tab == 0 && !loading) _likedTile(context, liked),
+                if (_tab == 1 && items.isNotEmpty) _playButtons(liked!.items),
+                for (final (i, it) in items.indexed)
+                  _rise(
+                    i,
+                    it is SongItem
+                        ? YtmSongTile(it,
+                            onTap: () => YtmPlayer.i.playAll(liked!.items, start: i, from: 'Nhạc đã thích'))
+                        : YtmItemRow(it),
+                  ),
+                if (!loading && st.libraryError.isEmpty && items.isEmpty && _tab != 0)
+                  YtmError(switch (_tab) {
+                    1 => 'Chưa thích bài nào.',
+                    2 => 'Chưa lưu album nào.',
+                    _ => 'Chưa đăng ký nghệ sĩ nào.',
+                  }),
+                if (_more) _moreSpinner,
+                if (!loading)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Text('Thư viện đồng bộ với tài khoản YouTube Music. Kéo xuống để tải lại.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12, color: cs.onSurface.withValues(alpha: 0.55))),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _likedTile(BuildContext context, YtmPage<SongItem>? liked) {
+    final soft = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
+    final n = liked?.items.length ?? 0;
+    return InkWell(
+      onTap: () => setState(() => _tab = 1),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+        child: Row(children: [
+          const LuxIconTile(PhosphorIconsDuotone.heart, size: 52),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Nhạc đã thích', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+              Text(liked == null ? 'Danh sách tự động' : '$n${liked.next == null ? '' : '+'} bài',
+                  style: TextStyle(fontSize: 12.5, color: soft)),
+            ]),
+          ),
+          PhosphorIcon(PhosphorIconsDuotone.caretRight, size: 18, color: soft),
+        ]),
+      ),
+    );
+  }
+
+  Widget _playButtons(List<SongItem> songs) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+      child: Row(children: [
+        LuxButton(
+            label: 'Phát tất cả',
+            icon: PhosphorIconsDuotone.play,
+            black: true,
+            onTap: () => YtmPlayer.i.playAll(songs, from: 'Nhạc đã thích')),
+        const SizedBox(width: 9),
+        LuxButton(
+            label: 'Trộn bài',
+            icon: PhosphorIconsDuotone.shuffle,
+            onTap: () => YtmPlayer.i.playAll(songs, from: 'Nhạc đã thích', shuffled: true)),
+      ]),
+    );
+  }
+
+  Widget _signedOut(ColorScheme cs, bool checking) {
+    return Padding(
+      padding: EdgeInsets.only(top: widget.pad.top, bottom: widget.pad.bottom),
+      child: Center(
+        child: checking
+            ? const YtmSkeleton(rows: 4)
+            : Padding(
+                padding: const EdgeInsets.all(20),
+                child: GlassBox(
+                  radius: 24,
+                  blur: 0,
+                  padding: const EdgeInsets.all(18),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const LuxIconTile(PhosphorIconsDuotone.books, size: 56, radius: 18),
+                    const SizedBox(height: 12),
+                    const Text('Thư viện YouTube Music',
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 6),
+                    Text(
+                        'Đăng nhập Google để thấy playlist, bài đã thích, album và nghệ sĩ của bạn. Thích hay thêm vào playlist ở đây là tài khoản đổi theo.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13, height: 1.4, color: cs.onSurface.withValues(alpha: 0.65))),
+                    const SizedBox(height: 14),
+                    LuxButton(
+                        label: 'Đăng nhập Google',
+                        icon: PhosphorIconsDuotone.signIn,
+                        black: true,
+                        height: 44,
+                        onTap: () => ytmSignIn(context)),
+                  ]),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Album / playlist
+
+class YtmCollectionView extends StatefulWidget {
+  const YtmCollectionView({super.key, required this.route, required this.pad});
+  final YtmCollectionRoute route;
+  final YtmPad pad;
+
+  @override
+  State<YtmCollectionView> createState() => _YtmCollectionViewState();
+}
+
+class _YtmCollectionViewState extends State<YtmCollectionView> {
+  YtmCollection? _data;
+  List<SongItem> _songs = const [];
+  YtmNext? _next;
+  bool _more = false;
+  String _error = '';
+  bool? _saved;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = '');
+    try {
+      final c = await YtmStore.i.client.collection(widget.route.browseId);
+      if (!mounted) return;
+      if (c.title.isEmpty && c.songs.isEmpty) throw const YtmException('Không mở được danh sách này.');
+      setState(() {
+        _data = c;
+        _songs = c.songs;
+        _next = c.next;
+        _saved = c.saved ??
+            (c.playlistId == null
+                ? null
+                : YtmStore.i.albums.any((a) => a.playlistId == c.playlistId) ||
+                    YtmStore.i.playlists.any((p) => p.playlistId == c.playlistId));
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = YtmStore.message(e));
+    }
+  }
+
+  Future<void> _loadMore() async {
+    final next = _next;
+    if (next == null || _more) return;
+    setState(() => _more = true);
+    try {
+      final r = await YtmStore.i.client.listMore(next);
+      if (!mounted) return;
+      final seen = {for (final s in _songs) s.videoId};
+      setState(() {
+        _songs = [..._songs, ...r.songs.where((s) => !seen.contains(s.videoId))];
+        _next = r.songs.isEmpty ? null : r.next;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _next = null);
+    } finally {
+      if (mounted) setState(() => _more = false);
+    }
+  }
+
+  Future<void> _toggleSaved() async {
+    final id = _data?.playlistId;
+    if (id == null) return;
+    if (YtmStore.i.signedIn != true) {
+      showToast(context, 'Đăng nhập YouTube Music (mục Thư viện) để lưu.');
+      return;
+    }
+    final on = _saved != true;
+    setState(() => _saved = on);
+    try {
+      await YtmStore.i.client.savePlaylist(id, on);
+      if (mounted) showToast(context, on ? 'Đã lưu vào thư viện.' : 'Đã bỏ khỏi thư viện.');
+      unawaited(YtmStore.i.loadLibrary(force: true));
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saved = !on);
+        showToast(context, YtmStore.message(e));
+      }
+    }
+  }
+
+  void _play({int start = 0, bool shuffled = false}) =>
+      YtmPlayer.i.playAll(_songs, start: start, from: _data?.title ?? widget.route.title, shuffled: shuffled);
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final soft = cs.onSurface.withValues(alpha: 0.65);
+    final c = _data;
+    final album = widget.route.browseId.startsWith('MPRE');
+    return _NearEnd(
+      onEnd: _loadMore,
+      child: ListView(
+        padding: EdgeInsets.only(top: widget.pad.top, bottom: widget.pad.bottom),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: IconButton(
+              onPressed: YtmNav.i.pop,
+              icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 26),
+            ),
+          ),
+          Center(child: YtmArt(c?.thumbnail ?? widget.route.thumbnail, size: 190, radius: 18)),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: Column(children: [
+              Text(c?.title ?? widget.route.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, height: 1.2)),
+              if (c != null) ...[
+                const SizedBox(height: 4),
+                for (final a in c.artists)
+                  GestureDetector(
+                    onTap: a.id == null ? null : () => YtmNav.i.push(YtmArtistRoute(a.id!, a.name)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Text(a.name,
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: Lux.accentText(Lux.isDark(context)))),
+                    ),
+                  ),
+                Text([c.subtitle, c.info].where((e) => e.isNotEmpty).join(' • '),
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: soft)),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 12),
+          if (c != null && _songs.isNotEmpty)
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 9,
+              runSpacing: 9,
+              children: [
+                LuxButton(label: 'Phát', icon: PhosphorIconsDuotone.play, black: true, height: 42, onTap: _play),
+                LuxButton(
+                    label: 'Trộn bài',
+                    icon: PhosphorIconsDuotone.shuffle,
+                    height: 42,
+                    onTap: () => _play(shuffled: true)),
+                if (c.playlistId != null)
+                  LuxButton(
+                      label: _saved == true ? 'Đã lưu' : 'Lưu',
+                      icon: _saved == true ? PhosphorIconsDuotone.check : PhosphorIconsDuotone.bookmarkSimple,
+                      height: 42,
+                      onTap: _toggleSaved),
+              ],
+            ),
+          if (c != null && c.description.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+              child: Text(c.description,
+                  maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: soft)),
+            ),
+          const SizedBox(height: 8),
+          if (c == null && _error.isEmpty) const YtmSkeleton(),
+          if (_error.isNotEmpty) YtmError(_error, onRetry: _load),
+          for (final (i, s) in _songs.indexed)
+            _rise(i, YtmSongTile(s, number: album ? i + 1 : null, onTap: () => _play(start: i))),
+          if (_more) _moreSpinner,
+          if (c != null)
+            for (final section in c.sections) YtmShelf(section),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Nghệ sĩ
+
+class YtmArtistView extends StatefulWidget {
+  const YtmArtistView({super.key, required this.route, required this.pad});
+  final YtmArtistRoute route;
+  final YtmPad pad;
+
+  @override
+  State<YtmArtistView> createState() => _YtmArtistViewState();
+}
+
+class _YtmArtistViewState extends State<YtmArtistView> {
+  YtmArtistPage? _data;
+  String _error = '';
+  bool _aboutOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = '');
+    try {
+      final a = await YtmStore.i.client.artist(widget.route.browseId);
+      if (!mounted) return;
+      if (a.name.isEmpty && a.sections.isEmpty) throw const YtmException('Không mở được trang này.');
+      setState(() => _data = a);
+    } catch (e) {
+      if (mounted) setState(() => _error = YtmStore.message(e));
+    }
+  }
+
+  /// "Trộn bài" và "Đài" của nghệ sĩ đều là hàng đợi tự động do YouTube Music soạn.
+  void _radio() {
+    final a = _data;
+    final id = a?.radioPlaylistId;
+    if (a == null) return;
+    if (id != null) {
+      unawaited(YtmPlayer.i.playRadio(playlistId: id, videoId: a.radioVideoId, from: 'Đài ${a.name}'));
+      return;
+    }
+    final songs = a.sections.expand((s) => s.items).whereType<SongItem>().toList();
+    if (songs.isNotEmpty) unawaited(YtmPlayer.i.playAll(songs, from: a.name, shuffled: true));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final soft = cs.onSurface.withValues(alpha: 0.65);
+    final a = _data;
+    final width = MediaQuery.sizeOf(context).width;
+    return ListView(
+      padding: EdgeInsets.only(top: widget.pad.top, bottom: widget.pad.bottom),
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: IconButton(
+            onPressed: YtmNav.i.pop,
+            icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 26),
+          ),
+        ),
+        Center(child: YtmArt(a?.thumbnail ?? '', size: (width * 0.5).clamp(140.0, 210.0), circle: true)),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(children: [
+            Text(a?.name ?? widget.route.title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+            if (a != null)
+              Text(
+                  [
+                    if (a.listeners.isNotEmpty) a.listeners,
+                    if (a.subscribers.isNotEmpty) '${a.subscribers} người đăng ký',
+                  ].join(' • '),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12.5, color: soft)),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        if (a != null)
+          Center(
+            child: LuxButton(
+                label: 'Phát đài của nghệ sĩ',
+                icon: PhosphorIconsDuotone.broadcast,
+                black: true,
+                height: 42,
+                onTap: _radio),
+          ),
+        if (a == null && _error.isEmpty) const YtmSkeleton(),
+        if (_error.isNotEmpty) YtmError(_error, onRetry: _load),
+        if (a != null)
+          for (final (i, section) in a.sections.indexed)
+            _rise(
+              i,
+              section.items.every((e) => e is SongItem) && i == 0
+                  ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      YtmSectionTitle(section.title,
+                          onMore: section.more == null
+                              ? null
+                              : () => YtmNav.i.push(YtmMoreRoute(section.title, section.more!))),
+                      for (final s in section.items.whereType<SongItem>())
+                        YtmSongTile(s, onTap: () => YtmPlayer.i.playSong(s)),
+                    ])
+                  : YtmShelf(section),
+            ),
+        if (a != null && a.description.isNotEmpty) ...[
+          const YtmSectionTitle('Giới thiệu'),
+          GestureDetector(
+            onTap: () => setState(() => _aboutOpen = !_aboutOpen),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(a.description,
+                  maxLines: _aboutOpen ? null : 4,
+                  overflow: _aboutOpen ? null : TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, height: 1.45, color: soft)),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Xem thêm
+
+class YtmMoreView extends StatefulWidget {
+  const YtmMoreView({super.key, required this.route, required this.pad});
+  final YtmMoreRoute route;
+  final YtmPad pad;
+
+  @override
+  State<YtmMoreView> createState() => _YtmMoreViewState();
+}
+
+class _YtmMoreViewState extends State<YtmMoreView> {
+  List<YtmItem>? _items;
+  YtmNext? _next;
+  bool _more = false;
+  String _error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = '');
+    try {
+      var r = await YtmStore.i.client.more(widget.route.more);
+      // Danh sách bài (VL...) đọc theo kiểu trang playlist mới đủ.
+      if (r.items.isEmpty && widget.route.more.browseId.startsWith('VL')) {
+        final c = await YtmStore.i.client.collection(widget.route.more.browseId);
+        r = (items: c.songs, next: c.next);
+      }
+      if (!mounted) return;
+      setState(() {
+        _items = r.items;
+        _next = r.next;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = YtmStore.message(e));
+    }
+  }
+
+  Future<void> _loadMore() async {
+    final next = _next;
+    final items = _items;
+    if (next == null || items == null || _more) return;
+    setState(() => _more = true);
+    try {
+      final r = await YtmStore.i.client.moreNext(next);
+      if (!mounted) return;
+      final seen = {for (final x in items) x.id};
+      setState(() {
+        _items = [...items, ...r.items.where((x) => !seen.contains(x.id))];
+        _next = r.items.isEmpty ? null : r.next;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _next = null);
+    } finally {
+      if (mounted) setState(() => _more = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _items ?? const <YtmItem>[];
+    final songs = items.whereType<SongItem>().toList();
+    return _NearEnd(
+      onEnd: _loadMore,
+      child: ListView.builder(
+        padding: EdgeInsets.only(top: widget.pad.top, bottom: widget.pad.bottom),
+        itemCount: items.length + 2,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return Row(children: [
+              IconButton(
+                  onPressed: YtmNav.i.pop, icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 26)),
+              Expanded(
+                child: Text(widget.route.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              ),
+              const SizedBox(width: 12),
+            ]);
+          }
+          if (index == items.length + 1) {
+            if (_error.isNotEmpty) return YtmError(_error, onRetry: _load);
+            if (_items == null) return const YtmSkeleton();
+            return _more ? _moreSpinner : const SizedBox.shrink();
+          }
+          final item = items[index - 1];
+          return _rise(
+            index - 1,
+            item is SongItem
+                ? YtmSongTile(item,
+                    onTap: () => YtmPlayer.i
+                        .playAll(songs, start: songs.indexOf(item), from: widget.route.title))
+                : YtmItemRow(item),
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Chồng trang con
+
+/// Trang gốc của mục đang chọn, các trang con trượt từ dưới lên đè lên nó (và trượt xuống khi đóng).
+class YtmPageStack extends StatefulWidget {
+  const YtmPageStack({super.key, required this.root, required this.pad});
+  final Widget root;
+  final YtmPad pad;
+
+  @override
+  State<YtmPageStack> createState() => _YtmPageStackState();
+}
+
+class _Layer {
+  _Layer(this.route, this.ctl);
+  final YtmRoute route;
+  final AnimationController ctl;
+  bool closing = false;
+}
+
+class _YtmPageStackState extends State<YtmPageStack> with TickerProviderStateMixin {
+  final List<_Layer> _layers = [];
+
+  @override
+  void initState() {
+    super.initState();
+    for (final r in YtmNav.i.routes) {
+      _layers.add(_Layer(r, _controller()..value = 1));
+    }
+    YtmNav.i.addListener(_sync);
+  }
+
+  AnimationController _controller() => AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 300), reverseDuration: const Duration(milliseconds: 230));
+
+  void _sync() {
+    final want = YtmNav.i.routes;
+    // Trang không còn trong danh sách: trượt xuống rồi bỏ.
+    for (final l in _layers.where((l) => !l.closing && !want.contains(l.route)).toList()) {
+      l.closing = true;
+      l.ctl.reverse().whenComplete(() {
+        if (!mounted) return;
+        setState(() => _layers.remove(l));
+        l.ctl.dispose();
+      });
+    }
+    for (final r in want) {
+      if (_layers.any((l) => identical(l.route, r))) continue;
+      final l = _Layer(r, _controller());
+      _layers.add(l);
+      // Đợi trang dựng xong khung đầu rồi mới chạy, đỡ giật đoạn đầu.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !l.closing) l.ctl.forward();
+      });
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    YtmNav.i.removeListener(_sync);
+    for (final l in _layers) {
+      l.ctl.dispose();
+    }
+    super.dispose();
+  }
+
+  Widget _page(YtmRoute r) => switch (r) {
+        YtmCollectionRoute c => YtmCollectionView(route: c, pad: widget.pad),
+        YtmArtistRoute a => YtmArtistView(route: a, pad: widget.pad),
+        YtmMoreRoute m => YtmMoreView(route: m, pad: widget.pad),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final children = <Widget>[
+      widget.root,
+      for (final l in _layers) KeyedSubtree(key: ObjectKey(l.route), child: _page(l.route)),
+    ];
+    return AnimatedBuilder(
+      animation: Listenable.merge([for (final l in _layers) l.ctl]),
+      builder: (context, _) {
+        return Stack(fit: StackFit.expand, children: [
+          for (var i = 0; i < children.length; i++) _layer(i, children[i]),
+        ]);
+      },
+    );
+  }
+
+  /// Trang [i] (0 = trang gốc): mờ đi dần khi trang phía trên trượt lên; bị che hẳn thì không vẽ.
+  Widget _layer(int i, Widget child) {
+    final enter = i == 0 ? 1.0 : Curves.easeOutCubic.transform(_layers[i - 1].ctl.value);
+    final covered = i < _layers.length ? Curves.easeOutCubic.transform(_layers[i].ctl.value) : 0.0;
+    final opacity = (enter * (1 - covered)).clamp(0.0, 1.0);
+    final top = i == _layers.length;
+    return Positioned.fill(
+      key: i == 0 ? const ValueKey('ytm-root') : ObjectKey(_layers[i - 1]),
+      child: Offstage(
+        offstage: opacity == 0 && !top,
+        child: TickerMode(
+          enabled: opacity > 0 || top,
+          child: IgnorePointer(
+            ignoring: !top,
+            child: Opacity(
+              opacity: opacity,
+              child: Transform.translate(offset: Offset(0, (1 - enter) * 60), child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

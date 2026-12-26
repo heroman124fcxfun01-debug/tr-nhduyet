@@ -41,8 +41,14 @@ dock chính thu thành một nút bên phải; nút nhỏ bên trái dock chính
 Trang chủ (trang tab trống của Web, `web/start_page.dart`): thẻ YouTube xem gần nhất, tủ phim xem tiếp, ô tìm kiếm, yêu thích nhỏ.
 
 
-## music (thư viện riêng + 4 nền tảng)
-Không có Kotlin mới. Nghe nền mượn thông báo của `core/bg_audio.dart`.
+## music (YouTube Music + nhạc trên máy)
+YouTube Music là chính: `ytm/` gọi thẳng InnerTube `WEB_REMIX` (**không phải API chính thức**), phát tiếng bằng
+trình phát Media3 chung với mục YouTube (Kotlin `[KOTLIN-IOS-9]`), đồng bộ thư viện / thích / playlist với
+tài khoản. Nhạc trên máy (thư viện riêng) vẫn như cũ, nghe nền mượn thông báo của `core/bg_audio.dart`.
+- `ytm/ytm_client.dart`, `ytm_parser.dart`, `ytm_models.dart`, `ytm_sign.dart`: gọi và đọc InnerTube.
+- `ytm/ytm_session.dart`: cookie đăng nhập (mã hoá, flutter_secure_storage).
+- `ytm/ytm_store.dart`: thư viện tài khoản, bài đã thích; `ytm/ytm_player.dart`: hàng đợi và phát.
+- `ytm/ytm_views.dart` (trang), `ytm_widgets.dart` (mảnh chung), `ytm_now_playing.dart`, `ytm_nav.dart`.
 - `music_models.dart`: `Track`, `MusicPlaylist`, danh sách nguồn.
 - `music_store.dart`: thư viện riêng, danh sách phát, nghe gần đây, tải xuống; lưu `music_library.json`.
 - `music_yt.dart`: YouTube cho mục Thư viện và màn YouTube tự vẽ (youtube_explode, **không phải API chính thức**).
@@ -52,8 +58,9 @@ Không có Kotlin mới. Nghe nền mượn thông báo của `core/bg_audio.dar
   SoundCloud API cần khóa người dùng nhập) và oEmbed cho link dán vào.
 - `online/embed_player.dart`: trình phát chính thức trong WebView. Trang chứa đặt gốc `https://com.cubix.cubix`
   (YouTube bắt buộc Referer). YouTube tạm dừng khi rời mục Music hoặc app xuống nền.
-- `online/platform_page.dart`: trang duyệt nhạc của mỗi nền tảng.
-- Tải về: chỉ link âm thanh trực tiếp, tìm kiếm YouTube của Thư viện, và bài SoundCloud có `downloadable`.
+- Trang web nhạc (Zing, NCT, Spotify, YouTube Music web) đã bỏ; trình phát nhúng chỉ còn cho bài đã lưu từ trước.
+- Tải về: chỉ link âm thanh trực tiếp, tìm kiếm YouTube, "Tải về máy" của bài YouTube Music, và bài SoundCloud
+  có `downloadable`.
 
 ## Độ mượt
 Đối tượng báo thay đổi liên tục (trình phát, kho nhạc) thì dùng `core/widgets/select.dart` thay cho

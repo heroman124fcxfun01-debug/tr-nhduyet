@@ -21,6 +21,7 @@ import 'features/macro/macro_mini.dart';
 import 'features/macro/youtube/yt_player.dart';
 import 'features/macro/library/macro_store.dart';
 import 'features/music/music_screen.dart';
+import 'features/music/ytm/ytm_player.dart';
 import 'features/web/web_screen.dart';
 import 'features/web/web_state.dart';
 import 'features/web/web_tools.dart' show DownloadCenter;
@@ -204,6 +205,7 @@ class _ShellState extends State<Shell>
 
   /// Thoát app. Đang nghe YouTube trực tiếp thì chỉ đưa xuống nền, điều khiển trên thanh thông báo.
   Future<void> _leave() async {
+    if (await YtmPlayer.i.moveToBackground()) return;
     if (await NativeYt.i.moveToBackground()) return;
     await SystemNavigator.pop();
   }

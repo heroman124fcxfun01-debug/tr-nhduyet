@@ -109,11 +109,85 @@ class PlaylistItem extends YtmItem {
   String get id => playlistId;
 }
 
-/// Một hàng trên trang chủ.
+/// Đường "Xem thêm" của một hàng.
+class YtmMore {
+  const YtmMore(this.browseId, [this.params]);
+  final String browseId;
+  final String? params;
+}
+
+/// Một hàng trên trang chủ hoặc trang nghệ sĩ.
 class YtmSection {
-  const YtmSection(this.title, this.items);
+  const YtmSection(this.title, this.items, [this.more]);
   final String title;
   final List<YtmItem> items;
+  final YtmMore? more;
+}
+
+/// Trang album hoặc playlist.
+class YtmCollection {
+  const YtmCollection({
+    required this.title,
+    required this.thumbnail,
+    this.subtitle = '',
+    this.info = '',
+    this.description = '',
+    this.artists = const [],
+    this.playlistId,
+    this.saved,
+    this.songs = const [],
+    this.next,
+    this.sections = const [],
+  });
+
+  final String title;
+  final String thumbnail;
+  final String subtitle; // "Album • 2019", "Danh sách phát • ..."
+  final String info; // "8 bài hát • 25 phút"
+  final String description;
+  final List<YtmRef> artists;
+
+  /// Mã để phát cả bộ và để lưu vào thư viện.
+  final String? playlistId;
+
+  /// Đã lưu vào thư viện chưa; null = không biết (chưa đăng nhập).
+  final bool? saved;
+  final List<SongItem> songs;
+  final YtmNext? next;
+  final List<YtmSection> sections;
+}
+
+/// Trang nghệ sĩ.
+class YtmArtistPage {
+  const YtmArtistPage({
+    required this.name,
+    required this.thumbnail,
+    this.subscribers = '',
+    this.listeners = '',
+    this.description = '',
+    this.radioPlaylistId,
+    this.radioVideoId,
+    this.sections = const [],
+  });
+
+  final String name;
+  final String thumbnail;
+  final String subscribers;
+  final String listeners;
+  final String description;
+  final String? radioPlaylistId;
+  final String? radioVideoId;
+  final List<YtmSection> sections;
+}
+
+/// Hàng đợi phát tự động ("radio") quanh một bài.
+class YtmQueue {
+  const YtmQueue(this.songs, {this.next, this.likeStatus});
+  final List<SongItem> songs;
+  final String? next;
+
+  /// "LIKE", "DISLIKE", "INDIFFERENT" của bài đang chọn; null = không biết.
+  final String? likeStatus;
 }
 
 /// Chỗ lấy tiếp. YouTube Music có hai kiểu: mã đặt trên đường dẫn, hoặc đặt trong thân yêu cầu.
