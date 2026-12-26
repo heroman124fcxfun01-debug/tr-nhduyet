@@ -1,14 +1,15 @@
 import 'macro_models.dart';
 import 'macro_store.dart';
 
-/// Danh sách phim yêu thích dạng chữ: mỗi phim một hàng "tên - tập đang xem đến".
-/// Phim gộp nhiều nguồn chỉ tính một hàng. Trả về rỗng nếu chưa có phim yêu thích.
-List<String> favoriteLines(Map<String, MovieItem> shelf) {
+/// Danh sách tất cả phim trong tủ: mỗi phim một hàng "tên - tập đang xem đến", phim yêu thích
+/// ghi thêm chữ "yêu thích". Phim gộp nhiều nguồn chỉ tính một hàng.
+List<String> filmLines(Map<String, MovieItem> shelf) {
   final rows = <(String, String)>[];
   for (final main in shelf.values) {
     if (main.mergedInto.isNotEmpty) continue;
     final group = [main, for (final k in main.merged) if (shelf[k] != null) shelf[k]!];
-    if (!group.any((i) => i.favorite)) continue;
+    if (!group.any((i) => i.inShelf)) continue;
+    final mark = group.any((i) => i.favorite) ? ' - yêu thích' : '';
     // Tiến độ lấy theo nguồn được mở gần nhất trong những nguồn đã xem.
     MovieItem? seen;
     for (final i in group) {
@@ -26,7 +27,7 @@ List<String> favoriteLines(Map<String, MovieItem> shelf) {
     } else {
       progress = 'tập ${seen.episodeIndex + 1}/${seen.episodeCount}${seen.finished ? ' (xem hết)' : ''}';
     }
-    rows.add((name, progress));
+    rows.add((name, '$progress$mark'));
   }
   rows.sort((a, b) => MacroStore.titleKey(a.$1).compareTo(MacroStore.titleKey(b.$1)));
   return [for (var i = 0; i < rows.length; i++) '${i + 1}. ${rows[i].$1} - ${rows[i].$2}'];
