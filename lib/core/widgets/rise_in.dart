@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../app_settings.dart';
+import 'slide_stack.dart';
 
-/// Nội dung nhảy dần lên từ phía dưới, lần lượt theo [index] (không đổ đầy từ
-/// trên xuống).
+/// Nội dung nổi dần lên từ phía dưới, lần lượt theo [index]. Nằm trong một trang của [SlideStack]
+/// thì mỗi lần trang được mở lại sẽ nổi lên lại.
 class RiseIn extends StatefulWidget {
   const RiseIn({super.key, required this.index, required this.child, this.animate = true, this.always = false});
 
@@ -22,35 +25,58 @@ class RiseIn extends StatefulWidget {
 
 class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 460));
+      vsync: this, duration: const Duration(milliseconds: 420));
   late final Animation<double> _t =
       CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
 
-  bool _started = false;
+  int _stamp = -1; // -1 = chưa chạy lần nào
+  Timer? _wait;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    // Trang còn đang chuyển cảnh thì hiện thẳng: hai lớp hiệu ứng chồng nhau gây giật.
-    final route = ModalRoute.of(context);
-    final slides = !widget.always || AppSettings.instance.transStyle != 0;
-    final entering = slides &&
-        route != null &&
-        (route.offstage || route.animation?.status == AnimationStatus.forward);
-    if (!widget.animate || entering) {
-      _c.value = 1;
+    final page = PageStamp.of(context);
+    final stamp = page?.stamp ?? 0;
+    if (stamp == _stamp) return;
+    final first = _stamp < 0;
+    _stamp = stamp;
+    var now = false;
+    if (first) {
+      // Trang còn đang chuyển cảnh thì hiện thẳng: hai lớp hiệu ứng chồng nhau gây giật.
+      final route = ModalRoute.of(context);
+      final slides = !widget.always || AppSettings.instance.transStyle != 0;
+      final entering = slides &&
+          route != null &&
+          (route.offstage || route.animation?.status == AnimationStatus.forward);
+      // Lúc mới mở app đã có hiệu ứng mở màn riêng.
+      if (!widget.animate || entering || (page != null && stamp == 0)) {
+        _c.value = 1;
+        return;
+      }
+      // Ô được tạo ra do đang lướt danh sách: không bắt chờ tới lượt.
+      now = context.findAncestorStateOfType<ScrollableState>()?.position.isScrollingNotifier.value ?? false;
+    } else if (!widget.animate) {
       return;
     }
-    final delay = Duration(milliseconds: (widget.index.clamp(0, 8)) * 70);
-    Future<void>.delayed(delay, () {
-      if (mounted) _c.forward();
+    _play(now ? Duration.zero : Duration(milliseconds: widget.index.clamp(0, 8) * 80));
+  }
+
+  void _play(Duration delay) {
+    _wait?.cancel();
+    _c.value = 0;
+    // Đợi khung hình đầu của trang vẽ xong rồi mới chạy, để việc vẽ nền không ăn mất đoạn đầu hiệu ứng.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _wait?.cancel();
+      _wait = Timer(delay, () {
+        if (mounted) _c.forward();
+      });
     });
   }
 
   @override
   void dispose() {
+    _wait?.cancel();
     _c.dispose();
     super.dispose();
   }
@@ -59,13 +85,13 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     // Nội dung vẽ một lần vào RepaintBoundary rồi chỉ dịch/mờ như tấm ảnh: không vẽ lại thẻ phim mỗi khung hình.
     return FadeTransition(
-      opacity: _c,
+      opacity: _t,
       child: AnimatedBuilder(
         animation: _t,
         child: RepaintBoundary(child: widget.child),
         builder: (_, child) => Transform.translate(
-          offset: Offset(0, (1 - _t.value) * 60),
-          child: child,
+          offset: Offset(0, (1 - _t.value) * 44),
+          child: Transform.scale(scale: 0.96 + 0.04 * _t.value, child: child),
         ),
       ),
     );

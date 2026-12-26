@@ -1,3 +1,4 @@
+import '../../core/widgets/rise_in.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,6 +28,9 @@ class MusicScreen extends StatefulWidget {
 
   /// Nút Back của máy: lùi trong trang nhạc đang xem, nếu có.
   static Future<bool> Function()? back;
+
+  /// Đang xem thư viện riêng (không phải trang web nhạc).
+  static bool Function()? library;
 
   @override
   State<MusicScreen> createState() => _MusicScreenState();
@@ -86,6 +90,7 @@ class _MusicScreenState extends State<MusicScreen> {
     super.initState();
     widget.nav.addListener(_applyUi);
     MusicStore.instance.load();
+    MusicScreen.library = () => _sec == 0 || _open != null;
     MusicScreen.back = () async => _sec > 0 && (await _web.currentState?.back() ?? false);
   }
 
@@ -94,6 +99,7 @@ class _MusicScreenState extends State<MusicScreen> {
     _uiT?.cancel();
     widget.nav.removeListener(_applyUi);
     MusicScreen.back = null;
+    MusicScreen.library = null;
     _q.dispose();
     super.dispose();
   }
@@ -359,6 +365,8 @@ class _MusicScreenState extends State<MusicScreen> {
     );
   }
 
+  Widget _rise(int i, Widget child) => i < 9 ? RiseIn(index: i, child: child) : child;
+
   Widget _empty(String s) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
@@ -419,11 +427,14 @@ class _MusicScreenState extends State<MusicScreen> {
           child: ListView.builder(
             padding: EdgeInsets.fromLTRB(8, 0, 8, bottom),
             itemCount: list.length,
-            itemBuilder: (_, i) => TrackTile(
-              t: list[i],
-              onTap: () => MusicPlayer.instance.playQueue(list, i),
-              onRemove: () => st.unsave(list[i].key),
-              removeLabel: 'Bỏ khỏi thư viện riêng',
+            itemBuilder: (_, i) => _rise(
+              i,
+              TrackTile(
+                t: list[i],
+                onTap: () => MusicPlayer.instance.playQueue(list, i),
+                onRemove: () => st.unsave(list[i].key),
+                removeLabel: 'Bỏ khỏi thư viện riêng',
+              ),
             ),
           ),
         ),
@@ -440,7 +451,7 @@ class _MusicScreenState extends State<MusicScreen> {
       itemCount: list.length + 1,
       itemBuilder: (_, i) => i == list.length
           ? TextButton(onPressed: st.clearRecent, child: const Text('Xóa lịch sử nghe'))
-          : TrackTile(t: list[i], showSave: true, onTap: () => MusicPlayer.instance.playQueue(list, i)),
+          : _rise(i, TrackTile(t: list[i], showSave: true, onTap: () => MusicPlayer.instance.playQueue(list, i))),
     );
   }
 

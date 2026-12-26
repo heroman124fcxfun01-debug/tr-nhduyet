@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/rise_in.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
@@ -78,6 +79,7 @@ class _StartPageState extends State<StartPage> {
           height: h,
           fit: BoxFit.cover,
           cacheWidth: 480,
+          gaplessPlayback: true,
           errorBuilder: (_, __, ___) => ph()),
     );
   }
@@ -178,8 +180,12 @@ class _StartPageState extends State<StartPage> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Hiện lần lượt từ ô sát dock lên trên.
                   if (yt != null)
-                    _card(
+                    RiseIn(
+                      key: const ValueKey('home-yt'),
+                      index: movie != null ? 2 : 1,
+                      child: _card(
                       head: 'YouTube',
                       icon: Icons.smart_display_rounded,
                       thumb: _thumb('https://i.ytimg.com/vi/${yt.id}/mqdefault.jpg',
@@ -188,9 +194,12 @@ class _StartPageState extends State<StartPage> {
                       sub: 'Xem gần đây',
                       action: 'Mở',
                       onTap: () => YtPlayer.instance.open(yt.id, yt.title),
-                    ),
+                    )),
                   if (movie != null)
-                    _card(
+                    RiseIn(
+                      key: const ValueKey('home-movie'),
+                      index: 1,
+                      child: _card(
                       head: 'Tủ phim',
                       icon: Icons.movie_filter_rounded,
                       thumb: _thumb(movie.cover, 54, 76, Icons.movie_rounded),
@@ -202,8 +211,11 @@ class _StartPageState extends State<StartPage> {
                           : movie.info,
                       action: 'Xem tiếp',
                       onTap: () => _openMovie(movie),
-                    ),
-                  Container(
+                    )),
+                  RiseIn(
+                    key: const ValueKey('home-web'),
+                    index: 0,
+                    child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: neoRaised(context, radius: 20),
                     child: Column(
@@ -283,7 +295,7 @@ class _StartPageState extends State<StartPage> {
                         ],
                       ],
                     ),
-                  ),
+                  )),
                 ],
               ),
             ),
