@@ -1,0 +1,377 @@
+/// Đọc phản hồi InnerTube (WEB_REMIX) của YouTube Music thành các mục trong `ytm_models.dart`.
+///
+/// Bỏ qua những gì không phải nhạc: video thường, podcast, sách nói. Không dựa vào chữ hiển thị
+/// (đổi theo ngôn ngữ) mà dựa vào loại trang và loại video YouTube Music khai kèm.
+library;
+
+import 'ytm_models.dart';
+
+typedef _Json = Map<String, dynamic>;
+
+/// Một đoạn chữ, kèm loại trang và mã trang nếu bấm được.
+typedef _Run = ({String text, String? pageType, String? id});
+
+const _artistPages = {'MUSIC_PAGE_TYPE_ARTIST', 'MUSIC_PAGE_TYPE_USER_CHANNEL'};
+const _albumPage = 'MUSIC_PAGE_TYPE_ALBUM';
+const _playlistPage = 'MUSIC_PAGE_TYPE_PLAYLIST';
+const _songType = 'MUSIC_VIDEO_TYPE_ATV'; // bản âm thanh chính thức
+
+// ---- Đi trong cây JSON ----
+
+_Json _map(Object? o) => o is _Json ? o : const {};
+List<dynamic> _list(Object? o) => o is List ? o : const [];
+String? _str(Object? o) => o is String ? o : null;
+
+Object? _at(Object? o, List<Object> path) {
+  for (final key in path) {
+    if (key is int) {
+      final l = _list(o);
+      if (key >= l.length) return null;
+      o = l[key];
+    } else {
+      o = _map(o)[key];
+    }
+  }
+  return o;
+}
+
+({String id, String? pageType})? _browse(Object? endpoint) {
+  final b = _map(_map(endpoint)['browseEndpoint']);
+  final id = _str(b['browseId']);
+  if (id == null) return null;
+  final type = _str(_at(b, [
+    'browseEndpointContextSupportedConfigs',
+    'browseEndpointContextMusicConfig',
+    'pageType'
+  ]));
+  return (id: id, pageType: type);
+}
+
+List<_Run> _runs(Object? text) => [
+      for (final r in _list(_map(text)['runs']))
+        (
+          text: _str(_map(r)['text']) ?? '',
+          pageType: _browse(_map(r)['navigationEndpoint'])?.pageType,
+          id: _browse(_map(r)['navigationEndpoint'])?.id,
+        )
+    ];
+
+String _join(List<_Run> runs) => runs.map((r) => r.text).join().trim();
+
+/// Ảnh lớn nhất; ảnh vuông của Google thì xin bản 544 điểm.
+String _thumb(Object? renderer) {
+  final list = _list(_at(renderer, ['thumbnail', 'thumbnails']));
+  if (list.isEmpty) return '';
+  final url = _str(_map(list.last)['url']) ?? '';
+  if (!url.contains('googleusercontent.com') && !url.contains('ggpht.com')) return url;
+  return url
+      .replaceFirst(RegExp(r'=w\d+-h\d+'), '=w544-h544')
+      .replaceFirst(RegExp(r'=s\d+'), '=s544');
+}
+
+bool _explicit(Object? badges) => _list(badges).any((b) =>
+    _at(b, ['musicInlineBadgeRenderer', 'icon', 'iconType']) == 'MUSIC_EXPLICIT_BADGE');
+
+/// Nút phát trên ảnh.
+_Json _playEndpoint(Object? overlay) => _map(_at(overlay, [
+      'musicItemThumbnailOverlayRenderer',
+      'content',
+      'musicPlayButtonRenderer',
+      'playNavigationEndpoint'
+    ]));
+
+String? _videoType(_Json watch) => _str(_at(watch, [
+      'watchEndpointMusicSupportedConfigs',
+      'watchEndpointMusicConfig',
+      'musicVideoType'
+    ]));
+
+String? _playlistOf(_Json play) => _str(_at(play, ['watchPlaylistEndpoint', 'playlistId']) ??
+    _at(play, ['watchEndpoint', 'playlistId']));
+
+// ---- Dòng phụ: "Nghệ sĩ • Album • 3:45" ----
+
+class _Info {
+  final artists = <YtmRef>[];
+  YtmRef? album;
+  Duration? duration;
+  int? year;
+
+  /// Những nhóm chữ còn lại (loại đĩa, lượt nghe...).
+  final rest = <List<_Run>>[];
+}
+
+final _durationRe = RegExp(r'^\d{1,2}(:\d{2}){1,2}$');
+final _yearRe = RegExp(r'^(19|20)\d\d$');
+final _countRe = RegExp(
+    r'lượt|người|khán thính giả|bài hát|views|plays|subscribers|listeners|audience|songs|tracks',
+    caseSensitive: false);
+const _joiners = {',', '&', 'và', 'and', 'x', '+', '·'};
+
+Iterable<YtmRef> _names(List<_Run> group) => group
+    .where((r) => r.id != null || !_joiners.contains(r.text.trim().toLowerCase()))
+    .where((r) => r.text.trim().isNotEmpty)
+    .map((r) => YtmRef(r.text.trim(), _artistPages.contains(r.pageType) ? r.id : null));
+
+/// [labelFirst]: dòng phụ mở đầu bằng tên loại ("Đĩa đơn", "Nghệ sĩ"), không phải tên người.
+_Info _info(List<_Run> runs, {bool labelFirst = false}) {
+  final groups = <List<_Run>>[[]];
+  for (final r in runs) {
+    if (r.text.trim() == '•') {
+      groups.add([]);
+    } else {
+      groups.last.add(r);
+    }
+  }
+  final out = _Info();
+  for (final g in groups) {
+    final text = _join(g);
+    if (text.isEmpty) continue;
+    final album = g.where((r) => r.pageType == _albumPage).firstOrNull;
+    if (album != null) {
+      out.album = YtmRef(album.text, album.id);
+    } else if (g.any((r) => _artistPages.contains(r.pageType))) {
+      out.artists.addAll(_names(g));
+    } else if (_durationRe.hasMatch(text)) {
+      final parts = text.split(':').map(int.parse).toList();
+      out.duration = Duration(seconds: parts.fold(0, (sum, p) => sum * 60 + p));
+    } else if (_yearRe.hasMatch(text)) {
+      out.year = int.parse(text);
+    } else {
+      out.rest.add(g);
+    }
+  }
+  // Nghệ sĩ không có trang riêng: là nhóm chữ đầu tiên không phải tên loại hay số đếm.
+  if (out.artists.isEmpty) {
+    final candidates = out.rest.skip(labelFirst ? 1 : 0);
+    final g = candidates.where((g) => !_countRe.hasMatch(_join(g))).firstOrNull;
+    if (g != null) out.artists.addAll(_names(g));
+  }
+  return out;
+}
+
+// ---- Từng mục ----
+
+/// Mục dẫn tới một trang (album, nghệ sĩ, playlist). Loại khác thì bỏ.
+YtmItem? _pageItem(
+  ({String id, String? pageType}) page, {
+  required String title,
+  required String thumbnail,
+  required List<_Run> subtitle,
+  required bool explicit,
+  required String? playlistId,
+}) {
+  if (page.pageType == _albumPage) {
+    final i = _info(subtitle, labelFirst: true);
+    return AlbumItem(
+      browseId: page.id,
+      title: title,
+      thumbnail: thumbnail,
+      playlistId: playlistId,
+      artists: i.artists,
+      type: i.rest.isEmpty ? null : _join(i.rest.first),
+      year: i.year,
+      explicit: explicit,
+    );
+  }
+  if (_artistPages.contains(page.pageType)) {
+    final parts = _join(subtitle).split(' • ');
+    final last = parts.last.trim();
+    return ArtistItem(
+      browseId: page.id,
+      title: title,
+      thumbnail: thumbnail,
+      // Chỉ lấy phần số liệu, bỏ chữ "Nghệ sĩ" đứng một mình.
+      subtitle: _countRe.hasMatch(last) ? last : null,
+    );
+  }
+  if (page.pageType == _playlistPage) {
+    final text = _join(subtitle);
+    return PlaylistItem(
+      playlistId: page.id.startsWith('VL') ? page.id.substring(2) : page.id,
+      title: title,
+      thumbnail: thumbnail,
+      subtitle: text.isEmpty ? null : text,
+    );
+  }
+  return null;
+}
+
+/// `musicResponsiveListItemRenderer`: một dòng trong kết quả tìm kiếm hoặc "Tuyển tập bài hát".
+YtmItem? _listItem(_Json r) {
+  final columns = [
+    for (final c in _list(r['flexColumns']))
+      _runs(_at(c, ['musicResponsiveListItemFlexColumnRenderer', 'text']))
+  ];
+  if (columns.isEmpty || _join(columns.first).isEmpty) return null;
+  final title = _join(columns.first);
+  final thumbnail = _thumb(_at(r, ['thumbnail', 'musicThumbnailRenderer']));
+  final explicit = _explicit(r['badges']);
+  final subtitle = <_Run>[
+    for (final c in columns.skip(1))
+      if (c.isNotEmpty) ...[(text: ' • ', pageType: null, id: null), ...c]
+  ];
+  final play = _playEndpoint(r['overlay']);
+
+  final page = _browse(r['navigationEndpoint']);
+  if (page != null) {
+    return _pageItem(page,
+        title: title,
+        thumbnail: thumbnail,
+        subtitle: subtitle.skip(1).toList(),
+        explicit: explicit,
+        playlistId: _playlistOf(play));
+  }
+
+  final watch = _map(play['watchEndpoint']);
+  final videoId = _str(_at(r, ['playlistItemData', 'videoId']) ?? watch['videoId']);
+  if (videoId == null) return null;
+  final type = _videoType(watch);
+  if (type != null && type != _songType) return null; // video, không phải bài hát
+  final i = _info(subtitle);
+  final fixed = _join(_runs(
+      _at(r, ['fixedColumns', 0, 'musicResponsiveListItemFixedColumnRenderer', 'text'])));
+  return SongItem(
+    videoId: videoId,
+    title: title,
+    thumbnail: thumbnail,
+    artists: i.artists,
+    album: i.album,
+    duration: i.duration ?? (_durationRe.hasMatch(fixed) ? _info(_runs({
+              'runs': [
+                {'text': fixed}
+              ]
+            })).duration : null),
+    explicit: explicit,
+  );
+}
+
+/// `musicTwoRowItemRenderer`: một ô vuông trên trang chủ.
+YtmItem? _cardItem(_Json r) {
+  final title = _join(_runs(r['title']));
+  if (title.isEmpty) return null;
+  final thumbnail = _thumb(_at(r, ['thumbnailRenderer', 'musicThumbnailRenderer']));
+  final subtitle = _runs(r['subtitle']);
+  final explicit = _explicit(r['subtitleBadges']);
+  final endpoint = _map(r['navigationEndpoint']);
+
+  final page = _browse(endpoint);
+  if (page != null) {
+    return _pageItem(page,
+        title: title,
+        thumbnail: thumbnail,
+        subtitle: subtitle,
+        explicit: explicit,
+        playlistId: _playlistOf(_playEndpoint(r['thumbnailOverlay'])));
+  }
+  final watch = _map(endpoint['watchEndpoint']);
+  final videoId = _str(watch['videoId']);
+  if (videoId != null) {
+    final type = _videoType(watch);
+    if (type != null && type != _songType) return null;
+    final i = _info(subtitle);
+    return SongItem(
+        videoId: videoId,
+        title: title,
+        thumbnail: thumbnail,
+        artists: i.artists,
+        album: i.album,
+        explicit: explicit);
+  }
+  final list = _str(_at(endpoint, ['watchPlaylistEndpoint', 'playlistId']));
+  if (list == null) return null;
+  final text = _join(subtitle);
+  return PlaylistItem(
+      playlistId: list, title: title, thumbnail: thumbnail, subtitle: text.isEmpty ? null : text);
+}
+
+List<YtmItem> _items(Object? contents) {
+  final seen = <String>{};
+  final out = <YtmItem>[];
+  for (final c in _list(contents)) {
+    final row = _map(c)['musicResponsiveListItemRenderer'];
+    final card = _map(c)['musicTwoRowItemRenderer'];
+    final item = row != null ? _listItem(_map(row)) : (card != null ? _cardItem(_map(card)) : null);
+    if (item != null && seen.add(item.id)) out.add(item);
+  }
+  return out;
+}
+
+/// Chỗ lấy tiếp của một danh sách (hai kiểu YouTube Music đang dùng).
+YtmNext? _next(_Json list) {
+  final old = _str(_at(list, ['continuations', 0, 'nextContinuationData', 'continuation']));
+  if (old != null) return YtmNext(old);
+  final contents = _list(list['contents'] ?? list['continuationItems']);
+  if (contents.isEmpty) return null;
+  final token = _str(_at(contents.last,
+      ['continuationItemRenderer', 'continuationEndpoint', 'continuationCommand', 'token']));
+  return token == null ? null : YtmNext(token, inQuery: false);
+}
+
+_Json _appended(_Json j) =>
+    _map(_at(j, ['onResponseReceivedActions', 0, 'appendContinuationItemsAction']));
+
+// ---- Cả trang ----
+
+/// Trang kết quả tìm kiếm đã lọc theo một loại, hoặc trang tiếp theo của nó.
+({List<YtmItem> items, YtmNext? next}) parseSearchPage(_Json j) {
+  final more = _map(_at(j, ['continuationContents', 'musicShelfContinuation']));
+  if (more.isNotEmpty) return (items: _items(more['contents']), next: _next(more));
+  final appended = _appended(j);
+  if (appended.isNotEmpty) {
+    return (items: _items(appended['continuationItems']), next: _next(appended));
+  }
+
+  final sections = _list(_at(j, [
+    'contents',
+    'tabbedSearchResultsRenderer',
+    'tabs',
+    0,
+    'tabRenderer',
+    'content',
+    'sectionListRenderer',
+    'contents'
+  ]));
+  final items = <YtmItem>[];
+  YtmNext? next;
+  for (final s in sections) {
+    final shelf = _map(_map(s)['musicShelfRenderer']);
+    if (shelf.isEmpty) continue;
+    items.addAll(_items(shelf['contents']));
+    next ??= _next(shelf);
+  }
+  return (items: items, next: next);
+}
+
+/// Trang chủ (`FEmusic_home`), hoặc trang tiếp theo của nó.
+YtmHome parseHomePage(_Json j) {
+  var list = _map(_at(j, ['continuationContents', 'sectionListContinuation']));
+  if (list.isEmpty) list = _appended(j);
+  if (list.isEmpty) {
+    list = _map(_at(j, [
+      'contents',
+      'singleColumnBrowseResultsRenderer',
+      'tabs',
+      0,
+      'tabRenderer',
+      'content',
+      'sectionListRenderer'
+    ]));
+  }
+  final sections = <YtmSection>[];
+  for (final s in _list(list['contents'] ?? list['continuationItems'])) {
+    final shelf = _map(_map(s)['musicCarouselShelfRenderer'] ??
+        _map(s)['musicImmersiveCarouselShelfRenderer'] ??
+        _map(s)['musicShelfRenderer'] ??
+        _map(s)['gridRenderer']);
+    if (shelf.isEmpty) continue;
+    final items = _items(shelf['contents'] ?? shelf['items']);
+    if (items.isEmpty) continue; // hàng toàn podcast, video...
+    final title = _join(_runs(
+        _at(shelf, ['header', 'musicCarouselShelfBasicHeaderRenderer', 'title']) ??
+            _at(shelf, ['header', 'gridHeaderRenderer', 'title']) ??
+            shelf['title']));
+    sections.add(YtmSection(title, items));
+  }
+  return YtmHome(sections, _next(list));
+}

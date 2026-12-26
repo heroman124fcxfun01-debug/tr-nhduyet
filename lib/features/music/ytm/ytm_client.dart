@@ -1,0 +1,187 @@
+/// Gọi thẳng InnerTube của YouTube Music với khai báo WEB_REMIX (bản web của YouTube Music).
+/// Đây không phải API chính thức: YouTube đổi cách trả dữ liệu thì phải sửa `ytm_parser.dart`.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+
+import 'ytm_models.dart';
+import 'ytm_parser.dart';
+
+/// Gửi một yêu cầu, trả về nguyên văn JSON. [path] là phần sau `/youtubei/v1/`, kèm tham số.
+/// Bước 2 thay bằng đường đi qua trang YouTube Music đã đăng nhập.
+typedef YtmTransport = Future<String> Function(String path, Map<String, Object?> body);
+
+/// Bộ lọc tìm kiếm của YouTube Music.
+enum YtmFilter { songs, albums, artists, playlists }
+
+// Tham số lọc do chính YouTube Music dùng. Playlist có hai loại: nổi bật và của cộng đồng.
+const _songsParam = 'EgWKAQIIAWoMEA4QChADEAQQCRAF';
+const _albumsParam = 'EgWKAQIYAWoMEA4QChADEAQQCRAF';
+const _artistsParam = 'EgWKAQIgAWoMEA4QChADEAQQCRAF';
+const _featuredParam = 'EgeKAQQoADgBagwQDhAKEAMQBBAJEAU%3D';
+const _communityParam = 'EgeKAQQoAEABagwQDhAKEAMQBBAJEAU%3D';
+
+const _userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+    '(KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+
+final _visitorRe = RegExp(r'"visitorData"\s*:\s*"([^"]+)"');
+
+class YtmClient {
+  YtmClient({this.hl = 'vi', this.gl = 'VN', YtmTransport? transport}) : _transport = transport;
+
+  final String hl;
+  final String gl;
+  final YtmTransport? _transport;
+  final _http = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+
+  /// YouTube cấp ở lần gọi đầu; gửi lại để các trang sau khớp với trang trước.
+  String? _visitor;
+
+  void close() => _http.close(force: true);
+
+  // ---- Trang chủ ----
+
+  Future<YtmHome> home() => _call('browse', const {'browseId': 'FEmusic_home'}, parseHomePage);
+
+  Future<YtmHome> homeMore(YtmNext next) => _continue('browse', next, parseHomePage);
+
+  // ---- Tìm kiếm ----
+
+  Future<YtmPage<SongItem>> searchSongs(String query) => _search(query, _songsParam);
+
+  Future<YtmPage<AlbumItem>> searchAlbums(String query) => _search(query, _albumsParam);
+
+  Future<YtmPage<ArtistItem>> searchArtists(String query) => _search(query, _artistsParam);
+
+  /// Playlist nổi bật (do YouTube Music soạn) đứng trước, rồi tới playlist của cộng đồng.
+  Future<YtmPage<PlaylistItem>> searchPlaylists(String query) async {
+    final results = await Future.wait([
+      _search<PlaylistItem>(query, _featuredParam),
+      _search<PlaylistItem>(query, _communityParam),
+    ]);
+    final seen = <String>{};
+    return YtmPage([
+      for (final page in results)
+        for (final p in page.items)
+          if (seen.add(p.id)) p
+    ], results[1].next);
+  }
+
+  Future<YtmPage<YtmItem>> search(String query, YtmFilter filter) => switch (filter) {
+        YtmFilter.songs => searchSongs(query),
+        YtmFilter.albums => searchAlbums(query),
+        YtmFilter.artists => searchArtists(query),
+        YtmFilter.playlists => searchPlaylists(query),
+      };
+
+  /// Tìm cả bốn loại cùng lúc. Một loại lỗi thì nhóm đó để trống; lỗi hết thì báo lỗi.
+  Future<YtmSearch> searchAll(String query) async {
+    Object? error;
+    var failed = 0;
+    Future<YtmPage<T>> safe<T extends YtmItem>(Future<YtmPage<T>> f) => f.catchError((Object e) {
+          error ??= e;
+          failed++;
+          return YtmPage<T>(const []);
+        });
+
+    final songs = safe(searchSongs(query));
+    final albums = safe(searchAlbums(query));
+    final artists = safe(searchArtists(query));
+    final playlists = safe(searchPlaylists(query));
+    final result = YtmSearch(
+      songs: await songs,
+      albums: await albums,
+      artists: await artists,
+      playlists: await playlists,
+    );
+    if (failed == 4) throw error!;
+    return result;
+  }
+
+  /// Trang tiếp của một kết quả tìm kiếm.
+  Future<YtmPage<T>> searchMore<T extends YtmItem>(YtmNext next) async {
+    final page = await _continue('search', next, parseSearchPage);
+    return YtmPage<T>(page.items.whereType<T>().toList(), page.next);
+  }
+
+  Future<YtmPage<T>> _search<T extends YtmItem>(String query, String params) async {
+    final page = await _call('search', {'query': query, 'params': params}, parseSearchPage);
+    return YtmPage<T>(page.items.whereType<T>().toList(), page.next);
+  }
+
+  // ---- Gửi và đọc ----
+
+  Future<R> _continue<R>(String endpoint, YtmNext next, R Function(Map<String, dynamic>) parse) {
+    // Mã đã được mã hoá sẵn cho đường dẫn, ghép thẳng để không bị mã hoá lần nữa.
+    final t = next.token;
+    return next.inQuery
+        ? _call(endpoint, const {}, parse, '&ctoken=$t&continuation=$t&type=next')
+        : _call(endpoint, {'continuation': t}, parse);
+  }
+
+  Future<R> _call<R>(String endpoint, Map<String, Object?> body,
+      R Function(Map<String, dynamic>) parse,
+      [String extra = '']) async {
+    final full = <String, Object?>{
+      'context': {
+        'client': {
+          'clientName': 'WEB_REMIX',
+          'clientVersion': _clientVersion(),
+          'hl': hl,
+          'gl': gl,
+          if (_visitor != null) 'visitorData': _visitor,
+        },
+        'user': const <String, Object?>{},
+      },
+      ...body,
+    };
+    final String text;
+    try {
+      text = await (_transport ?? _send)('$endpoint?prettyPrint=false$extra', full)
+          .timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      throw const YtmException('Mạng quá chậm, thử lại nhé.');
+    } on IOException {
+      throw const YtmException('Không kết nối được YouTube Music.');
+    }
+    _visitor ??= _visitorRe.firstMatch(text)?.group(1);
+    try {
+      return await _parseInBackground(text, parse);
+    } catch (_) {
+      throw const YtmException('Không đọc được dữ liệu YouTube Music trả về.');
+    }
+  }
+
+  Future<String> _send(String path, Map<String, Object?> body) async {
+    final request = await _http.postUrl(Uri.parse('https://music.youtube.com/youtubei/v1/$path'));
+    request.headers
+      ..contentType = ContentType.json
+      ..set(HttpHeaders.userAgentHeader, _userAgent)
+      ..set('Origin', 'https://music.youtube.com')
+      ..set(HttpHeaders.refererHeader, 'https://music.youtube.com/');
+    final visitor = _visitor;
+    if (visitor != null) request.headers.set('X-Goog-Visitor-Id', visitor);
+    request.add(utf8.encode(jsonEncode(body)));
+    final response = await request.close();
+    final text = await response.transform(utf8.decoder).join();
+    if (response.statusCode != 200) {
+      throw YtmException('YouTube Music trả lỗi ${response.statusCode}.');
+    }
+    return text;
+  }
+
+  /// Bản WEB_REMIX đặt theo ngày như trang web đang dùng.
+  static String _clientVersion() {
+    final d = DateTime.now().toUtc();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '1.${d.year}${two(d.month)}${two(d.day)}.01.00';
+  }
+}
+
+/// Giải mã và đọc ở luồng phụ (phản hồi vài trăm KB) để giao diện không khựng.
+/// Hàm đứng riêng để luồng phụ chỉ nhận đúng chuỗi và hàm đọc.
+Future<R> _parseInBackground<R>(String text, R Function(Map<String, dynamic>) parse) =>
+    Isolate.run(() => parse(jsonDecode(text) as Map<String, dynamic>));
