@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -73,14 +75,22 @@ class BrowserTab {
   bool pinned = false;
 
   /// Tab do một trang mở ra (target=_blank): WebView phải gắn vào cửa sổ này.
-  final int? windowId;
+  /// Về trang chủ thì bỏ liên kết này (đặt null) để tab thành tab thường.
+  int? windowId;
+
+  /// Màu phần trên cùng của trang đang xem (tô dải thanh trạng thái cho liền khối). null = chưa đo.
+  Color? chrome;
+  Timer? chromeT;
 
   /// Tab mở từ bìa trong Tủ phim: đổi trang cùng trang web thì lưu link mới cho bìa.
   String? shelfKey;
   InAppWebViewController? controller;
 
-  /// Kéo xuống để tải lại.
-  PullToRefreshController? ptr;
+  /// Trang đang ở đầu và người dùng kéo quá đầu (để kéo xuống tải lại).
+  bool overTop = false;
+
+  /// Ngôn ngữ trang khai báo (để hiện nút dịch).
+  String lang = '';
 
   /// Lỗi tải trang (rỗng nếu không lỗi) và host bị lỗi chứng chỉ (cho phép vẫn tiếp tục).
   String error = '';

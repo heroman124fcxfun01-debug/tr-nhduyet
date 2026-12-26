@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,6 +28,7 @@ import '../../core/video_ctl.dart';
 import '../../core/widgets/learn_banner.dart';
 import '../../core/widgets/video_overlay.dart';
 import '../../core/widgets/mini_disc.dart';
+import '../../core/widgets/unzoomed.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
@@ -69,8 +71,6 @@ class _WebScreenState extends State<WebScreen> {
   int _appliedVersion = -1;
   final _address = TextEditingController();
   final _addressFocus = FocusNode();
-  // Ô địa chỉ trong dock chỉ để xem; bấm vào thì mở thanh tìm kiếm nổi.
-  final _dockFocus = FocusNode();
   bool _searchOpen = false;
   bool _dlAsking = false;
   DateTime _dlLast = DateTime.fromMillisecondsSinceEpoch(0);
@@ -325,7 +325,6 @@ class _WebScreenState extends State<WebScreen> {
     _address.removeListener(_onTyping);
     _address.dispose();
     _addressFocus.dispose();
-    _dockFocus.dispose();
     _find.dispose();
     super.dispose();
   }
@@ -374,9 +373,6 @@ class _WebScreenState extends State<WebScreen> {
         if (c == null) continue;
         c.setSettings(settings: _settingsFor(t));
       }
-    }
-    for (final t in _tabs) {
-      t.ptr?.setEnabled(web.pullRefresh);
     }
     _syncNav();
     if (mounted) setState(() {});
@@ -486,9 +482,42 @@ class _WebScreenState extends State<WebScreen> {
     }
   }
 
+  /// Trang đang xem bản dịch (*.translate.goog) thì trả địa chỉ gốc, không thì null.
+  static String? _untranslated(String url) {
+    final u = Uri.tryParse(url);
+    const suffix = '.translate.goog';
+    if (u == null || !u.host.endsWith(suffix)) return null;
+    // translate.goog ghi "." thành "-" và "-" thành "--".
+    final host = u.host
+        .substring(0, u.host.length - suffix.length)
+        .replaceAll('--', '\u0000')
+        .replaceAll('-', '.')
+        .replaceAll('\u0000', '-');
+    final q = Map<String, List<String>>.from(u.queryParametersAll);
+    final scheme = q['_x_tr_sch']?.first == 'http' ? 'http' : 'https';
+    q.removeWhere((k, _) => k.startsWith('_x_tr_'));
+    return Uri(
+            scheme: scheme,
+            host: host,
+            path: u.path,
+            queryParameters: q.isEmpty ? null : q,
+            fragment: u.hasFragment ? u.fragment : null)
+        .toString();
+  }
+
   void _translate() {
     final u = _tab.url;
     if (!u.startsWith('http')) return;
+    final original = _untranslated(u);
+    if (original != null) {
+      _tab.controller?.loadUrl(urlRequest: URLRequest(url: WebUri(original)));
+      return;
+    }
+    // Trang đăng nhập mà xem qua máy chủ dịch thì mật khẩu đi qua bên thứ ba: không dịch.
+    if (isSignInPage(u)) {
+      showToast(context, 'Không dịch trang đăng nhập để bảo vệ mật khẩu.');
+      return;
+    }
     _tab.controller?.loadUrl(
         urlRequest: URLRequest(
             url: WebUri(
@@ -547,15 +576,31 @@ class _WebScreenState extends State<WebScreen> {
     nav.bookmarked.value = !t.isStart && web.isBookmarked(t.url);
   }
 
+  /// Về trang chủ gốc (nút ngôi nhà ở thanh công cụ, hoặc bấm lại ngôi nhà ở dock).
   void _goHome() {
+    if (_tabs.isEmpty) return;
     final t = _tab;
+    if (t.isStart) return;
+    if (_finding) _closeFind();
+    if (identical(t, _miniTab)) _miniClose();
+    _addressFocus.unfocus();
+    t.chromeT?.cancel();
     setState(() {
       t.url = '';
       t.title = '';
       t.loading = false;
+      t.progress = 0;
       t.canBack = false;
       t.canForward = false;
       t.controller = null;
+      // Tab do trang khác mở ra cũng thành tab thường, nên hiện được trang chủ.
+      t.windowId = null;
+      t.error = '';
+      t.sslHost = '';
+      t.upgradedHost = '';
+      t.shelfKey = null;
+      t.chrome = null;
+      t.lang = '';
     });
     widget.nav.setVisible(true);
     _syncAddress();
@@ -632,6 +677,8 @@ class _WebScreenState extends State<WebScreen> {
     }
     final t = _tab;
     _address.text = t.isStart ? '' : t.url;
+    // Thanh địa chỉ nằm trong dock: báo vẽ lại khi địa chỉ đổi.
+    widget.nav.bump();
   }
 
   void _onTyping() {
@@ -870,7 +917,17 @@ class _WebScreenState extends State<WebScreen> {
   void _menu() {
     final t = _tab;
     final marked = web.isBookmarked(t.url);
+    final page = !t.isStart && t.url.startsWith('http');
     showNeoMenu(context, [
+      if (page) ...[
+        NeoMenuItem(
+            _untranslated(t.url) != null ? 'Xem bản gốc (chưa dịch)' : 'Dịch trang sang tiếng Việt',
+            PhosphorIconsDuotone.translate,
+            _translate),
+        NeoMenuItem('Tìm trong trang', PhosphorIconsDuotone.fileMagnifyingGlass, _openFind),
+        NeoMenuItem('Chia sẻ trang', PhosphorIconsDuotone.shareNetwork,
+            () => Share.share(t.url, subject: t.label)),
+      ],
       NeoMenuItem(
           'Các tab (${_tabs.length})',
           PhosphorIconsDuotone.tabs,
@@ -911,8 +968,6 @@ class _WebScreenState extends State<WebScreen> {
       NeoMenuItem('Yêu thích và lịch sử', PhosphorIconsDuotone.bookmarksSimple, () {
         showBookmarksAndHistory(context, onOpen: _openInCurrent);
       }),
-      if (!t.isStart)
-        NeoMenuItem('Tìm trong trang', PhosphorIconsDuotone.fileMagnifyingGlass, _openFind),
       NeoMenuItem(
           web.desktop ? 'Tắt trang web máy tính' : 'Bật trang web máy tính',
           PhosphorIconsDuotone.desktop,
@@ -935,7 +990,6 @@ class _WebScreenState extends State<WebScreen> {
         NeoMenuItem(t.pinned ? 'Bỏ ghim tab' : 'Ghim tab',
             PhosphorIconsDuotone.pushPin,
             () => _pinTab(_current), filled: t.pinned),
-        NeoMenuItem('Dịch trang sang tiếng Việt', PhosphorIconsDuotone.translate, _translate),
         NeoMenuItem('Lưu trang thành PDF', PhosphorIconsDuotone.filePdf, _savePdf),
         NeoMenuItem('Chụp màn hình trang', PhosphorIconsDuotone.camera, _shot),
       ],
@@ -963,9 +1017,6 @@ class _WebScreenState extends State<WebScreen> {
             showToast(context, 'Trang này không có bài viết để đọc.');
           }
         }),
-      if (!t.isStart && t.url.startsWith('http'))
-        NeoMenuItem('Chia sẻ trang', PhosphorIconsDuotone.shareNetwork,
-            () => Share.share(t.url, subject: t.label)),
       NeoMenuItem(
           web.antiTrack ? 'Tắt chống theo dõi nâng cao' : 'Bật chống theo dõi nâng cao',
           PhosphorIconsDuotone.shieldCheck, () {
@@ -1009,7 +1060,7 @@ class _WebScreenState extends State<WebScreen> {
         web.setTextZoom(i < 0 ? steps.first : steps[i]);
       }),
       NeoMenuItem(
-          web.pullRefresh ? 'Tắt kéo xuống để tải lại' : 'Bật kéo xuống để tải lại',
+          web.pullRefresh ? 'Tắt kéo trang xuống để tải lại' : 'Bật kéo trang xuống để tải lại',
           PhosphorIconsDuotone.arrowLineDown,
           () => web.setPullRefresh(!web.pullRefresh)),
       NeoMenuItem('Chặn quảng cáo', PhosphorIconsDuotone.shield, _shield),
@@ -1031,7 +1082,6 @@ class _WebScreenState extends State<WebScreen> {
 
   // ---------------------------------------------------------- thanh trên
 
-  /// Thanh địa chỉ kính lỏng: khiên chặn quảng cáo, ô nhập, tải lại, số tab, menu.
   /// Thanh tìm trong trang (kính lỏng), hiện phía trên nội dung.
   Widget _findBar(BuildContext context) {
     return Padding(
@@ -1085,61 +1135,85 @@ class _WebScreenState extends State<WebScreen> {
     );
   }
 
+  /// Thanh địa chỉ cạnh nút công cụ: bấm để gõ địa chỉ hoặc từ khóa, giữ để sao chép.
   Widget _addressBar(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final dark = cs.brightness == Brightness.dark;
     final t = _tab;
     final shieldOn = web.adblock && !(t.host.isNotEmpty && web.isExcepted(t.host));
+    final translated = !t.isStart && _untranslated(t.url) != null;
+    final foreign = !t.isStart && t.url.startsWith('http') && t.lang.isNotEmpty && !t.lang.startsWith('vi');
     Widget tap(PhosphorDuotoneIconData icon, VoidCallback onTap, {Color? color, bool filled = false}) =>
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: PhosphorIcon(icon, size: 19, color: color, duotoneSecondaryOpacity: filled ? 1 : 0.2),
+          child: SizedBox(
+            width: 34,
+            height: kSubBarH,
+            child: Center(
+              child: PhosphorIcon(icon, size: 19, color: color, duotoneSecondaryOpacity: filled ? 1 : 0.2),
+            ),
           ),
         );
-    return Container(
-      height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      decoration: raisedPill(cs,
-          tint: t.incognito ? const Color(0xFF7C4DFF) : null),
-      child: Row(
-        children: [
+    final label = t.isStart ? 'Tìm kiếm hoặc nhập địa chỉ' : (t.host.isNotEmpty ? t.host : t.url);
+    return Row(
+      children: [
+        if (t.isStart)
+          tap(PhosphorIconsDuotone.magnifyingGlass, _openSearch)
+        else
           tap(shieldOn ? PhosphorIconsDuotone.shieldCheck : PhosphorIconsDuotone.shield, _shield,
-              color: shieldOn ? Lux.accentText(cs.brightness == Brightness.dark) : cs.onSurfaceVariant,
-              filled: shieldOn),
-          Expanded(
-            child: TextField(
-              controller: _address,
-              focusNode: _dockFocus,
-              readOnly: true,
-              showCursor: false,
-              enableInteractiveSelection: false,
-              onTap: _openSearch,
-              autocorrect: false,
-              enableSuggestions: false,
-              style: const TextStyle(fontSize: 13.5),
-              decoration: const InputDecoration(
-                isDense: true,
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-                hintText: 'Tìm kiếm hoặc nhập địa chỉ',
+              color: shieldOn ? Lux.accentText(dark) : cs.onSurfaceVariant, filled: shieldOn),
+        Expanded(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _openSearch,
+            onLongPress: t.isStart
+                ? null
+                : () {
+                    Clipboard.setData(ClipboardData(text: t.url));
+                    showToast(context, 'Đã sao chép địa chỉ.');
+                  },
+            child: SizedBox(
+              height: kSubBarH,
+              child: Row(
+                children: [
+                  // Trang không mã hoá thì báo rõ.
+                  if (t.url.startsWith('http://'))
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: PhosphorIcon(PhosphorIconsDuotone.warning, size: 15, color: cs.error),
+                    ),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: t.isStart ? FontWeight.w500 : FontWeight.w700,
+                          color: t.isStart ? cs.onSurfaceVariant : cs.onSurface),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          if (!t.isStart)
-            tap(t.loading ? PhosphorIconsDuotone.x : PhosphorIconsDuotone.arrowClockwise, () {
-              if (t.loading) {
-                t.controller?.stopLoading();
-              } else {
-                t.controller?.reload();
-              }
-            }),
-        ],
-      ),
+        ),
+        if (translated || foreign)
+          tap(PhosphorIconsDuotone.translate, _translate,
+              color: translated ? Lux.accentText(dark) : null, filled: translated),
+        if (!t.isStart)
+          tap(t.loading ? PhosphorIconsDuotone.x : PhosphorIconsDuotone.arrowClockwise, () {
+            if (t.loading) {
+              t.controller?.stopLoading();
+              setState(() => t.loading = false);
+            } else {
+              t.controller?.reload();
+            }
+          })
+        else
+          const SizedBox(width: 8),
+      ],
     );
   }
 
@@ -1277,6 +1351,7 @@ class _WebScreenState extends State<WebScreen> {
         if (!identical(t, _tab)) return;
         final d = y - t.lastScrollY;
         t.lastScrollY = y;
+        _sampleChrome(t, const Duration(milliseconds: 300));
         // Lướt lên (nội dung cuộn xuống) thì ẩn; lướt xuống thì hiện lại.
         if (d > 8) {
           // Vuốt lên: thanh địa chỉ thu lại thành nút tìm kiếm.
@@ -1311,6 +1386,10 @@ class _WebScreenState extends State<WebScreen> {
         if (!mounted || url == null) return;
         t.url = url.toString();
         if (identical(t, _tab)) _syncAddress();
+        _sampleChrome(t, const Duration(milliseconds: 700));
+      },
+      onOverScrolled: (c, x, y, clampedX, clampedY) {
+        if (clampedY && y <= 0) t.overTop = true;
       },
       onProgressChanged: (c, p) {
         if (!mounted) return;
@@ -1322,8 +1401,8 @@ class _WebScreenState extends State<WebScreen> {
         setState(() => t.title = title ?? '');
       },
       onLoadStop: (c, url) async {
-        t.ptr?.endRefreshing();
         if (web.darkWeb) c.evaluateJavascript(source: darkWebOnJs);
+        _sampleChrome(t, const Duration(milliseconds: 80));
         final back = await c.canGoBack();
         final fwd = await c.canGoForward();
         if (!mounted) return;
@@ -1395,7 +1474,6 @@ class _WebScreenState extends State<WebScreen> {
       onGeolocationPermissionsShowPrompt: (c, origin) =>
           handleWebGeolocation(context, origin, incognito: t.incognito),
       onReceivedError: (c, request, error) async {
-        t.ptr?.endRefreshing();
         if (request.isForMainFrame != true) return;
         final raw = '${error.description}';
         if (raw.toUpperCase().contains('ERR_ABORTED')) return;
@@ -1486,13 +1564,17 @@ class _WebScreenState extends State<WebScreen> {
         onSubmit: _go,
       );
     }
-    final view = _webView(t);
-    if (t.error.isEmpty) return view;
+    // Luôn giữ cùng cấu trúc: hiện trang lỗi không làm dựng lại (tải lại) trang web.
     return Stack(
       fit: StackFit.expand,
       children: [
-        view,
-        WebErrorPage(
+        _PullRefresh(
+          tab: t,
+          enabled: web.pullRefresh && t.error.isEmpty,
+          onRefresh: () => t.controller?.reload(),
+          child: Unzoomed(child: _webView(t)),
+        ),
+        if (t.error.isNotEmpty) WebErrorPage(
           message: t.error,
           url: t.url,
           onRetry: () {
@@ -1509,6 +1591,46 @@ class _WebScreenState extends State<WebScreen> {
         ),
       ],
     );
+  }
+
+  // ---- Màu phần trên cùng của trang, tô cho dải thanh trạng thái
+
+  /// Đo màu nền ở mép trên của trang (không có thì theo theme-color) và ngôn ngữ của trang.
+  static const _probeJs = r'''(function(){try{
+  var v=document.createElement('canvas');v.width=v.height=1;var x=v.getContext('2d',{willReadFrequently:true});
+  function px(c){if(!c||c==='transparent')return null;x.fillStyle='#010203';x.fillStyle=c;
+    if(x.fillStyle==='#010203')return null;x.clearRect(0,0,1,1);x.fillRect(0,0,1,1);
+    var d=x.getImageData(0,0,1,1).data;return d[3]<200?null:d[0]+','+d[1]+','+d[2];}
+  var c=null,el=document.elementFromPoint(window.innerWidth/2,1);
+  while(el&&!c){c=px(getComputedStyle(el).backgroundColor);el=el.parentElement;}
+  if(!c){var m=document.querySelector('meta[name="theme-color"]');if(m)c=px(m.getAttribute('content'));}
+  return JSON.stringify({c:c||'255,255,255',l:(document.documentElement.lang||'').toLowerCase()});
+}catch(e){return '';}})()''';
+
+  void _sampleChrome(BrowserTab t, [Duration delay = Duration.zero]) {
+    t.chromeT?.cancel();
+    t.chromeT = Timer(delay, () async {
+      final c = t.controller;
+      if (c == null || !mounted || t.isStart) return;
+      try {
+        final r = await c.evaluateJavascript(source: _probeJs);
+        if (r is! String || r.isEmpty || !mounted || t.isStart) return;
+        final j = jsonDecode(r) as Map<String, dynamic>;
+        final rgb = [for (final s in '${j['c']}'.split(',')) int.tryParse(s) ?? 255];
+        if (rgb.length != 3) return;
+        // Chế độ tối cho web đảo màu trang: đảo theo.
+        final color = web.darkWeb
+            ? Color.fromARGB(255, 255 - rgb[0], 255 - rgb[1], 255 - rgb[2])
+            : Color.fromARGB(255, rgb[0], rgb[1], rgb[2]);
+        final lang = '${j['l'] ?? ''}';
+        if (t.chrome != color || t.lang != lang) {
+          setState(() {
+            t.chrome = color;
+            t.lang = lang;
+          });
+        }
+      } catch (_) {}
+    });
   }
 
   /// Trang vào/ra toàn màn hình giả: ẩn thanh hệ thống, xoay ngang, hiện điều khiển của app.
@@ -1784,8 +1906,16 @@ class _WebScreenState extends State<WebScreen> {
     }
     return ValueListenableBuilder<bool>(
       valueListenable: widget.nav.immersive,
-      builder: (context, immersive, _) => Scaffold(
-        backgroundColor: immersive ? Colors.black : null,
+      builder: (context, immersive, _) {
+        // Đang xem trang: dải thanh trạng thái lấy màu phần trên cùng của trang, liền một khối tới mép.
+        final chrome = !immersive && !t.isStart && t.error.isEmpty ? t.chrome : null;
+        final lightTop = chrome != null
+            ? chrome.computeLuminance() > 0.4
+            : Theme.of(context).brightness == Brightness.light;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: AppTheme.bars(lightTop && !immersive),
+          child: Scaffold(
+        backgroundColor: immersive ? Colors.black : chrome,
         resizeToAvoidBottomInset: !_addrFocused,
         body: Stack(
           children: [
@@ -1802,24 +1932,6 @@ class _WebScreenState extends State<WebScreen> {
                 child: Column(
                   children: [
                     if (!immersive && _finding) _findBar(context),
-                    if (!immersive)
-                      // Đang tải trang: bốn chấm chạy kiểu Lumia.
-                      SizedBox(
-                        height: 6,
-                        child: Center(
-                          child: AnimatedOpacity(
-                            duration: const Duration(milliseconds: 200),
-                            opacity: t.loading ? 1 : 0,
-                            child: t.loading
-                                ? LumiaDots(
-                                    color: Lux.thread,
-                                    dot: 5,
-                                    width: MediaQuery.sizeOf(context).width * 0.7,
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
-                        ),
-                      ),
                     Expanded(
                       child: LayoutBuilder(builder: (context, box) {
                         _areaSize = box.biggest;
@@ -1834,6 +1946,24 @@ class _WebScreenState extends State<WebScreen> {
                           children: [
                             for (final tab in order) _slot(tab, box.biggest, mini),
                             if (mini != null) _miniLayer(box.biggest),
+                            // Đang tải trang: bốn chấm chạy kiểu Lumia, đè lên mép trên (không chừa dải trống).
+                            if (!immersive && t.loading)
+                              Positioned(
+                                key: const ValueKey('loading'),
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                height: 6,
+                                child: IgnorePointer(
+                                  child: Center(
+                                    child: LumiaDots(
+                                      color: Lux.thread,
+                                      dot: 5,
+                                      width: box.maxWidth * 0.7,
+                                    ),
+                                  ),
+                                ),
+                              ),
                           ],
                         );
                       }),
@@ -1948,6 +2078,120 @@ class _WebScreenState extends State<WebScreen> {
               ),
           ],
         ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Kéo trang từ trên đầu xuống để tải lại. Chỉ nhận khi chính trang đang ở đầu và bị kéo quá đầu,
+/// nên trang bản đồ hay trang tự xử lý cử chỉ không bị tải lại nhầm.
+class _PullRefresh extends StatefulWidget {
+  const _PullRefresh(
+      {required this.tab, required this.enabled, required this.onRefresh, required this.child});
+
+  final BrowserTab tab;
+  final bool enabled;
+  final VoidCallback onRefresh;
+  final Widget child;
+
+  @override
+  State<_PullRefresh> createState() => _PullRefreshState();
+}
+
+class _PullRefreshState extends State<_PullRefresh> {
+  static const double _need = 130;
+  final ValueNotifier<double> _pull = ValueNotifier(0);
+  int? _pointer;
+  Offset? _from;
+
+  @override
+  void dispose() {
+    _pull.dispose();
+    super.dispose();
+  }
+
+  void _down(PointerDownEvent e) {
+    // Hai ngón (thu phóng) thì bỏ qua cả lượt chạm.
+    if (_pointer != null) {
+      _from = null;
+      _pull.value = 0;
+      return;
+    }
+    _pointer = e.pointer;
+    widget.tab.overTop = false;
+    _from = widget.enabled && widget.tab.lastScrollY <= 0 ? e.position : null;
+  }
+
+  void _move(PointerMoveEvent e) {
+    final from = _from;
+    if (from == null || e.pointer != _pointer) return;
+    if (widget.tab.lastScrollY > 0) {
+      _from = null;
+      _pull.value = 0;
+      return;
+    }
+    final d = e.position - from;
+    _pull.value = widget.tab.overTop && d.dy > 0 && d.dx.abs() < d.dy * 0.6 ? d.dy : 0;
+  }
+
+  void _end(int pointer, bool lifted) {
+    if (pointer != _pointer) return;
+    final go = lifted && _from != null && _pull.value >= _need;
+    _pointer = null;
+    _from = null;
+    _pull.value = 0;
+    if (go) widget.onRefresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _down,
+      onPointerMove: _move,
+      onPointerUp: (e) => _end(e.pointer, true),
+      onPointerCancel: (e) => _end(e.pointer, false),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          widget.child,
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: ValueListenableBuilder<double>(
+                valueListenable: _pull,
+                builder: (context, v, _) {
+                  if (v <= 10) return const SizedBox.shrink();
+                  final p = (v / _need).clamp(0.0, 1.0).toDouble();
+                  return Center(
+                    child: Transform.translate(
+                      offset: Offset(0, 56 * p - 40),
+                      child: Opacity(
+                        opacity: p,
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          alignment: Alignment.center,
+                          decoration: LuxDecoration(black: p >= 1, dark: dark),
+                          child: Transform.rotate(
+                            angle: p * math.pi * 1.6,
+                            child: PhosphorIcon(PhosphorIconsDuotone.arrowClockwise,
+                                size: 20, color: p >= 1 ? Lux.goldOnBlack : Lux.icon(dark)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

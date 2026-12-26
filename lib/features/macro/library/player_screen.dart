@@ -19,6 +19,7 @@ import '../../web/web_state.dart';
 import 'embed_resolver.dart';
 import 'macro_models.dart';
 import 'macro_store.dart';
+import '../../../core/widgets/unzoomed.dart';
 
 /// Trình phát: mp4/HLS bằng video_player (ExoPlayer), trang nhúng thì mở trong
 /// WebView có chặn quảng cáo. Lưu tiến độ mỗi vài giây và khi thoát.
@@ -625,7 +626,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final url =
         _pageUrl.isNotEmpty ? _pageUrl : _stream!.sources[_quality].url;
     final web = WebState.instance;
-    return InAppWebView(
+    return Unzoomed(child: InAppWebView(
       initialUrlRequest: URLRequest(url: WebUri(url)),
       initialSettings: InAppWebViewSettings(
         javaScriptEnabled: true,
@@ -662,7 +663,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         await controller.evaluateJavascript(
             source: EmbedResolver.embedScript(widget.pick));
       },
-    );
+    ));
   }
 
   Widget _embedBar() {

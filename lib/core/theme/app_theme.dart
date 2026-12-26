@@ -1,5 +1,6 @@
 import '../widgets/glass.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'app_colors.dart';
 import 'lux.dart';
 import 'neo_shapes.dart';
@@ -264,6 +265,21 @@ class AppTheme {
         color: Lux.thread,
         linearTrackColor: dark ? const Color(0x33FFFFFF) : const Color(0x1F000000),
       ),
+    );
+  }
+
+  /// Thanh trạng thái và thanh điều hướng trong suốt (tràn viền); biểu tượng tối trên nền sáng.
+  static SystemUiOverlayStyle bars(bool lightBackground) {
+    final icons = lightBackground ? Brightness.dark : Brightness.light;
+    return SystemUiOverlayStyle(
+      statusBarColor: const Color(0x00000000),
+      statusBarIconBrightness: icons,
+      statusBarBrightness: lightBackground ? Brightness.light : Brightness.dark,
+      systemStatusBarContrastEnforced: false,
+      systemNavigationBarColor: const Color(0x00000000),
+      systemNavigationBarDividerColor: const Color(0x00000000),
+      systemNavigationBarIconBrightness: icons,
+      systemNavigationBarContrastEnforced: false,
     );
   }
 

@@ -79,14 +79,18 @@ class CubixApp extends StatelessWidget {
           }
           return MediaQuery(
             data: data,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                w,
-                const MacroMiniHost(),
-                const YtPlayerHost(),
-                const FrameMeterOverlay()
-              ],
+            // Thanh trạng thái trong suốt, biểu tượng hợp với nền; trang nào khác thì tự ghi đè.
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: AppTheme.bars(Theme.of(context).brightness == Brightness.light),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  w,
+                  const MacroMiniHost(),
+                  const YtPlayerHost(),
+                  const FrameMeterOverlay()
+                ],
+              ),
             ),
           );
         },

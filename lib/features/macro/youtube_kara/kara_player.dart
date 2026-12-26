@@ -13,6 +13,7 @@ import '../../web/adblock.dart';
 import '../../web/web_state.dart';
 import 'kara_lyrics.dart';
 import 'kara_models.dart';
+import '../../../core/widgets/unzoomed.dart';
 
 /// Tình trạng video do trang báo về (khoảng 4 lần mỗi giây).
 class KState {
@@ -292,7 +293,7 @@ class _KaraPlayerState extends State<KaraPlayer> {
         Positioned.fill(
           key: const ValueKey('kp-webview'),
           child: ClipRect(
-            child: InAppWebView(
+            child: Unzoomed(child: InAppWebView(
               initialUrlRequest:
                   URLRequest(url: WebUri('https://m.youtube.com/watch?v=${widget.video.id}')),
               initialSettings: InAppWebViewSettings(
@@ -375,7 +376,7 @@ class _KaraPlayerState extends State<KaraPlayer> {
               onCreateWindow: (c, a) async => false,
               onPermissionRequest: (c, r) async => PermissionResponse(
                   resources: r.resources, action: PermissionResponseAction.DENY),
-            ),
+            )),
           ),
         ),
         if (_webLoading)

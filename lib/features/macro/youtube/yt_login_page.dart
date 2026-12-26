@@ -4,6 +4,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import 'yt_account.dart';
 import 'yt_fast.dart';
+import '../../../core/widgets/unzoomed.dart';
 
 /// Kết quả trang đăng nhập: đã có phiên chưa, và trang dừng ở đâu. Chỉ giữ tên trang + đường dẫn,
 /// bỏ phần sau dấu "?" vì trong đó có mã của phiên đăng nhập.
@@ -109,7 +110,7 @@ class _YtLoginPageState extends State<YtLoginPage> {
           future: _ready,
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) return const SizedBox.expand();
-            return InAppWebView(
+            return Unzoomed(child: InAppWebView(
               initialUrlRequest: URLRequest(url: WebUri(YtLoginPage.url)),
               initialSettings: InAppWebViewSettings(
                 javaScriptEnabled: true,
@@ -126,7 +127,7 @@ class _YtLoginPageState extends State<YtLoginPage> {
               },
               onLoadStop: (c, u) => _check(u),
               onUpdateVisitedHistory: (c, u, _) => _check(u),
-            );
+            ));
           },
         ),
       ),

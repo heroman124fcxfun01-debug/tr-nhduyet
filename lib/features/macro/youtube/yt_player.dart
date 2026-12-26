@@ -16,6 +16,7 @@ import '../macro_mini.dart';
 import 'yt_fast.dart';
 import 'yt_tools.dart';
 import 'youtube_view.dart' show YouTubeView;
+import '../../../core/widgets/unzoomed.dart';
 
 /// Video YouTube xem gần nhất (hiện ở trang chủ).
 class YtLast {
@@ -526,7 +527,7 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
 
   Widget _web() {
     final web = WebState.instance;
-    return InAppWebView(
+    return Unzoomed(child: InAppWebView(
       key: const ValueKey('ytp-webview'),
       initialUrlRequest: URLRequest(url: WebUri(_p.startUrl)),
       initialSettings: InAppWebViewSettings(
@@ -657,7 +658,7 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
       onCreateWindow: (c, a) async => false,
       onPermissionRequest: (c, r) async =>
           PermissionResponse(resources: r.resources, action: PermissionResponseAction.DENY),
-    );
+    ));
   }
 
   Widget _topBar() {

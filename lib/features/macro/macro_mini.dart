@@ -8,6 +8,7 @@ import '../../core/theme/lux.dart';
 import '../../core/video_ctl.dart';
 import '../../core/widgets/mini_disc.dart';
 import '../../core/widgets/video_overlay.dart';
+import '../../core/widgets/unzoomed.dart';
 
 /// Khóa điều hướng của cả app (để mở trang xem lớn từ cửa sổ nổi).
 final GlobalKey<NavigatorState> appNavKey = GlobalKey<NavigatorState>();
@@ -154,7 +155,7 @@ class MacroMini extends ChangeNotifier {
 
   /// WebView dùng chung cho cửa sổ nổi và trang xem lớn.
   Widget webView() {
-    return InAppWebView(
+    return Unzoomed(child: InAppWebView(
       key: ValueKey(keep),
       keepAlive: keep,
       // Trình phát nhúng của YouTube cần Referer, thiếu thì báo "Lỗi 153".
@@ -220,7 +221,7 @@ class MacroMini extends ChangeNotifier {
       onCreateWindow: (c, a) async => false,
       onPermissionRequest: (c, r) async => PermissionResponse(
           resources: r.resources, action: PermissionResponseAction.DENY),
-    );
+    ));
   }
 }
 

@@ -35,6 +35,7 @@ import 'macro_store.dart';
 import 'macro_widgets.dart';
 import 'player_screen.dart';
 import 'shelf_edit.dart';
+import '../../../core/widgets/unzoomed.dart';
 
 /// Chi tiết một phim, giao diện kính lỏng. Trên cùng là ô phát phim (quay lại,
 /// nút phát, yêu thích và các tùy chọn máy chủ/chất lượng nếu trang có), bên
@@ -1159,7 +1160,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 
   Widget _webView() {
-    return InAppWebView(
+    return Unzoomed(child: InAppWebView(
       key: ValueKey(_keep),
       keepAlive: _keep,
       initialUrlRequest: URLRequest(url: WebUri(_embedUrl)),
@@ -1265,7 +1266,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       onExitFullscreen: (c) {},
       onPermissionRequest: (c, r) async => PermissionResponse(
           resources: r.resources, action: PermissionResponseAction.DENY),
-    );
+    ));
   }
 
   Widget _theaterBtn(PhosphorDuotoneIconData icon, VoidCallback onTap) =>
