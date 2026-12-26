@@ -1696,6 +1696,8 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
                   style: const TextStyle(fontSize: 12.5, color: _dim)),
               const SizedBox(height: 12),
               Semantics(
+                // Nút riêng (không gộp với tiêu đề video) để trợ năng đọc và bấm đúng hàng người đăng.
+                container: true,
                 label: 'Mở trang kênh ${v.uploader}',
                 button: true,
                 child: InkWell(

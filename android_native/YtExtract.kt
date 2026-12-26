@@ -129,10 +129,10 @@ object YtExtract {
     /** Lỗi kỹ thuật -> câu người dùng hiểu được. */
     fun why(e: Throwable): String = when (e) {
         is SignInConfirmNotBotException ->
-            "YouTube đang đòi đăng nhập để xác nhận không phải máy (thường do mạng đang dùng). " +
-                "Thử đổi mạng, hoặc xem bằng YouTube web."
+            "YouTube đang đòi xác nhận không phải máy (thường do mạng đang dùng). " +
+                "Đổi mạng (Wi-Fi hoặc 4G) rồi thử lại."
         is ReCaptchaException -> "YouTube đang đòi xác minh do gọi quá nhiều. Đợi một lúc hoặc đổi mạng."
-        is AgeRestrictedContentException -> "Video giới hạn độ tuổi, cần đăng nhập. Xem bằng YouTube web."
+        is AgeRestrictedContentException -> "Video giới hạn độ tuổi, trình phát này không mở được. Cần xem trên web (đã đăng nhập)."
         is PaidContentException, is YoutubeMusicPremiumContentException -> "Video trả phí hoặc dành cho hội viên."
         is PrivateContentException -> "Video để chế độ riêng tư."
         is GeographicRestrictionException -> "Video bị chặn ở khu vực này."
