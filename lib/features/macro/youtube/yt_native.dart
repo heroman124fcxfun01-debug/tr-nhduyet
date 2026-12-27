@@ -1280,7 +1280,8 @@ class _MiniSlideState extends State<_MiniSlide> with SingleTickerProviderStateMi
             child: AnimatedBuilder(
               animation: _x,
               // Khung tự nghe trình phát: đổi bài hay tạm dừng vẫn vẽ lại đúng.
-              child: ListenableBuilder(listenable: NativeYt.i, builder: (_, __) => _Mini()),
+              child: ListenableBuilder(
+                  listenable: Listenable.merge([NativeYt.i, AppSettings.instance]), builder: (_, __) => _Mini()),
               builder: (_, child) => Transform.translate(offset: Offset(_x.value, 0), child: child),
             ),
           );
@@ -1551,7 +1552,13 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
 
   // ---------------- Khung video và nút ----------------
 
-  Widget _video() {
+  /// Phần nằm trên video luôn nền đen chữ trắng, kể cả khi trang đang để giao diện sáng.
+  Widget _video() => Theme(
+        data: const PaneLook(1).theme(),
+        child: DefaultTextStyle.merge(style: const TextStyle(color: Colors.white), child: _videoStack()),
+      );
+
+  Widget _videoStack() {
     return LayoutBuilder(
       builder: (context, box) => Stack(
         fit: StackFit.expand,
@@ -1632,14 +1639,17 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(yt.playError, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
+                Text(yt.playError,
+                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: Colors.white)),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
                   alignment: WrapAlignment.center,
                   children: [
                     LuxButton(label: 'Thử lại', icon: PhosphorIconsDuotone.arrowClockwise, black: true, onTap: yt.retry),
-                    TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Đóng')),
+                    TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Đóng', style: TextStyle(color: Colors.white))),
                   ],
                 ),
               ],
