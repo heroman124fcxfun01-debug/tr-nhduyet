@@ -247,6 +247,8 @@ jobs:
           # flutter_inappwebview còn dùng file ProGuard mà Android Gradle mới đã bỏ
           sed -i "s/proguard-android\.txt/proguard-android-optimize.txt/" \
             "${PUB_CACHE:-$HOME/.pub-cache}"/hosted/pub.dev/flutter_inappwebview_android-*/android/build.gradle
+          # Vá lỗi sập khi thoát app trong flutter_inappwebview (xem tool/va_inappwebview.py)
+          python3 tool/va_inappwebview.py
 
       - name: Kiểm tra mã Dart
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
