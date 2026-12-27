@@ -22,7 +22,7 @@ void openYtChannel(BuildContext context, {String url = '', String id = '', Strin
   }
   final nav = Navigator.of(context, rootNavigator: true);
   // Đang ở trang xem: thu video xuống khung nhỏ rồi mới mở kênh (như YouTube).
-  if (NativeYt.i.fullOpen) nav.pop();
+  if (_playerRoute?.isCurrent ?? false) nav.pop();
   nav.push(lumiaRoute<void>(
       (_) => YtChannelPage(videoId: videoIdOf(url), channelId: id, name: name, avatar: avatar)));
 }

@@ -222,7 +222,8 @@ class NativeYt extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     recent = p.getStringList('ytn_recent') ?? [];
     preferredHeight = p.getInt('ytn_height') ?? 720;
-    audioOnly = p.getBool('ytn_audio') ?? false;
+    // Đã bỏ nút "Chỉ nghe": luôn có hình, kể cả máy trước đó từng bật.
+    audioOnly = false;
     autoplay = p.getBool('ytn_autoplay') ?? true;
     notifyListeners();
     unawaited(loadHome());
@@ -506,11 +507,17 @@ class NativeYt extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Trang xem lớn đang mở (để giữ sáng màn hình).
-  bool _fullOpen = false;
-  bool get fullOpen => _fullOpen;
-  set fullOpen(bool v) {
-    _fullOpen = v;
+  /// Số trang xem lớn / Shorts đang mở (để giữ sáng màn hình). Đếm chứ không dùng cờ: trang cũ đóng xong
+  /// muộn không được tắt cờ của trang mới.
+  int _full = 0;
+  bool get fullOpen => _full > 0;
+  void enterFull() {
+    _full++;
+    _syncPhone();
+  }
+
+  void leaveFull() {
+    if (_full > 0) _full--;
     _syncPhone();
   }
 
@@ -714,15 +721,6 @@ class NativeYt extends ChangeNotifier {
     await _openAt(position.value);
   }
 
-  Future<void> setAudioOnly(bool v) async {
-    audioOnly = v;
-    firstFrame = false;
-    notifyListeners();
-    final p = await SharedPreferences.getInstance();
-    await p.setBool('ytn_audio', v);
-    await _openAt(position.value);
-  }
-
   Future<void> setAutoplay(bool v) async {
     autoplay = v;
     notifyListeners();
@@ -800,7 +798,7 @@ class NativeYt extends ChangeNotifier {
   bool _awake = false;
 
   void _syncPhone() {
-    final awake = _fullOpen && playing && (shorts || !audioOnly);
+    final awake = fullOpen && playing && (shorts || !audioOnly);
     if (awake != _awake) {
       _awake = awake;
       unawaited(awake ? WakelockPlus.enable() : WakelockPlus.disable());
@@ -830,7 +828,7 @@ class NativeYt extends ChangeNotifier {
       return;
     }
     final id = textureId;
-    if (_pipLayer != null || id == null || !_fullOpen) return;
+    if (_pipLayer != null || id == null || !fullOpen) return;
     _pipLayer = OverlayEntry(
       builder: (_) => ColoredBox(
         color: Colors.black,

@@ -573,8 +573,9 @@ class _NowPlayingState extends State<_NowPlaying> {
                           duotoneSecondaryOpacity: p.shuffle ? 1 : 0.2),
                     ),
                     IconButton(
+                        style: const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(54, 54))),
                         onPressed: p.prev,
-                        icon: PhosphorIcon(PhosphorIconsDuotone.skipBack, size: 40, color: cs.onSurface)),
+                        icon: PhosphorIcon(PhosphorIconsDuotone.skipBack, size: 28, color: cs.onSurface)),
                     p.loading
                         ? const Padding(
                             padding: EdgeInsets.all(14),
@@ -589,8 +590,9 @@ class _NowPlayingState extends State<_NowPlaying> {
                             onTap: p.toggle,
                           ),
                     IconButton(
+                        style: const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(54, 54))),
                         onPressed: p.next,
-                        icon: PhosphorIcon(PhosphorIconsDuotone.skipForward, size: 40, color: cs.onSurface)),
+                        icon: PhosphorIcon(PhosphorIconsDuotone.skipForward, size: 28, color: cs.onSurface)),
                     IconButton(
                       onPressed: p.cycleRepeat,
                       icon: PhosphorIcon(p.repeat == 2 ? PhosphorIconsDuotone.repeatOnce : PhosphorIconsDuotone.repeat,

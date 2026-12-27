@@ -20,9 +20,45 @@ import '../../core/widgets/neo_controls.dart';
 
 enum DlState { running, done, failed }
 
+/// Mở luồng YouTube đúng kiểu trình phát NewPipe đang dùng: gửi POST, xưng đúng tên trình đã lấy luồng
+/// ([ua]), đoạn cần lấy nằm trong địa chỉ (tham số "range"); tự đi theo chuyển hướng.
+Future<HttpClientResponse> openYtStream(HttpClient client, Uri uri, String ua) async {
+  for (var hop = 0;; hop++) {
+    final req = await client.postUrl(uri);
+    req.followRedirects = false;
+    req.headers.set('user-agent', ua);
+    req.headers.set('te', 'trailers');
+    req.contentLength = 2;
+    req.add(const [0x78, 0]);
+    final res = await req.close();
+    final to = res.headers.value('location');
+    if (hop >= 4 || to == null || !const {301, 302, 303, 307, 308}.contains(res.statusCode)) return res;
+    await res.drain<void>();
+    uri = uri.resolve(to);
+  }
+}
+
+/// Cả tệp YouTube trong một lần tải (khi không biết dung lượng hoặc tải chia đoạn không được).
+Stream<List<int>> ytWholeStream(Uri uri, String ua) async* {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+  try {
+    final res = await openYtStream(client, uri, ua);
+    if (res.statusCode != 200 && res.statusCode != 206) {
+      await res.drain<void>();
+      throw 'YouTube từ chối (HTTP ${res.statusCode})';
+    }
+    yield* res;
+  } finally {
+    client.close(force: true);
+  }
+}
+
 /// Một phần cần tải rời trước khi ghép hoặc đổi định dạng.
 class DlPart {
-  DlPart(this.uri, this.total, this.ext, {this.fallback});
+  DlPart(this.uri, this.total, this.ext, {this.fallback, this.ua = ''});
+
+  /// Khác rỗng = luồng YouTube, tải kiểu [openYtStream].
+  final String ua;
   final Uri uri;
   final int total;
   final String ext;
@@ -267,7 +303,7 @@ class DownloadCenter extends ChangeNotifier {
   /// Tải một tệp bằng nhiều kết nối cùng lúc: chia thành đoạn 2 MB, mỗi luồng lấy đoạn kế tiếp
   /// ngay khi xong đoạn trước (không nghỉ giữa các đoạn), ghi thẳng vào đúng vị trí trong tệp.
   Future<void> _fetchParallel(DownloadItem item, Uri uri, Map<String, String> headers,
-      int total, File f) async {
+      int total, File f, {String ua = ''}) async {
     final raf = await f.open(mode: FileMode.write);
     var lock = Future<void>.value();
     Future<void> write(int pos, List<int> data) {
@@ -294,11 +330,16 @@ class DownloadCenter extends ChangeNotifier {
           for (var attempt = 0;; attempt++) {
             var got = 0;
             try {
-              final req = await client.getUrl(uri);
-              headers.forEach(req.headers.set);
-              req.headers.set('Range', 'bytes=$start-$end');
-              final res = await req.close();
-              if (res.statusCode != 206) {
+              final HttpClientResponse res;
+              if (ua.isEmpty) {
+                final req = await client.getUrl(uri);
+                headers.forEach(req.headers.set);
+                req.headers.set('Range', 'bytes=$start-$end');
+                res = await req.close();
+              } else {
+                res = await openYtStream(client, Uri.parse('$uri&range=$start-$end'), ua);
+              }
+              if (res.statusCode != 206 && (ua.isEmpty || res.statusCode != 200)) {
                 await res.drain<void>();
                 throw 'HTTP ${res.statusCode}';
               }
@@ -327,7 +368,8 @@ class DownloadCenter extends ChangeNotifier {
     }
 
     try {
-      final n = threads.clamp(1, 16);
+      // YouTube hạ tốc nếu mở quá nhiều kết nối cùng lúc.
+      final n = threads.clamp(1, ua.isEmpty ? 16 : 4);
       await Future.wait([for (var i = 0; i < n && i < count; i++) worker()]);
       await lock;
       if (fail != null) throw fail!;
@@ -338,7 +380,7 @@ class DownloadCenter extends ChangeNotifier {
 
   /// Tải [uri] bằng nhiều luồng (video YouTube...). Lỗi thì quay về tải một luồng bằng [fallback].
   Future<DownloadItem> startMulti(String name, Uri uri, int total,
-      {Stream<List<int>> Function()? fallback, String sub = ''}) async {
+      {Stream<List<int>> Function()? fallback, String sub = '', String ua = ''}) async {
     final item = DownloadItem('', _clean(name))..sub = sub;
     item.total = total;
     items.insert(0, item);
@@ -351,7 +393,7 @@ class DownloadCenter extends ChangeNotifier {
         item.name = f.uri.pathSegments.last;
         try {
           if (total < 1) throw 'Không biết dung lượng';
-          await _fetchParallel(item, uri, const {}, total, f);
+          await _fetchParallel(item, uri, const {}, total, f, ua: ua);
         } catch (e) {
           if (item.cancelled || fallback == null) rethrow;
           item.received = 0;
@@ -414,7 +456,7 @@ class DownloadCenter extends ChangeNotifier {
           try {
             try {
               if (p.total < 1) throw 'Không biết dung lượng';
-              await _fetchParallel(one, p.uri, const {}, p.total, t);
+              await _fetchParallel(one, p.uri, const {}, p.total, t, ua: p.ua);
             } catch (e) {
               if (item.cancelled || p.fallback == null) rethrow;
               one.received = 0;

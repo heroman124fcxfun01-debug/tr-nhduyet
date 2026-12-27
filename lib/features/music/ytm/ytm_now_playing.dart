@@ -9,8 +9,10 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../../core/theme/lux.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lux_widgets.dart';
+import '../../macro/youtube/yt_comments.dart';
 import '../music_models.dart';
 import '../music_player.dart';
+import 'ytm_lyrics.dart';
 import 'ytm_models.dart';
 import 'ytm_nav.dart';
 import 'ytm_player.dart';
@@ -95,6 +97,10 @@ class _PlayButton extends StatelessWidget {
   }
 }
 
+/// Nút tròn rộng rãi hơn mặc định để nét vẽ không chạm vào viền.
+ButtonStyle _roomy(double size) => ButtonStyle(
+    minimumSize: WidgetStatePropertyAll(Size(size, size)), padding: const WidgetStatePropertyAll(EdgeInsets.zero));
+
 Future<void> showYtmNowPlaying(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -153,10 +159,14 @@ class _NowPlayingState extends State<_NowPlaying> {
                       color: cs.onSurface.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(3)),
                 ),
                 const SizedBox(height: 8),
-                Row(children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(children: [
                   IconButton(
+                      tooltip: 'Thu gọn',
+                      style: _roomy(40),
                       onPressed: () => Navigator.pop(context),
-                      icon: const PhosphorIcon(PhosphorIconsDuotone.caretDown, size: 24)),
+                      icon: const PhosphorIcon(PhosphorIconsDuotone.caretDown, size: 22)),
                   Expanded(
                     child: Text(p.from.isEmpty ? 'Đang phát' : p.from,
                         textAlign: TextAlign.center,
@@ -165,9 +175,12 @@ class _NowPlayingState extends State<_NowPlaying> {
                         style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: soft)),
                   ),
                   IconButton(
+                      tooltip: 'Tuỳ chọn bài',
+                      style: _roomy(40),
                       onPressed: () => ytmSongMenu(context, s),
                       icon: const PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 22)),
-                ]),
+                  ]),
+                ),
                 const SizedBox(height: 10),
                 RepaintBoundary(
                   child: AnimatedSwitcher(
@@ -200,9 +213,10 @@ class _NowPlayingState extends State<_NowPlaying> {
                       ]),
                     ),
                     IconButton(
+                      style: _roomy(46),
                       onPressed: () => ytmToggleLike(context, s),
                       icon: PhosphorIcon(PhosphorIconsDuotone.heart,
-                          size: 28,
+                          size: 24,
                           color: liked ? accent : soft,
                           duotoneSecondaryOpacity: liked ? 1 : 0.2),
                     ),
@@ -260,26 +274,50 @@ class _NowPlayingState extends State<_NowPlaying> {
                 Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                   IconButton(
                     tooltip: 'Trộn bài',
+                    style: _roomy(44),
                     onPressed: p.toggleShuffle,
                     icon: PhosphorIcon(PhosphorIconsDuotone.shuffle,
-                        size: 26,
+                        size: 22,
                         color: p.shuffle ? accent : soft,
                         duotoneSecondaryOpacity: p.shuffle ? 1 : 0.2),
                   ),
                   IconButton(
-                      onPressed: p.prev, icon: const PhosphorIcon(PhosphorIconsDuotone.skipBack, size: 38)),
+                      tooltip: 'Bài trước',
+                      style: _roomy(54),
+                      onPressed: p.prev,
+                      icon: const PhosphorIcon(PhosphorIconsDuotone.skipBack, size: 28)),
                   _PlayButton(size: 66),
                   IconButton(
-                      onPressed: p.next, icon: const PhosphorIcon(PhosphorIconsDuotone.skipForward, size: 38)),
+                      tooltip: 'Bài sau',
+                      style: _roomy(54),
+                      onPressed: p.next,
+                      icon: const PhosphorIcon(PhosphorIconsDuotone.skipForward, size: 28)),
                   IconButton(
                     tooltip: 'Lặp lại',
+                    style: _roomy(44),
                     onPressed: p.cycleRepeat,
                     icon: PhosphorIcon(
                         p.repeat == 2 ? PhosphorIconsDuotone.repeatOnce : PhosphorIconsDuotone.repeat,
-                        size: 26,
+                        size: 22,
                         color: p.repeat == 0 ? soft : accent,
                         duotoneSecondaryOpacity: p.repeat == 0 ? 0.2 : 1),
                   ),
+                ]),
+                const SizedBox(height: 12),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  LuxButton(
+                      label: 'Lời bài hát',
+                      icon: PhosphorIconsDuotone.textT,
+                      height: 34,
+                      onTap: () => unawaited(showYtmLyrics(context, s))),
+                  const SizedBox(width: 12),
+                  LuxButton(
+                      label: 'Bình luận',
+                      icon: PhosphorIconsDuotone.chatCircleText,
+                      height: 34,
+                      onTap: () => unawaited(showYtComments(context,
+                          url: 'https://www.youtube.com/watch?v=${s.videoId}',
+                          color: theme.scaffoldBackgroundColor))),
                 ]),
                 const SizedBox(height: 10),
                 Padding(

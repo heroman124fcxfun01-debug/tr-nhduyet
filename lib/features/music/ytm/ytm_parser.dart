@@ -693,3 +693,35 @@ List<String> parseSuggestions(_Json j) {
   }
   return out;
 }
+
+/// Giá trị đầu tiên trong cây JSON mà [pick] nhận ra (null = không có).
+T? _firstIn<T>(Object? o, T? Function(Map m) pick) {
+  if (o is Map) {
+    final hit = pick(o);
+    if (hit != null) return hit;
+    for (final v in o.values) {
+      final r = _firstIn(v, pick);
+      if (r != null) return r;
+    }
+  } else if (o is List) {
+    for (final v in o) {
+      final r = _firstIn(v, pick);
+      if (r != null) return r;
+    }
+  }
+  return null;
+}
+
+/// Mã trang lời bài hát nằm trong câu trả lời "next".
+String? parseLyricsId(Map<String, dynamic> j) => _firstIn<String>(j, (m) {
+      final id = m['browseId'];
+      return id is String && id.startsWith('MPLY') ? id : null;
+    });
+
+/// Chữ của trang lời bài hát.
+String? parseLyrics(Map<String, dynamic> j) => _firstIn<String>(j, (m) {
+      final runs = m['musicDescriptionShelfRenderer']?['description']?['runs'];
+      if (runs is! List) return null;
+      final text = runs.map((r) => r is Map ? '${r['text'] ?? ''}' : '').join().trim();
+      return text.isEmpty ? null : text;
+    });

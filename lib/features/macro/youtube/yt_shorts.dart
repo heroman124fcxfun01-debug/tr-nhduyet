@@ -40,7 +40,7 @@ class _YtShortsPageState extends State<YtShortsPage> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    yt.fullOpen = true; // giữ sáng màn hình khi đang phát
+    yt.enterFull(); // giữ sáng màn hình khi đang phát
     if (_items.isEmpty) {
       unawaited(_more());
     } else {
@@ -52,7 +52,7 @@ class _YtShortsPageState extends State<YtShortsPage> with WidgetsBindingObserver
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _pages.dispose();
-    yt.fullOpen = false;
+    yt.leaveFull();
     // Ra khỏi Shorts thì tắt hẳn (đợi dựng xong khung hình rồi mới báo cho màn bên dưới).
     scheduleMicrotask(yt.close);
     super.dispose();

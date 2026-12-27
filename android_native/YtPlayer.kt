@@ -148,6 +148,11 @@ object YtPlayer {
                     player?.playbackParameters = PlaybackParameters(v)
                     result.success(true)
                 }
+                // Âm lượng riêng của video (nhỏ lại khi đang lồng tiếng).
+                "volume" -> {
+                    player?.volume = (call.argument<Number>("v") ?: 1.0).toFloat()
+                    result.success(true)
+                }
                 "stop" -> {
                     release()
                     result.success(true)

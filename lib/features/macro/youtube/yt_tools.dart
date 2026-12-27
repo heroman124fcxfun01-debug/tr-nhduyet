@@ -1,22 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yx;
 
 import '../../../core/toast.dart';
 import '../../web/web_tools.dart';
 import 'yt_library.dart';
-
-List<yx.YoutubeApiClient> _clients() => [
-      yx.YoutubeApiClient.androidVr,
-      yx.YoutubeApiClient.ios,
-      yx.YoutubeApiClient.tvSimplyEmbedded,
-    ];
 
 /// Tải video và lồng tiếng cho mục YouTube thường.
 class YtTools {
@@ -168,15 +162,44 @@ class YtTools {
   }
 }
 
+/// Một luồng do NewPipeExtractor trả về (cùng nguồn với trình phát).
+class _Src {
+  _Src(Map m)
+      : kind = m['kind'] as String? ?? '',
+        uri = Uri.parse(m['url'] as String? ?? ''),
+        ua = m['ua'] as String? ?? '',
+        ext = m['ext'] as String? ?? 'mp4',
+        height = (m['height'] as num?)?.toInt() ?? 0,
+        codec = m['codec'] as String? ?? '',
+        bitrate = (m['bitrate'] as num?)?.toInt() ?? 0,
+        _size = (m['size'] as num?)?.toInt() ?? -1;
+
+  final String kind; // muxed (sẵn tiếng), video (chỉ hình), audio
+  final Uri uri;
+  final String ua, ext, codec;
+  final int height, bitrate, _size;
+
+  /// Dung lượng; 0 = không biết.
+  int get bytes {
+    if (_size > 0) return _size;
+    return int.tryParse(uri.queryParameters['clen'] ?? '') ?? 0;
+  }
+
+  bool get mp4 => ext == 'mp4' || ext == 'm4a';
+
+  /// H.264 phát được ở mọi máy nên ưu tiên, rồi VP9, AV1.
+  int get rank => codec.startsWith('avc') ? 0 : (codec.startsWith('vp') ? 1 : 2);
+}
+
 class _Opt {
-  _Opt(this.label, this.info, this.ext, this.tag, {this.kind = 'plain', this.audio});
+  _Opt(this.label, this.main, this.ext, this.tag, {this.kind = 'plain', this.audio});
   final String kind; // plain, merge (ghép video+tiếng), mp3
-  final yx.StreamInfo? audio;
+  final _Src? audio;
   final String label;
-  final yx.StreamInfo info;
+  final _Src main;
   final String ext;
   final String tag;
-  int get bytes => info.size.totalBytes;
+  int get bytes => main.bytes + (kind == 'merge' ? (audio?.bytes ?? 0) : 0);
 }
 
 class _DlSheet extends StatefulWidget {
@@ -189,9 +212,8 @@ class _DlSheet extends StatefulWidget {
 }
 
 class _DlSheetState extends State<_DlSheet> {
-  final yx.YoutubeExplode _yt = yx.YoutubeExplode();
+  static const _data = MethodChannel('cubix/newpipe'); // [KOTLIN-IOS-8]
   List<_Opt>? _opts;
-  String _note = '';
   String? _err;
 
   @override
@@ -200,120 +222,63 @@ class _DlSheetState extends State<_DlSheet> {
     _load();
   }
 
-  @override
-  void dispose() {
-    _yt.close();
-    super.dispose();
-  }
-
   Future<void> _load() async {
     try {
-      // Giống các trang tải: thử từng "máy khách" YouTube riêng, cái nào có link thì dùng; báo rõ lỗi từng cái.
-      yx.StreamManifest? m;
-      final errs = <String>[];
-      for (final c in _clients()) {
-        try {
-          final r = await _yt.videos.streams
-              .getManifest(widget.id, ytClients: [c])
-              .timeout(const Duration(seconds: 20));
-          if (r.streams.isNotEmpty) {
-            m = r;
-            break;
-          }
-          errs.add('một cách lấy link không trả được gì');
-        } catch (e) {
-          errs.add('${e.toString().split('\n').first}');
+      final m = await _data
+          .invokeMapMethod<String, dynamic>('streams', {'query': 'https://www.youtube.com/watch?v=${widget.id}'})
+          .timeout(const Duration(seconds: 45));
+      final all = [for (final x in (m?['streams'] as List? ?? const [])) _Src(x as Map)];
+      final audios = all.where((s) => s.kind == 'audio').toList()
+        ..sort((a, b) => b.bitrate.compareTo(a.bitrate));
+      final m4a = audios.where((a) => a.mp4).toList();
+      final best = m4a.isNotEmpty ? m4a.first : (audios.isNotEmpty ? audios.first : null);
+
+      // Mỗi độ phân giải một dòng: có bản sẵn tiếng thì lấy (không phải ghép), không thì ghép tiếng vào.
+      final rows = <int, _Opt>{};
+      if (best != null) {
+        final videos = all.where((s) => s.kind == 'video' && s.height > 0).toList()
+          ..sort((a, b) => a.rank.compareTo(b.rank));
+        for (final v in videos) {
+          // Video mp4 đi với tiếng m4a ra tệp mp4; còn lại ghép vào mkv để chắc chắn ghép được.
+          final okMp4 = v.mp4 && best.mp4;
+          rows.putIfAbsent(
+              v.height,
+              () => _Opt('Video ${v.height}p', v, okMp4 ? 'mp4' : 'mkv', ' ${v.height}p',
+                  kind: 'merge', audio: best));
         }
       }
-      if (m == null) {
-        throw errs.isEmpty ? 'YouTube không trả link nào.' : errs.toSet().join(' | ');
+      for (final s in all.where((s) => s.kind == 'muxed')) {
+        rows[s.height] = _Opt('Video ${s.height}p', s, s.ext, ' ${s.height}p');
       }
-      final out = <_Opt>[];
-      final mux = m.muxed.toList()
-        ..sort((a, b) => b.size.totalBytes.compareTo(a.size.totalBytes));
-      for (final s in mux) {
-        out.add(_Opt('Video ${s.videoQualityLabel} (có tiếng)', s, s.container.name,
-            ' ${s.videoQualityLabel}'));
-      }
-      var note = '';
-      final au = m.audioOnly.toList()
-        ..sort((a, b) => b.size.totalBytes.compareTo(a.size.totalBytes));
-      // Video chất lượng cao: video và tiếng tải rời rồi ghép bằng ffmpeg (giống các trang tải).
-      if (au.isNotEmpty) {
-        final vo = m.videoOnly.toList()
-          ..sort((a, b) => b.size.totalBytes.compareTo(a.size.totalBytes));
-        final seen = <String>{};
-        for (final v in vo) {
-          if (seen.length >= 4) break;
-          if (!seen.add(v.videoQualityLabel)) continue;
-          final mp4 = v.container.name == 'mp4';
-          // Video mp4 đi với tiếng mp4 (m4a); còn lại ghép vào mkv để chắc chắn ghép được.
-          final a = mp4
-              ? au.firstWhere((x) => x.container.name == 'mp4', orElse: () => au.first)
-              : au.first;
-          final okMp4 = mp4 && a.container.name == 'mp4';
-          out.add(_Opt(
-              'Video ${v.videoQualityLabel} (ghép tiếng, ${okMp4 ? 'mp4' : 'mkv'})',
-              v,
-              okMp4 ? 'mp4' : 'mkv',
-              ' ${v.videoQualityLabel}',
-              kind: 'merge',
-              audio: a));
-        }
-      }
-      if (au.isNotEmpty) {
-        final s = au.first;
-        final ext = s.container.name == 'mp4' ? 'm4a' : s.container.name;
-        out.add(_Opt('Chỉ âm thanh MP3', s, 'mp3', ' mp3', kind: 'mp3'));
-        out.add(_Opt('Chỉ âm thanh gốc ($ext)', s, ext, ' am thanh'));
+      final out = [for (final h in (rows.keys.toList()..sort((a, b) => b.compareTo(a)))) rows[h]!];
+      if (best != null) {
+        final ext = best.mp4 ? 'm4a' : best.ext;
+        out.add(_Opt('Chỉ âm thanh MP3', best, 'mp3', ' mp3', kind: 'mp3'));
+        out.add(_Opt('Chỉ âm thanh gốc ($ext)', best, ext, ' am thanh'));
       }
       if (!mounted) return;
       setState(() {
         _opts = out;
-        _note = note;
-        if (out.isEmpty) _err = 'YouTube không đưa link tải cho video này.';
+        if (out.isEmpty) _err = 'YouTube không đưa luồng tải được cho video này.';
       });
     } catch (e) {
-      if (mounted) setState(() => _err = 'Không lấy được link tải: $e');
+      final why = e is PlatformException ? (e.message ?? '$e') : '$e';
+      if (mounted) setState(() => _err = 'Không lấy được danh sách tải. $why');
     }
   }
 
-  Stream<List<int>> Function() _src(yx.StreamInfo info) => () async* {
-        final yt = yx.YoutubeExplode();
-        try {
-          yield* yt.videos.streams.get(info);
-        } finally {
-          yt.close();
-        }
-      };
+  DlPart _part(_Src s) => DlPart(s.uri, s.bytes, s.ext, ua: s.ua, fallback: () => ytWholeStream(s.uri, s.ua));
 
   void _go(_Opt o) {
-    final info = o.info;
+    final s = o.main;
     final name = '${YtTools.safeName(widget.title)}${o.tag}.${o.ext}';
     if (o.kind == 'plain') {
-      final yt = yx.YoutubeExplode();
-      DownloadCenter.instance.startMulti(
-        name,
-        info.url,
-        o.bytes,
-        sub: 'YouTube',
-        // Nếu tải nhiều luồng bị từ chối thì quay về cách tải một luồng của thư viện.
-        fallback: () async* {
-          try {
-            yield* yt.videos.streams.get(info);
-          } finally {
-            yt.close();
-          }
-        },
-      );
+      DownloadCenter.instance.startMulti(name, s.uri, s.bytes,
+          sub: 'YouTube', ua: s.ua, fallback: () => ytWholeStream(s.uri, s.ua));
     } else if (o.kind == 'merge') {
-      final a = o.audio!;
       DownloadCenter.instance.startConvert(
         name,
-        [
-          DlPart(info.url, o.bytes, info.container.name, fallback: _src(info)),
-          DlPart(a.url, a.size.totalBytes, a.container.name, fallback: _src(a)),
-        ],
+        [_part(s), _part(o.audio!)],
         (temps, out) => YtTools.ffmpeg([
           '-y', '-i', temps[0].path, '-i', temps[1].path,
           '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy',
@@ -326,7 +291,7 @@ class _DlSheetState extends State<_DlSheet> {
     } else {
       DownloadCenter.instance.startConvert(
         name,
-        [DlPart(info.url, o.bytes, info.container.name, fallback: _src(info))],
+        [_part(s)],
         (temps, out) => YtTools.ffmpeg([
           '-y', '-i', temps[0].path, '-vn',
           '-c:a', 'libmp3lame', '-b:a', '192k', '-f', 'mp3',
@@ -338,7 +303,7 @@ class _DlSheetState extends State<_DlSheet> {
     Navigator.of(context).pop(true);
   }
 
-  String _mb(int b) => '${(b / 1048576).toStringAsFixed(1)} MB';
+  String _mb(int b) => b <= 0 ? 'Chưa rõ dung lượng' : '${(b / 1048576).toStringAsFixed(1)} MB';
 
   @override
   Widget build(BuildContext context) {
@@ -368,12 +333,6 @@ class _DlSheetState extends State<_DlSheet> {
                 title: Text(o.label),
                 subtitle: Text(_mb(o.bytes)),
                 onTap: () => _go(o),
-              ),
-            if (_note.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                child: Text(_note,
-                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
               ),
           ],
         ),

@@ -155,6 +155,13 @@ class YtmClient {
         'enablePersistentPlaylistPanel': true,
       });
 
+  /// Lời bài hát do YouTube Music hiện (không có mốc thời gian); null = bài này không có.
+  Future<String?> lyrics(String videoId) async {
+    final id = await _call('next', {'videoId': videoId, 'isAudioOnly': true}, parseLyricsId);
+    if (id == null) return null;
+    return _call('browse', {'browseId': id}, parseLyrics);
+  }
+
   Future<List<String>> suggestions(String input) =>
       _call('music/get_search_suggestions', {'input': input}, parseSuggestions);
 

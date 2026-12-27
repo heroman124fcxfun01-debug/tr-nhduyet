@@ -9,19 +9,18 @@ import '../../../core/app_settings.dart';
 import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
 import '../../../core/widgets/cat_route.dart';
-import '../../../core/widgets/floating_nav.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lux_widgets.dart';
 import '../../../core/widgets/pane_look.dart';
-import '../../web/web_state.dart';
 import 'yt_account.dart';
 import 'yt_channel_api.dart';
+import 'yt_comments.dart';
 import 'yt_library.dart';
 import 'yt_library_page.dart';
 import 'yt_login_page.dart';
 import 'yt_native_player.dart';
-import 'yt_player.dart';
 import 'yt_shorts.dart';
+import 'yt_subs.dart';
 import 'yt_tools.dart';
 
 part 'yt_channel.dart';
@@ -129,23 +128,60 @@ void openYtList(BuildContext context, List<YtVideo> list, int index) {
   showYtPlayer(context);
 }
 
+/// Trang xem đang nằm trong ngăn xếp (null = chưa mở lần nào).
+_PlayerRoute? _playerRoute;
+
 void showYtPlayer(BuildContext context) {
-  if (NativeYt.i.fullOpen) return;
-  NativeYt.i.fullOpen = true;
-  NativeYt.i.overlay = Overlay.of(context, rootOverlay: true);
+  if (!context.mounted) return;
+  final nav = Navigator.maybeOf(context, rootNavigator: true);
+  if (nav == null) return;
+  // Hỏi chính trang xem chứ không dựa vào cờ nhớ riêng: cờ mà kẹt thì bấm khung nhỏ không mở lên được nữa.
+  final old = _playerRoute;
+  if (old != null && old.isActive) {
+    if (old.isCurrent) return;
+    // Trang xem còn nằm dưới một trang khác: bỏ đi rồi mở lại trên cùng.
+    old.navigator?.removeRoute(old);
+  }
+  NativeYt.i.overlay = Overlay.maybeOf(context, rootOverlay: true) ?? nav.overlay;
   // Đã mở trang xem thì lúc thu lại phải thấy khung nhỏ.
   NativeYt.i.miniHidden = 0;
-  Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
-    opaque: false,
-    transitionDuration: const Duration(milliseconds: 280),
-    reverseTransitionDuration: const Duration(milliseconds: 220),
-    pageBuilder: (_, __, ___) => const YtPlayerPage(),
-    transitionsBuilder: (_, a, __, child) => SlideTransition(
-      position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
-          .animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
-      child: child,
-    ),
-  ));
+  nav.push(_playerRoute = _PlayerRoute());
+}
+
+/// Trang xem trượt từ dưới lên. Khi kéo xuống thì ngón tay điều khiển thẳng chuyển cảnh ([dragging]),
+/// trang đi đúng bằng ngón tay; còn lại theo đường cong khởi động êm.
+class _PlayerRoute extends PageRouteBuilder<void> {
+  _PlayerRoute()
+      : super(
+          opaque: false,
+          transitionDuration: const Duration(milliseconds: 420),
+          reverseTransitionDuration: const Duration(milliseconds: 360),
+          pageBuilder: (_, __, ___) => const YtPlayerPage(),
+        );
+
+  static const Curve _curve = Curves.fastOutSlowIn;
+
+  bool dragging = false;
+
+  AnimationController? get drive => controller;
+
+  /// Phần trang đang hiện trên màn (0..1).
+  double get shown {
+    final v = controller?.value ?? 1;
+    return dragging ? v : _curve.transform(v);
+  }
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation,
+          Animation<double> secondaryAnimation, Widget child) =>
+      AnimatedBuilder(
+        animation: animation,
+        child: child,
+        builder: (_, child) => FractionalTranslation(
+          translation: Offset(0, 1 - (dragging ? animation.value : _curve.transform(animation.value))),
+          child: child,
+        ),
+      );
 }
 
 // ============================================================ Thanh ở dock
@@ -1228,7 +1264,7 @@ class _MiniSlideState extends State<_MiniSlide> with SingleTickerProviderStateMi
     if (from != 0) {
       NativeYt.i.miniEnter = 0;
       _x.value = from * 420.0;
-      _x.animateTo(0, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+      _x.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
     }
   }
 
@@ -1244,11 +1280,11 @@ class _MiniSlideState extends State<_MiniSlide> with SingleTickerProviderStateMi
     // Vuốt nhanh thì tính theo hướng vuốt, dù ngón tay mới đi được một đoạn ngắn.
     final fling = speed.abs() > 500 && (x == 0 || speed.sign == x.sign);
     if (!fling && x.abs() < _width * 0.25) {
-      await _x.animateTo(0, duration: const Duration(milliseconds: 180), curve: Curves.easeOutCubic);
+      await _x.animateTo(0, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
       return;
     }
     final side = (fling ? speed : x) > 0 ? 1 : -1;
-    await _x.animateTo(side * (_width + 16), duration: const Duration(milliseconds: 160), curve: Curves.easeOut);
+    await _x.animateTo(side * (_width + 16), duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic);
     if (mounted) NativeYt.i.hideMini(side);
   }
 
@@ -1284,7 +1320,7 @@ class _MiniTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final right = side > 0;
-    const r = Radius.circular(16);
+    const r = Radius.circular(22);
     return Semantics(
       label: 'Hiện khung phát nhỏ',
       button: true,
@@ -1296,7 +1332,7 @@ class _MiniTab extends StatelessWidget {
         },
         child: Container(
           width: 32,
-          height: 62,
+          height: 66,
           decoration: BoxDecoration(
             color: _card,
             borderRadius: right ? const BorderRadius.horizontal(left: r) : const BorderRadius.horizontal(right: r),
@@ -1316,68 +1352,124 @@ class _Mini extends StatelessWidget {
     final yt = NativeYt.i;
     final v = yt.current;
     if (v == null) return const SizedBox.shrink();
+    final look = _look;
+    final failed = yt.playError.isNotEmpty;
     return GestureDetector(
       onTap: () => showYtPlayer(context),
       onVerticalDragEnd: (d) {
         if ((d.primaryVelocity ?? 0) < -200) showYtPlayer(context);
       },
-      child: Container(
-        height: 62,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-            color: _look.card,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Lux.thread.withValues(alpha: 0.5))),
-        child: Stack(
-          children: [
-            Row(
-              children: [
-                const SizedBox(width: 110, height: 62, child: _Screen()),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(v.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
-                      Text(yt.playError.isNotEmpty ? 'Không phát được' : v.uploader,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: _dim)),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: yt.playError.isNotEmpty ? yt.retry : yt.toggle,
-                  icon: yt.opening
-                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                      : PhosphorIcon(
-                          yt.playError.isNotEmpty
-                              ? PhosphorIconsDuotone.arrowClockwise
-                              : (yt.playing ? PhosphorIconsDuotone.pause : PhosphorIconsDuotone.play),
-                          size: 30),
-                ),
-                IconButton(onPressed: yt.close, icon: const PhosphorIcon(PhosphorIconsDuotone.x, size: 26)),
-              ],
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: ValueListenableBuilder<int>(
-                valueListenable: yt.position,
-                builder: (_, p, __) => LinearProgressIndicator(
-                  value: yt.duration > 0 ? (p / yt.duration).clamp(0.0, 1.0) : 0,
-                  minHeight: 2,
-                  color: _gold,
-                  backgroundColor: Colors.transparent,
+      // Khung cao cố định: cỡ chữ máy quá to thì chỉ tăng vừa phải.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.15,
+        child: Container(
+          height: 66,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: look.card,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: Lux.thread.withValues(alpha: look.dark ? 0.6 : 0.85), width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: look.dark ? 0.45 : 0.2),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6)),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(7, 6, 6, 8),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(15),
+                      child: const SizedBox(width: 88, height: 50, child: _Screen()),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(v.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 13, height: 1.25, fontWeight: FontWeight.w800, color: look.text)),
+                          const SizedBox(height: 2),
+                          Text(failed ? 'Không phát được' : v.uploader,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11.5, height: 1.25, color: failed ? _live : look.dim)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Semantics(
+                      button: true,
+                      label: failed ? 'Thử lại' : (yt.playing ? 'Tạm dừng' : 'Phát'),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: failed ? yt.retry : yt.toggle,
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Lux.blackMid,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Lux.thread, width: 1.2),
+                          ),
+                          child: yt.opening
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Lux.goldOnBlack))
+                              : PhosphorIcon(
+                                  failed
+                                      ? PhosphorIconsDuotone.arrowClockwise
+                                      : (yt.playing ? PhosphorIconsDuotone.pause : PhosphorIconsDuotone.play),
+                                  size: 20,
+                                  color: Lux.goldOnBlack),
+                        ),
+                      ),
+                    ),
+                    Semantics(
+                      button: true,
+                      label: 'Đóng video',
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: yt.close,
+                        child: SizedBox(
+                          width: 36,
+                          height: 50,
+                          child: Center(child: PhosphorIcon(PhosphorIconsDuotone.x, size: 18, color: look.dim)),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-          ],
+              Positioned(
+                left: 24,
+                right: 24,
+                bottom: 2,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: yt.position,
+                    builder: (_, p, __) => LinearProgressIndicator(
+                      value: yt.duration > 0 ? (p / yt.duration).clamp(0.0, 1.0) : 0,
+                      minHeight: 2.5,
+                      color: _gold,
+                      backgroundColor: look.text.withValues(alpha: 0.12),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1398,8 +1490,10 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
   final ScrollController _sc = ScrollController();
   bool _controls = true;
   bool _fs = false;
-  double _drag = 0;
-  bool _dragging = false;
+  /// Quãng ngón tay đã kéo (xuống là dương) và độ nhấc trang khi vuốt lên.
+  double _pull = 0;
+  final ValueNotifier<double> _lift = ValueNotifier(0);
+  ModalRoute<Object?>? _route;
   int? _scrub;
   String _jump = '';
   Timer? _hide;
@@ -1411,13 +1505,21 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
     super.initState();
     _url = yt.current?.url ?? '';
     yt.addListener(_changed);
+    yt.enterFull(); // giữ sáng màn hình khi đang phát
     _armHide();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
   }
 
   @override
   void dispose() {
     yt.removeListener(_changed);
-    yt.fullOpen = false;
+    yt.leaveFull();
+    _lift.dispose();
     _hide?.cancel();
     _jumpT?.cancel();
     _sc.dispose();
@@ -1428,7 +1530,14 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
   void _changed() {
     if (!mounted) return;
     if (yt.current == null) {
-      Navigator.of(context).maybePop();
+      final route = _route;
+      if (route == null || !route.isActive) return;
+      final nav = Navigator.of(context);
+      if (route.isCurrent) {
+        nav.pop();
+      } else {
+        nav.removeRoute(route);
+      }
       return;
     }
     if (yt.current!.url != _url) {
@@ -1452,6 +1561,70 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
   void _restoreSystem() {
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
+
+  // ---------------- Kéo xuống để thu nhỏ ----------------
+
+  void _dragStart(DragStartDetails d) {
+    _pull = 0;
+    final r = _route;
+    if (_fs || r is! _PlayerRoute) return;
+    final drive = r.drive;
+    if (drive == null) return;
+    // Đang trượt dở thì bắt đầu đúng từ chỗ đang đứng.
+    final now = r.shown.clamp(0.001, 1.0);
+    drive.stop();
+    r.dragging = true;
+    drive.value = now;
+    _pull = (1 - now) * MediaQuery.sizeOf(context).height;
+  }
+
+  void _dragUpdate(DragUpdateDetails d) {
+    _pull += d.delta.dy;
+    final r = _route;
+    if (_fs || r is! _PlayerRoute || !r.dragging) return;
+    final h = MediaQuery.sizeOf(context).height;
+    r.drive?.value = (1 - (_pull > 0 ? _pull : 0) / h).clamp(0.001, 1.0);
+    // Vuốt lên chỉ nhấc nhẹ để báo sắp vào toàn màn hình.
+    _lift.value = _pull < 0 ? (_pull * 0.5).clamp(-60.0, 0.0) : 0;
+  }
+
+  void _dragEnd(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    _lift.value = 0;
+    if (_fs) {
+      if (v > 300) _setFullscreen(false);
+      return;
+    }
+    final r = _route;
+    if (r is! _PlayerRoute) return;
+    if (v > 700 && _pull > 10 || _pull > 140 && v > -300) {
+      _dismiss(r, v);
+    } else {
+      _settle(r);
+      if (v < -500 || _pull < -60) _setFullscreen(true);
+    }
+  }
+
+  /// Thả tay để thu nhỏ: đi tiếp đúng bằng tốc độ ngón tay rồi chậm dần.
+  void _dismiss(_PlayerRoute r, double speed) {
+    final drive = r.drive;
+    if (drive == null) return;
+    final from = drive.value;
+    final ms = (220 + 180 * from).round();
+    final slope = (speed * ms / 1000 / (from * MediaQuery.sizeOf(context).height)).clamp(0.3, 2.4);
+    Navigator.of(context).pop();
+    if (drive.isAnimating) {
+      drive.animateBack(0, duration: Duration(milliseconds: ms), curve: Cubic(0.25, 0.25 * slope, 0.35, 1));
+    }
+  }
+
+  /// Kéo chưa đủ: trả trang về chỗ cũ.
+  void _settle(_PlayerRoute r) {
+    if (!r.dragging) return;
+    r.drive
+        ?.animateTo(1, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic)
+        .whenComplete(() => r.dragging = false);
   }
 
   void _setFullscreen(bool v) {
@@ -1495,9 +1668,13 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
               },
               child: LookScope(
                 look: look,
-                child: AnimatedContainer(
-                  duration: _dragging ? Duration.zero : const Duration(milliseconds: 180),
-                  transform: Matrix4.translationValues(0, _drag, 0),
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _lift,
+                  builder: (_, lift, child) => AnimatedContainer(
+                    duration: lift == 0 ? const Duration(milliseconds: 180) : Duration.zero,
+                    transform: Matrix4.translationValues(0, lift, 0),
+                    child: child,
+                  ),
                   child: Scaffold(
                     backgroundColor: _fs ? Colors.black : look.solid,
                     body: Stack(
@@ -1507,7 +1684,7 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
                         if (look.clear && !_fs) const GlassBackdrop(key: ValueKey('yt-bg')),
                         ListenableBuilder(
                           key: const ValueKey('yt-watch'),
-                          listenable: yt,
+                          listenable: Listenable.merge([yt, YtSubs.i]),
                           builder: (context, _) {
                             if (yt.current == null) return const SizedBox.shrink();
                             if (_fs) return SizedBox.expand(child: _video());
@@ -1556,25 +1733,13 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
             onDoubleTapDown: (d) => _doubleTap(d, box.maxWidth),
             onDoubleTap: () {},
             // Vuốt xuống: thu nhỏ (hoặc thoát toàn màn hình). Vuốt lên: toàn màn hình.
-            onVerticalDragStart: (_) => setState(() => _dragging = true),
-            onVerticalDragUpdate: (d) {
-              if (!_fs) setState(() => _drag = (_drag + d.delta.dy).clamp(-120.0, 600.0));
-            },
-            onVerticalDragEnd: (d) {
-              final v = d.primaryVelocity ?? 0;
-              final moved = _drag;
-              setState(() {
-                _dragging = false;
-                _drag = _drag > 0 ? _drag : 0;
-              });
-              if (_fs) {
-                if (v > 300) _setFullscreen(false);
-              } else if (moved > 110 || v > 700) {
-                Navigator.of(context).pop();
-              } else {
-                setState(() => _drag = 0);
-                if (v < -500 || moved < -60) _setFullscreen(true);
-              }
+            onVerticalDragStart: _dragStart,
+            onVerticalDragUpdate: _dragUpdate,
+            onVerticalDragEnd: _dragEnd,
+            onVerticalDragCancel: () {
+              _lift.value = 0;
+              final r = _route;
+              if (r is _PlayerRoute) _settle(r);
             },
             child: const SizedBox.expand(),
           ),
@@ -1583,6 +1748,37 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
               opacity: _controls && yt.playError.isEmpty ? 1 : 0,
               duration: const Duration(milliseconds: 180),
               child: ColoredBox(color: Colors.black.withValues(alpha: 0.32)),
+            ),
+          ),
+          // Phụ đề nằm trên video, nhích lên khi thanh tua đang hiện.
+          IgnorePointer(
+            child: ValueListenableBuilder<String>(
+              valueListenable: YtSubs.i.line,
+              builder: (_, text, __) => text.isEmpty || yt.playError.isNotEmpty
+                  ? const SizedBox.shrink()
+                  : AnimatedPadding(
+                      duration: const Duration(milliseconds: 180),
+                      padding: EdgeInsets.fromLTRB(14, 0, 14, _controls ? 46 : 10),
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.66), borderRadius: BorderRadius.circular(6)),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            child: Text(text,
+                                textAlign: TextAlign.center,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: _fs ? 17 : 13.5,
+                                    height: 1.3,
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600)),
+                          ),
+                        ),
+                      ),
+                    ),
             ),
           ),
           if (yt.playError.isEmpty && (yt.opening || yt.buffering))
@@ -1656,6 +1852,110 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
             PhosphorIcon(icon, size: size, color: Colors.white, shadows: disc ? null : const [Shadow(blurRadius: 10)]),
       );
 
+  /// Nút trên video (phụ đề, lồng tiếng, tốc độ...); đang bật thì màu vàng.
+  Widget _tool(PhosphorDuotoneIconData icon, String tip, VoidCallback onTap, {bool on = false, String? text}) {
+    final color = on ? Lux.goldOnBlack : Colors.white;
+    return IconButton(
+      tooltip: tip,
+      onPressed: () {
+        _armHide();
+        onTap();
+      },
+      style: const ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(38, 40)),
+        padding: WidgetStatePropertyAll(EdgeInsets.zero),
+        backgroundColor: WidgetStatePropertyAll(Colors.transparent),
+        elevation: WidgetStatePropertyAll(0),
+        shape: WidgetStatePropertyAll(CircleBorder()),
+      ),
+      icon: text != null
+          ? Text(text,
+              style: TextStyle(
+                  fontSize: 12.5, fontWeight: FontWeight.w900, color: color, shadows: const [Shadow(blurRadius: 10)]))
+          : PhosphorIcon(icon, size: 22, color: color, shadows: const [Shadow(blurRadius: 10)]),
+    );
+  }
+
+  void _toggleAutoplay() {
+    final on = !yt.autoplay;
+    unawaited(yt.setAutoplay(on));
+    showToast(context, on ? 'Bật tự phát video tiếp theo.' : 'Tắt tự phát video tiếp theo.');
+  }
+
+  Future<void> _toggleDub() async {
+    final subs = YtSubs.i;
+    if (subs.dubbing) {
+      await subs.setDub(false);
+      if (mounted) showToast(context, 'Đã tắt lồng tiếng.');
+      return;
+    }
+    showToast(context, 'Đang lấy phụ đề để lồng tiếng…');
+    final err = await subs.setDub(true);
+    if (mounted) {
+      showToast(context, err ?? 'Đã bật lồng tiếng: giọng máy đọc phụ đề tiếng Việt, tiếng gốc nhỏ lại.');
+    }
+  }
+
+  void _subSheet() {
+    _hide?.cancel();
+    final subs = YtSubs.i;
+    final future = subs.list();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _look.card,
+      isScrollControlled: true,
+      builder: (ctx) {
+        Widget row(String label, bool on, SubPick? pick) => ListTile(
+              dense: true,
+              title: Text(label, style: TextStyle(fontSize: 15, color: _text)),
+              trailing: on ? PhosphorIcon(PhosphorIconsDuotone.check, color: _gold) : null,
+              onTap: () async {
+                Navigator.pop(ctx);
+                final err = await subs.show(pick);
+                if (err != null && mounted) showToast(context, err);
+              },
+            );
+        Widget note(String text) => Padding(
+            padding: const EdgeInsets.all(22), child: Text(text, style: TextStyle(fontSize: 14, color: _text)));
+        return Theme(
+          data: _theme(),
+          child: SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.6),
+              child: FutureBuilder<List<SubTrack>>(
+                future: future,
+                builder: (_, snap) {
+                  if (snap.connectionState != ConnectionState.done) {
+                    return const Padding(
+                        padding: EdgeInsets.all(28), child: Center(heightFactor: 1, child: CircularProgressIndicator()));
+                  }
+                  if (snap.hasError) return note('Không lấy được phụ đề. Kiểm tra mạng rồi thử lại.');
+                  final tracks = snap.data ?? const <SubTrack>[];
+                  final vi = subs.vietnamese(tracks);
+                  if (vi == null) return note('Video này không có phụ đề.');
+                  final picks = [
+                    vi,
+                    for (final t in tracks)
+                      if (vi.translate || t.url != vi.track.url) SubPick(t),
+                  ];
+                  return ListView(
+                    shrinkWrap: true,
+                    children: [
+                      row('Tắt phụ đề', subs.pick == null, null),
+                      for (final p in picks) row(p.label, p.same(subs.pick), p),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+      },
+    ).whenComplete(() {
+      if (mounted) _armHide();
+    });
+  }
+
   Widget _overlay() {
     final live = yt.current?.live ?? false;
     return SafeArea(
@@ -1675,8 +1975,14 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
                     child: Text(_fs ? yt.current!.title : '',
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14)),
                   ),
-                  _round(PhosphorIconsDuotone.pictureInpicture, () => unawaited(yt.enterPip()), size: 22),
-                  _round(PhosphorIconsDuotone.slidersHorizontal, _qualitySheet, size: 24),
+                  _tool(PhosphorIconsDuotone.playlist, 'Tự phát tiếp', _toggleAutoplay, on: yt.autoplay),
+                  _tool(PhosphorIconsDuotone.closedCaptioning, 'Phụ đề', _subSheet, on: YtSubs.i.pick != null),
+                  _tool(PhosphorIconsDuotone.userSound, 'Lồng tiếng', () => unawaited(_toggleDub()),
+                      on: YtSubs.i.dubbing),
+                  _tool(PhosphorIconsDuotone.gauge, 'Tốc độ', _speedSheet,
+                      on: yt.speed != 1, text: yt.speed != 1 ? '${yt.speed}x' : null),
+                  _tool(PhosphorIconsDuotone.pictureInpicture, 'Khung nhỏ', () => unawaited(yt.enterPip())),
+                  _tool(PhosphorIconsDuotone.slidersHorizontal, 'Chất lượng', _qualitySheet),
                 ],
               ),
             ),
@@ -1753,8 +2059,6 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
 
   // ---------------- Thông tin phía dưới ----------------
 
-  String get _qualityName => yt.audioOnly ? 'Chất lượng' : (yt.quality > 0 ? '${yt.quality}p' : 'Tự động');
-
   void _qualitySheet() {
     final heights = yt.qualities;
     showModalBottomSheet<void>(
@@ -1779,11 +2083,11 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
               child: ListView(
                 shrinkWrap: true,
                 children: [
-                  for (final h in heights)
-                    row('${h}p', !yt.audioOnly && yt.quality == h, () => unawaited(yt.setQuality(h))),
-                  row('Chỉ nghe (đỡ tốn mạng)', yt.audioOnly, () => unawaited(yt.setAudioOnly(true))),
-                  if (yt.audioOnly && heights.isEmpty)
-                    row('Hiện hình lại', false, () => unawaited(yt.setAudioOnly(false))),
+                  for (final h in heights) row('${h}p', yt.quality == h, () => unawaited(yt.setQuality(h))),
+                  if (heights.isEmpty)
+                    Padding(
+                        padding: const EdgeInsets.all(22),
+                        child: Text('Video này chỉ có chất lượng tự động.', style: TextStyle(color: _text))),
                 ],
               ),
             ),
@@ -1846,29 +2150,14 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
         ),
       );
 
-  /// Lồng tiếng cần phụ đề lấy ngay trong trang YouTube: chuyển sang khung phát web nhỏ, tự bật lồng tiếng.
-  Future<void> _dub(YtVideo v) async {
-    final id = videoIdOf(v.url);
-    final start = yt.position.value ~/ 1000;
-    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
-    await yt.close();
-    YtPlayer.instance.open(id, v.title, start: start, dub: true);
-  }
-
-  /// Bình luận, thả like, đăng ký: mở đúng video trên tab web (nơi đã đăng nhập Google nếu có).
-  Future<void> _openOnWeb(YtVideo v) async {
-    final s = yt.position.value ~/ 1000;
-    final url = 'https://m.youtube.com/watch?v=${videoIdOf(v.url)}${s > 5 ? '&t=${s}s' : ''}';
-    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
-    await yt.pause();
-    NavController.current?.goDock(DockId.web);
-    final web = WebState.instance;
-    final open = web.openExternal;
-    if (open != null) {
-      open(url);
-    } else {
-      web.pendingUrl = url;
-    }
+  /// Bảng bình luận che phần dưới video để vẫn xem được.
+  void _openComments() {
+    final v = yt.current;
+    if (v == null) return;
+    final media = MediaQuery.of(context);
+    final height = media.size.height - media.padding.top - media.size.width * 9 / 16;
+    unawaited(showYtComments(context,
+        url: v.url, theme: _theme(), color: _look.card, height: height.clamp(240.0, media.size.height * 0.85)));
   }
 
   Widget _info() {
@@ -1950,16 +2239,7 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
                         () => unawaited(YtTools.saveSheet(context, videoIdOf(v.url), v.title))),
                     _chip(PhosphorIconsDuotone.downloadSimple, 'Tải xuống',
                         () => unawaited(YtTools.download(context, videoIdOf(v.url), v.title))),
-                    _chip(PhosphorIconsDuotone.waveform, 'Lồng tiếng', () => unawaited(_dub(v))),
-                    _chip(PhosphorIconsDuotone.chatCircleText, 'Bình luận', () => unawaited(_openOnWeb(v))),
-                    _chip(PhosphorIconsDuotone.highDefinition, _qualityName, _qualitySheet),
-                    _chip(PhosphorIconsDuotone.headphones, 'Chỉ nghe', () => unawaited(yt.setAudioOnly(!yt.audioOnly)),
-                        on: yt.audioOnly),
-                    _chip(PhosphorIconsDuotone.gauge, '${yt.speed}x', _speedSheet),
-                    _chip(PhosphorIconsDuotone.pictureInpicture, 'Khung nhỏ', () => unawaited(yt.enterPip())),
-                    _chip(PhosphorIconsDuotone.playlist, 'Tự phát tiếp',
-                        () => unawaited(yt.setAutoplay(!yt.autoplay)),
-                        on: yt.autoplay),
+                    _chip(PhosphorIconsDuotone.chatCircleText, 'Bình luận', _openComments),
                   ],
                 ),
               ),
