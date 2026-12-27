@@ -340,7 +340,10 @@ class _WebScreenState extends State<WebScreen> {
         useOnDownloadStart: true,
         mediaPlaybackRequiresUserGesture: false,
         allowsInlineMediaPlayback: true,
-        incognito: t.incognito,
+        // KHÔNG bật incognito của gói webview: trên Android nó xóa TOÀN BỘ cookie của app (mất đăng nhập
+        // Google...) trong khi tab riêng tư vẫn dùng chung kho cookie. Tab riêng tư ở đây: không lưu lịch
+        // sử, không dùng bộ nhớ đệm, chặn cookie bên thứ ba; đăng nhập vẫn chung với tab thường.
+        cacheEnabled: !t.incognito,
         // Cứng hóa: trang web không đọc được tệp trong máy; bật cảnh báo trang lừa đảo; không lưu dữ liệu biểu mẫu.
         allowFileAccess: false,
         allowContentAccess: false,
@@ -351,7 +354,7 @@ class _WebScreenState extends State<WebScreen> {
         domStorageEnabled: true,
         // Như Chrome: chặn nội dung chủ động (script) lẫn http trên trang https, chỉ cho ảnh.
         mixedContentMode: MixedContentMode.MIXED_CONTENT_COMPATIBILITY_MODE,
-        thirdPartyCookiesEnabled: !(web.adblock && web.blockThirdPartyCookies),
+        thirdPartyCookiesEnabled: !t.incognito && !(web.adblock && web.blockThirdPartyCookies),
         builtInZoomControls: true,
         displayZoomControls: false,
         supportZoom: true,
@@ -385,7 +388,7 @@ class _WebScreenState extends State<WebScreen> {
     });
     _syncAddress();
     widget.nav.setVisible(true);
-    if (incognito) showToast(context, 'Tab riêng tư: không lưu lịch sử');
+    if (incognito) showToast(context, 'Tab riêng tư: không lưu lịch sử (đăng nhập vẫn dùng chung)');
     if (url.isEmpty) _openSearch();
   }
 
@@ -946,7 +949,7 @@ class _WebScreenState extends State<WebScreen> {
         NeoMenuItem('Trang sau', PhosphorIconsDuotone.arrowRight,
             () => t.controller?.goForward()),
       NeoMenuItem('Tab mới', PhosphorIconsDuotone.plusSquare, _newTab),
-      NeoMenuItem('Tab riêng tư (thử nghiệm)', PhosphorIconsDuotone.eyeSlash,
+      NeoMenuItem('Tab riêng tư', PhosphorIconsDuotone.eyeSlash,
           () => _newTab(incognito: true)),
       if (!t.isStart)
         NeoMenuItem(marked ? 'Bỏ yêu thích' : 'Thêm vào yêu thích',
