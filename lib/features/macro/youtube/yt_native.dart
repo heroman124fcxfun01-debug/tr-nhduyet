@@ -1720,8 +1720,19 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
         child: DefaultTextStyle.merge(style: const TextStyle(color: Colors.white), child: _videoStack()),
       );
 
+  /// Kéo dọc bọc ngoài cả khung video: đặt ngón ở đâu cũng kéo được, kể cả trên các nút.
+  /// (Vuốt xuống: thu nhỏ hoặc thoát toàn màn hình. Vuốt lên: toàn màn hình.)
   Widget _videoStack() {
-    return LayoutBuilder(
+    return GestureDetector(
+      onVerticalDragStart: _dragStart,
+      onVerticalDragUpdate: _dragUpdate,
+      onVerticalDragEnd: _dragEnd,
+      onVerticalDragCancel: () {
+        _lift.value = 0;
+        final r = _route;
+        if (r is _PlayerRoute) _settle(r);
+      },
+      child: LayoutBuilder(
       builder: (context, box) => Stack(
         fit: StackFit.expand,
         children: [
@@ -1732,15 +1743,6 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
             onTap: () => _controls ? setState(() => _controls = false) : _show(),
             onDoubleTapDown: (d) => _doubleTap(d, box.maxWidth),
             onDoubleTap: () {},
-            // Vuốt xuống: thu nhỏ (hoặc thoát toàn màn hình). Vuốt lên: toàn màn hình.
-            onVerticalDragStart: _dragStart,
-            onVerticalDragUpdate: _dragUpdate,
-            onVerticalDragEnd: _dragEnd,
-            onVerticalDragCancel: () {
-              _lift.value = 0;
-              final r = _route;
-              if (r is _PlayerRoute) _settle(r);
-            },
             child: const SizedBox.expand(),
           ),
           IgnorePointer(
@@ -1809,7 +1811,7 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
           if (yt.playError.isNotEmpty) _error(),
         ],
       ),
-    );
+    ));
   }
 
   Widget _error() => Container(
