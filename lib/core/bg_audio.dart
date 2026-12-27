@@ -125,8 +125,8 @@ class BgAudio with WidgetsBindingObserver {
       _active = true;
     } else if (_active) {
       await _show();
-      // Dừng quá lâu thì tắt dịch vụ để khỏi tốn pin.
-      _idle = Timer(const Duration(minutes: 10), () => _shutdown());
+      // Dừng quá lâu thì tắt dịch vụ để khỏi chạy ngầm (dịch vụ Android cũng tự tắt sau 3 phút).
+      _idle = Timer(const Duration(minutes: 3), () => _shutdown());
     }
     _syncKeep();
   }

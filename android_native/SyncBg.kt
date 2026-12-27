@@ -23,11 +23,24 @@ import io.flutter.plugin.common.MethodChannel
 
 //region [KOTLIN-IOS-5] Đồng bộ nền
 object SyncBg {
+    // Như BgAudio: không được stopService khi dịch vụ chưa kịp hiện thông báo (Android đánh sập app).
+    var starting = false
+    var cancelled = false
+
+    fun shutdown(context: Context) {
+        if (starting) {
+            cancelled = true
+            return
+        }
+        context.stopService(Intent(context, SyncBgService::class.java))
+    }
+
     fun register(activity: Activity, messenger: BinaryMessenger) {
         MethodChannel(messenger, "cubix/syncbg").setMethodCallHandler { call, result ->
             when (call.method) {
                 "show" -> {
                     val text = call.argument<String>("text") ?: ""
+                    cancelled = false
                     val live = SyncBgService.instance
                     if (live != null) {
                         live.show(text)
@@ -36,16 +49,18 @@ object SyncBg {
                         val i = Intent(activity, SyncBgService::class.java)
                         i.putExtra("text", text)
                         try {
+                            starting = true
                             if (Build.VERSION.SDK_INT >= 26) activity.startForegroundService(i)
                             else activity.startService(i)
                             result.success(true)
                         } catch (e: Exception) {
+                            starting = false
                             result.success(false)
                         }
                     }
                 }
                 "stop" -> {
-                    activity.stopService(Intent(activity, SyncBgService::class.java))
+                    shutdown(activity)
                     result.success(true)
                 }
                 else -> result.notImplemented()
@@ -70,6 +85,11 @@ class SyncBgService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         show(intent?.getStringExtra("text") ?: "")
+        SyncBg.starting = false
+        if (SyncBg.cancelled) {
+            SyncBg.cancelled = false
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
 
@@ -111,7 +131,8 @@ class SyncBgService : Service() {
         if (wake == null) {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "catweb:ytsync")
-                .apply { setReferenceCounted(false); acquire(6 * 60 * 60 * 1000L) }
+                // Đồng bộ chỉ chạy nền 30 giây; 2 phút là mức chặn trên phòng khi lệnh dừng không tới.
+                .apply { setReferenceCounted(false); acquire(2 * 60 * 1000L) }
         }
     }
 

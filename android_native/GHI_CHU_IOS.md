@@ -15,6 +15,10 @@ Toàn bộ mã Kotlin của app nằm trong thư mục này. Tìm mọi chỗ (c
 | KOTLIN-IOS-6 | Hình trong hình: thu cả cửa sổ app thành khung nhỏ nổi | MainActivity.kt | `cubix/pip`: enter, background (iOS không cần); gọi ngược `changed` | lib/features/web/web_screen.dart (_pip), lib/features/macro/youtube/yt_native_player.dart | Dùng `allowsPictureInPictureMediaPlayback` của WKWebView, không cần Swift |
 | KOTLIN-IOS-7 | Chặn chụp màn hình và ẩn khung xem gần đây khi mở tab riêng tư | MainActivity.kt | `cubix/secure`: set(bool) | lib/core/secure_screen.dart | Phủ lớp mờ lên cửa sổ khi app mất focus (AppDelegate.swift, applicationWillResignActive) |
 
+Chạy ngầm (KOTLIN-IOS-3, 5, 9): chỉ giữ khi đang phát. Tạm dừng quá 3 phút
+thì dịch vụ tự tắt; vuốt tắt hoặc đóng app là tắt ngay. Đồng bộ chỉ chạy nền
+30 giây. Bản iOS giữ đúng quy tắc này.
+
 Ghi chú: script nguồn gọi `fetch` đồng bộ. Android làm được nhờ cầu
 `JavascriptInterface` của WebView. Trên WKWebView không có cầu đồng bộ tương
 đương; hướng có thể thử (chưa kiểm chứng) là dùng `prompt()` và xử lý trong

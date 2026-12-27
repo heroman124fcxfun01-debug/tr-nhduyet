@@ -3,6 +3,7 @@ package com.cubix.cubix
 // ===== MÃ KOTLIN (CHỈ ANDROID) [KOTLIN-IOS-3] =====
 // Nghe nền: dịch vụ chạy nền (foreground service) + thông báo kiểu trình phát nhạc (MediaSession): tên, nút lùi/phát/tới/tắt, thanh tiến độ, hiện cả ở màn hình khóa,
 // giữ CPU thức để âm thanh của trang web không bị ngắt khi tắt màn hình hay thoát app.
+// Chỉ giữ khi đang phát: tạm dừng quá 3 phút, vuốt tắt app hay đóng app là tắt hẳn (không chạy ngầm mãi).
 // iOS: dùng AVAudioSession (category .playback + UIBackgroundModes=audio) và
 // MPNowPlayingInfoCenter / MPRemoteCommandCenter thay cho thông báo này.
 
@@ -21,7 +22,9 @@ import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import io.flutter.plugin.common.BinaryMessenger
@@ -34,6 +37,22 @@ object BgAudio {
     // true = hai nút bên cạnh là "bài trước / bài sau" (trang nhạc), false = lùi / tới 10 giây.
     var skip = false
 
+    // Đã gọi startForegroundService mà dịch vụ chưa kịp hiện thông báo. Dừng ngay lúc này thì Android đánh
+    // sập app, nên chỉ đánh dấu: dịch vụ hiện xong rồi tự tắt.
+    var starting = false
+    var cancelled = false
+
+    fun shutdown(context: Context) {
+        if (starting) {
+            cancelled = true
+            return
+        }
+        // Bỏ ngay: nếu lệnh "show" tới liền sau, nó mở dịch vụ mới thay vì vẽ lên
+        // dịch vụ sắp tắt (thông báo vừa hiện đã mất).
+        BgAudioService.instance = null
+        context.stopService(Intent(context, BgAudioService::class.java))
+    }
+
     fun register(activity: Activity, messenger: BinaryMessenger) {
         val ch = MethodChannel(messenger, "cubix/bgaudio")
         channel = ch
@@ -45,6 +64,7 @@ object BgAudio {
                     val pos = (call.argument<Number>("pos") ?: 0).toLong()
                     val dur = (call.argument<Number>("dur") ?: 0).toLong()
                     skip = call.argument<Boolean>("skip") ?: false
+                    cancelled = false
                     val live = BgAudioService.instance
                     if (live != null) {
                         // Dịch vụ đang chạy: cập nhật thẳng, không cần gọi lại startForegroundService.
@@ -58,19 +78,18 @@ object BgAudio {
                         i.putExtra("pos", pos)
                         i.putExtra("dur", dur)
                         try {
+                            starting = true
                             if (Build.VERSION.SDK_INT >= 26) activity.startForegroundService(i)
                             else activity.startService(i)
                             result.success(true)
                         } catch (e: Exception) {
+                            starting = false
                             result.success(false)
                         }
                     }
                 }
                 "stop" -> {
-                    // Bỏ ngay: nếu lệnh "show" tới liền sau, nó mở dịch vụ mới thay vì vẽ lên
-                    // dịch vụ sắp tắt (thông báo vừa hiện đã mất).
-                    BgAudioService.instance = null
-                    activity.stopService(Intent(activity, BgAudioService::class.java))
+                    shutdown(activity)
                     result.success(true)
                 }
                 "requestNotif" -> {
@@ -95,10 +114,16 @@ object BgAudio {
 class BgAudioService : Service() {
     companion object {
         var instance: BgAudioService? = null
+
+        // Tạm dừng quá chừng này thì tắt dịch vụ.
+        private const val IDLE_MS = 3 * 60 * 1000L
     }
 
     private var wake: PowerManager.WakeLock? = null
     private var session: MediaSession? = null
+    private val main = Handler(Looper.getMainLooper())
+    private val idle = Runnable { stopNow() }
+    private var idleSet = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -114,7 +139,7 @@ class BgAudioService : Service() {
             override fun onSeekTo(pos: Long) = BgAudio.send("seek:$pos")
             override fun onStop() {
                 BgAudio.send("stop")
-                stopSelf()
+                stopNow()
             }
         })
         s.isActive = true
@@ -128,16 +153,42 @@ class BgAudioService : Service() {
             "fwd" -> BgAudio.send("fwd")
             "stop" -> {
                 BgAudio.send("stop")
-                stopSelf()
+                stopNow()
             }
-            else -> show(
-                intent?.getStringExtra("title") ?: "",
-                intent?.getBooleanExtra("playing", true) ?: true,
-                intent?.getLongExtra("pos", 0L) ?: 0L,
-                intent?.getLongExtra("dur", 0L) ?: 0L
-            )
+            else -> {
+                show(
+                    intent?.getStringExtra("title") ?: "",
+                    intent?.getBooleanExtra("playing", true) ?: true,
+                    intent?.getLongExtra("pos", 0L) ?: 0L,
+                    intent?.getLongExtra("dur", 0L) ?: 0L
+                )
+                BgAudio.starting = false
+                if (BgAudio.cancelled) {
+                    BgAudio.cancelled = false
+                    stopNow()
+                }
+            }
         }
         return START_NOT_STICKY
+    }
+
+    // Vuốt app khỏi danh sách gần đây: dừng hẳn.
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        stopNow()
+        super.onTaskRemoved(rootIntent)
+    }
+
+    private fun stopNow() {
+        if (instance === this) instance = null
+        main.removeCallbacks(idle)
+        releaseWake()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun releaseWake() {
+        wake?.let { if (it.isHeld) it.release() }
+        wake = null
     }
 
     private fun action(name: String, code: Int): PendingIntent {
@@ -221,19 +272,28 @@ class BgAudioService : Service() {
         } else {
             startForeground(7001, n)
         }
-        if (wake == null) {
-            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "catweb:bgaudio")
-                .apply { setReferenceCounted(false); acquire(6 * 60 * 60 * 1000L) }
+        val lock = wake ?: (getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "catweb:bgaudio")
+            .apply { setReferenceCounted(false) }
+            .also { wake = it }
+        if (playing) {
+            idleSet = false
+            main.removeCallbacks(idle)
+            lock.acquire(6 * 60 * 60 * 1000L)
+        } else if (!idleSet) {
+            // Chỉ giữ máy thức đủ để hẹn giờ tắt chạy đúng.
+            idleSet = true
+            lock.acquire(IDLE_MS + 5_000L)
+            main.postDelayed(idle, IDLE_MS)
         }
     }
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        main.removeCallbacks(idle)
         session?.let { it.isActive = false; it.release() }
         session = null
-        wake?.let { if (it.isHeld) it.release() }
-        wake = null
+        releaseWake()
         super.onDestroy()
     }
 }

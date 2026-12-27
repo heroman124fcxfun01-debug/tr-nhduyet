@@ -90,7 +90,12 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        if (isFinishing) YtPlayer.release() // [KOTLIN-IOS-9]
+        if (isFinishing) {
+            YtPlayer.release() // [KOTLIN-IOS-9]
+            // Đóng app (Back / thoát): bỏ luôn dịch vụ nền, không để chạy ngầm khi app đã tắt.
+            BgAudio.shutdown(applicationContext) // [KOTLIN-IOS-3]
+            SyncBg.shutdown(applicationContext) // [KOTLIN-IOS-5]
+        }
         super.onDestroy()
     }
     //endregion [KOTLIN-IOS-6]

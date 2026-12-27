@@ -204,6 +204,7 @@ object YtPlayer {
             push()
             main.removeCallbacks(tick)
             if (p.playWhenReady) main.postDelayed(tick, 500)
+            idleCheck()
         }
 
         override fun onVideoSizeChanged(size: VideoSize) {
@@ -382,6 +383,8 @@ object YtPlayer {
     fun release() {
         seq++
         main.removeCallbacks(tick)
+        main.removeCallbacks(idleStop)
+        idleSet = false
         val s = session
         service?.let { sv ->
             if (s != null && sv.isSessionAdded(s)) sv.removeSession(s)
@@ -417,6 +420,7 @@ object YtPlayer {
     fun setVisible(visible: Boolean) {
         hidden = !visible
         applyTracks()
+        idleCheck()
     }
 
     private fun applyTracks() {
@@ -514,6 +518,37 @@ object YtPlayer {
                 }
             }
         }
+    }
+
+    // App ở nền mà đã tạm dừng quá 3 phút: bỏ thông báo và dịch vụ. Trình phát vẫn giữ chỗ đang xem,
+    // mở lại app bấm phát là có thông báo lại.
+    private var idleSet = false
+    private val idleStop = Runnable {
+        idleSet = false
+        dropService()
+    }
+
+    private fun idleCheck() {
+        val p = player ?: return
+        if (hidden && !p.playWhenReady) {
+            if (!idleSet) {
+                idleSet = true
+                main.postDelayed(idleStop, 3 * 60 * 1000L)
+            }
+        } else {
+            idleSet = false
+            main.removeCallbacks(idleStop)
+            if (p.playWhenReady && service == null) startService()
+        }
+    }
+
+    private fun dropService() {
+        val s = session
+        service?.let { sv ->
+            if (s != null && sv.isSessionAdded(s)) sv.removeSession(s)
+            sv.stopSelf()
+        }
+        service = null
     }
 
     private fun startService() {

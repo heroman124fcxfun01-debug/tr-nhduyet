@@ -479,8 +479,12 @@ class MusicPlayer extends ChangeNotifier {
       _notif();
       _idle?.cancel();
       if (!playing) {
-        // Dừng quá lâu thì tắt thông báo nền cho đỡ tốn pin.
-        _idle = Timer(const Duration(minutes: 10), () => stop());
+        // Dừng quá 3 phút thì tắt thông báo nền để khỏi chạy ngầm; hàng đợi và chỗ đang nghe vẫn giữ.
+        _idle = Timer(const Duration(minutes: 3), () {
+          if (!playing && BgAudio.instance.external == _onAction) {
+            unawaited(BgAudio.instance.stopExternal());
+          }
+        });
       }
     }
     notifyListeners();
