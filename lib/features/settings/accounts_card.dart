@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/cookies.dart';
 import '../../core/toast.dart';
+import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/lux_widgets.dart';
 import '../macro/youtube/yt_account.dart';
@@ -40,6 +43,9 @@ class _AccountsCardState extends State<AccountsCard> {
   List<_Acc>? _in; // chắc chắn đã đăng nhập
   List<_Acc> _other = []; // trang khác có lưu cookie, không biết chắc
   bool _busy = false;
+  bool _open = false; // đang xổ danh sách dữ liệu trang
+  String _query = '';
+  YtProfile? _google; // tên tài khoản Google, lấy được thì hiện
 
   @override
   void initState() {
@@ -78,10 +84,59 @@ class _AccountsCardState extends State<AccountsCard> {
       }
     }
     if (!mounted) return;
+    other.sort((a, b) => a.name.compareTo(b.name));
     setState(() {
       _in = found;
       _other = other;
+      _google = null;
     });
+    if (found.any((a) => identical(a.urls, googleSites))) unawaited(_loadName());
+  }
+
+  Future<void> _loadName() async {
+    try {
+      final me = await YtAccount.i.me().timeout(const Duration(seconds: 30));
+      if (mounted && me.name.isNotEmpty) setState(() => _google = me);
+    } catch (_) {} // không lấy được tên thì vẫn ghi "Đã đăng nhập"
+  }
+
+  /// Xoá dữ liệu của một trang trong phần "Dữ liệu trang web".
+  Future<void> _remove(_Acc a) async {
+    if (!await _confirm('Xoá dữ liệu ${a.name}?', 'Nếu đang đăng nhập trang này thì sẽ bị thoát.')) return;
+    setState(() => _busy = true);
+    await wipeSites(a.urls);
+    await _scan();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  /// Chỉ xoá phần dữ liệu trang, không đụng tới các tài khoản ở trên.
+  Future<void> _removeSites() async {
+    if (!await _confirm('Xoá dữ liệu ${_other.length} trang?',
+        'Các tài khoản ở phần trên được giữ nguyên. Đăng nhập ở những trang trong danh sách này sẽ mất.')) {
+      return;
+    }
+    setState(() => _busy = true);
+    for (final a in List.of(_other)) {
+      await wipeSites(a.urls);
+    }
+    await _scan();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    showToast(context, 'Đã xoá dữ liệu trang web.');
+  }
+
+  /// Trang của Google liệt kê những nơi đã "Đăng nhập bằng Google"; app không tự biết được việc này.
+  void _googleLinks() {
+    const url = 'https://myaccount.google.com/connections';
+    final web = WebState.instance;
+    Navigator.of(context).pop();
+    NavController.current?.select(AppTab.web);
+    final open = web.openExternal;
+    if (open != null) {
+      open(url);
+    } else {
+      web.pendingUrl = url;
+    }
   }
 
   Future<bool> _confirm(String title, String body) async =>
@@ -132,7 +187,7 @@ class _AccountsCardState extends State<AccountsCard> {
     showToast(context, 'Đã xóa toàn bộ đăng nhập trong app.');
   }
 
-  Widget _row(_Acc a, String note) {
+  Widget _row(_Acc a, String? note, {String button = 'Đăng xuất', VoidCallback? onTap}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(children: [
@@ -142,19 +197,64 @@ class _AccountsCardState extends State<AccountsCard> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-            Text(note,
-                style: TextStyle(
-                    fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            if (note != null)
+              Text(note,
+                  style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ]),
         ),
         LuxButton(
-            label: 'Đăng xuất',
-            icon: PhosphorIconsDuotone.signOut,
-            height: 34,
+            label: button,
+            icon: button == 'Xoá' ? PhosphorIconsDuotone.trash : PhosphorIconsDuotone.signOut,
+            height: 32,
             fontSize: 12,
-            onTap: _busy ? null : () => _logout(a)),
+            onTap: _busy ? null : onTap ?? () => _logout(a)),
       ]),
     );
+  }
+
+  String _googleNote(_Acc a) {
+    final me = identical(a.urls, googleSites) ? _google : null;
+    if (me == null) return 'Đã đăng nhập';
+    return me.handle.isEmpty ? me.name : '${me.name} · ${me.handle}';
+  }
+
+  /// Một dòng tóm tắt; bấm mới xổ danh sách kèm ô tìm.
+  List<Widget> _sites(BuildContext context) {
+    if (_other.isEmpty) return const [Text('Không có trang nào đang lưu cookie.', style: TextStyle(fontSize: 12.5))];
+    final shown = [
+      for (final a in _other)
+        if (a.name.contains(_query)) a,
+    ];
+    return [
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _open = !_open),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(children: [
+            Expanded(
+                child: Text('${_other.length} trang đang lưu cookie', style: const TextStyle(fontSize: 13))),
+            PhosphorIcon(_open ? PhosphorIconsDuotone.caretUp : PhosphorIconsDuotone.caretDown, size: 16),
+          ]),
+        ),
+      ),
+      if (_open) ...[
+        TextField(
+          style: const TextStyle(fontSize: 13),
+          decoration: const InputDecoration(isDense: true, hintText: 'Tìm trang…'),
+          onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+        ),
+        const SizedBox(height: 10),
+        for (final a in shown) _row(a, null, button: 'Xoá', onTap: () => _remove(a)),
+        LuxButton(
+            label: 'Xoá hết dữ liệu trang',
+            icon: PhosphorIconsDuotone.trash,
+            height: 32,
+            fontSize: 12,
+            onTap: _busy ? null : _removeSites),
+        const SizedBox(height: 8),
+      ],
+    ];
   }
 
   @override
@@ -173,10 +273,24 @@ class _AccountsCardState extends State<AccountsCard> {
           if (found == null)
             const Text('Đang kiểm tra…', style: TextStyle(fontSize: 12.5))
           else ...[
-            if (found.isEmpty && _other.isEmpty)
-              const Text('Chưa có đăng nhập nào.', style: TextStyle(fontSize: 12.5)),
-            for (final a in found) _row(a, 'Đã đăng nhập'),
-            for (final a in _other) _row(a, 'Có lưu cookie (có thể đã đăng nhập)'),
+            if (found.isEmpty) const Text('Chưa đăng nhập tài khoản nào.', style: TextStyle(fontSize: 12.5)),
+            for (final a in found) ...[
+              _row(a, _googleNote(a)),
+              if (identical(a.urls, googleSites))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: LuxButton(
+                      label: 'Nơi đã đăng nhập bằng Google',
+                      icon: PhosphorIconsDuotone.arrowSquareOut,
+                      height: 32,
+                      fontSize: 12,
+                      onTap: _googleLinks),
+                ),
+            ],
+            const SizedBox(height: 8),
+            const LuxCardHeader(PhosphorIconsDuotone.cookie, 'Dữ liệu trang web'),
+            const SizedBox(height: 4),
+            ..._sites(context),
           ],
           const SizedBox(height: 4),
           LuxButton(
