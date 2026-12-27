@@ -23,10 +23,14 @@ loop = re.compile(
     r"(for \(FlutterWebView flutterWebView : flutterWebViews\) \{)(\s*)"
     r"(String keepAliveId = flutterWebView\.keepAliveId;)"
 )
+# Chỉ xét đúng vòng lặp trong dispose(): file còn chỗ kiểm tra null khác (disposeKeepAlive).
+done = re.compile(
+    r"for \(FlutterWebView flutterWebView : flutterWebViews\) \{\s*if \(flutterWebView [!=]= null\)"
+)
 for f in files:
     with open(f, encoding="utf-8") as fh:
         src = fh.read()
-    if "if (flutterWebView != null)" in src or "if (flutterWebView == null) continue;" in src:
+    if done.search(src):
         print("không cần vá:", f)
         continue
     out, n = loop.subn(r"\1\2if (flutterWebView == null) continue;\2\3", src)
