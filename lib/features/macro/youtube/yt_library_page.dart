@@ -18,6 +18,7 @@ import '../../../core/toast.dart';
 import '../../../core/widgets/cat_route.dart';
 import '../../../core/widgets/cover_art.dart';
 import '../../../core/widgets/neo_controls.dart';
+import '../../../core/widgets/pane_look.dart';
 import '../../../core/widgets/rise_in.dart';
 import '../../web/web_tools.dart' show DownloadCenter, DlState;
 import '../youtube_kara/kara_screen.dart';
@@ -130,7 +131,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
-            child: PhosphorIcon(icon, size: 21, color: onTap == null ? _subc : Lux.goldOnBlack),
+            child: PhosphorIcon(icon, size: 21, color: onTap == null ? _subc : PaneLook.youtube.accent),
           ),
         ),
       );
@@ -156,11 +157,12 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
     return _inColl ? _collView() : _collList();
   }
 
-  static const bool _ytDark = true;
-  static const Color _bg = Colors.black;
-  static const Color _fg = Colors.white;
-  static const Color _subc = Color(0xFFAAAAAA);
-  static const Color _chip = Color(0x26FFFFFF);
+  // Màu theo giao diện đang chọn của mục YouTube.
+  bool get _ytDark => PaneLook.youtube.dark;
+  Color get _bg => PaneLook.youtube.card;
+  Color get _fg => PaneLook.youtube.text;
+  Color get _subc => PaneLook.youtube.dim;
+  Color get _chip => _ytDark ? const Color(0x26FFFFFF) : const Color(0x12000000);
 
   /// Ảnh bìa 16:9: ưu tiên bản lớn, không có thì dùng bản thường.
   Widget _img(YtItem it, {bool hi = false}) {

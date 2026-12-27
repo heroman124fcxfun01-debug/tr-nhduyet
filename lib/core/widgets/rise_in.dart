@@ -8,9 +8,18 @@ import 'slide_stack.dart';
 /// Nội dung nổi dần lên từ phía dưới, lần lượt theo [index]. Nằm trong một trang của [SlideStack]
 /// thì mỗi lần trang được mở lại sẽ nổi lên lại.
 class RiseIn extends StatefulWidget {
-  const RiseIn({super.key, required this.index, required this.child, this.animate = true, this.always = false});
+  const RiseIn(
+      {super.key,
+      required this.index,
+      required this.child,
+      this.animate = true,
+      this.always = false,
+      this.duration = const Duration(milliseconds: 420)});
 
   final int index;
+
+  /// Thời gian một khối đi lên.
+  final Duration duration;
 
   /// false = hiện thẳng, không hiệu ứng (nội dung đến muộn sau khi trang đã dựng xong).
   final bool animate;
@@ -24,8 +33,7 @@ class RiseIn extends StatefulWidget {
 }
 
 class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 420));
+  late final AnimationController _c = AnimationController(vsync: this, duration: widget.duration);
   late final Animation<double> _t =
       CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
 

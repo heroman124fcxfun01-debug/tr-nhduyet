@@ -6,12 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/app_settings.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
 import '../../../core/widgets/cat_route.dart';
 import '../../../core/widgets/floating_nav.dart';
+import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lux_widgets.dart';
+import '../../../core/widgets/pane_look.dart';
 import '../../web/web_state.dart';
 import 'yt_account.dart';
 import 'yt_channel_api.dart';
@@ -26,9 +27,11 @@ import 'yt_tools.dart';
 part 'yt_channel.dart';
 
 const Color _live = Color(0xFFFF2D2D);
-const Color _gold = Lux.goldOnBlack;
-const Color _card = Color(0xFF17171A);
-const Color _dim = Color(0xFF9B9BA3);
+PaneLook get _look => PaneLook.youtube;
+Color get _gold => _look.accent;
+Color get _card => _look.field;
+Color get _dim => _look.dim;
+Color get _text => _look.text;
 
 /// Mặt chip trên nền đen: đang chọn là đen bóng viền vàng, còn lại ô tối viền vàng mảnh.
 Decoration _chipFace(bool on) => on
@@ -36,32 +39,10 @@ Decoration _chipFace(bool on) => on
     : BoxDecoration(
         color: _card,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Lux.thread.withValues(alpha: 0.35)));
+        border: Border.all(color: Lux.thread.withValues(alpha: _look.dark ? 0.35 : 0.7)));
 
-ThemeData? _darkTheme;
-String? _darkFont;
-
-/// Mục YouTube luôn nền đen (AMOLED), bất kể app đang ở giao diện sáng hay tối.
-ThemeData _dark() {
-  final font = AppSettings.instance.fontFamily;
-  final cached = _darkTheme;
-  if (cached != null && font == _darkFont) return cached;
-  // Lấy giao diện tối của app làm gốc (lấy giao diện đang dùng thì ở chế độ sáng nút bị nền trắng che biểu tượng).
-  final base = AppTheme.dark(font: font);
-  _darkFont = font;
-  return _darkTheme = base.copyWith(
-    colorScheme: base.colorScheme.copyWith(surface: Colors.black, onSurface: Colors.white),
-    scaffoldBackgroundColor: Colors.black,
-    iconTheme: const IconThemeData(color: _gold),
-    textTheme: base.textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white),
-    listTileTheme: const ListTileThemeData(textColor: Colors.white, iconColor: _gold),
-    // Nút phẳng: kiểu kính nổi khối của app đặt trên nền đen / trên video trông thành đĩa xám.
-    iconButtonTheme: const IconButtonThemeData(),
-    textButtonTheme: const TextButtonThemeData(),
-    filledButtonTheme: const FilledButtonThemeData(),
-    outlinedButtonTheme: const OutlinedButtonThemeData(),
-  );
-}
+/// Giao diện của mục YouTube (sáng / tối theo lựa chọn riêng trong nút cài đặt cạnh ô tìm).
+ThemeData _theme() => _look.theme();
 
 String _time(int seconds) {
   if (seconds < 0) seconds = 0;
@@ -114,7 +95,7 @@ Widget _picture(String url, {double? width, double? height}) {
     width: width,
     height: height,
     color: _card,
-    child: const PhosphorIcon(PhosphorIconsDuotone.youtubeLogo, color: _dim),
+    child: PhosphorIcon(PhosphorIconsDuotone.youtubeLogo, color: _dim),
   );
   if (url.isEmpty) return empty;
   return Image.network(
@@ -318,9 +299,9 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => Theme(
-        data: _dark(),
+        data: _theme(),
         child: AlertDialog(
-          backgroundColor: _card,
+          backgroundColor: _look.card,
           title: const Text('Đăng xuất Google?'),
           content: const Text('Đăng xuất trong cả app, kể cả tab web và YouTube Music.'),
           actions: [
@@ -410,12 +391,15 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final look = _look;
     return Theme(
-      data: _dark(),
-      child: Material(
-        color: Colors.black,
+      data: _theme(),
+      child: LookScope(
+        look: look,
+        child: Material(
+        color: look.page,
         child: ListenableBuilder(
-          listenable: Listenable.merge([yt, yt.view]),
+          listenable: Listenable.merge([yt, yt.view, AppSettings.instance]),
           builder: (context, _) {
             final mini = yt.current != null && !yt.shorts;
             final hidden = yt.miniHidden;
@@ -446,12 +430,23 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
           },
         ),
       ),
+      ),
     );
   }
 
   Widget _searchBox() => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-        child: _searchField(),
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+        child: Row(
+          children: [
+            Expanded(child: _searchField()),
+            const SizedBox(width: 8),
+            Tooltip(
+              message: 'Giao diện YouTube',
+              child: LuxRoundButton(PhosphorIconsDuotone.gearSix,
+                  size: 33, onTap: () => showLookSheet(context, youtube: true)),
+            ),
+          ],
+        ),
       );
 
   Widget _searchField() => TextField(
@@ -460,14 +455,14 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
         textInputAction: TextInputAction.search,
         onChanged: _typed,
         onSubmitted: (_) => _search(),
-        style: const TextStyle(fontSize: 14.5, color: Colors.white),
+        style: TextStyle(fontSize: 14.5, color: _text),
         cursorColor: _gold,
         decoration: InputDecoration(
           isDense: true,
           filled: true,
           fillColor: _card,
           hintText: 'Tìm trên YouTube',
-          hintStyle: const TextStyle(color: _dim, fontSize: 14.5),
+          hintStyle: TextStyle(color: _dim, fontSize: 14.5),
           prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 36),
           suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 36),
           prefixIcon: _focus.hasFocus
@@ -476,7 +471,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                   onPressed: () => _focus.unfocus(),
                   icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 19),
                 )
-              : const PhosphorIcon(PhosphorIconsDuotone.youtubeLogo, size: 19, color: _gold),
+              : PhosphorIcon(PhosphorIconsDuotone.youtubeLogo, size: 19, color: _gold),
           suffixIcon: yt.busy
               ? const Padding(
                   padding: EdgeInsets.all(10),
@@ -487,34 +482,43 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                   onPressed: _search,
                   icon: const PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 19)),
           contentPadding: const EdgeInsets.symmetric(vertical: 9),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+          border: _fieldBorder(),
+          enabledBorder: _fieldBorder(),
+          focusedBorder: _fieldBorder(),
         ),
       );
+
+  OutlineInputBorder _fieldBorder() => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(28),
+      borderSide: BorderSide(color: Lux.thread.withValues(alpha: _look.dark ? 0.3 : 0.75)));
 
   Widget _suggestions(double bottom) {
     final typing = _q.text.trim().isNotEmpty && _suggest.isNotEmpty;
     final list = typing ? _suggest : yt.recent;
-    return ListView(
-      padding: EdgeInsets.only(bottom: bottom),
+    return _panel(bottom, (pad) => ListView(
+      padding: EdgeInsets.only(bottom: pad),
       children: [
         for (final s in list)
           ListTile(
             dense: true,
             leading: PhosphorIcon(typing ? PhosphorIconsDuotone.magnifyingGlass : PhosphorIconsDuotone.clockCounterClockwise, color: _dim),
-            title: Text(s, style: const TextStyle(fontSize: 15.5, color: Colors.white)),
+            title: Text(s, style: TextStyle(fontSize: 15.5, color: _text)),
             onTap: () => _search(s),
           ),
         if (!typing && yt.recent.isNotEmpty)
           TextButton(onPressed: yt.clearRecent, child: const Text('Xóa lịch sử tìm')),
       ],
-    );
+    ));
   }
+
+  /// Nền trong suốt: cả trang chữ nằm trong một khung lớn, ảnh nền lộ ra quanh mép.
+  Widget _panel(double bottom, Widget Function(double pad) page) => _look.clear
+      ? Framed(margin: EdgeInsets.fromLTRB(8, 0, 8, bottom), radius: 22, child: page(8))
+      : page(bottom);
 
   Widget _body(double bottom) {
     if (yt.view.value == 1) return _history(bottom);
-    if (yt.view.value == 2) return YtLibraryPage(bottomPad: bottom);
+    if (yt.view.value == 2) return _panel(bottom, (pad) => YtLibraryPage(bottomPad: pad));
     if (yt.view.value == 3) return _account(bottom);
     final searching = yt.query.isNotEmpty;
     final list = searching ? yt.results : yt.home;
@@ -556,17 +560,18 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
           );
         }
         if (loading || yt.loadingMore) {
-          return const Padding(
+          return Padding(
             padding: EdgeInsets.all(32),
             child: Center(child: CircularProgressIndicator(strokeWidth: 2.5, color: _gold)),
           );
         }
         if (yt.listError.isNotEmpty) {
-          return Padding(
+          return Framed(
+            child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               children: [
-                Text(yt.listError, textAlign: TextAlign.center, style: const TextStyle(color: _dim, fontSize: 15)),
+                Text(yt.listError, textAlign: TextAlign.center, style: TextStyle(color: _dim, fontSize: 15)),
                 const SizedBox(height: 12),
                 LuxButton(
                   label: 'Thử lại',
@@ -578,7 +583,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                   TextButton(onPressed: _signIn, child: const Text('Đăng nhập lại')),
               ],
             ),
-          );
+          ));
         }
         return const SizedBox(height: 24);
       },
@@ -598,7 +603,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
             children: [
               Row(
                 children: [
-                  const PhosphorIcon(PhosphorIconsDuotone.userCircle, size: 28, color: _gold),
+                  PhosphorIcon(PhosphorIconsDuotone.userCircle, size: 28, color: _gold),
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text('Đăng nhập để xem đề xuất và kênh đăng ký của bạn',
@@ -612,7 +617,10 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(yt.signInNotice,
-                      style: const TextStyle(fontSize: 12.5, height: 1.35, color: Color(0xFFFF8A80))),
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.35,
+                          color: _look.dark ? const Color(0xFFFF8A80) : const Color(0xFFC62828))),
                 ),
             ],
           ),
@@ -636,10 +644,13 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (icon != null) ...[PhosphorIcon(icon, size: 15, color: _gold), const SizedBox(width: 4)],
+                if (icon != null) ...[
+                  PhosphorIcon(icon, size: 15, color: on ? Lux.goldOnBlack : _gold),
+                  const SizedBox(width: 4)
+                ],
                 Text(label,
                     style: TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? _gold : Colors.white)),
+                        fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? Lux.goldOnBlack : _text)),
               ],
             ),
           ),
@@ -650,10 +661,12 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
   Widget _feedChips() {
     if (yt.account != true) return const SizedBox(height: 2);
     if (yt.inLibraryFeed) {
-      return _pageHead(_feedTitle(yt.feed), back: () {
-        yt.setFeed(YtAccount.home);
-        yt.view.value = 3;
-      });
+      return Framed(
+        child: _pageHead(_feedTitle(yt.feed), back: () {
+          yt.setFeed(YtAccount.home);
+          yt.view.value = 3;
+        }),
+      );
     }
     return Padding(
       padding: const EdgeInsets.only(top: 2, bottom: 10),
@@ -714,8 +727,8 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
       listenable: YtLibrary.instance,
       builder: (context, _) {
         final colls = YtLibrary.instance.colls;
-        return ListView(
-          padding: EdgeInsets.only(bottom: bottom),
+        return _panel(bottom, (pad) => ListView(
+          padding: EdgeInsets.only(bottom: pad),
           children: [
             _pageHead('Tài khoản', actions: [
               IconButton(
@@ -767,7 +780,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
             _libTile('Quản lý bộ sưu tập', 'Thêm, đổi bìa, đồng bộ, Karaoke', () => _openColls(-1),
                 icon: PhosphorIconsDuotone.stackSimple),
           ],
-        );
+        ));
       },
     );
   }
@@ -806,7 +819,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                 Text(p?.handle ?? yt.profileError,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5, color: _dim)),
+                    style: TextStyle(fontSize: 12.5, color: _dim)),
               ],
             ),
           ),
@@ -879,7 +892,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                     Text(sub,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, color: _dim)),
+                        style: TextStyle(fontSize: 12, color: _dim)),
                   ],
                 ),
               ),
@@ -888,17 +901,19 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
         ),
       );
 
-  Widget _shortsShelf(List<YtVideo> list) => Padding(
+  Widget _shortsShelf(List<YtVideo> list) => Framed(
+        padding: const EdgeInsets.only(top: 10),
+        child: Padding(
         padding: const EdgeInsets.only(bottom: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(14, 0, 14, 10),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
               child: Row(children: [
                 PhosphorIcon(PhosphorIconsDuotone.lightning, color: _gold, size: 22),
-                SizedBox(width: 4),
-                Text('Shorts', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                const SizedBox(width: 4),
+                const Text('Shorts', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               ]),
             ),
             SizedBox(
@@ -933,7 +948,8 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                             child: Text(list[i].title,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 13, height: 1.25, fontWeight: FontWeight.w700)),
+                                style: const TextStyle(
+                                    fontSize: 13, height: 1.25, fontWeight: FontWeight.w700, color: Colors.white)),
                           ),
                         ],
                       ),
@@ -944,9 +960,11 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
             ),
           ],
         ),
-      );
+      ));
 
-  Widget _resume(List<YtVideo> list) => Padding(
+  Widget _resume(List<YtVideo> list) => Framed(
+        padding: const EdgeInsets.only(top: 6),
+        child: Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -986,20 +1004,22 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
             ),
           ],
         ),
-      );
+      ));
 
   Widget _history(double bottom) {
     final head = _pageHead('Đã xem', back: () => yt.view.value = 3, actions: [
       if (yt.history.isNotEmpty) TextButton(onPressed: yt.clearHistory, child: const Text('Xóa hết')),
     ]);
     if (yt.history.isEmpty) {
-      return Column(children: [
-        head,
-        const Expanded(child: Center(child: Text('Chưa xem video nào.', style: TextStyle(color: _dim)))),
-      ]);
+      return _panel(
+          bottom,
+          (_) => Column(children: [
+                head,
+                Expanded(child: Center(child: Text('Chưa xem video nào.', style: TextStyle(color: _dim)))),
+              ]));
     }
-    return ListView.builder(
-      padding: EdgeInsets.only(bottom: bottom),
+    return _panel(bottom, (pad) => ListView.builder(
+      padding: EdgeInsets.only(bottom: pad),
       itemCount: yt.history.length + 1,
       itemBuilder: (context, i) {
         if (i == 0) return head;
@@ -1010,7 +1030,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
           child: _SmallTile(v: v, onTap: () => openYtVideo(context, v)),
         );
       },
-    );
+    ));
   }
 }
 
@@ -1073,7 +1093,7 @@ class _Thumb extends StatelessWidget {
             if (seen > 0)
               Align(
                 alignment: Alignment.bottomLeft,
-                child: FractionallySizedBox(widthFactor: seen, child: Container(height: 3, color: _gold)),
+                child: FractionallySizedBox(widthFactor: seen, child: Container(height: 3, color: Lux.goldOnBlack)),
               ),
           ],
         ),
@@ -1091,10 +1111,11 @@ class _BigTile extends StatelessWidget {
   final VoidCallback? onChannel;
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => Framed(
+        child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
+          padding: _look.clear ? const EdgeInsets.fromLTRB(8, 8, 8, 10) : const EdgeInsets.fromLTRB(10, 0, 10, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1120,7 +1141,7 @@ class _BigTile extends StatelessWidget {
                         Text(_line(v),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12.5, color: _dim)),
+                            style: TextStyle(fontSize: 12.5, color: _dim)),
                       ],
                     ),
                   ),
@@ -1129,7 +1150,7 @@ class _BigTile extends StatelessWidget {
             ],
           ),
         ),
-      );
+      ));
 }
 
 class _SmallTile extends StatelessWidget {
@@ -1138,10 +1159,12 @@ class _SmallTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => Framed(
+        margin: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+        child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+          padding: _look.clear ? const EdgeInsets.all(8) : const EdgeInsets.fromLTRB(12, 6, 12, 6),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1154,19 +1177,19 @@ class _SmallTile extends StatelessWidget {
                     Text(v.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 14, height: 1.3, color: Colors.white)),
+                        style: const TextStyle(fontSize: 14, height: 1.3)),
                     const SizedBox(height: 4),
                     Text(_line(v),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, color: _dim)),
+                        style: TextStyle(fontSize: 12, color: _dim)),
                   ],
                 ),
               ),
             ],
           ),
         ),
-      );
+      ));
 }
 
 // ============================================================ Khung phát nhỏ
@@ -1291,9 +1314,10 @@ class _MiniTab extends StatelessWidget {
           decoration: BoxDecoration(
             color: _card,
             borderRadius: right ? const BorderRadius.horizontal(left: r) : const BorderRadius.horizontal(right: r),
-            border: Border.all(color: Colors.white24),
+            border: Border.all(color: Lux.thread.withValues(alpha: 0.6)),
           ),
-          child: PhosphorIcon(right ? PhosphorIconsDuotone.caretLeft : PhosphorIconsDuotone.caretRight, size: 28, color: Colors.white),
+          child: PhosphorIcon(right ? PhosphorIconsDuotone.caretLeft : PhosphorIconsDuotone.caretRight,
+              size: 28, color: _text),
         ),
       ),
     );
@@ -1314,7 +1338,10 @@ class _Mini extends StatelessWidget {
       child: Container(
         height: 62,
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(
+            color: _look.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Lux.thread.withValues(alpha: 0.5))),
         child: Stack(
           children: [
             Row(
@@ -1333,7 +1360,7 @@ class _Mini extends StatelessWidget {
                       Text(yt.playError.isNotEmpty ? 'Không phát được' : v.uploader,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, color: _dim)),
+                          style: TextStyle(fontSize: 12, color: _dim)),
                     ],
                   ),
                 ),
@@ -1467,40 +1494,58 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: _dark(),
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
-        child: PopScope(
-          canPop: !_fs,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _setFullscreen(false);
-          },
-          child: AnimatedContainer(
-            duration: _dragging ? Duration.zero : const Duration(milliseconds: 180),
-            transform: Matrix4.translationValues(0, _drag, 0),
-            child: Scaffold(
-              backgroundColor: Colors.black,
-              body: ListenableBuilder(
-                listenable: yt,
-                builder: (context, _) {
-                  if (yt.current == null) return const SizedBox.shrink();
-                  if (_fs) return SizedBox.expand(child: _video());
-                  return SafeArea(
-                    bottom: false,
-                    child: Column(
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) {
+        final look = _look;
+        return Theme(
+          data: _theme(),
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: _fs ? SystemUiOverlayStyle.light : look.overlay,
+            child: PopScope(
+              canPop: !_fs,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop) _setFullscreen(false);
+              },
+              child: LookScope(
+                look: look,
+                child: AnimatedContainer(
+                  duration: _dragging ? Duration.zero : const Duration(milliseconds: 180),
+                  transform: Matrix4.translationValues(0, _drag, 0),
+                  child: Scaffold(
+                    backgroundColor: _fs ? Colors.black : look.solid,
+                    body: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        AspectRatio(aspectRatio: 16 / 9, child: _video()),
-                        Expanded(child: _info()),
+                        // Nền trong suốt: ảnh nền của app nằm dưới, chữ và video đều trên khung đặc.
+                        if (look.clear && !_fs) const GlassBackdrop(key: ValueKey('yt-bg')),
+                        ListenableBuilder(
+                          key: const ValueKey('yt-watch'),
+                          listenable: yt,
+                          builder: (context, _) {
+                            if (yt.current == null) return const SizedBox.shrink();
+                            if (_fs) return SizedBox.expand(child: _video());
+                            return SafeArea(
+                              bottom: false,
+                              child: Column(
+                                children: [
+                                  AspectRatio(aspectRatio: 16 / 9, child: _video()),
+                                  if (look.clear) const SizedBox(height: 8),
+                                  Expanded(child: _info()),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
                       ],
                     ),
-                  );
-                },
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -1676,7 +1721,7 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
                                 data: SliderTheme.of(context).copyWith(
                                   trackHeight: 3,
                                   // Trên video tối: rãnh chuyển vàng đồng sang vàng nhạt cho dễ thấy, núm đen viền vàng.
-                                  trackShape: const LuxSliderTrackShape(colors: [Color(0xFF8C6D2F), _gold]),
+                                  trackShape: const LuxSliderTrackShape(colors: [Color(0xFF8C6D2F), Lux.goldOnBlack]),
                                   inactiveTrackColor: Colors.white30,
                                   secondaryActiveTrackColor: Colors.white54,
                                   thumbShape: const LuxSliderThumbShape(radius: 7),
@@ -1719,20 +1764,20 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
     final heights = yt.qualities;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: _card,
+      backgroundColor: _look.card,
       isScrollControlled: true,
       builder: (ctx) {
         Widget row(String label, bool on, VoidCallback tap) => ListTile(
               dense: true,
-              title: Text(label, style: const TextStyle(fontSize: 16, color: Colors.white)),
-              trailing: on ? const PhosphorIcon(PhosphorIconsDuotone.check, color: _gold) : null,
+              title: Text(label, style: TextStyle(fontSize: 16, color: _text)),
+              trailing: on ? PhosphorIcon(PhosphorIconsDuotone.check, color: _gold) : null,
               onTap: () {
                 Navigator.pop(ctx);
                 tap();
               },
             );
         return Theme(
-          data: _dark(),
+          data: _theme(),
           child: SafeArea(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
@@ -1756,9 +1801,9 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
   void _speedSheet() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: _card,
+      backgroundColor: _look.card,
       builder: (ctx) => Theme(
-        data: _dark(),
+        data: _theme(),
         child: SafeArea(
           child: Padding(
           padding: const EdgeInsets.all(16),
@@ -1794,11 +1839,12 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
             decoration: _chipFace(on),
             child: Row(
               children: [
-                PhosphorIcon(icon, size: 18, color: _gold, duotoneSecondaryOpacity: on ? 1 : 0.2),
+                PhosphorIcon(icon,
+                    size: 18, color: on ? Lux.goldOnBlack : _gold, duotoneSecondaryOpacity: on ? 1 : 0.2),
                 const SizedBox(width: 6),
                 Text(label,
                     style: TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w700, color: on ? _gold : Colors.white)),
+                        fontSize: 13, fontWeight: FontWeight.w700, color: on ? Lux.goldOnBlack : _text)),
               ],
             ),
           ),
@@ -1851,9 +1897,14 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
           k -= rest.length;
           if (rest.isNotEmpty) {
             if (k == 0) {
-              return const Padding(
-                padding: EdgeInsets.fromLTRB(14, 10, 14, 6),
-                child: Text('Gợi ý', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+              return const Framed(
+                margin: EdgeInsets.fromLTRB(8, 4, 8, 6),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(14, 10, 14, 6),
+                  child: SizedBox(
+                      width: double.infinity,
+                      child: Text('Gợi ý', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
+                ),
               );
             }
             k--;
@@ -1861,15 +1912,16 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
           final r = related[k];
           return _Appear(order: k, child: _SmallTile(v: r, onTap: () => unawaited(yt.open(r))));
         }
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+        return Framed(
+          child: Padding(
+          padding: EdgeInsets.fromLTRB(_look.clear ? 10 : 14, 12, _look.clear ? 10 : 14, _look.clear ? 10 : 6),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(v.title, style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
               Text([_count(v.views), _when(v.date)].where((s) => s.isNotEmpty).join(' · '),
-                  style: const TextStyle(fontSize: 12.5, color: _dim)),
+                  style: TextStyle(fontSize: 12.5, color: _dim)),
               const SizedBox(height: 12),
               Semantics(
                 // Nút riêng (không gộp với tiêu đề video) để trợ năng đọc và bấm đúng hàng người đăng.
@@ -1889,7 +1941,7 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
                       ),
-                      const PhosphorIcon(PhosphorIconsDuotone.caretRight, size: 18, color: _dim),
+                      PhosphorIcon(PhosphorIconsDuotone.caretRight, size: 18, color: _dim),
                     ],
                   ),
                 ),
@@ -1929,7 +1981,7 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
                 ),
             ],
           ),
-        );
+        ));
       },
     );
   }

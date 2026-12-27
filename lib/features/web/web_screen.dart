@@ -1152,10 +1152,10 @@ class _WebScreenState extends State<WebScreen> {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: SizedBox(
-            width: 34,
+            width: 31,
             height: kSubBarH,
             child: Center(
-              child: PhosphorIcon(icon, size: 19, color: color, duotoneSecondaryOpacity: filled ? 1 : 0.2),
+              child: PhosphorIcon(icon, size: 17, color: color, duotoneSecondaryOpacity: filled ? 1 : 0.2),
             ),
           ),
         );
@@ -2051,7 +2051,7 @@ class _WebScreenState extends State<WebScreen> {
                         child: AnimatedOpacity(
                           duration: const Duration(milliseconds: 180),
                           opacity: show ? 1 : 0,
-                          child: LuxRoundButton(PhosphorIconsDuotone.gearSix, size: 40, onTap: _menu),
+                          child: LuxRoundButton(PhosphorIconsDuotone.gearSix, size: 36, onTap: _menu),
                         ),
                       ),
                     );

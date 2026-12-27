@@ -15,7 +15,7 @@ class LuxButton extends StatelessWidget {
     this.trailing,
     required this.onTap,
     this.black = false,
-    this.height = 40,
+    this.height = 36,
     this.padding,
     this.fontSize = 13,
     this.iconSize,
@@ -50,7 +50,7 @@ class LuxButton extends StatelessWidget {
     final fg = textColor ?? (black ? Lux.goldOnBlack : Theme.of(context).colorScheme.onSurface);
     final ic = iconColor ?? (black ? Lux.goldOnBlack : Lux.icon(dark));
     final lead = leading ??
-        (icon == null ? null : PhosphorIcon(icon!, size: iconSize ?? (height < 36 ? 15 : 18), color: ic));
+        (icon == null ? null : PhosphorIcon(icon!, size: iconSize ?? (height < 33 ? 14 : 16), color: ic));
     final content = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -86,7 +86,7 @@ class LuxButton extends StatelessWidget {
 
 /// Ô biểu tượng đen bóng viền vàng (đầu mỗi thẻ, lối tắt).
 class LuxIconTile extends StatelessWidget {
-  const LuxIconTile(this.icon, {super.key, this.size = 36, this.radius = 12, this.iconSize});
+  const LuxIconTile(this.icon, {super.key, this.size = 32, this.radius = 11, this.iconSize});
 
   final PhosphorDuotoneIconData icon;
   final double size;
@@ -132,7 +132,7 @@ class LuxRoundButton extends StatelessWidget {
     this.icon, {
     super.key,
     required this.onTap,
-    this.size = 40,
+    this.size = 36,
     this.black = false,
     this.color,
     this.iconSize,
@@ -211,14 +211,14 @@ class LuxDockSlot extends StatelessWidget {
     final dark = Lux.isDark(context);
     final ink = Theme.of(context).colorScheme.onSurface;
     return SizedBox(
-      width: 44,
-      height: 36,
+      width: 40,
+      height: 32,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          if (on) LiquidLens(size: const Size(44, 36), dark: dark, rim: true, magnify: 1),
+          if (on) LiquidLens(size: const Size(40, 32), dark: dark, rim: true, magnify: 1),
           child ??
-              PhosphorIcon(icon, size: on ? 21 : 20, color: on ? Lux.icon(dark) : ink.withValues(alpha: 0.75)),
+              PhosphorIcon(icon, size: on ? 19 : 18, color: on ? Lux.icon(dark) : ink.withValues(alpha: 0.75)),
         ],
       ),
     );

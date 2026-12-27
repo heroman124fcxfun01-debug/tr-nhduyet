@@ -401,7 +401,7 @@ class MiniPlayer extends StatelessWidget {
         if (t == null) return const SizedBox.shrink();
         final total = p.duration.inMilliseconds;
         return MiniCapsule(
-          art: TrackCover(t, size: 34),
+          art: TrackCover(t, size: 30),
           ring: MiniRing(total > 0 ? p.position.inMilliseconds / total : 0),
           title: p.embed && p.embedTitle.isNotEmpty ? p.embedTitle : t.title,
           sub: p.error.isNotEmpty

@@ -11,6 +11,7 @@ import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lux_widgets.dart';
+import '../../../core/widgets/pane_look.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../macro/youtube/yt_account.dart';
 import '../../macro/youtube/yt_login_page.dart';
@@ -45,12 +46,12 @@ class YtmTopBar extends StatelessWidget {
       child: Row(
         children: [
           if (onBack != null) ...[
-            LuxRoundButton(PhosphorIconsDuotone.arrowLeft, size: 34, iconSize: 16, onTap: onBack),
+            LuxRoundButton(PhosphorIconsDuotone.arrowLeft, size: 31, iconSize: 15, onTap: onBack),
             const SizedBox(width: 8),
           ],
           Expanded(
             child: GlassBox(
-              height: 36,
+              height: 34,
               radius: 99,
               blur: 0,
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -60,7 +61,7 @@ class YtmTopBar extends StatelessWidget {
           const SizedBox(width: 8),
           Tooltip(
             message: 'Lọc và cài đặt',
-            child: LuxRoundButton(PhosphorIconsDuotone.slidersHorizontal, size: 34, iconSize: 16, onTap: onMenu),
+            child: LuxRoundButton(PhosphorIconsDuotone.slidersHorizontal, size: 31, iconSize: 15, onTap: onMenu),
           ),
         ],
       ),
@@ -86,7 +87,7 @@ class MiniCapsule extends StatelessWidget {
     this.alert = false,
   });
 
-  /// Ảnh bìa 34×34 (sẽ cắt tròn).
+  /// Ảnh bìa 30×30 (sẽ cắt tròn).
   final Widget art;
 
   /// Vòng tiến độ quanh ảnh.
@@ -117,13 +118,13 @@ class MiniCapsule extends StatelessWidget {
           children: [
             const SizedBox(width: 2),
             SizedBox(
-              width: 42,
-              height: 42,
+              width: 37,
+              height: 37,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
                   Positioned.fill(child: RepaintBoundary(child: ring)),
-                  ClipOval(child: SizedBox(width: 34, height: 34, child: art)),
+                  ClipOval(child: SizedBox(width: 30, height: 30, child: art)),
                 ],
               ),
             ),
@@ -149,23 +150,23 @@ class MiniCapsule extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             SizedBox(
-              width: 34,
-              height: 34,
+              width: 31,
+              height: 31,
               child: Center(
                 child: busy
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2))
                     : LuxRoundButton(playing ? PhosphorIconsDuotone.pause : PhosphorIconsDuotone.play,
-                        black: true, size: 32, iconSize: 15, onTap: onToggle),
+                        black: true, size: 29, iconSize: 13, onTap: onToggle),
               ),
             ),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onNext,
               child: SizedBox(
-                  width: 32,
-                  height: 44,
+                  width: 30,
+                  height: 40,
                   child: Center(
-                      child: PhosphorIcon(PhosphorIconsDuotone.skipForward, size: 19, color: cs.onSurface))),
+                      child: PhosphorIcon(PhosphorIconsDuotone.skipForward, size: 17, color: cs.onSurface))),
             ),
           ],
         ),
@@ -428,7 +429,10 @@ class YtmShelf extends StatelessWidget {
     final more = section.more;
     final songs = section.items.whereType<SongItem>().toList();
     final grid = songs.length == section.items.length && songs.length > 2;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+    // Nền trong suốt: mỗi hàng một khung trắng / đen để tên bài đọc được trên ảnh nền.
+    return Framed(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       YtmSectionTitle(section.title,
           onMore: more == null ? null : () => YtmNav.i.push(YtmMoreRoute(section.title, more))),
       if (grid)
@@ -466,7 +470,7 @@ class YtmShelf extends StatelessWidget {
             itemBuilder: (_, i) => YtmCard(section.items[i]),
           ),
         ),
-    ]);
+    ]));
   }
 }
 

@@ -30,7 +30,7 @@ class YtmMiniPlayer extends StatelessWidget {
         final s = p.current;
         if (s == null) return const SizedBox.shrink();
         return MiniCapsule(
-          art: YtmArt(s.thumbnail, size: 34, radius: 17),
+          art: YtmArt(s.thumbnail, size: 30, radius: 15),
           ring: ValueListenableBuilder<Duration>(
             valueListenable: p.position,
             builder: (_, pos, __) {

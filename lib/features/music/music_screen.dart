@@ -1,14 +1,17 @@
 import '../../core/widgets/rise_in.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../core/app_settings.dart';
 import '../../core/theme/lux.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/lux_widgets.dart';
 import '../../core/widgets/neo_controls.dart';
+import '../../core/widgets/pane_look.dart';
 import 'music_models.dart';
 import 'online/embed_player.dart';
 import 'music_player.dart';
@@ -125,7 +128,7 @@ class _MusicScreenState extends State<MusicScreen> {
 
   /// Đầu trang: viên tìm kiếm mảnh và nút lọc / cài đặt.
   Widget _topBar(int section) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = PaneLook.music.theme().colorScheme;
     final dim = cs.onSurface.withValues(alpha: 0.6);
     return YtmTopBar(
       onBack: section == 0 ? null : () => _show(0),
@@ -181,29 +184,50 @@ class _MusicScreenState extends State<MusicScreen> {
     final inset = dockInset(context);
     // Đỉnh thanh nhạc khi dock chính đang thu lại thành nút.
     final barTop = inset + kDockBottom + kDockHeight;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        const GlassBackdrop(),
-        SafeArea(
-          bottom: false,
-          child: _PlayerInset(
-            builder: (extra) {
-              final pad = (top: extra, bottom: barTop + 12);
-              // Trang con (album, nghệ sĩ...) chừa thêm chút ở mép trên.
-              return YtmPageStack(pad: (top: extra < 6 ? 6.0 : extra, bottom: pad.bottom), root: _sections(pad));
-            },
+    // Sáng / tối, đặc / trong suốt theo lựa chọn riêng của mục này (nút lọc cạnh ô tìm).
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) {
+        final look = PaneLook.music;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: look.overlay,
+          child: Theme(
+            data: look.theme(),
+            child: LookScope(
+              look: look,
+              child: ColoredBox(
+                color: look.solid,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (look.clear) const GlassBackdrop(key: ValueKey('music-bg')),
+                    SafeArea(
+                      key: const ValueKey('music-body'),
+                      bottom: false,
+                      child: _PlayerInset(
+                        builder: (extra) {
+                          final pad = (top: extra, bottom: barTop + 12);
+                          // Trang con (album, nghệ sĩ...) chừa thêm chút ở mép trên.
+                          return YtmPageStack(
+                              pad: (top: extra < 6 ? 6.0 : extra, bottom: pad.bottom), root: _sections(pad));
+                        },
+                      ),
+                    ),
+                    // Trình phát nằm trên đầu; thanh chọn phần do dock chung vẽ.
+                    Positioned(
+                      key: const ValueKey('music-player'),
+                      left: 12,
+                      right: 12,
+                      top: MediaQuery.viewPaddingOf(context).top + 6,
+                      child: const EmbedHost(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-        ),
-        // Trình phát nằm trên đầu; thanh chọn phần do dock chung vẽ.
-        Positioned(
-          key: const ValueKey('music-player'),
-          left: 12,
-          right: 12,
-          top: MediaQuery.viewPaddingOf(context).top + 6,
-          child: const EmbedHost(),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -243,6 +267,8 @@ class _MusicScreenState extends State<MusicScreen> {
         NeoMenuItem('Nhạc trên máy', PhosphorIconsDuotone.folderSimple, () => _show(_secLocal))
       else
         NeoMenuItem('Thêm nhạc', PhosphorIconsDuotone.plusCircle, _addMenu),
+      NeoMenuItem('Giao diện sáng / tối / trong suốt', PhosphorIconsDuotone.paintBrush,
+          () => showLookSheet(context, youtube: false)),
       NeoMenuItem('Tải lại trang chủ', PhosphorIconsDuotone.arrowClockwise, () {
         _show(0);
         YtmStore.i.refreshHome();
@@ -262,21 +288,23 @@ class _MusicScreenState extends State<MusicScreen> {
   }
 
   Widget _body(double bottom) {
-    if (_open != null) {
-      return _PlaylistDetail(
-        key: ValueKey(_open!.id),
-        pl: _open!,
-        bottom: bottom,
-        onBack: () => setState(() => _open = null),
-      );
-    }
-    return _library(bottom);
+    return FramedPage(
+      bottom: bottom,
+      builder: (_, pad) => _open != null
+          ? _PlaylistDetail(
+              key: ValueKey(_open!.id),
+              pl: _open!,
+              bottom: pad,
+              onBack: () => setState(() => _open = null),
+            )
+          : _library(pad),
+    );
   }
 
   // ---------------------------------------------------------------- thư viện riêng
 
   Widget _library(double bottom) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = PaneLook.music.theme().colorScheme;
     return ListenableBuilder(
       listenable: MusicStore.instance,
       builder: (context, _) {
@@ -292,7 +320,7 @@ class _MusicScreenState extends State<MusicScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: on
-                    ? LuxDecoration(black: true, dark: Lux.isDark(context), depth: 2, shadow: false)
+                    ? LuxDecoration(black: true, dark: PaneLook.music.dark, depth: 2, shadow: false)
                     : null,
                 child: Text(label,
                     style: TextStyle(
@@ -337,7 +365,7 @@ class _MusicScreenState extends State<MusicScreen> {
   Widget _rise(int i, Widget child) => i < 9 ? RiseIn(index: i, child: child) : child;
 
   Widget _empty(String s) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = PaneLook.music.theme().colorScheme;
     return Padding(
       padding: const EdgeInsets.all(28),
       child: Center(
@@ -413,7 +441,7 @@ class _MusicScreenState extends State<MusicScreen> {
 
   Widget _lists(double bottom) {
     final st = MusicStore.instance;
-    final cs = Theme.of(context).colorScheme;
+    final cs = PaneLook.music.theme().colorScheme;
     return ListView(
       padding: EdgeInsets.fromLTRB(12, 0, 12, bottom),
       children: [
@@ -452,7 +480,7 @@ class _MusicScreenState extends State<MusicScreen> {
   }
 
   Widget _searchTab(double bottom) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = PaneLook.music.theme().colorScheme;
     return Column(
       children: [
         Padding(

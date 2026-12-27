@@ -52,6 +52,10 @@ class AppSettings extends ChangeNotifier {
   int transStyle = 0;
   // Kính của dock và các thanh nổi làm mờ cả khi phía sau là trang web / YouTube (đẹp hơn, nặng hơn một chút).
   bool glassWebBlur = true;
+  // Giao diện riêng của mục YouTube và YouTube Music (bit 0: tối, bit 1: trong suốt thấy ảnh nền).
+  // Mặc định: sáng + trong suốt.
+  int ytLook = 2;
+  int ytmLook = 2;
 
   bool loaded = false;
 
@@ -86,6 +90,8 @@ class AppSettings extends ChangeNotifier {
     coverStyle = (p.getInt('as_cover') ?? 0).clamp(0, 40).toInt();
     transStyle = (p.getInt('as_trans') ?? 0).clamp(0, 4).toInt();
     glassWebBlur = p.getBool('as_gwb') ?? true;
+    ytLook = (p.getInt('as_ytlook') ?? 2).clamp(0, 3).toInt();
+    ytmLook = (p.getInt('as_ytmlook') ?? 2).clamp(0, 3).toInt();
     if (bgPath.isNotEmpty && !File(bgPath).existsSync()) bgPath = '';
     loaded = true;
     notifyListeners();
@@ -106,6 +112,8 @@ class AppSettings extends ChangeNotifier {
     await p.setInt('as_cover', coverStyle);
     await p.setInt('as_trans', transStyle);
     await p.setBool('as_gwb', glassWebBlur);
+    await p.setInt('as_ytlook', ytLook);
+    await p.setInt('as_ytmlook', ytmLook);
   }
 
   /// Đổi một giá trị rồi lưu và báo cho giao diện vẽ lại.
@@ -126,6 +134,8 @@ class AppSettings extends ChangeNotifier {
     autoRotate = true;
     nativePlayer = false;
     glassWebBlur = true;
+    ytLook = 2;
+    ytmLook = 2;
     coverStyle = 0;
     transStyle = 0;
     await clearBackground();

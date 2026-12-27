@@ -37,11 +37,11 @@ enum DockId {
 
 /// Kích thước dock dưới cùng (dùng chung để đặt thanh nằm ngay phía trên).
 /// Cao 52 (hiện lên khoảng 60 do app phóng 1,15), ngang tầm thanh dưới của YouTube; giọt nước khoảng 92×44.
-const double kDockHeight = 52;
+const double kDockHeight = 46;
 const double kDockGap = 8;
 const double kDockBottom = 10;
 /// Thanh nhỏ của mục (tủ phim: tìm kiếm, cài đặt, sắp xếp) nổi ngay phía trên dock chính.
-const double kSubBarH = 44;
+const double kSubBarH = 39;
 /// Thanh địa chỉ đã gộp vào dock nên không còn thanh riêng phía trên.
 const double kAddressHeight = 0;
 
@@ -449,8 +449,8 @@ class _CatDockState extends State<CatDock> {
       // Xổ công cụ ra thì thanh địa chỉ co lại thành nút tròn, màn quá hẹp thì ẩn hẳn.
       final open = nav.toolsOpen;
       return LayoutBuilder(builder: (context, box) {
-        var item = math.min(40.0, (box.maxWidth - kSubBarH * 2 - 16) / 7);
-        if (item < 31) item = math.min(40.0, (box.maxWidth - kSubBarH - 8) / 7);
+        var item = math.min(36.0, (box.maxWidth - kSubBarH * 2 - 16) / 7);
+        if (item < 29) item = math.min(36.0, (box.maxWidth - kSubBarH - 8) / 7);
         return Row(
           children: [
             Expanded(child: _addressSlot(context)),
@@ -478,7 +478,7 @@ class _CatDockState extends State<CatDock> {
                         child: Center(
                           child: PhosphorIcon(
                               open ? PhosphorIconsDuotone.caretRight : PhosphorIconsDuotone.squaresFour,
-                              size: 24),
+                              size: 21),
                         ),
                       ),
                     ),
@@ -523,7 +523,7 @@ class _CatDockState extends State<CatDock> {
                   behavior: HitTestBehavior.opaque,
                   onTap: nav.onSearch,
                   child: const SizedBox.expand(
-                      child: Center(child: PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 20))),
+                      child: Center(child: PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 17))),
                 )
               : bar(context),
         ),
@@ -611,7 +611,7 @@ class _CatDockState extends State<CatDock> {
                   child: LuxRoundButton(
                     music ? PhosphorIconsDuotone.musicNotes : PhosphorIconsDuotone.youtubeLogo,
                     size: kDockHeight,
-                    iconSize: 23,
+                    iconSize: 20,
                     black: true,
                     onTap: () => nav.setYtDock(!nav.ytDockOpen),
                   ),
@@ -666,7 +666,7 @@ class _CatDockState extends State<CatDock> {
           scale: on ? 1.12 : 1.0,
           duration: const Duration(milliseconds: 320),
           curve: Curves.easeOutCubic,
-          child: PhosphorIcon(d.icon, size: 21, color: Lux.icon(cs.brightness == Brightness.dark)),
+          child: PhosphorIcon(d.icon, size: 19, color: Lux.icon(cs.brightness == Brightness.dark)),
         ),
       ),
     );
@@ -675,7 +675,7 @@ class _CatDockState extends State<CatDock> {
   Widget _btn(Widget icon, VoidCallback onTap) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: SizedBox(width: 34, height: kDockHeight, child: Center(child: icon)),
+        child: SizedBox(width: 32, height: kDockHeight, child: Center(child: icon)),
       );
 
   Widget _picker(BuildContext context) {
@@ -735,21 +735,21 @@ class _CatDockState extends State<CatDock> {
         );
     final marked = nav.bookmarked.value;
     return [
-            item(PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 20, color: c(nav.canBack.value)),
+            item(PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 18, color: c(nav.canBack.value)),
                 nav.canBack.value ? nav.onBack : null),
-            item(PhosphorIcon(PhosphorIconsDuotone.arrowRight, size: 20, color: c(nav.canForward.value)),
+            item(PhosphorIcon(PhosphorIconsDuotone.arrowRight, size: 18, color: c(nav.canForward.value)),
                 nav.canForward.value ? nav.onForward : null),
             item(
                 PhosphorIcon(PhosphorIconsDuotone.star,
-                    size: 21,
+                    size: 18,
                     color: marked ? Lux.thread : cs.onSurface,
                     duotoneSecondaryOpacity: marked ? 1 : 0.2),
                 nav.onBookmark),
-            item(PhosphorIcon(PhosphorIconsDuotone.house, size: 21, color: cs.onSurface), nav.onHome),
+            item(PhosphorIcon(PhosphorIconsDuotone.house, size: 18, color: cs.onSurface), nav.onHome),
             item(
                 Container(
-                  width: 22,
-                  height: 22,
+                  width: 19,
+                  height: 19,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(6),
@@ -757,12 +757,12 @@ class _CatDockState extends State<CatDock> {
                   ),
                   child: Text('${nav.tabCount.value}',
                       style: TextStyle(
-                          fontSize: 11, fontWeight: FontWeight.w900, color: cs.onSurface)),
+                          fontSize: 10, fontWeight: FontWeight.w900, color: cs.onSurface)),
                 ),
                 nav.onTabs),
-            item(PhosphorIcon(PhosphorIconsDuotone.translate, size: 21, color: cs.onSurface), nav.onTranslate),
+            item(PhosphorIcon(PhosphorIconsDuotone.translate, size: 18, color: cs.onSurface), nav.onTranslate),
             // Menu đầy đủ của trình duyệt: tab mới, tải xuống, tìm trong trang, chia sẻ, chế độ đọc...
-            item(PhosphorIcon(PhosphorIconsDuotone.dotsThreeCircle, size: 22, color: cs.onSurface), nav.onMenu),
+            item(PhosphorIcon(PhosphorIconsDuotone.dotsThreeCircle, size: 19, color: cs.onSurface), nav.onMenu),
     ];
   }
 }
@@ -878,7 +878,7 @@ class _ElasticDockState extends State<_ElasticDock>
 
   int get _n => widget.children.length;
   // Ô đang chọn rộng hơn để chứa giọt nước bè; các ô còn lại chia đều phần còn lại.
-  double get _sw => math.min(92.0, _w * 0.3);
+  double get _sw => math.min(80.0, _w * 0.27);
   double get _nw => (_w - _sw) / (_n - 1);
   double get _bw0 => _sw;
 

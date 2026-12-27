@@ -17,6 +17,7 @@ import '../../core/widgets/cover_art.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
+import '../../core/widgets/pane_look.dart';
 import '../settings/app_settings_screen.dart';
 import '../web/web_state.dart';
 import 'library/macro_browse_screen.dart';
@@ -799,7 +800,23 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     return Stack(
       children: [
         // Mỗi lớp có khóa cố định: bật/tắt lớp phía trên không làm dựng lại lớp khác.
-        const Positioned.fill(key: ValueKey('bg'), child: GlassBackdrop()),
+        // Ở mục YouTube, lớp phủ trên ảnh nền theo màu sáng / tối của mục đó.
+        Positioned.fill(
+          key: const ValueKey('bg'),
+          child: ListenableBuilder(
+            listenable: AppSettings.instance,
+            builder: (context, _) {
+              final yt = _tab == _HubTab.youtube;
+              return Theme(
+                data: yt ? PaneLook.youtube.theme() : Theme.of(context),
+                child: ColoredBox(
+                  color: yt ? PaneLook.youtube.solid : Colors.transparent,
+                  child: const GlassBackdrop(),
+                ),
+              );
+            },
+          ),
+        ),
         Positioned.fill(
           key: const ValueKey('body'),
           child: SafeArea(
@@ -821,7 +838,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             ),
           ),
         ),
-        // Mục YouTube nền đen: dải trạng thái cũng đen (biểu tượng màu sáng), không lộ hình nền app.
+        // Dải trạng thái theo giao diện của mục YouTube: nền đặc thì cùng màu nền, trong suốt thì
+        // để lộ ảnh nền; biểu tượng đổi sáng / tối cho dễ nhìn.
         if (_tab == _HubTab.youtube)
           Positioned(
             key: const ValueKey('yt-status'),
@@ -829,9 +847,12 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             right: 0,
             top: 0,
             height: MediaQuery.paddingOf(context).top,
-            child: const AnnotatedRegion<SystemUiOverlayStyle>(
-              value: SystemUiOverlayStyle.light,
-              child: ColoredBox(color: Colors.black),
+            child: ListenableBuilder(
+              listenable: AppSettings.instance,
+              builder: (_, __) => AnnotatedRegion<SystemUiOverlayStyle>(
+                value: PaneLook.youtube.overlay,
+                child: ColoredBox(color: PaneLook.youtube.page),
+              ),
             ),
           ),
         if (_sortOpen)
@@ -912,12 +933,12 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        width: 34,
-        height: 34,
+        width: 31,
+        height: 31,
         alignment: Alignment.center,
         decoration: active ? LuxDecoration(black: true, dark: Lux.isDark(context), depth: 0) : null,
         child: PhosphorIcon(icon,
-            size: 19, color: active ? Lux.goldOnBlack : Lux.icon(Lux.isDark(context))),
+            size: 17, color: active ? Lux.goldOnBlack : Lux.icon(Lux.isDark(context))),
       ),
     );
   }
@@ -928,7 +949,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       key: const ValueKey('search'),
       children: [
         const SizedBox(width: 10),
-        PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 17, color: cs.onSurfaceVariant),
+        PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 15, color: cs.onSurfaceVariant),
         const SizedBox(width: 6),
         Expanded(
           child: TextField(
@@ -956,9 +977,9 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           behavior: HitTestBehavior.opaque,
           onTap: _closeSearch,
           child: const SizedBox(
-            width: 34,
-            height: 34,
-            child: PhosphorIcon(PhosphorIconsDuotone.x, size: 18),
+            width: 31,
+            height: 31,
+            child: PhosphorIcon(PhosphorIconsDuotone.x, size: 16),
           ),
         ),
       ],

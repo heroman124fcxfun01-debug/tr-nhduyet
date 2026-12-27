@@ -23,6 +23,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
 import '../../../core/widgets/rise_in.dart';
+import '../../../core/widgets/slide_stack.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lumia_dots.dart';
 import '../../../core/widgets/lux_widgets.dart';
@@ -97,6 +98,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   Timer? _vcWaitT;
   bool _landscape = false;
   bool _ready = false;
+  // Trang phim chỉ hiện khi đã có nội dung: trong lúc chờ là nền trơn với bốn chấm chạy.
+  bool _shown = false;
+  bool _veilGone = false;
+  bool _optionsAsked = false;
+  DateTime? _epsAt;
+  Timer? _showT;
   // Trang trình phát đang tải (đổi tập, đổi server, video đang nạp).
   bool _pageBusy = false;
   // Mở thẳng trang phát (iframe) toàn màn hình thay vì ghim khung trong trang tập:
@@ -169,6 +176,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _tickT?.cancel();
     _tick.dispose();
     _playTimer?.cancel();
+    _showT?.cancel();
     _enlT?.cancel();
     _vcWaitT?.cancel();
     _learnT?.cancel();
@@ -262,7 +270,30 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     );
   }
 
+  /// Đợi có danh sách tập và các nút chất lượng rồi mới mở trang. Nguồn chậm thì không chờ mãi:
+  /// có tập 2,2 giây mà chưa thấy nút chất lượng, hoặc quá 6 giây, thì mở luôn.
+  void _waitToShow() {
+    if (_shown || _showT != null) return;
+    final from = DateTime.now();
+    _showT = Timer.periodic(const Duration(milliseconds: 100), (t) {
+      if (!mounted) return t.cancel();
+      final now = DateTime.now();
+      final age = now.difference(from).inMilliseconds;
+      final eps = _epsAt;
+      final ready = !_loading &&
+          (_error.isNotEmpty ||
+              (_optionsAsked && !_optionsLoading) ||
+              (eps != null && now.difference(eps).inMilliseconds >= 2200));
+      // Tối thiểu 0,7 giây để không chớp một cái rồi mở.
+      if ((ready && age >= 700) || age >= 6000) {
+        t.cancel();
+        setState(() => _shown = true);
+      }
+    });
+  }
+
   Future<void> _load({bool refresh = false}) async {
+    _waitToShow();
     final ext = _ext;
     if (ext == null) {
       setState(() {
@@ -283,10 +314,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       setState(() {
         _episodes = eps;
         _loading = false;
+        _epsAt = DateTime.now();
       });
       await _store.markLink(item, lost: false);
       // Lấy link tập trước để trang phim bắt đầu nạp sớm; thông tin phim (bìa, mô tả) lấy sau cùng.
-      Future<void>.delayed(const Duration(milliseconds: 650), () {
+      Future<void>.delayed(const Duration(milliseconds: 250), () {
         if (mounted && !_stop) _loadOptions();
       });
       // Đã có bìa và mô tả từ lần trước thì khỏi chạy lại nguồn.
@@ -315,7 +347,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   Future<void> _loadOptions() async {
     final ext = _ext;
     if (ext == null || _episodes.isEmpty) return;
-    setState(() => _optionsLoading = true);
+    setState(() {
+      _optionsAsked = true;
+      _optionsLoading = true;
+    });
     try {
       final idx = _targetIndex;
       final info = await _store.stream(ext, _episodes[idx]);
@@ -1522,7 +1557,22 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     child: Stack(
                       children: [
                         const Positioned.fill(child: GlassBackdrop()),
-                        SafeArea(child: _content()),
+                        // Đổi số khi mở trang: các khối nổi lên lần lượt đúng lúc đó.
+                        SafeArea(
+                          child: PageStamp(
+                            stamp: _shown ? 1 : 0,
+                            child: IgnorePointer(
+                              ignoring: !_shown,
+                              child: AnimatedOpacity(
+                                opacity: _shown ? 1 : 0,
+                                duration: const Duration(milliseconds: 450),
+                                curve: Curves.easeOut,
+                                child: _content(),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (!_veilGone) Positioned.fill(key: const ValueKey('veil'), child: _veil()),
                       ],
                     ),
                   ),
@@ -1650,14 +1700,40 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     );
   }
 
+  /// Màn chờ lúc mới vào phim: bốn chấm chạy giữa nền trơn, nút quay lại nằm đúng chỗ của trang.
+  Widget _veil() => IgnorePointer(
+        ignoring: _shown,
+        child: AnimatedOpacity(
+          opacity: _shown ? 0 : 1,
+          duration: const Duration(milliseconds: 220),
+          onEnd: () {
+            if (_shown && mounted) setState(() => _veilGone = true);
+          },
+          child: SafeArea(
+            child: Stack(
+              children: [
+                Center(
+                  child: LumiaDots(
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75), width: 150),
+                ),
+                Positioned(
+                    left: 22, top: 18, child: _circle(PhosphorIconsDuotone.caretLeft, _leave, size: 40)),
+              ],
+            ),
+          ),
+        ),
+      );
+
   /// Bố cục từ dưới lên: ô bìa và tên phim nằm sát đáy màn hình, số tập nhảy
   /// lên ngay phía trên, cuối cùng là ô bấm phát ở trên cùng.
+  static const Duration _rise = Duration(milliseconds: 540);
+
   Widget _content() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
       child: Column(
         children: [
-          RiseIn(key: const ValueKey('play-box'), always: true, index: 2, child: _playBox()),
+          RiseIn(key: const ValueKey('play-box'), always: true, index: 2, duration: _rise, child: _playBox()),
           Expanded(
             child: Align(
               alignment: Alignment.bottomCenter,
@@ -1692,6 +1768,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       RiseIn(
                         key: const ValueKey('episodes'), always: true,
                         index: 1,
+                        duration: _rise,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1725,7 +1802,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               ),
             ),
           ),
-          RiseIn(key: const ValueKey('info-box'), always: true, index: 0, child: _infoBox()),
+          RiseIn(key: const ValueKey('info-box'), always: true, index: 0, duration: _rise, child: _infoBox()),
         ],
       ),
     );
@@ -2199,9 +2276,12 @@ class _PopIn extends StatelessWidget {
   Widget build(BuildContext context) {
     // Ô ở xa (danh sách dài) hiện luôn, không bắt chờ.
     if (index > 15) return child;
-    final wait = index * 55;
+    // Trang vừa mở ra (đổi số) thì chạy lại từ đầu, sau khi khung chứa đã nhích lên.
+    final stamp = PageStamp.of(context)?.stamp ?? 0;
+    final wait = 160 + index * 55;
     const run = 300;
     return TweenAnimationBuilder<double>(
+      key: ValueKey(stamp),
       tween: Tween(begin: 0, end: 1),
       duration: Duration(milliseconds: wait + run),
       curve: Interval(wait / (wait + run), 1, curve: Curves.easeOutCubic),

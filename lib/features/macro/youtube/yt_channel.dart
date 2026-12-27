@@ -84,20 +84,22 @@ class _MiniDock extends StatelessWidget {
 double _miniSpace(BuildContext context) =>
     MediaQuery.paddingOf(context).bottom + (NativeYt.i.current != null ? 84 : 16);
 
-Widget _spinner() => const Padding(
+Widget _spinner() => Padding(
       padding: EdgeInsets.all(32),
       child: Center(child: CircularProgressIndicator(strokeWidth: 2.5, color: _gold)),
     );
 
-Widget _retry(String message, VoidCallback onRetry) => Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(message, textAlign: TextAlign.center, style: const TextStyle(color: _dim, fontSize: 15)),
-          const SizedBox(height: 12),
-          LuxButton(label: 'Thử lại', icon: PhosphorIconsDuotone.arrowClockwise, black: true, onTap: onRetry),
-        ],
+Widget _retry(String message, VoidCallback onRetry) => Framed(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(message, textAlign: TextAlign.center, style: TextStyle(color: _dim, fontSize: 15)),
+            const SizedBox(height: 12),
+            LuxButton(label: 'Thử lại', icon: PhosphorIconsDuotone.arrowClockwise, black: true, onTap: onRetry),
+          ],
+        ),
       ),
     );
 
@@ -121,7 +123,8 @@ Widget _listThumb(YtChEntry e, {required double width, required double height}) 
                   const PhosphorIcon(PhosphorIconsDuotone.playlist, size: 13, color: Colors.white),
                   if (e.count.isNotEmpty) ...[
                     const SizedBox(width: 3),
-                    Text(e.count, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                    Text(e.count,
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
                   ],
                 ]),
               ),
@@ -265,39 +268,31 @@ class _YtChannelPageState extends State<YtChannelPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: _dark(),
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
-        child: Scaffold(
-          backgroundColor: Colors.black,
-          body: SafeArea(
-            bottom: false,
-            child: Stack(
-              children: [
-                Column(
-                  children: [
-                    Row(children: [
-                      IconButton(
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft),
-                      ),
-                      Expanded(
-                        child: Text(_ch?.name ?? (_choices.isEmpty ? widget.name : 'Chọn kênh'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                      ),
-                    ]),
-                    Expanded(child: _body()),
-                  ],
+    return _YtPageShell(
+      children: [
+        Column(
+          children: [
+            Framed(
+              margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+              radius: 26,
+              child: Row(children: [
+                IconButton(
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft),
                 ),
-                const Positioned.fill(child: _MiniDock()),
-              ],
+                Expanded(
+                  child: Text(_ch?.name ?? (_choices.isEmpty ? widget.name : 'Chọn kênh'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                ),
+              ]),
             ),
-          ),
+            Expanded(child: _body()),
+          ],
         ),
-      ),
+        const Positioned.fill(child: _MiniDock()),
+      ],
     );
   }
 
@@ -329,9 +324,11 @@ class _YtChannelPageState extends State<YtChannelPage> {
 
   /// Video do nhiều kênh cùng đăng: chọn kênh muốn xem.
   Widget _chooser() => ListView(
-        padding: EdgeInsets.fromLTRB(8, 4, 8, _miniSpace(context)),
+        padding: EdgeInsets.fromLTRB(0, 4, 0, _miniSpace(context)),
         children: [
-          const Padding(
+          Framed(
+              child: Column(children: [
+          Padding(
             padding: EdgeInsets.fromLTRB(12, 4, 12, 8),
             child: Text('Video này do nhiều kênh cùng đăng', style: TextStyle(fontSize: 13.5, color: _dim)),
           ),
@@ -344,15 +341,17 @@ class _YtChannelPageState extends State<YtChannelPage> {
                 title: Text(o.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                 subtitle: o.subtitle.isEmpty
                     ? null
-                    : Text(o.subtitle, style: const TextStyle(fontSize: 12.5, color: _dim)),
-                trailing: const PhosphorIcon(PhosphorIconsDuotone.caretRight, size: 18, color: _dim),
+                    : Text(o.subtitle, style: TextStyle(fontSize: 12.5, color: _dim)),
+                trailing: PhosphorIcon(PhosphorIconsDuotone.caretRight, size: 18, color: _dim),
                 onTap: () => openYtChannel(context, id: o.id, name: o.name, avatar: o.avatar),
               ),
             ),
+          ])),
         ],
       );
 
-  Widget _header(YtChannel ch) => Column(
+  Widget _header(YtChannel ch) => Framed(
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (ch.banner.isNotEmpty)
@@ -380,7 +379,7 @@ class _YtChannelPageState extends State<YtChannelPage> {
                       const SizedBox(height: 4),
                       Text(
                           [ch.handle, ch.subscribers, ch.videos].where((s) => s.isNotEmpty).join(' · '),
-                          style: const TextStyle(fontSize: 12.5, height: 1.35, color: _dim)),
+                          style: TextStyle(fontSize: 12.5, height: 1.35, color: _dim)),
                     ],
                   ),
                 ),
@@ -396,12 +395,12 @@ class _YtChannelPageState extends State<YtChannelPage> {
                 child: Text(ch.description,
                     maxLines: _more ? 40 : 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, height: 1.4, color: _dim)),
+                    style: TextStyle(fontSize: 13, height: 1.4, color: _dim)),
               ),
             ),
           const SizedBox(height: 12),
         ],
-      );
+      ));
 
   Widget _tabRow(List<(YtChKind?, String)> shown, int tab) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -424,7 +423,7 @@ class _YtChannelPageState extends State<YtChannelPage> {
                           style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
-                              color: i == tab ? _gold : Colors.white)),
+                              color: i == tab ? Lux.goldOnBlack : _text)),
                     ),
                   ),
                 ),
@@ -437,11 +436,13 @@ class _YtChannelPageState extends State<YtChannelPage> {
   List<Widget> _home(YtChannel ch) {
     final featured = ch.featured;
     if (featured == null && ch.sections.isEmpty) {
-      return const [
+      return [
         SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('Mở thẻ Video để xem.', style: TextStyle(color: _dim))),
+          child: Framed(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(child: Text('Mở thẻ Video để xem.', style: TextStyle(color: _dim))),
+            ),
           ),
         ),
       ];
@@ -464,7 +465,9 @@ class _YtChannelPageState extends State<YtChannelPage> {
 
   Widget _section(YtChSection s) {
     final shorts = s.items.every((e) => e.short);
-    return Padding(
+    return Framed(
+      padding: const EdgeInsets.only(top: 6),
+      child: Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -483,7 +486,7 @@ class _YtChannelPageState extends State<YtChannelPage> {
                   TextButton(
                     onPressed: () => Navigator.of(context, rootNavigator: true).push(lumiaRoute<void>(
                         (_) => YtPlaylistPage(playlistId: s.playlistId!, title: s.title))),
-                    child: const Text('Xem tất cả', style: TextStyle(color: _gold)),
+                    child: Text('Xem tất cả', style: TextStyle(color: _gold)),
                   ),
               ],
             ),
@@ -521,7 +524,7 @@ class _YtChannelPageState extends State<YtChannelPage> {
                           Text(e.meta,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11.5, color: _dim)),
+                              style: TextStyle(fontSize: 11.5, color: _dim)),
                       ],
                     ),
                   ),
@@ -531,7 +534,7 @@ class _YtChannelPageState extends State<YtChannelPage> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   List<Widget> _feed(YtChKind kind) {
@@ -543,9 +546,11 @@ class _YtChannelPageState extends State<YtChannelPage> {
           : f.error.isNotEmpty
               ? _retry(f.error, () => _loadTab(kind))
               : items.isEmpty && f.loaded
-                  ? const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: Text('Chưa có gì ở đây.', style: TextStyle(color: _dim))),
+                  ? Framed(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Center(child: Text('Chưa có gì ở đây.', style: TextStyle(color: _dim))),
+                      ),
                     )
                   : const SizedBox.shrink(),
     );
@@ -578,7 +583,8 @@ class _YtChannelPageState extends State<YtChannelPage> {
                   child: Text(items[i].meta.isEmpty ? items[i].title : items[i].meta,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11.5, height: 1.2, fontWeight: FontWeight.w700)),
+                      style: const TextStyle(
+                          fontSize: 11.5, height: 1.2, fontWeight: FontWeight.w700, color: Colors.white)),
                 ),
               ]),
             ),
@@ -607,10 +613,12 @@ class _PlaylistRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => Framed(
+        margin: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+        child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+          padding: _look.clear ? const EdgeInsets.all(8) : const EdgeInsets.fromLTRB(12, 6, 12, 6),
           child: Row(
             children: [
               _listThumb(e, width: 150, height: 84),
@@ -619,12 +627,12 @@ class _PlaylistRow extends StatelessWidget {
                 child: Text(e.title,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14, height: 1.3, color: Colors.white)),
+                    style: const TextStyle(fontSize: 14, height: 1.3)),
               ),
             ],
           ),
         ),
-      );
+      ));
 }
 
 class YtPlaylistPage extends StatefulWidget {
@@ -696,21 +704,16 @@ class _YtPlaylistPageState extends State<YtPlaylistPage> {
   @override
   Widget build(BuildContext context) {
     final items = _f.items;
-    return Theme(
-      data: _dark(),
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
-        child: Scaffold(
-          backgroundColor: Colors.black,
-          body: SafeArea(
-            bottom: false,
-            child: Stack(
-              children: [
+    return _YtPageShell(
+      children: [
                 CustomScrollView(
                   controller: _sc,
                   slivers: [
                     SliverToBoxAdapter(
-                      child: Column(
+                      child: Framed(
+                        child: SizedBox(
+                        width: double.infinity,
+                        child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           IconButton(
@@ -725,7 +728,7 @@ class _YtPlaylistPageState extends State<YtPlaylistPage> {
                           if (_sub.isNotEmpty)
                             Padding(
                               padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                              child: Text(_sub, style: const TextStyle(fontSize: 12.5, color: _dim)),
+                              child: Text(_sub, style: TextStyle(fontSize: 12.5, color: _dim)),
                             ),
                           if (items.isNotEmpty)
                             Padding(
@@ -747,7 +750,7 @@ class _YtPlaylistPageState extends State<YtPlaylistPage> {
                               ]),
                             ),
                         ],
-                      ),
+                      ))),
                     ),
                     SliverList.builder(
                       itemCount: items.length,
@@ -775,11 +778,40 @@ class _YtPlaylistPageState extends State<YtPlaylistPage> {
                   ],
                 ),
                 const Positioned.fill(child: _MiniDock()),
-              ],
-            ),
-          ),
-        ),
-      ),
+      ],
     );
   }
+}
+
+/// Khung chung của trang kênh và trang danh sách phát, theo giao diện của mục YouTube.
+class _YtPageShell extends StatelessWidget {
+  const _YtPageShell({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: AppSettings.instance,
+        builder: (context, _) {
+          final look = _look;
+          return Theme(
+            data: _theme(),
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: look.overlay,
+              child: LookScope(
+                look: look,
+                child: Scaffold(
+                  backgroundColor: look.solid,
+                  body: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (look.clear) const GlassBackdrop(),
+                      SafeArea(bottom: false, child: Stack(children: children)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
 }

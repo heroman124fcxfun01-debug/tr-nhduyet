@@ -12,6 +12,7 @@ import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lux_widgets.dart';
+import '../../../core/widgets/pane_look.dart';
 import '../../../core/widgets/rise_in.dart';
 import 'ytm_client.dart';
 import 'ytm_models.dart';
@@ -134,8 +135,8 @@ class _YtmHomeViewState extends State<YtmHomeView> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.only(top: widget.pad.top, bottom: widget.pad.bottom),
           children: [
-            if (sections.isEmpty && _busy) const YtmSkeleton(),
-            if (sections.isEmpty && !_busy && _error.isNotEmpty) YtmError(_error, onRetry: _load),
+            if (sections.isEmpty && _busy) const Framed(padding: EdgeInsets.only(bottom: 8), child: YtmSkeleton()),
+            if (sections.isEmpty && !_busy && _error.isNotEmpty) Framed(child: YtmError(_error, onRetry: _load)),
             for (var i = 0; i < sections.length; i++)
               _rise(i, YtmShelf(sections[i], key: ValueKey('${sections[i].title}-$i'))),
             if (_more) _moreSpinner,
@@ -374,8 +375,11 @@ class _YtmSearchViewState extends State<YtmSearchView> {
   Widget _hints(ColorScheme cs) {
     final typing = _q.text.trim().isNotEmpty;
     final list = typing ? _suggest : _recent;
-    return ListView(
-      padding: EdgeInsets.only(bottom: widget.pad.bottom),
+    return FramedPage(
+      top: 4,
+      bottom: widget.pad.bottom,
+      builder: (top, bottom) => ListView(
+      padding: EdgeInsets.only(top: top, bottom: bottom),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         for (final s in list)
@@ -407,14 +411,16 @@ class _YtmSearchViewState extends State<YtmSearchView> {
             child: const Text('Xoá lịch sử tìm'),
           ),
       ],
-    );
+    ));
   }
 
-  Widget _results() {
+  Widget _results() => FramedPage(
+      top: 4, bottom: widget.pad.bottom, builder: (top, bottom) => _resultList(EdgeInsets.only(top: top, bottom: bottom)));
+
+  Widget _resultList(EdgeInsets bottom) {
     if (_busy) return const Align(alignment: Alignment.topCenter, child: YtmSkeleton());
     if (_error.isNotEmpty) return YtmError(_error, onRetry: () => _search(_query));
     final all = _all;
-    final bottom = EdgeInsets.only(bottom: widget.pad.bottom);
     if (_filter == 0) {
       if (all == null) return const SizedBox.shrink();
       return ListView(padding: bottom, keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
@@ -545,8 +551,11 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
           if (_tab == 2) ...st.albums,
           if (_tab == 3) ...st.artists,
         ];
-        return RefreshIndicator(
-          edgeOffset: widget.pad.top,
+        return FramedPage(
+          top: widget.pad.top,
+          bottom: widget.pad.bottom,
+          builder: (top, bottom) => RefreshIndicator(
+          edgeOffset: top,
           onRefresh: () => st.loadLibrary(force: true),
           child: _NearEnd(
             onEnd: () {
@@ -554,7 +563,7 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
             },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.only(top: widget.pad.top, bottom: widget.pad.bottom),
+              padding: EdgeInsets.only(top: top, bottom: bottom),
               children: [
                 SizedBox(
                   height: 38,
@@ -598,7 +607,7 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
               ],
             ),
           ),
-        );
+        ));
       },
     );
   }
@@ -777,10 +786,13 @@ class _YtmCollectionViewState extends State<YtmCollectionView> {
     final soft = cs.onSurface.withValues(alpha: 0.65);
     final c = _data;
     final album = widget.route.browseId.startsWith('MPRE');
-    return _NearEnd(
+    return FramedPage(
+      top: widget.pad.top,
+      bottom: widget.pad.bottom,
+      builder: (top, bottom) => _NearEnd(
       onEnd: _loadMore,
       child: ListView(
-        padding: EdgeInsets.only(top: widget.pad.top, bottom: widget.pad.bottom),
+        padding: EdgeInsets.only(top: top, bottom: bottom),
         children: [
           Align(
             alignment: Alignment.centerLeft,
@@ -855,7 +867,7 @@ class _YtmCollectionViewState extends State<YtmCollectionView> {
             for (final section in c.sections) YtmShelf(section),
         ],
       ),
-    );
+    ));
   }
 }
 
@@ -912,8 +924,11 @@ class _YtmArtistViewState extends State<YtmArtistView> {
     final soft = cs.onSurface.withValues(alpha: 0.65);
     final a = _data;
     final width = MediaQuery.sizeOf(context).width;
-    return ListView(
-      padding: EdgeInsets.only(top: widget.pad.top, bottom: widget.pad.bottom),
+    return FramedPage(
+      top: widget.pad.top,
+      bottom: widget.pad.bottom,
+      builder: (top, bottom) => ListView(
+      padding: EdgeInsets.only(top: top, bottom: bottom),
       children: [
         Align(
           alignment: Alignment.centerLeft,
@@ -981,7 +996,7 @@ class _YtmArtistViewState extends State<YtmArtistView> {
           ),
         ],
       ],
-    );
+    ));
   }
 }
 
@@ -1051,10 +1066,13 @@ class _YtmMoreViewState extends State<YtmMoreView> {
   Widget build(BuildContext context) {
     final items = _items ?? const <YtmItem>[];
     final songs = items.whereType<SongItem>().toList();
-    return _NearEnd(
+    return FramedPage(
+      top: widget.pad.top,
+      bottom: widget.pad.bottom,
+      builder: (top, bottom) => _NearEnd(
       onEnd: _loadMore,
       child: ListView.builder(
-        padding: EdgeInsets.only(top: widget.pad.top, bottom: widget.pad.bottom),
+        padding: EdgeInsets.only(top: top, bottom: bottom),
         itemCount: items.length + 2,
         itemBuilder: (context, index) {
           if (index == 0) {
@@ -1086,7 +1104,7 @@ class _YtmMoreViewState extends State<YtmMoreView> {
           );
         },
       ),
-    );
+    ));
   }
 }
 

@@ -147,7 +147,7 @@ class _StartPageState extends State<StartPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                LuxButton(label: action, icon: actionIcon, black: true, height: 38, onTap: onTap),
+                LuxButton(label: action, icon: actionIcon, black: true, height: 34, onTap: onTap),
               ]),
             ],
           ),
@@ -226,18 +226,18 @@ class _StartPageState extends State<StartPage> {
                         GestureDetector(
                           onTap: widget.onFocusAddress,
                           child: Container(
-                            height: 44,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            height: 39,
+                            padding: const EdgeInsets.symmetric(horizontal: 13),
                             decoration: neoCapsuleDecoration(context),
                             child: Row(
                               children: [
                                 PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass,
-                                    color: Lux.icon(Lux.isDark(context))),
+                                    size: 19, color: Lux.icon(Lux.isDark(context))),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text('Tìm kiếm hoặc nhập địa chỉ',
                                       style: TextStyle(
-                                          fontSize: 15,
+                                          fontSize: 14,
                                           color: cs.onSurfaceVariant)),
                                 ),
                               ],
@@ -258,8 +258,8 @@ class _StartPageState extends State<StartPage> {
                                     child: Column(
                                       children: [
                                         Container(
-                                          width: 40,
-                                          height: 40,
+                                          width: 35,
+                                          height: 35,
                                           alignment: Alignment.center,
                                           decoration: LuxDecoration(
                                               black: true, dark: Lux.isDark(context), radius: 12, depth: 2),
@@ -270,7 +270,7 @@ class _StartPageState extends State<StartPage> {
                                                         b.title.runes.first)
                                                     .toUpperCase(),
                                             style: const TextStyle(
-                                                fontSize: 16,
+                                                fontSize: 14.5,
                                                 fontWeight: FontWeight.w900,
                                                 color: Lux.goldOnBlack),
                                           ),
