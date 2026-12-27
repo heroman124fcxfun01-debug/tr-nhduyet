@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
+import '../../../core/native_player.dart';
 import 'yt_native_player.dart';
 
 class SubTrack {
