@@ -237,7 +237,7 @@ object YtExtract {
 
     private fun text(d: Description?): String {
         if (d == null) return ""
-        return if (d.type == Description.HTML) {
+        return if (d.type == Description.Type.HTML) {
             Html.fromHtml(d.content, Html.FROM_HTML_MODE_LEGACY).toString().trim()
         } else {
             d.content.trim()
