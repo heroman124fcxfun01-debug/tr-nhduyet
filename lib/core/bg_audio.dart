@@ -18,6 +18,11 @@ class BgAudio with WidgetsBindingObserver {
   bool enabled = true;
 
   InAppWebViewController? _ctrl;
+
+  /// Cùng một khung web hay không. Gói webview đưa một đối tượng điều khiển ở onWebViewCreated và một
+  /// đối tượng khác ở các sự kiện của cùng khung đó, nên phải so phần lõi (platform), không so đối tượng.
+  static bool _same(InAppWebViewController? a, InAppWebViewController? b) =>
+      a != null && b != null && identical(a.platform, b.platform);
   String _title = '';
   bool _playing = false;
   bool _active = false;
@@ -92,7 +97,7 @@ class BgAudio with WidgetsBindingObserver {
       external = null;
       if (h != null) h();
     }
-    if (!playing && _ctrl != c) return;
+    if (!playing && !_same(_ctrl, c)) return;
     _ctrl = c;
     if (playing) {
       _want = true;
@@ -224,9 +229,15 @@ class BgAudio with WidgetsBindingObserver {
     if (_active) _ctrl = c;
   }
 
+  /// Trang trong khung [c] vừa được thay bằng trang khác: tiếng cũ không còn (trang cũ không kịp báo
+  /// dừng) nên bỏ thông báo. Đang ở nền thì để yên, trang mới còn có thể phát tiếp.
+  void pageGone(InAppWebViewController c) {
+    if (!_background) release(c);
+  }
+
   /// Màn hình xem phim rời đi: tắt nghe nền nếu là của WebView này.
   void release(InAppWebViewController? c) {
-    if (c != null && identical(_ctrl, c)) {
+    if (_same(_ctrl, c)) {
       _want = false;
       _shutdown();
       _ctrl = null;

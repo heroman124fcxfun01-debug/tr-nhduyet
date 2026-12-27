@@ -86,6 +86,10 @@ class BrowserTab {
   String? shelfKey;
   InAppWebViewController? controller;
 
+  /// Tăng mỗi lần khung web của tab bị bỏ (về trang chủ). Khung cũ còn gọi lại muộn thì bỏ qua,
+  /// nếu không nó đặt lại địa chỉ và tab bật về trang vừa rời.
+  int gen = 0;
+
   /// Trang đang ở đầu và người dùng kéo quá đầu (để kéo xuống tải lại).
   bool overTop = false;
 

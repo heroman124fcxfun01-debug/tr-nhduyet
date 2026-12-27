@@ -173,14 +173,26 @@ class _YtChannelPageState extends State<YtChannelPage> {
       var id = widget.channelId;
       if (id.isEmpty) id = (await _chApi.ownerOf(widget.videoId)).id;
       final ch = await _chApi.channel(id);
-      if (mounted) setState(() => _ch = ch);
+      if (!mounted) return;
+      setState(() => _ch = ch);
+      final first = _shown.first.$1;
+      if (first != null) unawaited(_loadTab(first));
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
   }
 
-  List<(YtChKind?, String)> get _shown =>
-      [for (final (k, label) in _tabs) if (k == null || _ch?.paramsOf(k) != null) (k, label)];
+  /// Các thẻ đang hiện. Kênh không có gì ở Trang chủ thì bỏ thẻ đó, mở thẳng Video.
+  List<(YtChKind?, String)> get _shown {
+    final list = <(YtChKind?, String)>[
+      for (final (k, label) in _tabs)
+        if (k != null && _ch?.paramsOf(k) != null) (k, label)
+    ];
+    final ch = _ch;
+    final homeEmpty = ch != null && ch.featured == null && ch.sections.isEmpty;
+    if (!homeEmpty || list.isEmpty) list.insert(0, _tabs.first);
+    return list;
+  }
 
   void _pick(int i) {
     if (_tab == i) return;

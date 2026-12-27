@@ -542,6 +542,7 @@ class _WebScreenState extends State<WebScreen> {
       _miniT?.cancel();
       _miniTab = null;
     }
+    BgAudio.instance.release(ct.controller);
     setState(() {
       _tabs.removeAt(index);
       if (_tabs.isEmpty) {
@@ -583,7 +584,9 @@ class _WebScreenState extends State<WebScreen> {
     if (identical(t, _miniTab)) _miniClose();
     _addressFocus.unfocus();
     t.chromeT?.cancel();
+    BgAudio.instance.release(t.controller);
     setState(() {
+      t.gen++; // khung web đang mở thành khung cũ
       t.url = '';
       t.title = '';
       t.loading = false;
@@ -1321,14 +1324,17 @@ class _WebScreenState extends State<WebScreen> {
           forMainFrameOnly: true,
         ),
     ]);
+    final gen = t.gen;
+    bool stale() => gen != t.gen; // đã về trang chủ, khung này không còn thuộc tab
     return InAppWebView(
-      key: ValueKey('tab${t.id}'),
+      key: ValueKey('tab${t.id}.$gen'),
       windowId: t.windowId,
       initialUrlRequest:
           t.windowId == null ? URLRequest(url: WebUri(t.url)) : null,
       initialSettings: _settingsFor(t),
       initialUserScripts: scripts,
       onWebViewCreated: (c) {
+        if (stale()) return;
         t.controller = c;
         c.addJavaScriptHandler(
           handlerName: 'cubixCenterTap',
@@ -1346,7 +1352,7 @@ class _WebScreenState extends State<WebScreen> {
         );
       },
       onScrollChanged: (c, x, y) {
-        if (!identical(t, _tab)) return;
+        if (stale() || !identical(t, _tab)) return;
         final d = y - t.lastScrollY;
         t.lastScrollY = y;
         _sampleChrome(t, const Duration(milliseconds: 300));
@@ -1363,7 +1369,8 @@ class _WebScreenState extends State<WebScreen> {
         }
       },
       onLoadStart: (c, url) {
-        if (!mounted) return;
+        if (!mounted || stale()) return;
+        BgAudio.instance.pageGone(c);
         setState(() {
           t.loading = true;
           t.progress = 0;
@@ -1381,29 +1388,30 @@ class _WebScreenState extends State<WebScreen> {
         if (identical(t, _tab)) _syncAddress();
       },
       onUpdateVisitedHistory: (c, url, isReload) {
-        if (!mounted || url == null) return;
+        if (!mounted || url == null || stale()) return;
         t.url = url.toString();
         if (identical(t, _tab)) _syncAddress();
         _sampleChrome(t, const Duration(milliseconds: 700));
       },
       onOverScrolled: (c, x, y, clampedX, clampedY) {
-        if (clampedY && y <= 0) t.overTop = true;
+        if (!stale() && clampedY && y <= 0) t.overTop = true;
       },
       onProgressChanged: (c, p) {
-        if (!mounted) return;
+        if (!mounted || stale()) return;
         // Tiến độ không hiện ở đâu trên màn hình nên chỉ ghi nhận, không dựng lại giao diện.
         t.progress = p / 100;
       },
       onTitleChanged: (c, title) {
-        if (!mounted || t.title == (title ?? '')) return;
+        if (!mounted || stale() || t.title == (title ?? '')) return;
         setState(() => t.title = title ?? '');
       },
       onLoadStop: (c, url) async {
+        if (stale()) return;
         if (web.darkWeb) c.evaluateJavascript(source: darkWebOnJs);
         _sampleChrome(t, const Duration(milliseconds: 80));
         final back = await c.canGoBack();
         final fwd = await c.canGoForward();
-        if (!mounted) return;
+        if (!mounted || stale()) return;
         setState(() {
           t.loading = false;
           t.progress = 1;
@@ -1436,10 +1444,11 @@ class _WebScreenState extends State<WebScreen> {
           _syncAddress();
         }
       },
-      shouldOverrideUrlLoading: (c, action) => _onNavigate(t, action),
+      shouldOverrideUrlLoading: (c, action) async =>
+          stale() ? NavigationActionPolicy.CANCEL : await _onNavigate(t, action),
       onCreateWindow: (c, action) async {
         // Giới hạn số tab để trang không thể mở tràn tab làm treo máy.
-        if (!mounted || _tabs.length >= 40) return false;
+        if (!mounted || stale() || _tabs.length >= 40) return false;
         setState(() {
           _tabs.add(BrowserTab(
               id: _nextId++,
@@ -1451,12 +1460,12 @@ class _WebScreenState extends State<WebScreen> {
       },
       onCloseWindow: (c) {
         final i = _tabs.indexOf(t);
-        if (i >= 0 && mounted) _closeTab(i);
+        if (i >= 0 && mounted && !stale()) _closeTab(i);
       },
       onDownloadStartRequest: (c, req) async {
         // Chống tải ngầm: hỏi trước, và bỏ qua yêu cầu lặp liên tiếp.
         final now = DateTime.now();
-        if (_dlAsking || now.difference(_dlLast).inSeconds < 3) return;
+        if (stale() || _dlAsking || now.difference(_dlLast).inSeconds < 3) return;
         _dlAsking = true;
         final ok = await confirmDownload(
             context, req.suggestedFilename ?? '', t.host);
@@ -1473,7 +1482,7 @@ class _WebScreenState extends State<WebScreen> {
       onGeolocationPermissionsShowPrompt: (c, origin) =>
           handleWebGeolocation(context, origin, incognito: t.incognito),
       onReceivedError: (c, request, error) async {
-        if (request.isForMainFrame != true) return;
+        if (request.isForMainFrame != true || stale()) return;
         final raw = '${error.description}';
         if (raw.toUpperCase().contains('ERR_ABORTED')) return;
         final failHost = request.url.host;
@@ -1482,6 +1491,7 @@ class _WebScreenState extends State<WebScreen> {
           t.upgradedHost = '';
           final httpUrl = request.url.toString().replaceFirst('https://', 'http://');
           final ok = mounted && await confirmHttp(context, failHost);
+          if (stale()) return;
           if (ok) {
             web.httpFallback.add(failHost);
             t.controller?.loadUrl(urlRequest: URLRequest(url: WebUri(httpUrl)));
@@ -1505,7 +1515,7 @@ class _WebScreenState extends State<WebScreen> {
           return ServerTrustAuthResponse(
               action: ServerTrustAuthResponseAction.PROCEED);
         }
-        if (mounted) {
+        if (mounted && !stale()) {
           setState(() {
             t.loading = false;
             t.sslHost = host;
