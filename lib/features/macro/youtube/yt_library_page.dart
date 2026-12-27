@@ -35,14 +35,8 @@ class YtLibraryPage extends StatefulWidget {
   /// Nút Back của máy: đang mở một bộ thì về danh sách bộ.
   static bool Function()? back;
 
-  /// Trang Tài khoản muốn mở thẳng một bộ (hoặc -1: danh sách bộ) ở lần dựng trang này.
+  /// Nút trên dock muốn mở thẳng một bộ (hoặc -1: danh sách bộ) ở lần dựng trang này.
   static int? openAt;
-
-  /// Mở sẵn thẻ nào (0 thư viện, 1 tải xuống) ở lần dựng trang này.
-  static int? openTab;
-
-  /// Nút mũi tên quay về trang Tài khoản (đầu trang).
-  static VoidCallback? onExit;
 
   @override
   State<YtLibraryPage> createState() => _YtLibraryPageState();
@@ -68,9 +62,6 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
     super.initState();
     final at = YtLibraryPage.openAt;
     YtLibraryPage.openAt = null;
-    final tab = YtLibraryPage.openTab;
-    YtLibraryPage.openTab = null;
-    if (tab != null) _libTab = tab;
     if (at != null) {
       _inColl = at >= 0;
       if (at >= 0) _collIdx = at;
@@ -548,8 +539,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
     return Column(
       children: [
         Row(children: [
-          if (YtLibraryPage.onExit != null)
-            _headIcon(PhosphorIconsDuotone.arrowLeft, 'Về Tài khoản', YtLibraryPage.onExit),
+          const SizedBox(width: 8),
           // Máy hẹp hoặc chữ to thì hai tên mục tự thu nhỏ, không tràn ra ngoài.
           Expanded(
             child: Align(

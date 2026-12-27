@@ -150,7 +150,8 @@ void showYtPlayer(BuildContext context) {
 
 // ============================================================ Thanh ở dock
 
-/// Ba nút chính của mục YouTube đặt trên dock (khung kính do dock chung vẽ): Trang chủ, Shorts, Tài khoản.
+/// Bốn nút chính của mục YouTube đặt trên dock (khung kính do dock chung vẽ): Trang chủ, Shorts,
+/// Bộ sưu tập (của máy), Tài khoản.
 class YtNativeBar extends StatelessWidget {
   const YtNativeBar({super.key});
 
@@ -171,13 +172,23 @@ class YtNativeBar extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([yt, yt.view]),
       builder: (context, _) {
-        final account = yt.view.value != 0 || (yt.query.isEmpty && yt.inLibraryFeed);
+        final colls = yt.view.value == 2;
+        final account = !colls && (yt.view.value != 0 || (yt.query.isEmpty && yt.inLibraryFeed));
         final photo = yt.account == true ? (yt.profile?.photo ?? '') : '';
         return Row(
           children: [
-            item('Trang chủ YouTube', LuxDockSlot(icon: PhosphorIconsDuotone.house, on: !account), yt.goHome),
+            item('Trang chủ YouTube', LuxDockSlot(icon: PhosphorIconsDuotone.house, on: !account && !colls), yt.goHome),
             item('Shorts', const LuxDockSlot(icon: PhosphorIconsDuotone.lightning, on: false),
                 () => openShorts(context, const [])),
+            item('Bộ sưu tập', LuxDockSlot(icon: PhosphorIconsDuotone.stackSimple, on: colls), () {
+              // Đang ở sẵn trang này: bấm lại thì từ trong một bộ về danh sách bộ.
+              if (colls) {
+                YtLibraryPage.back?.call();
+                return;
+              }
+              YtLibraryPage.openAt = -1;
+              yt.view.value = 2;
+            }),
             item(
               'Tài khoản',
               LuxDockSlot(
@@ -212,9 +223,12 @@ class NativeYtScreen extends StatefulWidget {
   static bool handleBack() {
     if (_leaveSearch?.call() ?? false) return true;
     final yt = NativeYt.i;
-    if (yt.view.value == 2 && (YtLibraryPage.back?.call() ?? false)) return true;
+    if (yt.view.value == 2) {
+      if (!(YtLibraryPage.back?.call() ?? false)) yt.goHome();
+      return true;
+    }
     // Trang con của Tài khoản thì về Tài khoản.
-    if (yt.view.value == 1 || yt.view.value == 2) {
+    if (yt.view.value == 1) {
       yt.view.value = 3;
       return true;
     }
@@ -723,74 +737,45 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(yt.loadPlaylists()));
     }
     final seen = yt.history.take(15).toList();
-    return ListenableBuilder(
-      listenable: YtLibrary.instance,
-      builder: (context, _) {
-        final colls = YtLibrary.instance.colls;
-        return _panel(bottom, (pad) => ListView(
-          padding: EdgeInsets.only(bottom: pad),
-          children: [
-            _pageHead('Tài khoản', actions: [
-              IconButton(
-                  tooltip: 'Tìm trên YouTube',
-                  onPressed: () {
-                    yt.view.value = 0;
-                    yt.askSearch.value++;
-                  },
-                  icon: const PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 20)),
-              IconButton(
-                  tooltip: 'Cài đặt',
-                  onPressed: () => NavController.current?.onSettings?.call(),
-                  icon: const PhosphorIcon(PhosphorIconsDuotone.gearSix, size: 20)),
+    return _panel(bottom, (pad) => ListView(
+      padding: EdgeInsets.only(bottom: pad),
+      children: [
+        // Cao bằng đầu trang có nút ở các trang khác để chữ không sát mép trên.
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Align(alignment: Alignment.centerLeft, child: _pageHead('Tài khoản')),
+        ),
+        if (signed) _profileRow() else if (yt.account == false) _signInCard(),
+        if (seen.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 6, 2),
+            child: Row(children: [
+              const Expanded(
+                  child: Text('Đã xem gần đây', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800))),
+              TextButton(onPressed: () => yt.view.value = 1, child: const Text('Xem tất cả')),
             ]),
-            if (signed) _profileRow() else if (yt.account == false) _signInCard(),
-            if (seen.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 4, 6, 2),
-                child: Row(children: [
-                  const Expanded(
-                      child: Text('Đã xem gần đây', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800))),
-                  TextButton(onPressed: () => yt.view.value = 1, child: const Text('Xem tất cả')),
-                ]),
-              ),
-              _seenRow(seen),
-            ],
-            const Padding(
-              padding: EdgeInsets.fromLTRB(14, 6, 14, 6),
-              child: Text('Thư viện', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            ),
-            if (signed) ...[
-              _libTile('Xem sau', 'Trên tài khoản YouTube', () => _openAccountList(YtAccount.watchLater),
-                  icon: PhosphorIconsDuotone.clock),
-              _libTile('Video đã thích', 'Trên tài khoản YouTube', () => _openAccountList(YtAccount.liked),
-                  icon: PhosphorIconsDuotone.thumbsUp),
-              _libTile('Lịch sử YouTube', 'Trên tài khoản YouTube', () => _openAccountList(YtAccount.history),
-                  icon: PhosphorIconsDuotone.clockCounterClockwise),
-              for (final p in yt.playlists)
-                _libTile(p.title, p.sub.isEmpty ? 'Danh sách phát' : 'Danh sách phát · ${p.sub}',
-                    () => _openAccountList('VL${p.id}'),
-                    icon: PhosphorIconsDuotone.playlist, thumb: p.thumb),
-            ],
-            for (var i = 0; i < colls.length; i++)
-              _libTile(colls[i].name, '${colls[i].items.length} video · bộ sưu tập trong app', () => _openColls(i),
-                  icon: PhosphorIconsDuotone.playlist,
-                  thumb: colls[i].items.isEmpty ? '' : colls[i].items.first.thumb),
-            _libTile('Video đã tải xuống', 'Trong máy', () => _openColls(-1, tab: 1),
-                icon: PhosphorIconsDuotone.downloadSimple),
-            _libTile('Quản lý bộ sưu tập', 'Thêm, đổi bìa, đồng bộ, Karaoke', () => _openColls(-1),
-                icon: PhosphorIconsDuotone.stackSimple),
-          ],
-        ));
-      },
-    );
-  }
-
-  /// Mở trang bộ sưu tập: [coll] là số bộ (-1 = danh sách bộ), [tab] 1 = video đã tải.
-  void _openColls(int coll, {int tab = 0}) {
-    YtLibraryPage.openAt = coll;
-    YtLibraryPage.openTab = tab;
-    YtLibraryPage.onExit = () => yt.view.value = 3;
-    yt.view.value = 2;
+          ),
+          _seenRow(seen),
+        ],
+        // Chỉ các mục trên tài khoản; bộ sưu tập và video tải về của máy nằm ở nút riêng trên dock.
+        if (signed) ...[
+          const Padding(
+            padding: EdgeInsets.fromLTRB(14, 6, 14, 6),
+            child: Text('Thư viện', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          ),
+          _libTile('Xem sau', 'Trên tài khoản YouTube', () => _openAccountList(YtAccount.watchLater),
+              icon: PhosphorIconsDuotone.clock),
+          _libTile('Video đã thích', 'Trên tài khoản YouTube', () => _openAccountList(YtAccount.liked),
+              icon: PhosphorIconsDuotone.thumbsUp),
+          _libTile('Lịch sử YouTube', 'Trên tài khoản YouTube', () => _openAccountList(YtAccount.history),
+              icon: PhosphorIconsDuotone.clockCounterClockwise),
+          for (final p in yt.playlists)
+            _libTile(p.title, p.sub.isEmpty ? 'Danh sách phát' : 'Danh sách phát · ${p.sub}',
+                () => _openAccountList('VL${p.id}'),
+                icon: PhosphorIconsDuotone.playlist, thumb: p.thumb),
+        ],
+      ],
+    ));
   }
 
   void _openAccountList(String id) {
