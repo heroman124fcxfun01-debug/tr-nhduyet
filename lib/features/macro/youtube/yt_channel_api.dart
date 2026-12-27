@@ -122,10 +122,13 @@ class YtPlaylistInfo {
 }
 
 class YtChOwner {
-  const YtChOwner(this.id, this.name, this.avatar);
+  const YtChOwner(this.id, this.name, this.avatar, [this.subtitle = '']);
   final String id;
   final String name;
   final String avatar;
+
+  /// "@tên • số người đăng ký", có khi trống.
+  final String subtitle;
 }
 
 /// Gửi một yêu cầu InnerTube; thay được khi thử.
@@ -175,11 +178,12 @@ class YtChannelApi {
     }
   }
 
-  /// Kênh đăng video [videoId] (trang xem chỉ cho biết tên, không có mã kênh).
-  Future<YtChOwner> ownerOf(String videoId) async {
-    final o = parseOwner(await _send('next', {'videoId': videoId}));
-    if (o == null) throw const YtChError('Không tìm được kênh của video này.');
-    return o;
+  /// Các kênh đăng video [videoId] (trang xem chỉ cho biết tên, không có mã kênh). Video cộng tác có
+  /// nhiều kênh.
+  Future<List<YtChOwner>> ownersOf(String videoId) async {
+    final list = parseOwners(await _send('next', {'videoId': videoId}));
+    if (list.isEmpty) throw const YtChError('Không tìm được kênh của video này.');
+    return list;
   }
 
   Future<YtChannel> channel(String id) async {
@@ -462,13 +466,34 @@ String? _next(Object? o) {
 }
 
 /// Kênh của video, đọc từ phản hồi `next`.
-YtChOwner? parseOwner(Map<String, dynamic> j) {
+List<YtChOwner> parseOwners(Map<String, dynamic> j) {
   final o = _find(j, 'videoOwnerRenderer');
-  if (o == null) return null;
+  if (o == null) return const [];
   final id = _str(_at(o, ['navigationEndpoint', 'browseEndpoint', 'browseId']));
-  final name = _text(o['title']);
-  if (id.isEmpty) return null;
-  return YtChOwner(id, name, _largest(_at(o, ['thumbnail', 'thumbnails']), max: 200));
+  if (id.isNotEmpty) {
+    return [YtChOwner(id, _text(o['title']), _largest(_at(o, ['thumbnail', 'thumbnails']), max: 200))];
+  }
+  // Video nhiều kênh cùng đăng: hàng người đăng không trỏ thẳng tới kênh mà mở bảng "Cộng sự".
+  final items = _at(o, [
+    'navigationEndpoint', 'showDialogCommand', 'panelLoadingStrategy', 'inlineContent',
+    'dialogViewModel', 'customContent', 'listViewModel', 'listItems'
+  ]);
+  if (items is! List) return const [];
+  // Bỏ các ký tự điều hướng chữ (vô hình) YouTube chèn vào dòng phụ.
+  final marks = RegExp('[\u200e\u200f\u2066-\u2069]');
+  final out = <YtChOwner>[];
+  for (final it in items) {
+    final v = _at(it, ['listItemViewModel']);
+    final cid = _str(
+        _at(v, ['title', 'commandRuns', 0, 'onTap', 'innertubeCommand', 'browseEndpoint', 'browseId']));
+    if (cid.isEmpty) continue;
+    out.add(YtChOwner(
+        cid,
+        _str(_at(v, ['title', 'content'])),
+        _largest(_at(v, ['leadingAccessory', 'avatarViewModel', 'image', 'sources']), max: 200),
+        _str(_at(v, ['subtitle', 'content'])).replaceAll(marks, '')));
+  }
+  return out;
 }
 
 /// Trang đầu của kênh: đầu trang, các thẻ và các hàng ở thẻ Trang chủ.

@@ -144,6 +144,8 @@ class YtChannelPage extends StatefulWidget {
 
 class _YtChannelPageState extends State<YtChannelPage> {
   YtChannel? _ch;
+  // Video nhiều kênh cùng đăng: danh sách để chọn.
+  List<YtChOwner> _choices = const [];
   String _error = '';
   int _tab = 0;
   bool _more = false;
@@ -171,7 +173,14 @@ class _YtChannelPageState extends State<YtChannelPage> {
     setState(() => _error = '');
     try {
       var id = widget.channelId;
-      if (id.isEmpty) id = (await _chApi.ownerOf(widget.videoId)).id;
+      if (id.isEmpty) {
+        final owners = await _chApi.ownersOf(widget.videoId);
+        if (owners.length > 1) {
+          if (mounted) setState(() => _choices = owners);
+          return;
+        }
+        id = owners.first.id;
+      }
       final ch = await _chApi.channel(id);
       if (!mounted) return;
       setState(() => _ch = ch);
@@ -274,7 +283,7 @@ class _YtChannelPageState extends State<YtChannelPage> {
                         icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft),
                       ),
                       Expanded(
-                        child: Text(_ch?.name ?? widget.name,
+                        child: Text(_ch?.name ?? (_choices.isEmpty ? widget.name : 'Chọn kênh'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
@@ -295,6 +304,7 @@ class _YtChannelPageState extends State<YtChannelPage> {
   Widget _body() {
     final ch = _ch;
     if (ch == null) {
+      if (_choices.isNotEmpty) return _chooser();
       if (_error.isNotEmpty) return Center(child: _retry(_error, _load));
       // Trong lúc đợi: đã biết tên và ảnh thì hiện luôn, không để trang trống.
       return Column(
@@ -316,6 +326,31 @@ class _YtChannelPageState extends State<YtChannelPage> {
     ];
     return CustomScrollView(controller: _sc, slivers: slivers);
   }
+
+  /// Video do nhiều kênh cùng đăng: chọn kênh muốn xem.
+  Widget _chooser() => ListView(
+        padding: EdgeInsets.fromLTRB(8, 4, 8, _miniSpace(context)),
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(12, 4, 12, 8),
+            child: Text('Video này do nhiều kênh cùng đăng', style: TextStyle(fontSize: 13.5, color: _dim)),
+          ),
+          for (final (i, o) in _choices.indexed)
+            _Appear(
+              order: i,
+              child: ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                leading: ClipOval(child: _picture(o.avatar, width: 48, height: 48)),
+                title: Text(o.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: o.subtitle.isEmpty
+                    ? null
+                    : Text(o.subtitle, style: const TextStyle(fontSize: 12.5, color: _dim)),
+                trailing: const PhosphorIcon(PhosphorIconsDuotone.caretRight, size: 18, color: _dim),
+                onTap: () => openYtChannel(context, id: o.id, name: o.name, avatar: o.avatar),
+              ),
+            ),
+        ],
+      );
 
   Widget _header(YtChannel ch) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
