@@ -531,6 +531,9 @@ void _hookDown() {
   });
 }
 
+/// Gọi lúc mở app để menu đầu tiên cũng biết chỗ vừa bấm.
+void watchMenuTaps() => _hookDown();
+
 /// Nếu không chỉ rõ [origin], menu xổ ra từ phía nút vừa bấm (trái/giữa/phải, trên/dưới).
 Future<void> showNeoMenu(
   BuildContext context,

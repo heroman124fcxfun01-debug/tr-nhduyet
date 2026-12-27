@@ -209,6 +209,7 @@ class YtNativeBar extends StatelessWidget {
               () {
                 yt.view.value = 3;
                 unawaited(yt.loadProfile());
+                unawaited(_loadMine());
               },
             ),
           ],
@@ -597,7 +598,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
             children: [
               Row(
                 children: [
-                  const PhosphorIcon(PhosphorIconsDuotone.userCircle, size: 34, color: _gold),
+                  const PhosphorIcon(PhosphorIconsDuotone.userCircle, size: 28, color: _gold),
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text('Đăng nhập để xem đề xuất và kênh đăng ký của bạn',
@@ -649,7 +650,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
   Widget _feedChips() {
     if (yt.account != true) return const SizedBox(height: 2);
     if (yt.inLibraryFeed) {
-      return _pageHead(_library.firstWhere((e) => e.$1 == yt.feed).$2, back: () {
+      return _pageHead(_feedTitle(yt.feed), back: () {
         yt.setFeed(YtAccount.home);
         yt.view.value = 3;
       });
@@ -670,7 +671,36 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
     );
   }
 
+  String _feedTitle(String id) {
+    for (final (feed, title) in _library) {
+      if (feed == id) return title;
+    }
+    for (final p in _mine) {
+      if ('VL${p.id}' == id) return p.title;
+    }
+    return 'Danh sách phát';
+  }
+
   // ---------------- Trang Tài khoản ----------------
+
+  List<YtPlaylist> _mine = [];
+  int _mineSeq = -1;
+  bool _mineBusy = false;
+
+  /// Danh sách phát của tài khoản, hiện trong mục Thư viện như trên YouTube.
+  Future<void> _loadMine() async {
+    if (_mineBusy || yt.account != true) return;
+    _mineBusy = true;
+    final seq = _mineSeq = yt.accountSeq;
+    try {
+      final list = await YtAccount.i.playlists();
+      if (mounted && seq == yt.accountSeq) setState(() => _mine = list);
+    } catch (_) {
+      // Không đọc được thì thôi, các mục khác vẫn dùng được.
+    } finally {
+      _mineBusy = false;
+    }
+  }
 
   Widget _pageHead(String title, {VoidCallback? back, List<Widget> actions = const []}) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 6, 4),
@@ -695,6 +725,11 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
 
   Widget _account(double bottom) {
     final signed = yt.account == true;
+    // Đổi tài khoản thì bỏ danh sách cũ rồi đọc lại.
+    if (_mineSeq != yt.accountSeq) {
+      _mine = [];
+      if (signed) WidgetsBinding.instance.addPostFrameCallback((_) => _loadMine());
+    }
     final seen = yt.history.take(15).toList();
     return ListenableBuilder(
       listenable: YtLibrary.instance,
@@ -739,6 +774,10 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                   icon: PhosphorIconsDuotone.thumbsUp),
               _libTile('Lịch sử YouTube', 'Trên tài khoản YouTube', () => _openAccountList(YtAccount.history),
                   icon: PhosphorIconsDuotone.clockCounterClockwise),
+              for (final p in _mine)
+                _libTile(p.title, p.sub.isEmpty ? 'Danh sách phát' : 'Danh sách phát · ${p.sub}',
+                    () => _openAccountList('VL${p.id}'),
+                    icon: PhosphorIconsDuotone.playlist, thumb: p.thumb),
             ],
             for (var i = 0; i < colls.length; i++)
               _libTile(colls[i].name, '${colls[i].items.length} video · bộ sưu tập trong app', () => _openColls(i),

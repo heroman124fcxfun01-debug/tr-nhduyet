@@ -144,9 +144,12 @@ class NativeYt extends ChangeNotifier {
   List<YtVideo> shortShelf = [];
   YtProfile? profile;
 
-  /// Đang mở Lịch sử / Đã thích / Xem sau của tài khoản (đi vào từ trang Tài khoản).
-  bool get inLibraryFeed =>
-      account == true && (feed == YtAccount.history || feed == YtAccount.liked || feed == YtAccount.watchLater);
+  /// Đang mở một danh sách của tài khoản (Lịch sử, Đã thích, Xem sau, danh sách phát), đi vào từ
+  /// trang Tài khoản.
+  bool get inLibraryFeed => account == true && feed != YtAccount.home && feed != YtAccount.subscriptions;
+
+  /// Tăng mỗi lần đổi tài khoản, để trang Tài khoản đọc lại danh sách phát.
+  int accountSeq = 0;
   String profileError = '';
 
   /// Vì sao lần đăng nhập vừa rồi không thành (rỗng = không có gì để báo).
@@ -286,6 +289,7 @@ class NativeYt extends ChangeNotifier {
   }
 
   void _accountChanged() {
+    accountSeq++;
     account = null;
     feed = YtAccount.home;
     home = [];

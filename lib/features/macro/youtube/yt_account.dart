@@ -19,6 +19,17 @@ class YtFeedPage {
   final String next;
 }
 
+/// Một danh sách phát trong thư viện của tài khoản.
+class YtPlaylist {
+  const YtPlaylist(this.id, this.title, this.sub, this.thumb);
+  final String id;
+  final String title;
+
+  /// Số video ("12 video"), có thể rỗng.
+  final String sub;
+  final String thumb;
+}
+
 /// Tên, tên kênh (@...) và ảnh của tài khoản đang đăng nhập.
 class YtProfile {
   const YtProfile({required this.name, this.handle = '', this.photo = ''});
@@ -169,6 +180,17 @@ class YtAccount extends ChangeNotifier {
   Future<YtFeedPage> feed(String browseId, {String token = ''}) async {
     final v = await _run('feed', {'browse': browseId, 'token': token});
     return YtFeedPage(_videos(v['items']), '${v['next'] ?? ''}', _videos(v['shorts']), '${v['note'] ?? ''}');
+  }
+
+  /// Các danh sách phát của tài khoản (mục "Danh sách phát" trong Thư viện của YouTube).
+  /// Xem sau và Video đã thích đã có ô riêng nên bỏ ra; "danh sách kết hợp" tự sinh (RD...) cũng bỏ.
+  Future<List<YtPlaylist>> playlists() async {
+    final v = await _run('feed', {'browse': 'FEplaylist_aggregation', 'token': ''});
+    return [
+      for (final e in (v['lists'] as List? ?? []))
+        if (e is Map && !const ['WL', 'LL'].contains('${e['id']}') && !'${e['id']}'.startsWith('RD'))
+          YtPlaylist('${e['id']}', '${e['title'] ?? ''}', '${e['sub'] ?? ''}', '${e['thumb'] ?? ''}'),
+    ];
   }
 
   /// Dãy Shorts như mục Shorts của YouTube (đã đăng nhập thì theo tài khoản); có [seed] thì là dãy phát
@@ -329,8 +351,13 @@ function find(o, key, out) {
   return out;
 }
 function readFeed(data) {
-  const items = [], shorts = [], seen = {};
+  const items = [], shorts = [], lists = [], seen = {};
   let next = '';
+  function addList(id, title, sub, thumb) {
+    if (!id || !title || seen['list ' + id]) return;
+    seen['list ' + id] = 1;
+    lists.push({ id: id, title: title, sub: sub, thumb: thumb });
+  }
   function add(list, v) {
     if (!v.id || v.id.length !== 11 || seen[v.id] || (list === items && !v.title)) return;
     seen[v.id] = 1;
@@ -363,6 +390,14 @@ function readFeed(data) {
     });
   }
   function lockup(l) {
+    if (l.contentType === 'LOCKUP_CONTENT_TYPE_PLAYLIST') {
+      const md = (l.metadata && l.metadata.lockupMetadataViewModel) || {};
+      const badge = find(l.contentImage, 'thumbnailBadgeViewModel', [])[0];
+      const cover = find(l.contentImage, 'thumbnailViewModel', [])[0];
+      addList(l.contentId, text(md.title), badge ? text(badge.text) : '',
+        pick(cover && cover.image && cover.image.sources));
+      return;
+    }
     if (l.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') return;
     const m = (l.metadata && l.metadata.lockupMetadataViewModel) || {};
     const rows = ((m.metadata || {}).contentMetadataViewModel || {}).metadataRows || [];
@@ -417,7 +452,10 @@ function readFeed(data) {
       if (!v || typeof v !== 'object' || skip.test(k)) continue;
       if (video.test(k)) classic(v);
       else if (k === 'lockupViewModel') lockup(v);
-      else if (k === 'reelItemRenderer') reelItem(v);
+      else if (k === 'gridPlaylistRenderer' || k === 'playlistRenderer') {
+        addList(v.playlistId, text(v.title), text(v.videoCountShortText) || text(v.videoCountText),
+          pick(v.thumbnail && v.thumbnail.thumbnails));
+      } else if (k === 'reelItemRenderer') reelItem(v);
       else if (k === 'shortsLockupViewModel') shortsLockup(v);
       else if (k === 'continuationItemRenderer' || k === 'continuationItemViewModel') {
         // "Xem thêm" bên trong một dãy ngang không phải đoạn kế của cả danh sách.
@@ -426,7 +464,7 @@ function readFeed(data) {
     }
   })(data, false);
   let note = '';
-  if (!items.length && !shorts.length) {
+  if (!items.length && !shorts.length && !lists.length) {
     // Dạng lạ: vớt mọi mục có mã video và tên.
     (function dig(o) {
       if (!o || typeof o !== 'object') return;
@@ -436,7 +474,7 @@ function readFeed(data) {
       for (const k in o) if (!skip.test(k)) dig(o[k]);
     })(data);
   }
-  if (!items.length && !shorts.length) {
+  if (!items.length && !shorts.length && !lists.length) {
     // Vẫn trống: lấy lời nhắn YouTube gửi kèm, không có thì ghi tên các khối để còn biết đường sửa.
     const msg = find(data, 'messageRenderer', []).concat(find(data, 'backgroundPromoRenderer', []))[0];
     if (msg) note = text(msg.text) || text(msg.title);
@@ -452,7 +490,7 @@ function readFeed(data) {
       if (Object.keys(kinds).length) note = 'mã: ' + Object.keys(kinds).slice(0, 8).join(', ');
     }
   }
-  return { ok: true, items: items, shorts: shorts, next: next, note: note };
+  return { ok: true, items: items, shorts: shorts, lists: lists, next: next, note: note };
 }
 ''';
 }

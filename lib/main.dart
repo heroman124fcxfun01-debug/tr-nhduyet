@@ -14,6 +14,7 @@ import 'core/video_ctl.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/cat_route.dart';
 import 'core/widgets/floating_nav.dart';
+import 'core/widgets/neo_controls.dart' show watchMenuTaps;
 import 'core/widgets/slide_stack.dart';
 import 'features/settings/app_settings_screen.dart';
 import 'features/macro/macro_hub_screen.dart';
@@ -28,6 +29,7 @@ import 'features/web/web_tools.dart' show DownloadCenter;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  watchMenuTaps();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await AppSettings.instance.load();
   BgAudio.instance.init();

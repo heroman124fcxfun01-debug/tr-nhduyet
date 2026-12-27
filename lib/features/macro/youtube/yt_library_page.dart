@@ -130,7 +130,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
-            child: PhosphorIcon(icon, size: 24, color: onTap == null ? _subc : Lux.goldOnBlack),
+            child: PhosphorIcon(icon, size: 21, color: onTap == null ? _subc : Lux.goldOnBlack),
           ),
         ),
       );
@@ -406,10 +406,10 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(() => _libTab = i),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
+        padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
         child: Text(t,
             style: TextStyle(
-                fontSize: on ? 16 : 14.5,
+                fontSize: on ? 15.5 : 14,
                 fontWeight: on ? FontWeight.w800 : FontWeight.w500,
                 color: on ? _fg : _subc)),
       ),
@@ -548,9 +548,16 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
         Row(children: [
           if (YtLibraryPage.onExit != null)
             _headIcon(PhosphorIconsDuotone.arrowLeft, 'Về Tài khoản', YtLibraryPage.onExit),
-          _libTabBtn('Thư viện', 0),
-          _libTabBtn('Tải xuống', 1),
-          const Spacer(),
+          // Máy hẹp hoặc chữ to thì hai tên mục tự thu nhỏ, không tràn ra ngoài.
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(children: [_libTabBtn('Thư viện', 0), _libTabBtn('Tải xuống', 1)]),
+              ),
+            ),
+          ),
           _headIcon(PhosphorIconsDuotone.microphoneStage, 'Karaoke',
               () => Navigator.of(context, rootNavigator: true)
                   .push(lumiaRoute<void>((_) => const KaraScreen()))),
@@ -564,16 +571,16 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
               behavior: HitTestBehavior.opaque,
               onTap: _newColl,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
-                child: PhosphorIcon(PhosphorIconsDuotone.plus, size: 26, color: _fg),
+                padding: const EdgeInsets.fromLTRB(7, 10, 7, 10),
+                child: PhosphorIcon(PhosphorIconsDuotone.plus, size: 21, color: _fg),
               ),
             ),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _collSheet,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
-                child: PhosphorIcon(PhosphorIconsDuotone.sortAscending, size: 26, color: _fg),
+                padding: const EdgeInsets.fromLTRB(7, 10, 12, 10),
+                child: PhosphorIcon(PhosphorIconsDuotone.sortAscending, size: 21, color: _fg),
               ),
             ),
           ],
@@ -789,7 +796,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
             onTap: () => setState(() => _inColl = false),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-              child: PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 24, color: _fg),
+              child: PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 21, color: _fg),
             ),
           ),
           Expanded(
@@ -815,7 +822,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
             onTap: _collSheet,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
-              child: PhosphorIcon(PhosphorIconsDuotone.sortAscending, size: 26, color: _fg),
+              child: PhosphorIcon(PhosphorIconsDuotone.sortAscending, size: 21, color: _fg),
             ),
           ),
         ]),
