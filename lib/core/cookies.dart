@@ -26,7 +26,8 @@ final RegExp _accountHosts = RegExp(
 /// Tên miền gốc của [host] (ten.com.vn, ten.co.uk cũng đúng).
 String baseDomain(String host) {
   final p = host.split('.');
-  if (p.length <= 2) return host;
+  // Địa chỉ IP (192.168.1.1...) thì giữ nguyên, không cắt như tên miền.
+  if (p.length <= 2 || int.tryParse(p.last) != null) return host;
   final two = p[p.length - 2].length <= 3 && p.last.length == 2;
   return p.sublist(p.length - (two ? 3 : 2)).join('.');
 }
