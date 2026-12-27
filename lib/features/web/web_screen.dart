@@ -1227,6 +1227,7 @@ class _WebScreenState extends State<WebScreen> {
       BrowserTab t, NavigationAction action) async {
     final uri = action.request.url;
     if (uri == null) return NavigationActionPolicy.ALLOW;
+    if (action.isForMainFrame && _closeAdWindow(t, uri.toString())) return NavigationActionPolicy.CANCEL;
     final scheme = uri.scheme;
     if (scheme == 'tel' || scheme == 'mailto' || scheme == 'sms') {
       // Chỉ mở ứng dụng gọi/thư khi người dùng tự bấm; trang tự động bật thì bỏ qua.
@@ -1288,6 +1289,48 @@ class _WebScreenState extends State<WebScreen> {
   /// thì tích xong cứ quay lại từ đầu.
   static String _outsideChallenge(String js) =>
       "if (location.hostname !== 'challenges.cloudflare.com') {\n$js\n}";
+
+  /// Cửa sổ mới dẫn sang trang khác hẳn trang đang xem thường là quảng cáo. Trang đăng nhập thì cho qua.
+  bool _isAdWindow(BrowserTab from, String link) {
+    final here = Uri.tryParse(from.url)?.host ?? '';
+    final to = Uri.tryParse(link);
+    if (!web.blockPopups || here.isEmpty || web.isExcepted(here)) return false;
+    if (to == null || !to.scheme.startsWith('http') || to.host.isEmpty) return false;
+    return _siteOf(here) != _siteOf(to.host) && !isSignInPage(link);
+  }
+
+  /// Cửa sổ mở trống rồi mới chuyển tới quảng cáo: đóng lại và quay về tab đang lướt.
+  bool _closeAdWindow(BrowserTab t, String link) {
+    final from = t.opener;
+    if (from == null || !link.startsWith('http')) return false;
+    t.opener = null;
+    if (!_isAdWindow(from, link)) return false;
+    // Đợi xong lượt gọi của WebView rồi mới gỡ nó đi.
+    scheduleMicrotask(() {
+      final i = _tabs.indexOf(t);
+      if (!mounted || i < 0) return;
+      _closeTab(i);
+      final back = _tabs.indexOf(from);
+      if (back >= 0) setState(() => _current = back);
+      _syncAddress();
+      _adBlocked(link);
+    });
+    return true;
+  }
+
+  /// Báo đã chặn, kèm nút mở nếu đó là link người dùng thật sự muốn.
+  void _adBlocked(String link) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('Đã chặn tab quảng cáo: ${Uri.tryParse(link)?.host ?? ''}'),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+        persist: false,
+        action: SnackBarAction(label: 'Vẫn mở', onPressed: () => _newTab(url: link)),
+      ));
+  }
 
   Widget _webView(BrowserTab t) {
     final scripts = UnmodifiableListView<UserScript>([
@@ -1378,6 +1421,7 @@ class _WebScreenState extends State<WebScreen> {
       },
       onLoadStart: (c, url) {
         if (!mounted || stale()) return;
+        if (_closeAdWindow(t, url?.toString() ?? '')) return;
         BgAudio.instance.pageGone(c);
         setState(() {
           t.loading = true;
@@ -1457,11 +1501,18 @@ class _WebScreenState extends State<WebScreen> {
       onCreateWindow: (c, action) async {
         // Giới hạn số tab để trang không thể mở tràn tab làm treo máy.
         if (!mounted || stale() || _tabs.length >= 40) return false;
+        final link = action.request.url?.toString() ?? '';
+        if (_isAdWindow(t, link)) {
+          _adBlocked(link);
+          return false;
+        }
         setState(() {
           _tabs.add(BrowserTab(
               id: _nextId++,
               windowId: action.windowId,
-              incognito: t.incognito));
+              incognito: t.incognito)
+            // Link chưa rõ (about:blank): đợi trang đầu tiên rồi mới biết có phải quảng cáo.
+            ..opener = link.startsWith('http') ? null : t);
           _current = _tabs.length - 1;
         });
         return true;

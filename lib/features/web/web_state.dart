@@ -78,6 +78,9 @@ class BrowserTab {
   /// Về trang chủ thì bỏ liên kết này (đặt null) để tab thành tab thường.
   int? windowId;
 
+  /// Tab đã mở ra cửa sổ này, chỉ giữ cho tới khi biết nó không phải quảng cáo.
+  BrowserTab? opener;
+
   /// Màu phần trên cùng của trang đang xem (tô dải thanh trạng thái cho liền khối). null = chưa đo.
   Color? chrome;
   Timer? chromeT;
