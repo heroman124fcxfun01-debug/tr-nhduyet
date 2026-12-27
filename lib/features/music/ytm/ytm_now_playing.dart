@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/theme/lux.dart';
-import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lux_widgets.dart';
 import '../../macro/youtube/yt_comments.dart';
 import '../music_models.dart';
@@ -46,6 +45,7 @@ class YtmMiniPlayer extends StatelessWidget {
           playing: p.playing,
           busy: p.loading || p.buffering,
           onToggle: p.toggle,
+          onPrev: p.prev,
           onNext: p.next,
           onTap: () => showYtmNowPlaying(context),
           onDismiss: p.stop,

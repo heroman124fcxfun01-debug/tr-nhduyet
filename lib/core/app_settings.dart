@@ -36,7 +36,8 @@ class AppSettings extends ChangeNotifier {
   };
 
   int themeMode = 2; // 0 hệ thống, 1 sáng, 2 tối (mặc định: tối)
-  double glassOpacity = 0.5; // 0 trong suốt hẳn .. 1 đặc
+  double glassOpacity = 0.5; // độ đậm của màu pha vào kính
+  double panelOpacity = 1.0; // độ đục của thẻ lớn (0.4..1), mặc định đặc
   int glassTint = 0;
   String bgPath = '';
   double bgDim = 0.25;
@@ -73,6 +74,7 @@ class AppSettings extends ChangeNotifier {
     themeMode = (p.getInt('as_theme') ?? 2).clamp(0, 2).toInt();
     glassOpacity = (p.getDouble('as_glass') ?? 0.5).clamp(0.0, 1.0).toDouble();
     glassTint = p.getInt('as_tint') ?? 0;
+    panelOpacity = (p.getDouble('as_panel') ?? 1.0).clamp(0.4, 1.0).toDouble();
     bgPath = p.getString('as_bg') ?? '';
     bgDim = (p.getDouble('as_bgdim') ?? 0.25).clamp(0.0, 0.8).toDouble();
     font = p.getString('as_font') ?? 'CrimsonPro';
@@ -102,6 +104,7 @@ class AppSettings extends ChangeNotifier {
     await p.setInt('as_theme', themeMode);
     await p.setDouble('as_glass', glassOpacity);
     await p.setInt('as_tint', glassTint);
+    await p.setDouble('as_panel', panelOpacity);
     await p.setString('as_bg', bgPath);
     await p.setDouble('as_bgdim', bgDim);
     await p.setString('as_font', font);
@@ -126,6 +129,7 @@ class AppSettings extends ChangeNotifier {
   Future<void> reset() async {
     themeMode = 2;
     glassOpacity = 0.5;
+    panelOpacity = 1.0;
     glassTint = 0;
     bgDim = 0.25;
     font = 'CrimsonPro';

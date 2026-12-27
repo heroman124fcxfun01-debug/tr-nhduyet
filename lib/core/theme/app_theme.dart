@@ -198,7 +198,7 @@ class AppTheme {
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),
-      cardTheme: base.cardTheme.copyWith(color: glass, elevation: 0, shape: shape(14)),
+      cardTheme: base.cardTheme.copyWith(color: GlassBox.panel(dark), elevation: 0, shape: shape(14)),
       dialogTheme: base.dialogTheme.copyWith(backgroundColor: glass, elevation: 0, shape: shape(18)),
       popupMenuTheme: PopupMenuThemeData(color: glass, elevation: 0, shape: shape(16)),
       bottomSheetTheme: BottomSheetThemeData(

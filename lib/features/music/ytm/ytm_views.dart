@@ -455,8 +455,11 @@ class _YtmSearchViewState extends State<YtmSearchView> {
 
 /// Một mục dạng dòng (bài hát, album, nghệ sĩ, playlist).
 class YtmItemRow extends StatelessWidget {
-  const YtmItemRow(this.item, {super.key});
+  const YtmItemRow(this.item, {super.key, this.art = 52});
   final YtmItem item;
+
+  /// Cạnh ảnh đại diện.
+  final double art;
 
   @override
   Widget build(BuildContext context) {
@@ -477,7 +480,7 @@ class YtmItemRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
         child: Row(children: [
-          YtmArt(it.thumbnail, size: 52, circle: it is ArtistItem),
+          YtmArt(it.thumbnail, size: art, circle: it is ArtistItem),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -566,14 +569,21 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
               padding: EdgeInsets.only(top: top, bottom: bottom),
               children: [
                 SizedBox(
-                  height: 38,
+                  height: 36,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     itemCount: tabs.length,
                     separatorBuilder: (_, __) => const SizedBox(width: 7),
                     itemBuilder: (_, i) =>
-                        LuxButton(label: tabs[i], height: 30, black: i == _tab, onTap: () => setState(() => _tab = i)),
+                        Center(
+                      child: LuxButton(
+                          label: tabs[i],
+                          height: 27,
+                          fontSize: 12,
+                          black: i == _tab,
+                          onTap: () => setState(() => _tab = i)),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -588,7 +598,7 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
                     it is SongItem
                         ? YtmSongTile(it,
                             onTap: () => YtmPlayer.i.playAll(liked!.items, start: i, from: 'Nhạc đã thích'))
-                        : YtmItemRow(it),
+                        : YtmItemRow(it, art: 40),
                   ),
                 if (!loading && st.libraryError.isEmpty && items.isEmpty && _tab != 0)
                   YtmError(switch (_tab) {
@@ -621,7 +631,7 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
         child: Row(children: [
-          const LuxIconTile(PhosphorIconsDuotone.heart, size: 52),
+          const LuxIconTile(PhosphorIconsDuotone.heart, size: 40),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

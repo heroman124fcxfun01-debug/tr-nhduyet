@@ -27,7 +27,7 @@ class GlassBox extends StatelessWidget {
     this.base = false,
   });
 
-  /// true = có đế tối dày 3px phía dưới (thanh dock, thanh công cụ, nút kính).
+  /// true = có đế phía dưới (thanh dock, thanh công cụ, nút kính).
   final bool base;
 
   /// Độ đục của mặt kính ở mức cài đặt mặc định (bỏ trống = theo loại kính). Menu cần đục hơn để đọc rõ.
@@ -52,15 +52,18 @@ class GlassBox extends StatelessWidget {
   /// theo hướng, bóng chỉ đổ ra phía ngoài. false = kiểu kính cũ của app.
   final bool liquid;
 
-  /// Màu mặt kính một lớp theo đúng độ trong suốt đã chỉnh trong Cài đặt.
-  /// Mọi thẻ, nút, hộp thoại, bảng dùng chung màu này để cả app đồng nhất.
+  /// Màu mặt kính đặc: nút, thanh, hộp thoại, bảng trượt (luôn đục cho dễ đọc).
   static Color fill(bool dark) => frost(dark, 0.80);
 
+  /// Màu mặt thẻ lớn: theo độ trong suốt đã chỉnh trong Cài đặt (như app Book New), vẫn nhám.
+  static Color panel(bool dark) {
+    final c = fill(dark);
+    return c.withValues(alpha: c.a * AppSettings.instance.panelOpacity);
+  }
+
   /// Kính đục: [mid] là độ đục mong muốn, không bao giờ dưới 0.9 vì phía sau không được làm nhòe.
-  /// Thanh trong Cài đặt chỉ chỉnh được trong khoảng đục.
   static Color frost(bool dark, double mid) {
-    final v = AppSettings.instance.glassOpacity;
-    final a = (0.9 + 0.1 * v + (mid - 0.8) * 0.2).clamp(0.9, 1.0).toDouble();
+    final a = (0.95 + (mid - 0.8) * 0.2).clamp(0.9, 1.0).toDouble();
     return (dark ? const Color(0xFF2A2A31) : const Color(0xFFEDEDF1)).withValues(alpha: a);
   }
 
@@ -114,8 +117,11 @@ class GlassBox extends StatelessWidget {
     final mix = st.glassTint == 0 ? null : Color(st.glassTint);
     // Pha màu kiểu nhỏ mực vào nước: kính vẫn trong như cũ, màu chỉ loang nhẹ thành mảng và sóng.
     final mid = density ?? (liquid ? 0.76 : 0.80);
+    // Thanh và nút nhỏ luôn đục và viền kiểu Book New; thẻ lớn theo độ trong suốt đã chỉnh.
+    final small = base || (height != null && height! <= 64);
+    var face = frost(dark, mid);
+    if (!small && !shrink) face = face.withValues(alpha: face.a * st.panelOpacity);
     // Mép trên sáng hơn một chút cho ra khối kính.
-    final face = frost(dark, mid);
     final shown = [Color.lerp(face, Colors.white.withValues(alpha: face.a), dark ? 0.05 : 0.35)!, face];
     final t = tint;
     return Container(
@@ -144,8 +150,9 @@ class GlassBox extends StatelessWidget {
         child: CustomPaint(
           // Vệt sáng cong ở nửa trên nằm dưới nội dung; viền sáng bóng nằm trên cùng.
           painter: liquid ? _LiquidGlossPainter(radius, dark) : _LiquidSheenPainter(radius, dark),
-          foregroundPainter:
-              liquid ? _GlassEdgePainter(radius, dark) : _LiquidRimPainter(radius, dark),
+          foregroundPainter: small
+              ? _BrassEdgePainter(radius, dark)
+              : (liquid ? _GlassEdgePainter(radius, dark) : _LiquidRimPainter(radius, dark)),
           child: Container(
             padding: padding,
             alignment: shrink ? null : Alignment.center,
@@ -198,7 +205,7 @@ class _GlassShadowPainter extends CustomPainter {
         ..addRect((Offset.zero & size).inflate(24))
         ..addRRect(face));
       canvas.drawRRect(face.shift(const Offset(0, Lux.depth)),
-          Paint()..color = dark ? const Color(0xFF121116) : Lux.base);
+          Paint()..color = dark ? Lux.baseDark : Lux.base);
       canvas.restore();
     }
     paintOuterShadow(canvas, face,
@@ -259,6 +266,22 @@ class _LiquidGlossPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LiquidGlossPainter o) => o.radius != radius || o.dark != dark;
+}
+
+/// Viền mực, vòng trắng, sợi vàng cho thanh và nút kính.
+class _BrassEdgePainter extends CustomPainter {
+  _BrassEdgePainter(this.radius, this.dark);
+  final double radius;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    paintBrassRim(canvas, _liquidFace(size, radius), dark: dark);
+  }
+
+  @override
+  bool shouldRepaint(_BrassEdgePainter o) => o.radius != radius || o.dark != dark;
 }
 
 /// Mép kính lỏng (xem [paintGlassEdge]).

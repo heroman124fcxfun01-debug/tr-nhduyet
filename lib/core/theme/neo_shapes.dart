@@ -145,7 +145,7 @@ class _LiquidRimBoxPainter extends BoxPainter {
 /// Trong `BoxDecoration`, gradient THAY hẳn màu nền, nên phải pha sẵn vệt sáng lên nền kính đục
 /// ([base] là màu riêng của ô, nếu có). Không pha thì ô trong suốt, khác với thanh dock.
 LinearGradient liquidSheen(bool dark, [Color? base]) {
-  var face = GlassBox.fill(dark);
+  var face = GlassBox.panel(dark);
   if (base != null) face = Color.alphaBlend(base, face);
   return LinearGradient(
     begin: Alignment.topCenter,

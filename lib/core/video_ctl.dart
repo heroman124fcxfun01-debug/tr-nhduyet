@@ -242,7 +242,7 @@ class VideoCtl extends ChangeNotifier {
   var isTop = (window.top === window);
   var fsEl = null, saved = [], htmlOv = '';
   var learning = false;
-  var learnedPressed = false, holdFull = 0;
+  var learnedPressed = false, holdFull = 0, startTries = 0;
   var prof = window.__cwProf || {};
   function log(s) { try { console.log(s); } catch (e) {} }
 
@@ -391,7 +391,14 @@ class VideoCtl extends ChangeNotifier {
   function tapStart(v) {
     if (v && !v.paused) return;
     var target = null;
-    try {
+    // Nút bắt đầu riêng của các trình phát quen thì gọi thẳng: nó thường nằm cạnh video nên bấm vào
+    // giữa khung không tới, và cú bấm bằng mã vẫn tới được nút đang bị ẩn lúc toàn màn hình giả.
+    var own = ['.vjs-big-play-button', '.jw-display-icon-display', '.jw-icon-display', '.plyr__control--overlaid',
+      '.dplayer-mobile-play', '.art-state', '.fp-play', '.mejs__overlay-button'];
+    for (var o = 0; o < own.length && !target; o++) {
+      try { target = document.querySelector(own[o]); } catch (e) {}
+    }
+    if (!target) try {
       var r = v ? v.getBoundingClientRect()
                 : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
       if (r.width > 0 && r.height > 0) {
@@ -419,6 +426,7 @@ class VideoCtl extends ChangeNotifier {
 
   function apply(m) {
     if (m.op === 'exit') { exitFake(); return; }
+    if (m.op === 'page') { showPage(); return; }
     if (m.op === 'learn') { learning = !!m.v; return; }
     if (m.op === 'prof') { prof[m.host] = m.sel; return; }
     if (m.op === 'full') {
@@ -432,7 +440,7 @@ class VideoCtl extends ChangeNotifier {
         if (lb && mainVideo()) {
           learnedPressed = true;
           holdFull = Date.now() + 2500;
-          press(lb);
+          pressKeep(lb, mainVideo());
           setTimeout(function () {
             if (!fsEl) { var mv2 = mainVideo(); if (mv2) enterFake(mv2); }
           }, 2600);
@@ -441,6 +449,13 @@ class VideoCtl extends ChangeNotifier {
       }
       // App yêu cầu phóng to: video chính (đã có thời lượng) thì vào toàn màn hình giả ngay.
       var fv = mainVideo();
+      // Phim chưa chạy lần nào: bấm nút bắt đầu của trang khi nó còn hiện, rồi mới phóng to.
+      // Thử vài lần mà không được thì vẫn phóng (app sẽ tự mở trang cho người dùng bấm).
+      if (fv && !fsEl && fv.paused && (fv.currentTime || 0) < 0.5 && startTries < 5) {
+        startTries++;
+        kickStart(fv);
+        return;
+      }
       // Trình phát của trang đôi khi tự tắt tiếng để vượt chặn tự phát: app bật tiếng lại rồi mới phóng.
       if (fv && !fsEl) {
         try {
@@ -534,11 +549,12 @@ class VideoCtl extends ChangeNotifier {
     HTMLVideoElement.prototype.webkitExitFullscreen = function () {};
   } catch (e) {}
 
-  // Lúc toàn màn hình giả: nuốt mọi cú chạm vào trang (điều khiển của trang không phản ứng), chỉ báo cho app biết.
+  // Lúc toàn màn hình giả: nuốt mọi cú chạm của ngón tay vào trang (điều khiển của trang không phản ứng),
+  // chỉ báo cho app biết. Cú bấm do mã tạo (app bấm nút phát của trang) phải đi qua được.
   ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu']
     .forEach(function (n) {
       window.addEventListener(n, function (e) {
-        if (!fsEl || learning) return;
+        if (!fsEl || learning || !e.isTrusted) return;
         e.stopImmediatePropagation();
         if (e.cancelable) e.preventDefault();
         if (n === 'click') log('__cw:tap');
@@ -594,6 +610,28 @@ class VideoCtl extends ChangeNotifier {
       try { b.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })); } catch (e) {}
     });
   }
+  // Bấm nút đã dạy; lỡ đó là nút phát/dừng làm phim đang chạy bị dừng thì cho chạy lại.
+  function pressKeep(b, v) {
+    var running = v && !v.paused;
+    press(b);
+    if (!running) return;
+    setTimeout(function () {
+      try { if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } } catch (e) {}
+    }, 350);
+  }
+  // Trả lại trang như cũ và cuộn tới khung phát, để người dùng tự chạm nút phát của trang.
+  function showPage() {
+    exitFake();
+    setTimeout(function () {
+      var best = null, area = 0;
+      var list = document.querySelectorAll(isTop ? 'video,iframe' : 'video');
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i].getBoundingClientRect();
+        if (r.width * r.height > area) { area = r.width * r.height; best = list[i]; }
+      }
+      if (best) try { best.scrollIntoView({ block: 'center', inline: 'center' }); } catch (e) {}
+    }, 120);
+  }
   // Khi video bắt đầu phát: nếu đã dạy nút phóng to cho trình phát này thì tự bấm.
   var autoDone = false;
   // Không có nút đã dạy thì tự dò nút phóng to gần video: theo tên, nhãn, lớp và vị trí (nửa dưới bên phải khung video).
@@ -635,7 +673,7 @@ class VideoCtl extends ChangeNotifier {
       if (fsEl) return;
       var b = null;
       try { b = sel ? document.querySelector(sel) : guessFsButton(v); } catch (err) {}
-      if (b) press(b);
+      if (b) pressKeep(b, v);
       setTimeout(function () {
         if (!fsEl) { var mv = mainVideo(); if (mv) enterFake(mv); }
       }, 1200);

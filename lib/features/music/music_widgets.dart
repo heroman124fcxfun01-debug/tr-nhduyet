@@ -415,6 +415,7 @@ class MiniPlayer extends StatelessWidget {
           playing: p.playing,
           busy: p.loading,
           onToggle: p.toggle,
+          onPrev: p.prev,
           onNext: p.next,
           // Bài nhúng đã có khung phát ở đầu trang, bấm vào thanh thì xem thông tin bài.
           onTap: onTap ?? () => p.embed ? showTrackInfo(context, t) : showNowPlaying(context),

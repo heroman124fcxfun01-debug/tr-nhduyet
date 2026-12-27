@@ -81,6 +81,7 @@ class MiniCapsule extends StatelessWidget {
     required this.playing,
     required this.busy,
     required this.onToggle,
+    required this.onPrev,
     required this.onNext,
     required this.onTap,
     required this.onDismiss,
@@ -98,6 +99,7 @@ class MiniCapsule extends StatelessWidget {
   final bool playing;
   final bool busy;
   final VoidCallback onToggle;
+  final VoidCallback onPrev;
   final VoidCallback onNext;
   final VoidCallback onTap;
   final VoidCallback onDismiss;
@@ -149,6 +151,7 @@ class MiniCapsule extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
+            _skip('Bài trước', PhosphorIconsDuotone.skipBack, onPrev, cs.onSurface),
             SizedBox(
               width: 31,
               height: 31,
@@ -159,20 +162,22 @@ class MiniCapsule extends StatelessWidget {
                         black: true, size: 29, iconSize: 13, onTap: onToggle),
               ),
             ),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onNext,
-              child: SizedBox(
-                  width: 30,
-                  height: 40,
-                  child: Center(
-                      child: PhosphorIcon(PhosphorIconsDuotone.skipForward, size: 17, color: cs.onSurface))),
-            ),
+            _skip('Bài sau', PhosphorIconsDuotone.skipForward, onNext, cs.onSurface),
           ],
         ),
       ),
     );
   }
+
+  Widget _skip(String label, PhosphorDuotoneIconData icon, VoidCallback onTap, Color color) => Semantics(
+        button: true,
+        label: label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: SizedBox(width: 27, height: 40, child: Center(child: PhosphorIcon(icon, size: 17, color: color))),
+        ),
+      );
 }
 
 /// Vòng tiến độ mảnh quanh ảnh của [MiniCapsule].

@@ -17,22 +17,31 @@ abstract final class Lux {
   /// Viền vàng của khối đen bóng.
   static const rim = Color(0xFFD4B26A);
 
-  /// Đế tối dưới nút.
-  static const base = Color(0xFF3A383F);
+  /// Đế nâu xám nhạt dưới nút (cùng kiểu với app Book New); nền tối thì đế sẫm.
+  static const base = Color(0xFFB3A58C);
+  static const baseDark = Color(0xFF15131A);
 
-  static const blackTop = Color(0xFF4F4C56);
-  static const blackMid = Color(0xFF242229);
-  static const blackBottom = Color(0xFF111015);
+  /// Bóng mềm ngả nâu dưới đế.
+  static const softShadow = Color(0x40231708);
+
+  static const blackTop = Color(0xFF4A4750);
+  static const blackMid = Color(0xFF25232A);
+  static const blackBottom = Color(0xFF121116);
 
   static const blackGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [blackTop, blackMid, blackBottom],
-    stops: [0, 0.48, 1],
+    stops: [0, 0.5, 1],
   );
 
   /// Độ dày đế dưới nút.
-  static const double depth = 3;
+  static const double depth = 2.5;
+
+  /// Viền ngoài: viền mực, vòng trắng, sợi vàng.
+  static const double outline = 1.4;
+  static const double ring = 2.0;
+  static const double threadWidth = 1.1;
 
   static bool isDark(BuildContext context) => Theme.of(context).brightness == Brightness.dark;
 
@@ -47,8 +56,9 @@ abstract final class Lux {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: dark
-            ? const [Color(0xFF47444E), Color(0xFF312F37)]
-            : const [Color(0xFFFFFFFF), Color(0xFFE2E0DD)],
+            ? const [Color(0xFF47444E), Color(0xFF3A3840), Color(0xFF312F37)]
+            : const [Color(0xFFFFFFFF), Color(0xFFF6F5F3), Color(0xFFDDDBD6)],
+        stops: const [0, 0.48, 1],
       );
 }
 
@@ -63,7 +73,19 @@ void paintGoldThread(Canvas canvas, RRect face, {double width = 1, double alpha 
   canvas.drawRRect(face.deflate(inset + width / 2), _stroke(width, Lux.thread.withValues(alpha: alpha)));
 }
 
-/// Bóng mềm, đế tối và mặt khối (vẽ dưới nội dung).
+/// Viền của nút trắng: viền mực, vòng trắng, sợi vàng (không tô ruột).
+void paintBrassRim(Canvas canvas, RRect face, {required bool dark}) {
+  if (face.isEmpty) return;
+  final thin = face.shortestSide < 30;
+  final a = face.deflate(thin ? 1.1 : Lux.outline);
+  final b = a.deflate(thin ? 1.0 : Lux.ring);
+  final c = b.deflate(thin ? 0.8 : Lux.threadWidth);
+  canvas.drawDRRect(face, a, Paint()..color = dark ? const Color(0xFF07060A) : Lux.ink);
+  canvas.drawDRRect(a, b, Paint()..color = dark ? const Color(0x24FFFFFF) : Colors.white);
+  canvas.drawDRRect(b, c, Paint()..color = Lux.thread.withValues(alpha: dark ? 0.8 : 1));
+}
+
+/// Bóng mềm, đế và mặt khối (vẽ dưới nội dung).
 void paintLuxFill(
   Canvas canvas,
   RRect face, {
@@ -79,52 +101,64 @@ void paintLuxFill(
     // Khối đen ở chế độ tối thêm quầng vàng nhẹ để thấy rõ đang bật.
     final glow = black && dark;
     canvas.drawRRect(
-      under.shift(const Offset(0, 2)),
+      face.shift(Offset(0, depth + 4)),
       Paint()
         ..color = glow
             ? Lux.rim.withValues(alpha: 0.30)
-            : Colors.black.withValues(alpha: dark ? 0.45 : 0.22)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+            : (dark ? Colors.black.withValues(alpha: 0.45) : Lux.softShadow)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
     );
   }
   if (depth > 0) {
-    canvas.drawRRect(
-        under, Paint()..color = black ? const Color(0xFF2E2C33) : (dark ? const Color(0xFF121116) : Lux.base));
+    canvas.drawRRect(under, Paint()..color = dark ? Lux.baseDark : Lux.base);
   }
   canvas.drawRRect(
       face,
       fill != null
           ? (Paint()..color = fill)
           : (Paint()..shader = (black ? Lux.blackGradient : Lux.face(dark)).createShader(face.outerRect)));
-}
-
-/// Viền: nút trắng = viền trắng ngoài + sợi vàng 1,5px; nút đen = mép đen + viền vàng.
-void paintLuxRim(Canvas canvas, RRect face, {required bool black, required bool dark, Color? fill}) {
-  if (face.isEmpty) return;
-  if (fill != null) {
-    canvas.drawRRect(face.deflate(0.6), _stroke(1.2, Colors.white.withValues(alpha: 0.45)));
-    return;
-  }
-  if (black) {
-    final r = face.outerRect;
-    canvas.save();
-    canvas.clipRRect(face);
-    canvas.drawRect(
-      Rect.fromLTWH(r.left, r.top, r.width, r.height * 0.48),
+  // Đáy nút trắng hơi ám vàng nâu.
+  if (!black && !dark && fill == null) {
+    canvas.drawRRect(
+      face,
       Paint()
-        ..shader = LinearGradient(
+        ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Colors.white.withValues(alpha: 0.14), Colors.white.withValues(alpha: 0.02)],
-        ).createShader(r),
+          colors: [Color(0x00B08A45), Color(0x2EB08A45)],
+          stops: [0.6, 1.0],
+        ).createShader(face.outerRect),
     );
-    canvas.restore();
-    canvas.drawRRect(face.deflate(0.5), _stroke(1, const Color(0xFF0A090C)));
-    canvas.drawRRect(face.deflate(1.75), _stroke(1.5, Lux.rim));
-  } else {
-    canvas.drawRRect(face.deflate(0.6), _stroke(1.2, dark ? const Color(0x24FFFFFF) : Colors.white));
-    canvas.drawRRect(face.deflate(1.95), _stroke(1.5, Lux.thread.withValues(alpha: dark ? 0.75 : 1)));
   }
+}
+
+/// Viền: nút trắng và nút màu = viền mực, vòng trắng, sợi vàng; nút đen = viền mực + viền vàng, vệt sáng.
+void paintLuxRim(Canvas canvas, RRect face, {required bool black, required bool dark, Color? fill}) {
+  if (face.isEmpty) return;
+  if (!black) {
+    paintBrassRim(canvas, face, dark: dark);
+    return;
+  }
+  final thin = face.shortestSide < 30;
+  final a = face.deflate(thin ? 0.9 : 1.2);
+  final b = face.deflate(thin ? 1.7 : 2.3);
+  canvas.drawDRRect(face, a, Paint()..color = const Color(0xFF0A090C));
+  canvas.drawDRRect(a, b, Paint()..color = Lux.rim);
+  final r = b.outerRect;
+  final gloss = Rect.fromLTRB(r.left + 4, r.top + 1, r.right - 4, r.top + r.height * 0.42);
+  if (gloss.width <= 0 || gloss.height <= 0) return;
+  canvas.save();
+  canvas.clipRRect(b);
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(gloss, Radius.circular(gloss.height / 2)),
+    Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0x40FFFFFF), Color(0x00FFFFFF)],
+      ).createShader(gloss),
+  );
+  canvas.restore();
 }
 
 RRect _faceOf(Rect rect, double radius) =>
@@ -250,14 +284,14 @@ class LuxShape extends OutlinedBorder {
     final face = _face(rect);
     if (face.isEmpty) return;
     if (strip) {
-      // Đế nằm trong viền nút (Material cắt mọi thứ ngoài viền).
+      // Đế lộ ra ngay dưới mép nút.
       canvas.drawPath(
         Path.combine(
           PathOperation.difference,
+          Path()..addRRect(face.shift(const Offset(0, Lux.depth))),
           Path()..addRRect(face),
-          Path()..addRRect(face.shift(const Offset(0, -2.5))),
         ),
-        Paint()..color = black ? const Color(0xFF2E2C33) : (dark ? const Color(0xFF121116) : Lux.base),
+        Paint()..color = dark ? Lux.baseDark : Lux.base,
       );
       paintLuxRim(canvas, face, black: black, dark: dark);
     } else {

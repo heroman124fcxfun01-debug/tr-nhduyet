@@ -92,6 +92,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   // Đang dạy nút phóng to: gỡ màn đen và lớp điều khiển để chạm được vào trình phát của trang.
   bool _learn = false;
   Timer? _learnT;
+  // Trang đòi bấm đúng nút phát của nó: tạm trả trang ra cho chạm, phim chạy thì phóng to lại.
+  bool _hand = false;
+  Timer? _handT;
+  Timer? _startChk;
   // WebView được giữ sống (keepAlive) để chuyển thành trình phát nổi khi thoát ra.
   InAppWebViewKeepAlive _keep = InAppWebViewKeepAlive();
   bool _handed = false;
@@ -180,6 +184,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _enlT?.cancel();
     _vcWaitT?.cancel();
     _learnT?.cancel();
+    _handT?.cancel();
+    _startChk?.cancel();
     _hideTimer?.cancel();
     _hintTimer?.cancel();
     _delTimer?.cancel();
@@ -261,7 +267,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               _seekWait = false;
             }
             final seeking = _seekWait;
-            final show = _theater && _ready && !_learn && (!_everPlayed || stalled || seeking);
+            final show = _theater && _ready && !_learn && !_hand && (!_everPlayed || stalled || seeking);
             if (!show) return const SizedBox.shrink();
             return const Center(child: LumiaDots(dot: 5, width: 64));
           },
@@ -284,8 +290,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           (_error.isNotEmpty ||
               (_optionsAsked && !_optionsLoading) ||
               (eps != null && now.difference(eps).inMilliseconds >= 2200));
-      // Tối thiểu 0,7 giây để không chớp một cái rồi mở.
-      if ((ready && age >= 700) || age >= 6000) {
+      // Tối thiểu 0,5 giây để không chớp một cái rồi mở.
+      if ((ready && age >= 500) || age >= 6000) {
         t.cancel();
         setState(() => _shown = true);
       }
@@ -541,6 +547,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _enlT?.cancel();
     _everPlayed = false;
     _playRetT?.cancel();
+    _handT?.cancel();
+    _startChk?.cancel();
+    _hand = false;
     setState(() {
       _theater = true;
       _vcWait = true;
@@ -610,18 +619,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             // Tự bấm nút phóng to nổi trên video (như người dùng tự bấm). Video có thể chưa kịp
             // hiện trong khung nên thử lại mỗi 1,2 giây tới khi vào được toàn màn hình (tối đa 40 giây).
             _pinned = true;
-            _enlT?.cancel();
-            final enlStart = DateTime.now();
-            _enlT = Timer.periodic(const Duration(milliseconds: 600), (et) {
-              if (!mounted ||
-                  !_theater ||
-                  VideoCtl.instance.fullscreen ||
-                  DateTime.now().difference(enlStart) > const Duration(seconds: 40)) {
-                et.cancel();
-                return;
-              }
-              VideoCtl.send(_wc, 'full');
-            });
+            _runEnlarge();
+            _checkStarted(const Duration(seconds: 15));
             // Gửi lại lệnh phát tới khi video chạy được lần đầu (trang nặng nạp chậm thì lệnh trước đã hết hạn).
             _playRetT?.cancel();
             final retStart = DateTime.now();
@@ -655,10 +654,102 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     });
   }
 
+  /// Gửi lệnh phóng to lặp lại tới khi trình phát vào toàn màn hình (tối đa 40 giây).
+  void _runEnlarge() {
+    _enlT?.cancel();
+    final from = DateTime.now();
+    _enlT = Timer.periodic(const Duration(milliseconds: 600), (et) {
+      if (!mounted ||
+          !_theater ||
+          VideoCtl.instance.fullscreen ||
+          DateTime.now().difference(from) > const Duration(seconds: 40)) {
+        et.cancel();
+        return;
+      }
+      VideoCtl.send(_wc, 'full');
+    });
+  }
+
+  /// Sau [wait] mà phim vẫn chưa chạy lần nào thì mở trang cho người dùng bấm nút phát của nó.
+  void _checkStarted(Duration wait) {
+    _startChk?.cancel();
+    _startChk = Timer(wait, () {
+      if (mounted && !_everPlayed && !VideoCtl.instance.playing) _openHand();
+    });
+  }
+
+  void _openHand() {
+    if (!_theater || _hand || _learn) return;
+    _enlT?.cancel();
+    _startChk?.cancel();
+    _vcWaitT?.cancel();
+    setState(() {
+      _hand = true;
+      _vcWait = false;
+    });
+    VideoCtl.send(_wc, 'page');
+    _handT?.cancel();
+    _handT = Timer.periodic(const Duration(milliseconds: 400), (t) {
+      if (!mounted || !_theater || !_hand) {
+        t.cancel();
+        return;
+      }
+      if (VideoCtl.instance.playing) _closeHand();
+    });
+  }
+
+  /// Phim đã chạy (hoặc người dùng bấm "Phóng to"): che lại và phóng to như bình thường.
+  void _closeHand() {
+    _handT?.cancel();
+    if (!mounted || !_hand) return;
+    _vcWaitT?.cancel();
+    _vcWaitT = Timer(const Duration(seconds: 20), () {
+      if (mounted) setState(() => _vcWait = false);
+    });
+    setState(() {
+      _hand = false;
+      _vcWait = true;
+    });
+    if (AppSettings.instance.autoRotate) _setLandscape(true);
+    _runEnlarge();
+  }
+
+  /// Dải nhắc khi đang mở trang để bấm nút phát.
+  Widget _handBar() {
+    return SafeArea(
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+        decoration: BoxDecoration(
+          color: Colors.black87,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white24),
+        ),
+        child: Row(
+          children: [
+            VideoRoundButton(icon: PhosphorIconsDuotone.x, onTap: _exitTheater),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Trang này cần bấm nút ▶ của nó một lần. Phim chạy là app tự phóng to lại.',
+                style: TextStyle(color: Colors.white, fontSize: 12.5, height: 1.35),
+              ),
+            ),
+            const SizedBox(width: 8),
+            VideoRoundButton(icon: PhosphorIconsDuotone.cornersOut, onTap: _closeHand),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// Thoát chế độ xem nhưng giữ phim chạy: chuyển thành trình phát nổi ở góc dưới.
   Future<void> _exitTheater() async {
     _playTimer?.cancel();
     _vcWaitT?.cancel();
+    _handT?.cancel();
+    _startChk?.cancel();
+    _hand = false;
     _vcWait = false;
     VideoCtl.instance.reset();
     final c = _wc;
@@ -1221,14 +1312,16 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         if (VideoCtl.instance.handle(m.message, (on) {
           // Trang vào/ra toàn màn hình giả: xoay ngang theo.
           if (on) _vcWait = false;
-          if (!on && _theater) {
+          // Vừa phóng to mà phim chưa chạy lần nào: chờ thêm ít giây rồi mở trang cho bấm.
+          if (on && _theater && !_everPlayed) _checkStarted(const Duration(seconds: 6));
+          if (!on && _theater && !_hand) {
             _vcWait = true;
             _vcWaitT?.cancel();
             _vcWaitT = Timer(const Duration(seconds: 45), () {
               if (mounted) setState(() => _vcWait = false);
             });
           }
-          if (_theater) _setLandscape(on);
+          if (_theater && !_hand) _setLandscape(on);
         }, controller: c,
             onLearned: (host, sel) {
           _learnT?.cancel();
@@ -1284,6 +1377,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         if (u == null || !u.scheme.startsWith('http')) {
           if (u?.toString() == 'about:blank') return NavigationActionPolicy.ALLOW;
           return NavigationActionPolicy.CANCEL;
+        }
+        // Đang để người dùng chạm vào trang: lớp quảng cáo không được kéo đi trang khác.
+        if (_hand && action.isForMainFrame) {
+          final here = (await c.getUrl())?.host ?? '';
+          if (here.isNotEmpty && u.host != here) return NavigationActionPolicy.CANCEL;
         }
         if (!_playerMode && action.isForMainFrame && !(action.hasGesture ?? false)) {
           final from = Uri.tryParse(_embedUrl)?.host ?? '';
@@ -1565,7 +1663,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                               ignoring: !_shown,
                               child: AnimatedOpacity(
                                 opacity: _shown ? 1 : 0,
-                                duration: const Duration(milliseconds: 450),
+                                duration: const Duration(milliseconds: 320),
                                 curve: Curves.easeOut,
                                 child: _content(),
                               ),
@@ -1585,7 +1683,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 listenable: VideoCtl.instance,
                 builder: (context, _) => (((VideoCtl.instance.fullscreen || _vcWait) &&
                             WebState.instance.videoCtl) ||
-                        _learn)
+                        _learn ||
+                        _hand)
                     ? const SizedBox.shrink()
                     : _theaterOverlay(),
               ),
@@ -1593,7 +1692,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               ListenableBuilder(
                 key: const ValueKey('video-overlay'),
                 listenable: VideoCtl.instance,
-                builder: (context, _) => VideoCtl.instance.fullscreen && !_learn
+                builder: (context, _) => VideoCtl.instance.fullscreen && !_learn && !_hand
                     ? VideoOverlay(
                         ctl: VideoCtl.instance,
                         onCommand: (op, [v]) {
@@ -1605,6 +1704,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                             _tick.value++;
                           }
                           VideoCtl.send(_wc, op, v);
+                          // Bấm nút phát mà phim chưa từng chạy: không ăn thì mở trang cho bấm.
+                          if (op == 'toggle' && !_everPlayed) {
+                            _checkStarted(const Duration(milliseconds: 1800));
+                          }
                         },
                         onExit: _exitTheater,
                         onRotate: () => _setLandscape(!_landscape),
@@ -1663,7 +1766,15 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 right: 0,
                 child: LearnBanner(onClose: _stopLearn),
               ),
-            if (_theater && WebState.instance.videoCtl && _vcWait && !_learn)
+            if (_theater && _hand)
+              Positioned(
+                key: const ValueKey('hand-hint'),
+                top: 0,
+                left: 0,
+                right: 0,
+                child: _handBar(),
+              ),
+            if (_theater && WebState.instance.videoCtl && _vcWait && !_learn && !_hand)
               ListenableBuilder(
                 key: const ValueKey('vc-wait'),
                 listenable: VideoCtl.instance,
@@ -1726,7 +1837,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   /// Bố cục từ dưới lên: ô bìa và tên phim nằm sát đáy màn hình, số tập nhảy
   /// lên ngay phía trên, cuối cùng là ô bấm phát ở trên cùng.
-  static const Duration _rise = Duration(milliseconds: 540);
+  static const Duration _rise = Duration(milliseconds: 440);
 
   Widget _content() {
     return Padding(
@@ -2278,8 +2389,8 @@ class _PopIn extends StatelessWidget {
     if (index > 15) return child;
     // Trang vừa mở ra (đổi số) thì chạy lại từ đầu, sau khi khung chứa đã nhích lên.
     final stamp = PageStamp.of(context)?.stamp ?? 0;
-    final wait = 160 + index * 55;
-    const run = 300;
+    final wait = 110 + index * 42;
+    const run = 260;
     return TweenAnimationBuilder<double>(
       key: ValueKey(stamp),
       tween: Tween(begin: 0, end: 1),
