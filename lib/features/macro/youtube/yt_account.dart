@@ -10,7 +10,10 @@ import 'yt_native_player.dart';
 
 /// Một đoạn danh sách theo tài khoản; [next] rỗng là hết. [shorts] là các video ngắn nằm xen trong đó.
 class YtFeedPage {
-  const YtFeedPage(this.items, this.next, [this.shorts = const []]);
+  const YtFeedPage(this.items, this.next, [this.shorts = const [], this.note = '']);
+
+  /// Danh sách trống: lời nhắn của YouTube (hoặc tên khối nhận được) để biết vì sao.
+  final String note;
   final List<YtVideo> items;
   final List<YtVideo> shorts;
   final String next;
@@ -165,7 +168,7 @@ class YtAccount extends ChangeNotifier {
   /// Lấy danh sách [browseId] ([home], [subscriptions], [history]...); đưa lại [token] để lấy đoạn kế.
   Future<YtFeedPage> feed(String browseId, {String token = ''}) async {
     final v = await _run('feed', {'browse': browseId, 'token': token});
-    return YtFeedPage(_videos(v['items']), '${v['next'] ?? ''}', _videos(v['shorts']));
+    return YtFeedPage(_videos(v['items']), '${v['next'] ?? ''}', _videos(v['shorts']), '${v['note'] ?? ''}');
   }
 
   /// Dãy Shorts như mục Shorts của YouTube (đã đăng nhập thì theo tài khoản); có [seed] thì là dãy phát
@@ -422,7 +425,34 @@ function readFeed(data) {
       } else walk(v, inShelf || shelf.test(k));
     }
   })(data, false);
-  return { ok: true, items: items, shorts: shorts, next: next };
+  let note = '';
+  if (!items.length && !shorts.length) {
+    // Dạng lạ: vớt mọi mục có mã video và tên.
+    (function dig(o) {
+      if (!o || typeof o !== 'object') return;
+      if (Array.isArray(o)) { o.forEach(dig); return; }
+      if (o.contentId && o.metadata) lockup(Object.assign({}, o, { contentType: 'LOCKUP_CONTENT_TYPE_VIDEO' }));
+      else if (typeof o.videoId === 'string' && (o.title || o.headline)) classic(o);
+      for (const k in o) if (!skip.test(k)) dig(o[k]);
+    })(data);
+  }
+  if (!items.length && !shorts.length) {
+    // Vẫn trống: lấy lời nhắn YouTube gửi kèm, không có thì ghi tên các khối để còn biết đường sửa.
+    const msg = find(data, 'messageRenderer', []).concat(find(data, 'backgroundPromoRenderer', []))[0];
+    if (msg) note = text(msg.text) || text(msg.title);
+    if (!note) {
+      const kinds = {};
+      (function names(o) {
+        if (!o || typeof o !== 'object') return;
+        for (const k in o) {
+          if (/(Renderer|ViewModel)$/.test(k)) kinds[k.replace(/(Renderer|ViewModel)$/, '')] = 1;
+          names(o[k]);
+        }
+      })(data.contents || data);
+      if (Object.keys(kinds).length) note = 'mã: ' + Object.keys(kinds).slice(0, 8).join(', ');
+    }
+  }
+  return { ok: true, items: items, shorts: shorts, next: next, note: note };
 }
 ''';
 }

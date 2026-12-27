@@ -237,6 +237,7 @@ class NativeYt extends ChangeNotifier {
               : feed == YtAccount.subscriptions
                   ? 'Chưa có video mới từ kênh đăng ký.'
                   : 'Danh sách này đang trống.';
+          if (page.note.isNotEmpty) error = '$error\n(YouTube: ${page.note})';
         }
       } else {
         try {
