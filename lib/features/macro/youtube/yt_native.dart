@@ -209,7 +209,7 @@ class YtNativeBar extends StatelessWidget {
               () {
                 yt.view.value = 3;
                 unawaited(yt.loadProfile());
-                unawaited(_loadMine());
+                unawaited(yt.loadPlaylists());
               },
             ),
           ],
@@ -675,32 +675,13 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
     for (final (feed, title) in _library) {
       if (feed == id) return title;
     }
-    for (final p in _mine) {
+    for (final p in yt.playlists) {
       if ('VL${p.id}' == id) return p.title;
     }
     return 'Danh sách phát';
   }
 
   // ---------------- Trang Tài khoản ----------------
-
-  List<YtPlaylist> _mine = [];
-  int _mineSeq = -1;
-  bool _mineBusy = false;
-
-  /// Danh sách phát của tài khoản, hiện trong mục Thư viện như trên YouTube.
-  Future<void> _loadMine() async {
-    if (_mineBusy || yt.account != true) return;
-    _mineBusy = true;
-    final seq = _mineSeq = yt.accountSeq;
-    try {
-      final list = await YtAccount.i.playlists();
-      if (mounted && seq == yt.accountSeq) setState(() => _mine = list);
-    } catch (_) {
-      // Không đọc được thì thôi, các mục khác vẫn dùng được.
-    } finally {
-      _mineBusy = false;
-    }
-  }
 
   Widget _pageHead(String title, {VoidCallback? back, List<Widget> actions = const []}) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 6, 4),
@@ -725,10 +706,8 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
 
   Widget _account(double bottom) {
     final signed = yt.account == true;
-    // Đổi tài khoản thì bỏ danh sách cũ rồi đọc lại.
-    if (_mineSeq != yt.accountSeq) {
-      _mine = [];
-      if (signed) WidgetsBinding.instance.addPostFrameCallback((_) => _loadMine());
+    if (signed && !yt.playlistsAsked) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(yt.loadPlaylists()));
     }
     final seen = yt.history.take(15).toList();
     return ListenableBuilder(
@@ -774,7 +753,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                   icon: PhosphorIconsDuotone.thumbsUp),
               _libTile('Lịch sử YouTube', 'Trên tài khoản YouTube', () => _openAccountList(YtAccount.history),
                   icon: PhosphorIconsDuotone.clockCounterClockwise),
-              for (final p in _mine)
+              for (final p in yt.playlists)
                 _libTile(p.title, p.sub.isEmpty ? 'Danh sách phát' : 'Danh sách phát · ${p.sub}',
                     () => _openAccountList('VL${p.id}'),
                     icon: PhosphorIconsDuotone.playlist, thumb: p.thumb),

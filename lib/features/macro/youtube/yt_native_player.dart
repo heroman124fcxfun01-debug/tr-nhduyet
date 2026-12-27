@@ -148,8 +148,28 @@ class NativeYt extends ChangeNotifier {
   /// trang Tài khoản.
   bool get inLibraryFeed => account == true && feed != YtAccount.home && feed != YtAccount.subscriptions;
 
-  /// Tăng mỗi lần đổi tài khoản, để trang Tài khoản đọc lại danh sách phát.
-  int accountSeq = 0;
+  /// Danh sách phát của tài khoản, hiện trong Thư viện ở trang Tài khoản như trên YouTube.
+  List<YtPlaylist> playlists = [];
+  bool playlistsAsked = false, _playlistsBusy = false;
+  int _playlistsSeq = 0;
+
+  Future<void> loadPlaylists() async {
+    if (_playlistsBusy || account != true) return;
+    _playlistsBusy = true;
+    playlistsAsked = true;
+    final seq = _playlistsSeq;
+    try {
+      final list = await YtAccount.i.playlists();
+      if (seq == _playlistsSeq) {
+        playlists = list;
+        notifyListeners();
+      }
+    } catch (_) {
+      // Không đọc được thì thôi, các mục khác trong Thư viện vẫn dùng được.
+    } finally {
+      _playlistsBusy = false;
+    }
+  }
   String profileError = '';
 
   /// Vì sao lần đăng nhập vừa rồi không thành (rỗng = không có gì để báo).
@@ -289,7 +309,9 @@ class NativeYt extends ChangeNotifier {
   }
 
   void _accountChanged() {
-    accountSeq++;
+    _playlistsSeq++;
+    playlistsAsked = false;
+    playlists = [];
     account = null;
     feed = YtAccount.home;
     home = [];
