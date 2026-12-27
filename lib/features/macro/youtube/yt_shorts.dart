@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/widgets/lumia_dots.dart';
 import '../../../core/theme/lux.dart';
 import 'yt_account.dart';
 import 'yt_native_player.dart';
@@ -122,7 +123,7 @@ class _YtShortsPageState extends State<YtShortsPage> with WidgetsBindingObserver
               if (_items.isEmpty)
                 Center(
                   child: _error.isEmpty
-                      ? const CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)
+                      ? const LumiaDots(width: 120, dot: 6)
                       : Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -200,7 +201,7 @@ class _Short extends StatelessWidget {
                   ),
                 ),
               if (ok && (yt.opening || yt.buffering))
-                const Center(child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)),
+                const Center(child: LumiaDots(width: 120, dot: 6)),
               if (ok && video && !yt.playing && !yt.buffering && !yt.opening)
                 const Center(child: PhosphorIcon(PhosphorIconsDuotone.play, size: 72, color: Colors.white70)),
               if (mine && yt.playError.isNotEmpty)

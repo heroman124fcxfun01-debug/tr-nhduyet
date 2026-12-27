@@ -102,9 +102,6 @@ class AdBlock {
   var N = Navigator.prototype;
   def(N, 'globalPrivacyControl', true);
   def(N, 'doNotTrack', '1');
-  def(N, 'hardwareConcurrency', 4);
-  def(N, 'deviceMemory', 4);
-  def(N, 'webdriver', false);
 })();
 ''';
 

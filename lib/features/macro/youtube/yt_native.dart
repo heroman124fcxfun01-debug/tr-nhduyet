@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/widgets/lumia_dots.dart';
 import '../../../core/app_settings.dart';
 import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
@@ -1794,7 +1795,7 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
           ),
           if (yt.playError.isEmpty && (yt.opening || yt.buffering))
             const IgnorePointer(
-              child: Center(child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)),
+              child: Center(child: LumiaDots(width: 120, dot: 6)),
             ),
           if (_jump.isNotEmpty)
             IgnorePointer(

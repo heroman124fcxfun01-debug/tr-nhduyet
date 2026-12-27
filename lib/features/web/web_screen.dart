@@ -1284,11 +1284,16 @@ class _WebScreenState extends State<WebScreen> {
     return NavigationActionPolicy.ALLOW;
   }
 
+  /// Khung xác minh "bạn là con người" của Cloudflare phải thấy trình duyệt nguyên bản, chèn mã vào đó
+  /// thì tích xong cứ quay lại từ đầu.
+  static String _outsideChallenge(String js) =>
+      "if (location.hostname !== 'challenges.cloudflare.com') {\n$js\n}";
+
   Widget _webView(BrowserTab t) {
     final scripts = UnmodifiableListView<UserScript>([
       if (web.darkWeb)
         UserScript(
-          source: darkWebOnJs,
+          source: _outsideChallenge(darkWebOnJs),
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: true,
         ),
@@ -1298,19 +1303,19 @@ class _WebScreenState extends State<WebScreen> {
         forMainFrameOnly: true,
       ),
       UserScript(
-        source: BgAudio.js,
+        source: _outsideChallenge(BgAudio.js),
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
         forMainFrameOnly: false,
       ),
       if (web.videoCtl)
         UserScript(
-          source: VideoCtl.source,
+          source: _outsideChallenge(VideoCtl.source),
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: false,
         ),
       if (web.antiTrack)
         UserScript(
-          source: AdBlock.privacyScript,
+          source: _outsideChallenge(AdBlock.privacyScript),
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: false,
         ),
@@ -1908,6 +1913,12 @@ class _WebScreenState extends State<WebScreen> {
   @override
   Widget build(BuildContext context) {
     final t = _tab;
+    // Đang mở một trang web: dock chính thu sang phải, thanh công cụ web nằm chỗ của nó.
+    if (widget.nav.webPage != !t.isStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.nav.setWebPage(!_tab.isStart);
+      });
+    }
     if (widget.nav.private.value != t.incognito) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {

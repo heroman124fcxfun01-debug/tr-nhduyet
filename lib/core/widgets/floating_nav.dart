@@ -153,6 +153,17 @@ class NavController extends ChangeNotifier {
   /// Trình phát YouTube đang mở lớn: dock và các nút nổi ẩn hẳn (thu nhỏ video thì hiện lại).
   static final ValueNotifier<bool> playerFull = ValueNotifier(false);
 
+  /// Tab Web đang mở một trang (không phải trang chủ): dock chính thu thành một nút bên phải.
+  bool webPage = false;
+
+  void setWebPage(bool v) {
+    if (webPage == v) return;
+    webPage = v;
+    ytDockOpen = false;
+    _ytT?.cancel();
+    notifyListeners();
+  }
+
   /// Thanh đang hiện không (lướt lên thì ẩn, lướt xuống thì hiện).
   bool visible = true;
 
@@ -439,57 +450,12 @@ class _CatDockState extends State<CatDock> {
   }
 
   bool get _hasSubBar =>
-      nav.tab == AppTab.web ||
+      (nav.tab == AppTab.web && !nav.webPage) ||
       (nav.tab == AppTab.macro && nav.hubTab != 2 && nav.macroBar != null);
 
   /// Thanh nhỏ phía trên dock chính: web (thanh địa chỉ, công cụ) hoặc tủ phim (tìm kiếm, cài đặt, sắp xếp).
   Widget _subBar(BuildContext context) {
-    if (nav.tab == AppTab.web) {
-      // Thanh địa chỉ bên trái, nút công cụ bên phải (bấm thì các công cụ xổ ngang sang trái).
-      // Xổ công cụ ra thì thanh địa chỉ co lại thành nút tròn, màn quá hẹp thì ẩn hẳn.
-      final open = nav.toolsOpen;
-      return LayoutBuilder(builder: (context, box) {
-        var item = math.min(36.0, (box.maxWidth - kSubBarH * 2 - 16) / 7);
-        if (item < 29) item = math.min(36.0, (box.maxWidth - kSubBarH - 8) / 7);
-        return Row(
-          children: [
-            Expanded(child: _addressSlot(context)),
-            GlassBox(
-              height: kSubBarH,
-              liquid: true,
-              blur: _glassBlur,
-              shrink: true,
-              base: true,
-              padding: EdgeInsets.symmetric(horizontal: open ? 4 : 0),
-              child: AnimatedSize(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.centerRight,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (open) ..._toolItems(context, item),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => nav.setTools(!open),
-                      child: SizedBox(
-                        width: kSubBarH,
-                        height: kSubBarH,
-                        child: Center(
-                          child: PhosphorIcon(
-                              open ? PhosphorIconsDuotone.caretRight : PhosphorIconsDuotone.squaresFour,
-                              size: 21),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
-      });
-    }
+    if (nav.tab == AppTab.web) return _webRow(context);
     return Center(
       child: IntrinsicWidth(
         child: GlassBox(
@@ -504,31 +470,37 @@ class _CatDockState extends State<CatDock> {
     );
   }
 
-  /// Chỗ của thanh địa chỉ web: rộng thì hiện đủ, hẹp thì còn nút kính lúp, hết chỗ thì ẩn.
-  Widget _addressSlot(BuildContext context) {
-    final bar = nav.webBar;
-    return LayoutBuilder(builder: (context, box) {
-      final w = box.maxWidth - 8; // chừa khe trước nút công cụ
-      if (bar == null || w < kSubBarH - 4) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: GlassBox(
+  /// Thanh phụ của web, luôn hiện đủ: nút tìm kiếm rồi các công cụ.
+  Widget _webRow(BuildContext context) {
+    return Row(
+      children: [
+        GlassBox(
+          width: kSubBarH,
           height: kSubBarH,
           liquid: true,
           blur: _glassBlur,
           base: true,
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: w < 170
-              ? GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: nav.onSearch,
-                  child: const SizedBox.expand(
-                      child: Center(child: PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 17))),
-                )
-              : bar(context),
+          padding: EdgeInsets.zero,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: nav.onSearch,
+            child: const SizedBox.expand(
+                child: Center(child: PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 17))),
+          ),
         ),
-      );
-    });
+        const SizedBox(width: 8),
+        Expanded(
+          child: GlassBox(
+            height: kSubBarH,
+            liquid: true,
+            blur: _glassBlur,
+            base: true,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(children: [for (final w in _toolItems(context)) Expanded(child: w)]),
+          ),
+        ),
+      ],
+    );
   }
 
   /// Phần dưới cùng. Web / Tủ phim: chỉ có dock chính. YouTube / Nhạc: thanh riêng của mục nằm đúng
@@ -537,26 +509,29 @@ class _CatDockState extends State<CatDock> {
   Widget _bottom(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final music = nav.dockId == DockId.music;
-    final mini = music || nav.dockId == DockId.youtube;
+    final web = nav.dockId == DockId.web && nav.webPage;
+    final mini = web || music || nav.dockId == DockId.youtube;
     final open = mini && nav.ytDockOpen;
     final side = mini ? kDockHeight + kDockGap : 0.0;
     final main = RepaintBoundary(child: _mainBar(cs));
-    final own = !mini ? null : (music ? nav.musicBar : nav.ytBar)?.call();
-    final bar = own == null
-        ? null
-        : RepaintBoundary(
-            child: GlassBox(
-              height: kDockHeight,
-              liquid: true,
-              blur: _glassBlur,
-              base: true,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                child: KeyedSubtree(key: ValueKey(music), child: own),
-              ),
-            ),
-          );
+    final own = !mini || web ? null : (music ? nav.musicBar : nav.ytBar)?.call();
+    final bar = web
+        ? RepaintBoundary(child: Center(child: _webRow(context)))
+        : own == null
+            ? null
+            : RepaintBoundary(
+                child: GlassBox(
+                  height: kDockHeight,
+                  liquid: true,
+                  blur: _glassBlur,
+                  base: true,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    child: KeyedSubtree(key: ValueKey(music), child: own),
+                  ),
+                ),
+              );
     return TweenAnimationBuilder<double>(
       // 1 = đang thấy dock chính.
       tween: Tween<double>(end: !mini || open ? 1 : 0),
@@ -609,7 +584,11 @@ class _CatDockState extends State<CatDock> {
                   right: 0,
                   bottom: 0,
                   child: LuxRoundButton(
-                    music ? PhosphorIconsDuotone.musicNotes : PhosphorIconsDuotone.youtubeLogo,
+                    web
+                        ? PhosphorIconsDuotone.house
+                        : music
+                            ? PhosphorIconsDuotone.musicNotes
+                            : PhosphorIconsDuotone.youtubeLogo,
                     size: kDockHeight,
                     iconSize: 20,
                     black: true,
@@ -725,13 +704,13 @@ class _CatDockState extends State<CatDock> {
   }
 
   /// Thanh công cụ web: lùi, tiến, đánh dấu, trang chủ, các tab, tab mới, tải xuống.
-  List<Widget> _toolItems(BuildContext context, double width) {
+  List<Widget> _toolItems(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     Color c(bool on) => cs.onSurface.withValues(alpha: on ? 1 : 0.35);
     Widget item(Widget icon, VoidCallback? onTap) => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: SizedBox(width: width, height: kSubBarH, child: Center(child: icon)),
+          child: SizedBox(height: kSubBarH, child: Center(child: icon)),
         );
     final marked = nav.bookmarked.value;
     return [

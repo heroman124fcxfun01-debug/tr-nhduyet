@@ -164,9 +164,9 @@ class _NowPlayingState extends State<_NowPlaying> {
                   child: Row(children: [
                   IconButton(
                       tooltip: 'Thu gọn',
-                      style: _roomy(40),
+                      style: _roomy(36),
                       onPressed: () => Navigator.pop(context),
-                      icon: const PhosphorIcon(PhosphorIconsDuotone.caretDown, size: 22)),
+                      icon: const PhosphorIcon(PhosphorIconsDuotone.caretDown, size: 18)),
                   Expanded(
                     child: Text(p.from.isEmpty ? 'Đang phát' : p.from,
                         textAlign: TextAlign.center,
@@ -176,9 +176,9 @@ class _NowPlayingState extends State<_NowPlaying> {
                   ),
                   IconButton(
                       tooltip: 'Tuỳ chọn bài',
-                      style: _roomy(40),
+                      style: _roomy(36),
                       onPressed: () => ytmSongMenu(context, s),
-                      icon: const PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 22)),
+                      icon: const PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 18)),
                   ]),
                 ),
                 const SizedBox(height: 10),
@@ -213,10 +213,10 @@ class _NowPlayingState extends State<_NowPlaying> {
                       ]),
                     ),
                     IconButton(
-                      style: _roomy(46),
+                      style: _roomy(38),
                       onPressed: () => ytmToggleLike(context, s),
                       icon: PhosphorIcon(PhosphorIconsDuotone.heart,
-                          size: 24,
+                          size: 18,
                           color: liked ? accent : soft,
                           duotoneSecondaryOpacity: liked ? 1 : 0.2),
                     ),
@@ -274,31 +274,31 @@ class _NowPlayingState extends State<_NowPlaying> {
                 Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                   IconButton(
                     tooltip: 'Trộn bài',
-                    style: _roomy(44),
+                    style: _roomy(38),
                     onPressed: p.toggleShuffle,
                     icon: PhosphorIcon(PhosphorIconsDuotone.shuffle,
-                        size: 22,
+                        size: 18,
                         color: p.shuffle ? accent : soft,
                         duotoneSecondaryOpacity: p.shuffle ? 1 : 0.2),
                   ),
                   IconButton(
                       tooltip: 'Bài trước',
-                      style: _roomy(54),
+                      style: _roomy(38),
                       onPressed: p.prev,
-                      icon: const PhosphorIcon(PhosphorIconsDuotone.skipBack, size: 28)),
-                  _PlayButton(size: 66),
+                      icon: const PhosphorIcon(PhosphorIconsDuotone.skipBack, size: 18)),
+                  _PlayButton(size: 50),
                   IconButton(
                       tooltip: 'Bài sau',
-                      style: _roomy(54),
+                      style: _roomy(38),
                       onPressed: p.next,
-                      icon: const PhosphorIcon(PhosphorIconsDuotone.skipForward, size: 28)),
+                      icon: const PhosphorIcon(PhosphorIconsDuotone.skipForward, size: 18)),
                   IconButton(
                     tooltip: 'Lặp lại',
-                    style: _roomy(44),
+                    style: _roomy(38),
                     onPressed: p.cycleRepeat,
                     icon: PhosphorIcon(
                         p.repeat == 2 ? PhosphorIconsDuotone.repeatOnce : PhosphorIconsDuotone.repeat,
-                        size: 22,
+                        size: 18,
                         color: p.repeat == 0 ? soft : accent,
                         duotoneSecondaryOpacity: p.repeat == 0 ? 0.2 : 1),
                   ),
@@ -308,13 +308,13 @@ class _NowPlayingState extends State<_NowPlaying> {
                   LuxButton(
                       label: 'Lời bài hát',
                       icon: PhosphorIconsDuotone.textT,
-                      height: 34,
+                      height: 30,
                       onTap: () => unawaited(showYtmLyrics(context, s))),
                   const SizedBox(width: 12),
                   LuxButton(
                       label: 'Bình luận',
                       icon: PhosphorIconsDuotone.chatCircleText,
-                      height: 34,
+                      height: 30,
                       onTap: () => unawaited(showYtComments(context,
                           url: 'https://www.youtube.com/watch?v=${s.videoId}',
                           color: theme.scaffoldBackgroundColor))),
