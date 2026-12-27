@@ -1,5 +1,7 @@
 /// Phụ đề và lồng tiếng cho trình phát riêng, làm ngay trong app (không mở trang YouTube).
 /// Danh sách phụ đề lấy bằng NewPipeExtractor [KOTLIN-IOS-8]; chữ phụ đề tải thẳng từ YouTube.
+/// Chỉ xin phụ đề gốc: YouTube từ chối (429) phụ đề tự dịch, nên tiếng Việt do Google Translate (ML Kit)
+/// dịch ngay trên máy.
 library;
 
 import 'dart:async';
@@ -9,9 +11,20 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:google_mlkit_translation/google_mlkit_translation.dart';
 
 import '../../../core/native_player.dart';
 import 'yt_native_player.dart';
+import 'yt_translate.dart';
+
+export 'yt_translate.dart' show SubCue;
+
+/// Mã tiếng của phụ đề YouTube -> tiếng mà bộ dịch hiểu (null = không dịch được).
+TranslateLanguage? _translatable(String base) {
+  const alias = {'iw': 'he', 'fil': 'tl', 'in': 'id', 'nb': 'no'};
+  final lang = BCP47Code.fromRawValue(alias[base] ?? base);
+  return lang == TranslateLanguage.vietnamese ? null : lang;
+}
 
 class SubTrack {
   const SubTrack({required this.url, required this.lang, required this.name, required this.auto, required this.ua});
@@ -20,24 +33,17 @@ class SubTrack {
   String get base => lang.split('-').first.toLowerCase();
 }
 
-/// Một lựa chọn phụ đề: [track] có sẵn, [translate] = nhờ YouTube dịch sang tiếng Việt.
+/// Một lựa chọn phụ đề: [track] có sẵn, [translate] = dịch sang tiếng Việt ngay trên máy.
 class SubPick {
   const SubPick(this.track, {this.translate = false});
   final SubTrack track;
   final bool translate;
 
   String get label => translate
-      ? 'Tiếng Việt (YouTube tự dịch từ ${track.name})'
+      ? 'Tiếng Việt (Google Translate dịch từ ${track.name})'
       : '${track.name}${track.auto ? ' (tự tạo)' : ''}';
 
   bool same(SubPick? o) => o != null && o.track.url == track.url && o.translate == translate;
-}
-
-class SubCue {
-  SubCue(this.ms, this.endMs, this.text);
-  final int ms;
-  int endMs;
-  String text;
 }
 
 class YtSubs extends ChangeNotifier {
@@ -62,6 +68,16 @@ class YtSubs extends ChangeNotifier {
   Future<List<SubTrack>>? _tracks;
   List<SubCue> _shown = const [];
   List<SubCue> _spoken = const [];
+
+  /// Tệp phụ đề đã tải (mỗi tệp chỉ hỏi YouTube một lần) và việc dịch tương ứng.
+  final Map<String, Future<List<SubCue>>> _files = {};
+  final Map<String, ViJob> _jobs = {};
+  ViJob? _showJob;
+  ViJob? _dubJob;
+  DateTime? _blockedUntil;
+
+  /// Lồng tiếng đang đọc bản dịch (để ghi nguồn dịch).
+  bool get dubTranslated => dubbing && _dubJob != null;
 
   /// Ngôn ngữ phụ đề người dùng đã chọn, giữ cho video sau ('' = không hiện).
   String _want = '';
@@ -111,19 +127,21 @@ class YtSubs extends ChangeNotifier {
 
     final vi = find((t) => t.base == 'vi' && !t.auto) ?? find((t) => t.base == 'vi');
     if (vi != null) return SubPick(vi);
+    bool can(SubTrack t) => _translatable(t.base) != null;
     final from = find((t) => t.base == 'en' && !t.auto) ??
         find((t) => t.base == 'en') ??
-        find((t) => !t.auto) ??
-        tracks.first;
-    return SubPick(from, translate: true);
+        find((t) => !t.auto && can(t)) ??
+        find(can);
+    return from == null ? null : SubPick(from, translate: true);
   }
 
-  /// Hiện phụ đề [p] (null = tắt). Trả về lời báo lỗi, hoặc null nếu xong.
-  Future<String?> show(SubPick? p) async {
+  /// Hiện phụ đề [p] (null = tắt). Trả về lời báo lỗi, hoặc null nếu xong. [say] báo tiến trình.
+  Future<String?> show(SubPick? p, {void Function(String)? say}) async {
     if (p == null) {
       _want = '';
       pick = null;
       _shown = const [];
+      _showJob = null;
       line.value = '';
       _arm();
       notifyListeners();
@@ -131,10 +149,11 @@ class YtSubs extends ChangeNotifier {
     }
     final url = _url;
     try {
-      final cues = await _cues(p);
+      final (cues, job) = await _cues(p, say);
       if (url != _url) return null; // đã sang video khác
       if (cues.isEmpty) return 'YouTube không đưa được chữ phụ đề này.';
       _shown = cues;
+      _showJob = job;
       pick = p;
       _want = p.translate ? 'vi' : p.track.base;
       _arm();
@@ -147,10 +166,11 @@ class YtSubs extends ChangeNotifier {
   }
 
   /// Bật/tắt đọc phụ đề tiếng Việt bằng giọng của máy. Trả về lời báo lỗi, hoặc null nếu xong.
-  Future<String?> setDub(bool on) async {
+  Future<String?> setDub(bool on, {void Function(String)? say}) async {
     if (!on) {
       dubbing = false;
       _spoken = const [];
+      _dubJob = null;
       _said = -1;
       _hush();
       _volume(1);
@@ -173,12 +193,17 @@ class YtSubs extends ChangeNotifier {
       if (has == false || has == 0) {
         return 'Máy chưa có giọng đọc tiếng Việt. Cài "Dịch vụ giọng nói của Google" trong Cài đặt Android.';
       }
-      final p = vietnamese(await list());
-      if (p == null) return 'Video này không có phụ đề để lồng tiếng.';
-      final cues = _sentences(await _cues(p));
+      final tracks = await list();
+      if (tracks.isEmpty) return 'Video này không có phụ đề để lồng tiếng.';
+      final p = vietnamese(tracks);
+      if (p == null) return 'Phụ đề video này là thứ tiếng bộ dịch chưa hỗ trợ.';
+      final (found, job) = await _cues(p, say);
+      // Bản dịch đã gộp câu sẵn và còn được điền dần, nên dùng đúng danh sách đó.
+      final cues = job != null ? found : joinSentences(found);
       if (url != _url) return 'Video đã đổi, bấm lồng tiếng lại.';
       if (cues.isEmpty) return 'YouTube không đưa được chữ phụ đề để lồng tiếng.';
       _spoken = cues;
+      _dubJob = job;
       _said = -1;
       dubbing = true;
       _volume(0.15);
@@ -207,6 +232,11 @@ class YtSubs extends ChangeNotifier {
     _tracks = null;
     _shown = const [];
     _spoken = const [];
+    _showJob = null;
+    _dubJob = null;
+    for (final j in _jobs.values) {
+      unawaited(j.close());
+    }
     _said = -1;
     pick = null;
     line.value = '';
@@ -299,7 +329,15 @@ class YtSubs extends ChangeNotifier {
     return at;
   }
 
+  /// Cho bộ dịch chạy tiếp khi phụ đề dịch hoặc lồng tiếng đang cần.
+  void _drive() {
+    for (final j in {_showJob, _dubJob}) {
+      if (j != null) unawaited(j.run(() => _pos, () => identical(j, _showJob) || identical(j, _dubJob)));
+    }
+  }
+
   void _tick() {
+    _drive();
     final yt = NativeYt.i;
     final running = yt.playing && !yt.buffering;
     // Vị trí từ máy chỉ về mỗi nửa giây nên tính thêm khoảng đã trôi.
@@ -316,8 +354,10 @@ class YtSubs extends ChangeNotifier {
     }
     final k = _find(_spoken, ms);
     if (k == _said) return;
-    _said = k;
     final c = k >= 0 ? _spoken[k] : null;
+    // Câu chưa dịch xong: chờ một chút, đừng đánh dấu là đã đọc.
+    if (c != null && c.text.isEmpty && ms - c.ms < 1500) return;
+    _said = k;
     // Chỉ đọc khi vừa bước vào đoạn; tua vào giữa đoạn thì chờ đoạn kế tiếp.
     if (c != null && ms - c.ms < 1500) {
       unawaited(_say(c, yt.speed));
@@ -336,18 +376,85 @@ class YtSubs extends ChangeNotifier {
     await tts.speak(c.text);
   }
 
-  // ---------------- Tải và đọc tệp phụ đề ----------------
+  // ---------------- Tải, dịch và đọc tệp phụ đề ----------------
 
-  Future<List<SubCue>> _cues(SubPick p) async {
-    var link = p.track.url.replaceAll(RegExp(r'&fmt=[^&]*'), '').replaceAll(RegExp(r'&tlang=[^&]*'), '');
-    link += '&fmt=json3${p.translate ? '&tlang=vi' : ''}';
+  static const _busy = 'YouTube đang giới hạn lượt lấy phụ đề (lỗi 429). App ngừng hỏi 10 phút để khỏi bị chặn lâu hơn.';
+
+  /// Câu phụ đề cho lựa chọn [p]; nếu phải dịch thì kèm việc dịch (chữ được điền dần).
+  Future<(List<SubCue>, ViJob?)> _cues(SubPick p, void Function(String)? say) async {
+    final key = '$_url|${p.track.lang}|${p.track.auto}';
+    final raw = await _file(key, p.track);
+    if (!p.translate || raw.isEmpty) return (raw, null);
+    final from = _translatable(p.track.base)!;
+    await _models(from, say);
+    var job = _jobs[key];
+    if (job == null) {
+      if (_jobs.length >= 4) unawaited(_jobs.remove(_jobs.keys.first)!.close());
+      OnDeviceTranslator? tr;
+      job = ViJob(
+        joinSentences(raw, max: 120, span: 7000),
+        translate: (text) => (tr ??=
+                OnDeviceTranslator(sourceLanguage: from, targetLanguage: TranslateLanguage.vietnamese))
+            .translateText(text),
+        release: () async {
+          final t = tr;
+          tr = null;
+          await t?.close();
+        },
+      );
+      _jobs[key] = job;
+    }
+    try {
+      await job.first(_pos);
+    } catch (_) {
+      throw 'Bộ dịch trên máy chưa chạy được, thử lại sau ít phút.';
+    }
+    return (job.cues, job);
+  }
+
+  /// Tải bộ dịch của Google về máy (mỗi thứ tiếng một lần; tiếng Anh có sẵn).
+  Future<void> _models(TranslateLanguage from, void Function(String)? say) async {
+    final manager = OnDeviceTranslatorModelManager();
+    try {
+      for (final lang in [from, TranslateLanguage.vietnamese]) {
+        if (lang == TranslateLanguage.english || await manager.isModelDownloaded(lang.bcpCode)) continue;
+        say?.call('Đang tải bộ dịch của Google (khoảng 30 MB, chỉ tải một lần)…');
+        await manager.downloadModel(lang.bcpCode, isWifiRequired: false).timeout(const Duration(minutes: 3));
+      }
+    } catch (_) {
+      throw 'Không tải được bộ dịch. Kiểm tra mạng và bộ nhớ trống rồi thử lại.';
+    }
+  }
+
+  /// Tệp phụ đề gốc, mỗi tệp chỉ tải một lần rồi giữ lại dùng chung.
+  Future<List<SubCue>> _file(String key, SubTrack t) {
+    final have = _files[key];
+    if (have != null) return have;
+    if (_files.length >= 6) _files.remove(_files.keys.first);
+    final f = _download(t);
+    _files[key] = f;
+    void drop() => _files.remove(key);
+    unawaited(f.then<void>((cues) {
+      if (cues.isEmpty) drop();
+    }, onError: (Object _) => drop()));
+    return f;
+  }
+
+  Future<List<SubCue>> _download(SubTrack t) async {
+    final until = _blockedUntil;
+    if (until != null && DateTime.now().isBefore(until)) throw _busy;
+    var link = t.url.replaceAll(RegExp(r'&fmt=[^&]*'), '').replaceAll(RegExp(r'&tlang=[^&]*'), '');
+    link += '&fmt=json3';
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     try {
       final req = await client.getUrl(Uri.parse(link));
-      if (p.track.ua.isNotEmpty) req.headers.set('user-agent', p.track.ua);
+      if (t.ua.isNotEmpty) req.headers.set('user-agent', t.ua);
       final res = await req.close().timeout(const Duration(seconds: 20));
       final body = await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 20));
-      if (res.statusCode == 429) throw 'YouTube đang chặn tạm vì hỏi quá nhiều, đợi một lúc.';
+      if (res.statusCode == 429) {
+        _blockedUntil = DateTime.now().add(const Duration(minutes: 10));
+        throw _busy;
+      }
       if (res.statusCode != 200) throw 'YouTube từ chối (HTTP ${res.statusCode}).';
       if (body.trim().isEmpty) return const [];
       return parse(body);
@@ -387,26 +494,6 @@ class YtSubs extends ChangeNotifier {
         if (l.endMs <= l.ms) out.removeLast();
       }
       out.add(c);
-    }
-    return out;
-  }
-
-  /// Gộp các mẩu ngắn liền nhau thành câu để giọng đọc không bị ngắt quãng.
-  static List<SubCue> _sentences(List<SubCue> cues) {
-    final end = RegExp(r'[.!?…。！？]["’”»)]*$');
-    final out = <SubCue>[];
-    for (final c in cues) {
-      final l = out.isEmpty ? null : out.last;
-      if (l != null &&
-          c.ms - l.endMs <= 250 &&
-          !end.hasMatch(l.text) &&
-          l.text.length + 1 + c.text.length <= 180 &&
-          c.endMs - l.ms <= 8000) {
-        l.text = '${l.text} ${c.text}';
-        l.endMs = c.endMs;
-      } else {
-        out.add(SubCue(c.ms, c.endMs, c.text));
-      }
     }
     return out;
   }

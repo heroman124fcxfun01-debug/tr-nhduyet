@@ -1768,15 +1768,24 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
                               color: Colors.black.withValues(alpha: 0.66), borderRadius: BorderRadius.circular(6)),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            child: Text(text,
-                                textAlign: TextAlign.center,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: _fs ? 17 : 13.5,
-                                    height: 1.3,
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600)),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(text,
+                                    textAlign: TextAlign.center,
+                                    maxLines: YtSubs.i.pick?.translate == true ? 4 : 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: _fs ? 17 : 13.5,
+                                        height: 1.3,
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w600)),
+                                // Google yêu cầu ghi nguồn cạnh bản dịch.
+                                if (YtSubs.i.pick?.translate == true)
+                                  const Text('Google Translate',
+                                      style: TextStyle(fontSize: 9, height: 1.2, color: Colors.white60)),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -1892,10 +1901,15 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
       return;
     }
     showToast(context, 'Đang lấy phụ đề để lồng tiếng…');
-    final err = await subs.setDub(true);
+    final err = await subs.setDub(true, say: _sayIfOpen);
     if (mounted) {
-      showToast(context, err ?? 'Đã bật lồng tiếng: giọng máy đọc phụ đề tiếng Việt, tiếng gốc nhỏ lại.');
+      final from = subs.dubTranslated ? ' (Google Translate dịch)' : '';
+      showToast(context, err ?? 'Đã bật lồng tiếng: giọng máy đọc phụ đề tiếng Việt$from, tiếng gốc nhỏ lại.');
     }
+  }
+
+  void _sayIfOpen(String message) {
+    if (mounted) showToast(context, message);
   }
 
   void _subSheet() {
@@ -1913,7 +1927,7 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
               trailing: on ? PhosphorIcon(PhosphorIconsDuotone.check, color: _gold) : null,
               onTap: () async {
                 Navigator.pop(ctx);
-                final err = await subs.show(pick);
+                final err = await subs.show(pick, say: _sayIfOpen);
                 if (err != null && mounted) showToast(context, err);
               },
             );
@@ -1933,12 +1947,12 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
                   }
                   if (snap.hasError) return note('Không lấy được phụ đề. Kiểm tra mạng rồi thử lại.');
                   final tracks = snap.data ?? const <SubTrack>[];
+                  if (tracks.isEmpty) return note('Video này không có phụ đề.');
                   final vi = subs.vietnamese(tracks);
-                  if (vi == null) return note('Video này không có phụ đề.');
                   final picks = [
-                    vi,
+                    if (vi != null) vi,
                     for (final t in tracks)
-                      if (vi.translate || t.url != vi.track.url) SubPick(t),
+                      if (vi == null || vi.translate || t.url != vi.track.url) SubPick(t),
                   ];
                   return ListView(
                     shrinkWrap: true,

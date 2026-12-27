@@ -19,6 +19,8 @@ dependencies:
   youtube_explode_dart: ^3.1.0
   ffmpeg_kit_flutter_new: ^4.6.1
   flutter_tts: ^4.2.0
+  # Dịch phụ đề sang tiếng Việt ngay trên máy (bộ dịch chính thức của Google).
+  google_mlkit_translation: ^1.0.3
   html: ^0.15.4
   path_provider: ^2.1.4
   shared_preferences: ^2.3.2
