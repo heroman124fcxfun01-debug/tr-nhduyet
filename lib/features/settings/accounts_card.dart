@@ -187,10 +187,18 @@ class _AccountsCardState extends State<AccountsCard> {
     showToast(context, 'Đã xóa toàn bộ đăng nhập trong app.');
   }
 
-  Widget _row(_Acc a, String? note, {String button = 'Đăng xuất', VoidCallback? onTap}) {
+  Widget _row(_Acc a, String? note, {String button = 'Đăng xuất', VoidCallback? onTap, String photo = ''}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(children: [
+        if (photo.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: ClipOval(
+              child: Image.network(photo,
+                  width: 34, height: 34, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            ),
+          ),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(a.name,
@@ -275,7 +283,7 @@ class _AccountsCardState extends State<AccountsCard> {
           else ...[
             if (found.isEmpty) const Text('Chưa đăng nhập tài khoản nào.', style: TextStyle(fontSize: 12.5)),
             for (final a in found) ...[
-              _row(a, _googleNote(a)),
+              _row(a, _googleNote(a), photo: identical(a.urls, googleSites) ? _google?.photo ?? '' : ''),
               if (identical(a.urls, googleSites))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
