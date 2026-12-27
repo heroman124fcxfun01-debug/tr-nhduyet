@@ -15,6 +15,7 @@ import '../../../core/widgets/lux_widgets.dart';
 import '../../web/web_state.dart';
 import 'yt_account.dart';
 import 'yt_channel_api.dart';
+import 'yt_library.dart';
 import 'yt_library_page.dart';
 import 'yt_login_page.dart';
 import 'yt_native_player.dart';
@@ -168,37 +169,51 @@ void showYtPlayer(BuildContext context) {
 
 // ============================================================ Thanh ở dock
 
-/// Các nút của mục YouTube đặt trên dock (khung kính do dock chung vẽ).
+/// Ba nút chính của mục YouTube đặt trên dock (khung kính do dock chung vẽ): Trang chủ, Shorts, Tài khoản.
 class YtNativeBar extends StatelessWidget {
   const YtNativeBar({super.key});
 
   @override
   Widget build(BuildContext context) {
     final yt = NativeYt.i;
-    Widget item(PhosphorDuotoneIconData icon, VoidCallback onTap, {bool on = false, String? tip}) => Expanded(
+    Widget item(String tip, Widget slot, VoidCallback onTap) => Expanded(
           child: Semantics(
             label: tip,
             button: true,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onTap,
-              child: SizedBox(height: 44, child: Center(child: LuxDockSlot(icon: icon, on: on))),
+              child: SizedBox(height: 44, child: Center(child: slot)),
             ),
           ),
         );
-    return ValueListenableBuilder<int>(
-      valueListenable: yt.view,
-      builder: (_, view, __) => Row(
-        children: [
-          item(PhosphorIconsDuotone.house, yt.goHome, on: view == 0, tip: 'Trang chủ YouTube'),
-          item(PhosphorIconsDuotone.magnifyingGlass, () {
-            yt.view.value = 0;
-            yt.askSearch.value++;
-          }, tip: 'Tìm kiếm'),
-          item(PhosphorIconsDuotone.clockCounterClockwise, () => yt.view.value = 1, on: view == 1, tip: 'Đã xem'),
-          item(PhosphorIconsDuotone.playlist, () => yt.view.value = 2, on: view == 2, tip: 'Thư viện'),
-        ],
-      ),
+    return ListenableBuilder(
+      listenable: Listenable.merge([yt, yt.view]),
+      builder: (context, _) {
+        final account = yt.view.value != 0 || (yt.query.isEmpty && yt.inLibraryFeed);
+        final photo = yt.account == true ? (yt.profile?.photo ?? '') : '';
+        return Row(
+          children: [
+            item('Trang chủ YouTube', LuxDockSlot(icon: PhosphorIconsDuotone.house, on: !account), yt.goHome),
+            item('Shorts', const LuxDockSlot(icon: PhosphorIconsDuotone.lightning, on: false),
+                () => openShorts(context, const [])),
+            item(
+              'Tài khoản',
+              LuxDockSlot(
+                icon: PhosphorIconsDuotone.userCircle,
+                on: account,
+                child: photo.isEmpty
+                    ? null
+                    : CircleAvatar(radius: 11, backgroundColor: _card, backgroundImage: NetworkImage(photo)),
+              ),
+              () {
+                yt.view.value = 3;
+                unawaited(yt.loadProfile());
+              },
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -216,6 +231,16 @@ class NativeYtScreen extends StatefulWidget {
     if (_leaveSearch?.call() ?? false) return true;
     final yt = NativeYt.i;
     if (yt.view.value == 2 && (YtLibraryPage.back?.call() ?? false)) return true;
+    // Trang con của Tài khoản thì về Tài khoản.
+    if (yt.view.value == 1 || yt.view.value == 2) {
+      yt.view.value = 3;
+      return true;
+    }
+    if (yt.view.value == 0 && yt.query.isEmpty && yt.inLibraryFeed) {
+      yt.setFeed(YtAccount.home);
+      yt.view.value = 3;
+      return true;
+    }
     if (yt.view.value != 0 || yt.query.isNotEmpty || (yt.account == true && yt.feed != YtAccount.home)) {
       yt.goHome();
       return true;
@@ -240,6 +265,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
     super.initState();
     unawaited(yt.load());
     unawaited(yt.checkAccount());
+    unawaited(YtLibrary.instance.load());
     NativeYtScreen._leaveSearch = () {
       if (!_focus.hasFocus) return false;
       _focus.unfocus();
@@ -329,55 +355,6 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
     openShorts(context, list, start: start);
   }
 
-  void _accountSheet() {
-    _focus.unfocus();
-    unawaited(yt.loadProfile());
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      backgroundColor: _card,
-      showDragHandle: true,
-      builder: (sheet) => Theme(
-        data: _dark(),
-        child: SafeArea(
-          child: ListenableBuilder(
-            listenable: yt,
-            builder: (_, __) {
-              final p = yt.profile;
-              final failed = p == null && yt.profileError.isNotEmpty;
-              Widget row(PhosphorDuotoneIconData icon, String label, VoidCallback onTap) => ListTile(
-                    leading: PhosphorIcon(icon),
-                    title: Text(label),
-                    onTap: () {
-                      Navigator.of(sheet).pop();
-                      onTap();
-                    },
-                  );
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ListTile(
-                    leading: _avatar(20),
-                    title: Text(p?.name ?? (failed ? 'Chưa đọc được tài khoản' : 'Đang đọc tài khoản...'),
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(p?.handle ?? yt.profileError, style: const TextStyle(color: _dim)),
-                  ),
-                  if (failed) row(PhosphorIconsDuotone.signIn, 'Đăng nhập lại', _signIn),
-                  const Divider(height: 1, color: Color(0xFF2A2A30)),
-                  row(PhosphorIconsDuotone.clockCounterClockwise, 'Lịch sử xem', () => _pickFeed(YtAccount.history)),
-                  row(PhosphorIconsDuotone.thumbsUp, 'Video đã thích', () => _pickFeed(YtAccount.liked)),
-                  row(PhosphorIconsDuotone.clock, 'Xem sau', () => _pickFeed(YtAccount.watchLater)),
-                  const Divider(height: 1, color: Color(0xFF2A2A30)),
-                  row(PhosphorIconsDuotone.signOut, 'Đăng xuất', _signOut),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   void dispose() {
     _debounce?.cancel();
@@ -401,8 +378,13 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
   }
 
   void _ask() {
-    _q.selection = TextSelection(baseOffset: 0, extentOffset: _q.text.length);
-    _focus.requestFocus();
+    // Ô tìm chỉ có ở trang chủ: đợi trang đó dựng xong rồi mới đặt con trỏ.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _q.selection = TextSelection(baseOffset: 0, extentOffset: _q.text.length);
+      _focus.requestFocus();
+    });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   void _typed(String text) {
@@ -441,9 +423,9 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
               children: [
                 Column(
                   children: [
-                    _searchBox(),
+                    if (yt.view.value == 0) _searchBox(),
                     Expanded(
-                      child: _focus.hasFocus
+                      child: _focus.hasFocus && yt.view.value == 0
                           ? _suggestions(bottom + MediaQuery.viewInsetsOf(context).bottom)
                           : _body(bottom),
                     ),
@@ -467,25 +449,8 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
   }
 
   Widget _searchBox() => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-        child: Row(
-          children: [
-            Expanded(child: _searchField()),
-            // Đang gõ tìm thì nhường chỗ cho ô chữ.
-            if (!_focus.hasFocus)
-              Semantics(
-                label: 'Tài khoản YouTube',
-                button: true,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => yt.account == true ? _accountSheet() : _signIn(),
-                  child: SizedBox(width: 46, height: 44, child: Center(child: _avatar(16))),
-                ),
-              )
-            else
-              const SizedBox(width: 4),
-          ],
-        ),
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+        child: _searchField(),
       );
 
   Widget _searchField() => TextField(
@@ -494,27 +459,33 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
         textInputAction: TextInputAction.search,
         onChanged: _typed,
         onSubmitted: (_) => _search(),
-        style: const TextStyle(fontSize: 16, color: Colors.white),
+        style: const TextStyle(fontSize: 14.5, color: Colors.white),
         cursorColor: _gold,
         decoration: InputDecoration(
           isDense: true,
           filled: true,
           fillColor: _card,
           hintText: 'Tìm trên YouTube',
-          hintStyle: const TextStyle(color: _dim),
+          hintStyle: const TextStyle(color: _dim, fontSize: 14.5),
+          prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 36),
+          suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 36),
           prefixIcon: _focus.hasFocus
               ? IconButton(
+                  visualDensity: VisualDensity.compact,
                   onPressed: () => _focus.unfocus(),
-                  icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft),
+                  icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 19),
                 )
-              : const PhosphorIcon(PhosphorIconsDuotone.youtubeLogo, color: _gold),
+              : const PhosphorIcon(PhosphorIconsDuotone.youtubeLogo, size: 19, color: _gold),
           suffixIcon: yt.busy
               ? const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                  padding: EdgeInsets.all(10),
+                  child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                 )
-              : IconButton(onPressed: _search, icon: const PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass)),
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+              : IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _search,
+                  icon: const PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 19)),
+          contentPadding: const EdgeInsets.symmetric(vertical: 9),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
           focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
@@ -543,6 +514,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
   Widget _body(double bottom) {
     if (yt.view.value == 1) return _history(bottom);
     if (yt.view.value == 2) return YtLibraryPage(bottomPad: bottom);
+    if (yt.view.value == 3) return _account(bottom);
     final searching = yt.query.isNotEmpty;
     final list = searching ? yt.results : yt.home;
     final loading = searching ? yt.busy : yt.homeBusy;
@@ -657,55 +629,246 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
         child: GestureDetector(
           onTap: onTap,
           child: Container(
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            height: 30,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: _chipFace(on),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (icon != null) ...[PhosphorIcon(icon, size: 17, color: _gold), const SizedBox(width: 4)],
+                if (icon != null) ...[PhosphorIcon(icon, size: 15, color: _gold), const SizedBox(width: 4)],
                 Text(label,
                     style: TextStyle(
-                        fontSize: 13.5, fontWeight: FontWeight.w700, color: on ? _gold : Colors.white)),
+                        fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? _gold : Colors.white)),
               ],
             ),
           ),
         ),
       );
 
+  /// Đã đăng nhập: chọn Đề xuất / Đăng ký. Đang xem danh sách của tài khoản thì là đầu trang có nút về.
   Widget _feedChips() {
-    final signed = yt.account == true;
-    final inLibrary = signed && _library.any((e) => e.$1 == yt.feed);
-    Widget line(List<Widget> chips) => Align(
-          alignment: Alignment.centerLeft,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(children: chips),
-          ),
-        );
+    if (yt.account != true) return const SizedBox(height: 2);
+    if (yt.inLibraryFeed) {
+      return _pageHead(_library.firstWhere((e) => e.$1 == yt.feed).$2, back: () {
+        yt.setFeed(YtAccount.home);
+        yt.view.value = 3;
+      });
+    }
     return Padding(
-      padding: const EdgeInsets.only(top: 2, bottom: 12),
-      child: Column(
-        children: [
-          line([
-            _chip(signed ? 'Đề xuất' : 'Trang chủ', !signed || yt.feed == YtAccount.home,
-                () {
-              if (signed) _pickFeed(YtAccount.home);
-            }),
-            _chip('Shorts', false, () => _openShorts(const [], 0), icon: PhosphorIconsDuotone.lightning),
-            if (signed)
-              _chip('Đăng ký', yt.feed == YtAccount.subscriptions, () => _pickFeed(YtAccount.subscriptions)),
-            if (signed) _chip('Thư viện', inLibrary, () => _pickFeed(YtAccount.history)),
+      padding: const EdgeInsets.only(top: 2, bottom: 10),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(children: [
+            _chip('Đề xuất', yt.feed == YtAccount.home, () => _pickFeed(YtAccount.home)),
+            _chip('Đăng ký', yt.feed == YtAccount.subscriptions, () => _pickFeed(YtAccount.subscriptions)),
           ]),
-          if (inLibrary) ...[
-            const SizedBox(height: 8),
-            line([for (final (id, label) in _library) _chip(label, yt.feed == id, () => _pickFeed(id))]),
+        ),
+      ),
+    );
+  }
+
+  // ---------------- Trang Tài khoản ----------------
+
+  Widget _pageHead(String title, {VoidCallback? back, List<Widget> actions = const []}) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 6, 4),
+        child: Row(
+          children: [
+            if (back != null)
+              IconButton(
+                  tooltip: 'Quay lại',
+                  onPressed: back,
+                  icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 20))
+            else
+              const SizedBox(width: 10),
+            Expanded(
+                child: Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+            ...actions,
           ],
+        ),
+      );
+
+  Widget _account(double bottom) {
+    final signed = yt.account == true;
+    final seen = yt.history.take(15).toList();
+    return ListenableBuilder(
+      listenable: YtLibrary.instance,
+      builder: (context, _) {
+        final colls = YtLibrary.instance.colls;
+        return ListView(
+          padding: EdgeInsets.only(bottom: bottom),
+          children: [
+            _pageHead('Tài khoản', actions: [
+              IconButton(
+                  tooltip: 'Tìm trên YouTube',
+                  onPressed: () {
+                    yt.view.value = 0;
+                    yt.askSearch.value++;
+                  },
+                  icon: const PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 20)),
+              IconButton(
+                  tooltip: 'Cài đặt',
+                  onPressed: () => NavController.current?.onSettings?.call(),
+                  icon: const PhosphorIcon(PhosphorIconsDuotone.gearSix, size: 20)),
+            ]),
+            if (signed) _profileRow() else if (yt.account == false) _signInCard(),
+            if (seen.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 4, 6, 2),
+                child: Row(children: [
+                  const Expanded(
+                      child: Text('Đã xem gần đây', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800))),
+                  TextButton(onPressed: () => yt.view.value = 1, child: const Text('Xem tất cả')),
+                ]),
+              ),
+              _seenRow(seen),
+            ],
+            const Padding(
+              padding: EdgeInsets.fromLTRB(14, 6, 14, 6),
+              child: Text('Thư viện', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            ),
+            if (signed) ...[
+              _libTile('Xem sau', 'Trên tài khoản YouTube', () => _openAccountList(YtAccount.watchLater),
+                  icon: PhosphorIconsDuotone.clock),
+              _libTile('Video đã thích', 'Trên tài khoản YouTube', () => _openAccountList(YtAccount.liked),
+                  icon: PhosphorIconsDuotone.thumbsUp),
+              _libTile('Lịch sử YouTube', 'Trên tài khoản YouTube', () => _openAccountList(YtAccount.history),
+                  icon: PhosphorIconsDuotone.clockCounterClockwise),
+            ],
+            for (var i = 0; i < colls.length; i++)
+              _libTile(colls[i].name, '${colls[i].items.length} video · bộ sưu tập trong app', () => _openColls(i),
+                  icon: PhosphorIconsDuotone.playlist,
+                  thumb: colls[i].items.isEmpty ? '' : colls[i].items.first.thumb),
+            _libTile('Video đã tải xuống', 'Trong máy', () => _openColls(-1, tab: 1),
+                icon: PhosphorIconsDuotone.downloadSimple),
+            _libTile('Quản lý bộ sưu tập', 'Thêm, đổi bìa, đồng bộ, Karaoke', () => _openColls(-1),
+                icon: PhosphorIconsDuotone.stackSimple),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Mở trang bộ sưu tập: [coll] là số bộ (-1 = danh sách bộ), [tab] 1 = video đã tải.
+  void _openColls(int coll, {int tab = 0}) {
+    YtLibraryPage.openAt = coll;
+    YtLibraryPage.openTab = tab;
+    YtLibraryPage.onExit = () => yt.view.value = 3;
+    yt.view.value = 2;
+  }
+
+  void _openAccountList(String id) {
+    if (yt.query.isNotEmpty) yt.goHome();
+    _pickFeed(id);
+    yt.view.value = 0;
+  }
+
+  Widget _profileRow() {
+    final p = yt.profile;
+    final failed = p == null && yt.profileError.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 8, 10),
+      child: Row(
+        children: [
+          _avatar(24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(p?.name ?? (failed ? 'Chưa đọc được tài khoản' : 'Đang đọc tài khoản...'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                Text(p?.handle ?? yt.profileError,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, color: _dim)),
+              ],
+            ),
+          ),
+          TextButton(
+              onPressed: failed ? _signIn : _signOut, child: Text(failed ? 'Đăng nhập lại' : 'Đăng xuất')),
         ],
       ),
     );
   }
+
+  Widget _seenRow(List<YtVideo> list) => SizedBox(
+        height: 122,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          itemCount: list.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (context, i) {
+            final v = list[i];
+            return GestureDetector(
+              onTap: () => openYtVideo(context, v),
+              child: SizedBox(
+                width: 132,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _Thumb(v: v, width: 132, height: 74),
+                    const SizedBox(height: 5),
+                    Text(v.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, height: 1.3)),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+
+  Widget _libTile(String title, String sub, VoidCallback onTap,
+          {required PhosphorDuotoneIconData icon, String thumb = ''}) =>
+      InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: thumb.isEmpty
+                    ? Container(
+                        width: 86,
+                        height: 50,
+                        color: _card,
+                        alignment: Alignment.center,
+                        child: PhosphorIcon(icon, size: 21, color: _gold))
+                    : _picture(thumb, width: 86, height: 50),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text(sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: _dim)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 
   Widget _shortsShelf(List<YtVideo> list) => Padding(
         padding: const EdgeInsets.only(bottom: 16),
@@ -808,25 +971,20 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
       );
 
   Widget _history(double bottom) {
+    final head = _pageHead('Đã xem', back: () => yt.view.value = 3, actions: [
+      if (yt.history.isNotEmpty) TextButton(onPressed: yt.clearHistory, child: const Text('Xóa hết')),
+    ]);
     if (yt.history.isEmpty) {
-      return const Center(child: Text('Chưa xem video nào.', style: TextStyle(color: _dim)));
+      return Column(children: [
+        head,
+        const Expanded(child: Center(child: Text('Chưa xem video nào.', style: TextStyle(color: _dim)))),
+      ]);
     }
     return ListView.builder(
       padding: EdgeInsets.only(bottom: bottom),
       itemCount: yt.history.length + 1,
       itemBuilder: (context, i) {
-        if (i == 0) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 8, 4),
-            child: Row(
-              children: [
-                const Text('Đã xem', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                const Spacer(),
-                TextButton(onPressed: yt.clearHistory, child: const Text('Xóa hết')),
-              ],
-            ),
-          );
-        }
+        if (i == 0) return head;
         final v = yt.history[i - 1];
         return Dismissible(
           key: ValueKey(v.url),

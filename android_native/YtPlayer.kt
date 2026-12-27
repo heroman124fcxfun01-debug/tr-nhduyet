@@ -23,7 +23,10 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.VideoSize
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
@@ -43,6 +46,7 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.view.TextureRegistry
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.services.youtube.ItagItem
+import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import org.schabi.newpipe.extractor.services.youtube.dashmanifestcreators.YoutubeProgressiveDashManifestCreator
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.AudioTrackType
@@ -52,6 +56,7 @@ import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.stream.VideoStream
 import java.io.ByteArrayInputStream
+import java.util.concurrent.atomic.AtomicLong
 
 //region [KOTLIN-IOS-9] Trình phát YouTube
 object YtPlayer {
@@ -77,7 +82,18 @@ object YtPlayer {
     private var frame = false
     private var error = ""
     private var seq = 0
-    private var retriedAt = 0L
+
+    // Lỗi giữa chừng thì tự thử lại vài lần (mỗi lần một cách tải).
+    private var tries = 0
+    private var failedAt = 0L
+    private var retrying = false
+    private const val WAY_CHUNKS = 0 // chia tệp thành đoạn (thường dùng)
+    private const val WAY_HLS = 1 // danh sách HLS YouTube đưa sẵn
+    private const val WAY_FILE = 2 // tải thẳng tệp
+
+    private var hidden = false
+    private var cap = Int.MAX_VALUE // độ cao hình tối đa khi phát HLS
+    private val requestNo = AtomicLong(0)
 
     /** Mục Nhạc: nút trên thông báo / màn khoá là bài trước, bài sau (thay vì lùi, tới 10 giây). */
     private var music = false
@@ -169,7 +185,7 @@ object YtPlayer {
                 "url" to url,
                 "playing" to (p?.playWhenReady == true && p.playbackState != Player.STATE_ENDED &&
                     p.playbackState != Player.STATE_IDLE),
-                "buffering" to (p?.playbackState == Player.STATE_BUFFERING),
+                "buffering" to (retrying || p?.playbackState == Player.STATE_BUFFERING),
                 "ended" to (p?.playbackState == Player.STATE_ENDED),
                 "position" to (p?.currentPosition ?: 0L),
                 "duration" to (p?.duration?.takeIf { it != C.TIME_UNSET } ?: 0L),
@@ -204,19 +220,28 @@ object YtPlayer {
         }
 
         override fun onPlayerError(e: PlaybackException) {
-            // Link hết hạn / bị ngắt: lấy lại luồng một lần rồi phát tiếp đúng chỗ.
-            val now = System.currentTimeMillis()
+            // Link hết hạn / bị chặn giữa chừng: lấy luồng mới rồi phát tiếp đúng chỗ, lần sau đổi cách tải.
             val p = player ?: return
-            if (now - retriedAt > 60_000) {
-                retriedAt = now
-                load(seq, p.currentPosition, p.playWhenReady, true) { _, msg ->
-                    if (msg != null) {
-                        error = msg
-                        push()
-                    }
+            val now = System.currentTimeMillis()
+            if (now - failedAt > 60_000) tries = 0
+            failedAt = now
+            if (tries < 3) {
+                val way = intArrayOf(WAY_CHUNKS, WAY_HLS, WAY_FILE)[tries]
+                tries++
+                retrying = true
+                push()
+                load(seq, p.currentPosition, p.playWhenReady, true, way) { _, msg ->
+                    retrying = false
+                    if (msg != null) error = msg
+                    push()
                 }
             } else {
-                error = "Không phát được (${e.errorCodeName}). Bấm thử lại hoặc đổi chất lượng."
+                error = when (e.errorCode) {
+                    PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "YouTube đang chặn luồng này."
+                    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Mạng chập chờn, chưa phát được."
+                    else -> "Chưa phát được (${e.errorCodeName})."
+                }
                 push()
             }
         }
@@ -369,6 +394,8 @@ object YtPlayer {
         face = null
         url = ""
         error = ""
+        tries = 0
+        retrying = false
         frame = false
         videoW = 0
         videoH = 0
@@ -388,9 +415,16 @@ object YtPlayer {
 
     /** App xuống nền thì ngừng tải/giải mã phần hình, chỉ giữ tiếng (đỡ pin, đỡ mạng). */
     fun setVisible(visible: Boolean) {
+        hidden = !visible
+        applyTracks()
+    }
+
+    private fun applyTracks() {
         val p = player ?: return
+        val side = if (cap == Int.MAX_VALUE) cap else cap * 2 // video dọc cũng đúng mức
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !visible)
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, hidden || audioOnly)
+            .setMaxVideoSize(side, side)
             .build()
     }
 
@@ -413,13 +447,14 @@ object YtPlayer {
             videoW = 0
             videoH = 0
         }
-        // Người dùng bấm "Thử lại": lấy luồng mới và phát theo cách đơn giản hơn.
+        // Người dùng bấm "Thử lại": lấy luồng mới.
         val again = newUrl == url && error.isNotEmpty()
         url = newUrl
         maxHeight = height
         audioOnly = onlyAudio
         error = ""
-        retriedAt = 0L
+        tries = 0
+        retrying = false
         val id: Long = try {
             texture().id()
         } catch (e: Exception) {
@@ -428,7 +463,7 @@ object YtPlayer {
         }
         val mine = ++seq
         push()
-        load(mine, position, play, again) { meta, msg ->
+        load(mine, position, play, again, WAY_CHUNKS) { meta, msg ->
             when {
                 msg != null -> {
                     error = msg
@@ -441,10 +476,13 @@ object YtPlayer {
         }
     }
 
-    private class Loaded(val info: StreamInfo, val source: MediaSource, val height: Int, val heights: List<Int>)
+    private class Loaded(
+        val info: StreamInfo, val source: MediaSource, val height: Int, val heights: List<Int>,
+        val adaptive: Boolean = false
+    )
 
     private fun load(
-        mine: Int, position: Long, play: Boolean, fresh: Boolean,
+        mine: Int, position: Long, play: Boolean, fresh: Boolean, way: Int,
         done: (Map<String, Any>?, String?) -> Unit
     ) {
         val wantUrl = url
@@ -453,8 +491,7 @@ object YtPlayer {
         val wantLabel = label
         YtExtract.background({
             val info = YtExtract.info(wantUrl, fresh)
-            // fresh = lần thử lại sau lỗi: bỏ cách chia đoạn, phát thẳng tệp.
-            build(info, wantHeight, wantAudio, fresh, wantLabel)
+            build(info, wantHeight, wantAudio, way, wantLabel)
         }) { loaded, e ->
             if (mine != seq) {
                 done(null, null)
@@ -464,6 +501,8 @@ object YtPlayer {
                 try {
                     val p = ensurePlayer()
                     shownHeight = loaded.height
+                    cap = if (loaded.adaptive) wantHeight else Int.MAX_VALUE
+                    applyTracks()
                     p.setVideoSurface(texture().surface)
                     p.setMediaSource(loaded.source, position.coerceAtLeast(0L))
                     p.prepare()
@@ -538,11 +577,47 @@ object YtPlayer {
         return aac.maxByOrNull { it.averageBitrate }
     }
 
-    private fun http() = DefaultHttpDataSource.Factory()
-        .setUserAgent(YT_UA)
-        .setAllowCrossProtocolRedirects(true)
-        .setConnectTimeoutMs(15_000)
-        .setReadTimeoutMs(20_000)
+    /**
+     * Tải dữ liệu luồng đúng kiểu trình phát NewPipe (thư viện lấy luồng được viết cho kiểu này): gửi POST,
+     * xưng đúng tên trình đã lấy luồng, chia đoạn bằng tham số "range" và đánh số "rn" trên địa chỉ.
+     * Không đặt userAgent ở factory vì nó đè lên tên đặt cho từng yêu cầu.
+     */
+    private fun http(ranged: Boolean = false, numbered: Boolean = false): DataSource.Factory {
+        val base = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setKeepPostFor302Redirects(true)
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(20_000)
+        return ResolvingDataSource.Factory(base) { spec -> likeNewPipe(spec, ranged, numbered) }
+    }
+
+    private fun likeNewPipe(spec: DataSpec, ranged: Boolean, numbered: Boolean): DataSpec {
+        var link = spec.uri.toString()
+        var from = spec.position
+        var size = spec.length
+        if (spec.uri.path?.startsWith("/videoplayback") == true) {
+            if (numbered && !link.contains("&rn=")) link += "&rn=${requestNo.getAndIncrement()}"
+            val toEnd = size == C.LENGTH_UNSET.toLong()
+            if (ranged && (from != 0L || !toEnd)) {
+                link += "&range=$from-" + if (toEnd) "" else (from + size - 1).toString()
+                from = 0L
+                size = C.LENGTH_UNSET.toLong()
+            }
+        }
+        val agent = if (YoutubeParsingHelper.isVisionOsStreamingUrl(link)) {
+            YoutubeParsingHelper.getVisionOsUserAgent(null)
+        } else {
+            YT_UA
+        }
+        return spec.buildUpon()
+            .setUri(Uri.parse(link))
+            .setPosition(from)
+            .setLength(size)
+            .setHttpMethod(DataSpec.HTTP_METHOD_POST)
+            .setHttpBody(byteArrayOf(0x78, 0))
+            .setHttpRequestHeaders(spec.httpRequestHeaders + mapOf("User-Agent" to agent, "TE" to "trailers"))
+            .build()
+    }
 
     private fun source(s: Stream, itag: ItagItem?, seconds: Long, item: MediaItem, plain: Boolean): MediaSource {
         val link = s.content
@@ -553,15 +628,15 @@ object YtPlayer {
                 val xml = YoutubeProgressiveDashManifestCreator.fromProgressiveStreamingUrl(link, itag, seconds)
                 val manifest = DashManifestParser()
                     .parse(Uri.parse(link), ByteArrayInputStream(xml.toByteArray()))
-                return DashMediaSource.Factory(http()).createMediaSource(manifest, withUri)
+                return DashMediaSource.Factory(http(ranged = true, numbered = true)).createMediaSource(manifest, withUri)
             } catch (e: Exception) {
                 // Thiếu thông tin để chia đoạn: phát thẳng tệp.
             }
         }
-        return ProgressiveMediaSource.Factory(http()).createMediaSource(withUri)
+        return ProgressiveMediaSource.Factory(http(numbered = true)).createMediaSource(withUri)
     }
 
-    private fun build(info: StreamInfo, maxH: Int, onlyAudio: Boolean, plain: Boolean, name: Label): Loaded {
+    private fun build(info: StreamInfo, maxH: Int, onlyAudio: Boolean, way: Int, name: Label): Loaded {
         val item = MediaItem.Builder()
             .setMediaId(info.url)
             .setMediaMetadata(
@@ -578,7 +653,10 @@ object YtPlayer {
 
         fun hlsSource() = HlsMediaSource.Factory(http()).createMediaSource(item.buildUpon().setUri(hls).build())
 
-        if (isLive(info) && hls.isNotEmpty()) return Loaded(info, hlsSource(), 0, emptyList())
+        if (isLive(info) && hls.isNotEmpty()) return Loaded(info, hlsSource(), 0, emptyList(), adaptive = true)
+        if (way == WAY_HLS && hls.isNotEmpty()) return Loaded(info, hlsSource(), 0, heights, adaptive = true)
+        // Không có HLS thì lần thử thứ hai tải thẳng tệp luôn.
+        val plain = way != WAY_CHUNKS
 
         val audio = bestAudio(info)
         val seconds = info.duration
@@ -599,7 +677,7 @@ object YtPlayer {
         }
         val muxed = info.videoStreams.filter { usable(it) }.maxByOrNull { heightOf(it) }
         if (muxed != null) return Loaded(info, source(muxed, null, seconds, item, plain), heightOf(muxed), heights)
-        if (hls.isNotEmpty()) return Loaded(info, hlsSource(), 0, emptyList())
+        if (hls.isNotEmpty()) return Loaded(info, hlsSource(), 0, emptyList(), adaptive = true)
         throw IllegalStateException("Video này không có luồng phát được")
     }
 }

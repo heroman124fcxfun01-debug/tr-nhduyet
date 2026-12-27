@@ -199,22 +199,26 @@ class LuxSkipIcon extends StatelessWidget {
 /// Một ô trên thanh dock phụ (Nhạc, YouTube): mục đang chọn là giọt nước trong viền vàng như dock
 /// chính, không dùng nền đen.
 class LuxDockSlot extends StatelessWidget {
-  const LuxDockSlot({super.key, required this.icon, required this.on});
+  const LuxDockSlot({super.key, required this.icon, required this.on, this.child});
   final PhosphorDuotoneIconData icon;
   final bool on;
+
+  /// Thay cho [icon] (ví dụ ảnh tài khoản).
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {
     final dark = Lux.isDark(context);
     final ink = Theme.of(context).colorScheme.onSurface;
     return SizedBox(
-      width: 48,
-      height: 42,
+      width: 44,
+      height: 36,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          if (on) LiquidLens(size: const Size(48, 42), dark: dark, rim: true, magnify: 1),
-          PhosphorIcon(icon, size: on ? 25 : 22, color: on ? Lux.icon(dark) : ink.withValues(alpha: 0.75)),
+          if (on) LiquidLens(size: const Size(44, 36), dark: dark, rim: true, magnify: 1),
+          child ??
+              PhosphorIcon(icon, size: on ? 21 : 20, color: on ? Lux.icon(dark) : ink.withValues(alpha: 0.75)),
         ],
       ),
     );

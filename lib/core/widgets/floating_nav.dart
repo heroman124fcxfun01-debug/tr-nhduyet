@@ -36,8 +36,8 @@ enum DockId {
 }
 
 /// Kích thước dock dưới cùng (dùng chung để đặt thanh nằm ngay phía trên).
-/// Cao 64 để chứa giọt nước bè khoảng 112×56.
-const double kDockHeight = 64;
+/// Cao 52 (hiện lên khoảng 60 do app phóng 1,15), ngang tầm thanh dưới của YouTube; giọt nước khoảng 92×44.
+const double kDockHeight = 52;
 const double kDockGap = 8;
 const double kDockBottom = 10;
 /// Thanh nhỏ của mục (tủ phim: tìm kiếm, cài đặt, sắp xếp) nổi ngay phía trên dock chính.
@@ -611,7 +611,7 @@ class _CatDockState extends State<CatDock> {
                   child: LuxRoundButton(
                     music ? PhosphorIconsDuotone.musicNotes : PhosphorIconsDuotone.youtubeLogo,
                     size: kDockHeight,
-                    iconSize: 30,
+                    iconSize: 23,
                     black: true,
                     onTap: () => nav.setYtDock(!nav.ytDockOpen),
                   ),
@@ -663,10 +663,10 @@ class _CatDockState extends State<CatDock> {
       child: Center(
         // Biểu tượng của mục đang chọn phóng nhẹ khi viên kính trượt tới (không nảy).
         child: AnimatedScale(
-          scale: on ? 1.16 : 1.0,
+          scale: on ? 1.12 : 1.0,
           duration: const Duration(milliseconds: 320),
           curve: Curves.easeOutCubic,
-          child: PhosphorIcon(d.icon, size: 26, color: Lux.icon(cs.brightness == Brightness.dark)),
+          child: PhosphorIcon(d.icon, size: 21, color: Lux.icon(cs.brightness == Brightness.dark)),
         ),
       ),
     );
@@ -878,7 +878,7 @@ class _ElasticDockState extends State<_ElasticDock>
 
   int get _n => widget.children.length;
   // Ô đang chọn rộng hơn để chứa giọt nước bè; các ô còn lại chia đều phần còn lại.
-  double get _sw => math.min(112.0, _w * 0.32);
+  double get _sw => math.min(92.0, _w * 0.3);
   double get _nw => (_w - _sw) / (_n - 1);
   double get _bw0 => _sw;
 

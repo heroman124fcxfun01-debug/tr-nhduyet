@@ -269,7 +269,7 @@ class YtmPlayer extends ChangeNotifier {
   Future<void> toggle() async {
     if (current == null || loading) return;
     // Trình phát đang thuộc mục YouTube, hoặc bài trước lỗi: mở lại đúng chỗ.
-    if (!_owns || error.isNotEmpty) return _open(index, at: error.isNotEmpty ? Duration.zero : position.value);
+    if (!_owns || error.isNotEmpty) return _open(index, at: position.value);
     await NativePlayer.control.invokeMethod(playing ? 'pause' : 'play');
   }
 

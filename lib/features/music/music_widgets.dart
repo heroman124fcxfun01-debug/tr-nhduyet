@@ -15,6 +15,7 @@ import 'music_models.dart';
 import 'music_player.dart';
 import 'music_store.dart';
 import 'online/platform_api.dart';
+import 'ytm/ytm_widgets.dart' show MiniCapsule, MiniRing;
 
 /// Ảnh bìa vuông; không có ảnh thì hiện biểu tượng của nguồn.
 class TrackCover extends StatelessWidget {
@@ -393,105 +394,35 @@ class MiniPlayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final p = MusicPlayer.instance;
-    // Lớp vẽ riêng: thanh tiến độ nhích không làm vẽ lại cả trang phía sau.
-    return RepaintBoundary(child: ListenableBuilder(
+    return ListenableBuilder(
       listenable: p,
       builder: (context, _) {
         final t = p.current;
         if (t == null) return const SizedBox.shrink();
-        final frac = p.duration.inMilliseconds > 0
-            ? (p.position.inMilliseconds / p.duration.inMilliseconds).clamp(0.0, 1.0)
-            : 0.0;
-        // Vuốt ngang để tắt và cất thanh nhạc.
-        return Dismissible(
-          key: ValueKey('mini-${p.openSerial}'),
-          confirmDismiss: (_) async {
-            await p.stop();
-            return false;
-          },
-          child: GestureDetector(
-          // Bài nhúng đã có khung phát ngay phía trên, bấm vào thanh thì xem thông tin bài.
+        final total = p.duration.inMilliseconds;
+        return MiniCapsule(
+          art: TrackCover(t, size: 34),
+          ring: MiniRing(total > 0 ? p.position.inMilliseconds / total : 0),
+          title: p.embed && p.embedTitle.isNotEmpty ? p.embedTitle : t.title,
+          sub: p.error.isNotEmpty
+              ? p.error
+              : p.loading
+                  ? 'Đang chuẩn bị…'
+                  : p.embed && p.embedArtist.isNotEmpty
+                      ? p.embedArtist
+                      : (t.artist.isEmpty ? musicSrc(t.source).name : t.artist),
+          alert: p.error.isNotEmpty,
+          playing: p.playing,
+          busy: p.loading,
+          onToggle: p.toggle,
+          onNext: p.next,
+          // Bài nhúng đã có khung phát ở đầu trang, bấm vào thanh thì xem thông tin bài.
           onTap: onTap ?? () => p.embed ? showTrackInfo(context, t) : showNowPlaying(context),
-          child: GlassBox(
-            radius: 22,
-            blur: 0,
-            padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    TrackCover(t, size: 44),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(p.embed && p.embedTitle.isNotEmpty ? p.embedTitle : t.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                          Text(
-                            p.error.isNotEmpty
-                                ? p.error
-                                : p.loading
-                                    ? 'Đang chuẩn bị…'
-                                    : p.embed && p.embedArtist.isNotEmpty
-                                        ? p.embedArtist
-                                        : (t.artist.isEmpty ? musicSrc(t.source).name : t.artist),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 12.5,
-                                color: p.error.isNotEmpty
-                                    ? Colors.redAccent
-                                    : cs.onSurface.withValues(alpha: 0.65)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: p.prev,
-                      icon: PhosphorIcon(PhosphorIconsDuotone.skipBack, size: 30, color: cs.onSurface),
-                    ),
-                    p.loading
-                        ? const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(strokeWidth: 3)),
-                          )
-                        : LuxRoundButton(
-                            p.playing ? PhosphorIconsDuotone.pause : PhosphorIconsDuotone.play,
-                            black: true,
-                            size: 40,
-                            iconSize: 20,
-                            onTap: p.toggle,
-                          ),
-                    IconButton(
-                      onPressed: p.next,
-                      icon: PhosphorIcon(PhosphorIconsDuotone.skipForward, size: 30, color: cs.onSurface),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
-                  child: LinearProgressIndicator(
-                    value: frac,
-                    minHeight: 3,
-                    backgroundColor: cs.onSurface.withValues(alpha: 0.12),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ));
+          onDismiss: p.stop,
+        );
       },
-    ));
+    );
   }
 }
 

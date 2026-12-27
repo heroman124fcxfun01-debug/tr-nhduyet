@@ -9,6 +9,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
+import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lux_widgets.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../macro/youtube/yt_account.dart';
@@ -30,6 +31,163 @@ String ytmTime(Duration d) {
 }
 
 /// Ảnh bìa (hoặc ảnh tròn của nghệ sĩ), hiện mờ dần khi tải xong.
+/// Đầu trang mục Nhạc: nút về (nếu có), viên tìm kiếm dài mảnh, nút lọc / cài đặt.
+class YtmTopBar extends StatelessWidget {
+  const YtmTopBar({super.key, required this.field, required this.onMenu, this.onBack});
+  final Widget field;
+  final VoidCallback onMenu;
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      child: Row(
+        children: [
+          if (onBack != null) ...[
+            LuxRoundButton(PhosphorIconsDuotone.arrowLeft, size: 34, iconSize: 16, onTap: onBack),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: GlassBox(
+              height: 36,
+              radius: 99,
+              blur: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: field,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: 'Lọc và cài đặt',
+            child: LuxRoundButton(PhosphorIconsDuotone.slidersHorizontal, size: 34, iconSize: 16, onTap: onMenu),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Thanh phát nhỏ nằm trong khung kính ở đáy (chỗ dock), cạnh nút tròn: ảnh tròn có vòng tiến độ, tên bài,
+/// nút phát / dừng và bài sau. Vuốt ngang để tắt, chạm để mở màn đang phát.
+class MiniCapsule extends StatelessWidget {
+  const MiniCapsule({
+    super.key,
+    required this.art,
+    required this.ring,
+    required this.title,
+    required this.sub,
+    required this.playing,
+    required this.busy,
+    required this.onToggle,
+    required this.onNext,
+    required this.onTap,
+    required this.onDismiss,
+    this.alert = false,
+  });
+
+  /// Ảnh bìa 34×34 (sẽ cắt tròn).
+  final Widget art;
+
+  /// Vòng tiến độ quanh ảnh.
+  final Widget ring;
+  final String title;
+  final String sub;
+  final bool alert;
+  final bool playing;
+  final bool busy;
+  final VoidCallback onToggle;
+  final VoidCallback onNext;
+  final VoidCallback onTap;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Dismissible(
+      key: const ValueKey('mini-capsule'),
+      confirmDismiss: (_) async {
+        onDismiss();
+        return false;
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Row(
+          children: [
+            const SizedBox(width: 2),
+            SizedBox(
+              width: 42,
+              height: 42,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned.fill(child: RepaintBoundary(child: ring)),
+                  ClipOval(child: SizedBox(width: 34, height: 34, child: art)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5, height: 1.25, fontWeight: FontWeight.w800)),
+                  Text(sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 11,
+                          height: 1.3,
+                          color: alert ? cs.error : cs.onSurface.withValues(alpha: 0.62))),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            SizedBox(
+              width: 34,
+              height: 34,
+              child: Center(
+                child: busy
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2))
+                    : LuxRoundButton(playing ? PhosphorIconsDuotone.pause : PhosphorIconsDuotone.play,
+                        black: true, size: 32, iconSize: 15, onTap: onToggle),
+              ),
+            ),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onNext,
+              child: SizedBox(
+                  width: 32,
+                  height: 44,
+                  child: Center(
+                      child: PhosphorIcon(PhosphorIconsDuotone.skipForward, size: 19, color: cs.onSurface))),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Vòng tiến độ mảnh quanh ảnh của [MiniCapsule].
+class MiniRing extends StatelessWidget {
+  const MiniRing(this.value, {super.key});
+  final double value;
+
+  @override
+  Widget build(BuildContext context) => CircularProgressIndicator(
+        value: value.clamp(0.0, 1.0),
+        strokeWidth: 2,
+        color: Lux.thread,
+        backgroundColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12),
+      );
+}
+
 class YtmArt extends StatelessWidget {
   const YtmArt(this.url, {super.key, this.size = 48, this.radius = 8, this.circle = false});
 
@@ -151,10 +309,13 @@ class YtmSongTile extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 6),
                   child: Text(ytmTime(song.duration!), style: TextStyle(fontSize: 12, color: soft)),
                 ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                onPressed: () => ytmSongMenu(context, song, onRemove: onRemove),
-                icon: PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 20, color: soft),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => ytmSongMenu(context, song, onRemove: onRemove),
+                child: SizedBox(
+                    width: 30,
+                    height: 40,
+                    child: Center(child: PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 17, color: soft))),
               ),
             ]),
           ),

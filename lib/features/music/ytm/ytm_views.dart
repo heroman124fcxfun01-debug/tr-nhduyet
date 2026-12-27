@@ -151,11 +151,18 @@ class _YtmHomeViewState extends State<YtmHomeView> {
 const _filters = ['Tất cả', 'Bài hát', 'Album', 'Nghệ sĩ', 'Playlist'];
 
 class YtmSearchView extends StatefulWidget {
-  const YtmSearchView({super.key, required this.pad});
+  const YtmSearchView({super.key, required this.pad, this.onBack, this.onMenu});
   final YtmPad pad;
+
+  /// Mũi tên về trang chủ và nút lọc / cài đặt ở đầu trang.
+  final VoidCallback? onBack;
+  final VoidCallback? onMenu;
 
   /// Nút Back: đang có kết quả thì bỏ kết quả trước.
   static bool Function()? back;
+
+  /// Mở bàn phím ở ô tìm.
+  static VoidCallback? focusField;
 
   @override
   State<YtmSearchView> createState() => _YtmSearchViewState();
@@ -184,6 +191,9 @@ class _YtmSearchViewState extends State<YtmSearchView> {
       if (mounted) setState(() => _recent = p.getStringList('ytm_recent') ?? const []);
     });
     _focus.addListener(() => setState(() {}));
+    YtmSearchView.focusField = () {
+      if (mounted) _focus.requestFocus();
+    };
     YtmSearchView.back = () {
       if (_focus.hasFocus && _query.isNotEmpty) {
         _focus.unfocus();
@@ -206,6 +216,7 @@ class _YtmSearchViewState extends State<YtmSearchView> {
   @override
   void dispose() {
     YtmSearchView.back = null;
+    YtmSearchView.focusField = null;
     _debounce?.cancel();
     _q.dispose();
     _focus.dispose();
@@ -304,44 +315,44 @@ class _YtmSearchViewState extends State<YtmSearchView> {
     return Padding(
       padding: EdgeInsets.only(top: widget.pad.top),
       child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
-          child: GlassBox(
-            radius: 99,
-            blur: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(children: [
-              PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 22, color: cs.onSurface.withValues(alpha: 0.7)),
-              const SizedBox(width: 9),
-              Expanded(
-                child: TextField(
-                  controller: _q,
-                  focusNode: _focus,
-                  textInputAction: TextInputAction.search,
-                  onChanged: _typed,
-                  onSubmitted: _search,
-                  style: const TextStyle(fontSize: 16),
-                  decoration: const InputDecoration(
-                    hintText: 'Tìm bài hát, album, nghệ sĩ...',
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    filled: false,
-                  ),
+        YtmTopBar(
+          onBack: widget.onBack,
+          onMenu: widget.onMenu ?? () {},
+          field: Row(children: [
+            PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 17, color: cs.onSurface.withValues(alpha: 0.6)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _q,
+                focusNode: _focus,
+                textInputAction: TextInputAction.search,
+                onChanged: _typed,
+                onSubmitted: _search,
+                style: const TextStyle(fontSize: 13.5),
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  hintText: 'Tìm bài hát, nghệ sĩ…',
+                  hintStyle: TextStyle(fontSize: 13.5, color: cs.onSurface.withValues(alpha: 0.6)),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  contentPadding: EdgeInsets.zero,
                 ),
               ),
-              if (_q.text.isNotEmpty)
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () {
-                    _q.clear();
-                    setState(() => _suggest = const []);
-                    _focus.requestFocus();
-                  },
-                  icon: const PhosphorIcon(PhosphorIconsDuotone.x, size: 18),
-                ),
-            ]),
-          ),
+            ),
+            if (_q.text.isNotEmpty)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  _q.clear();
+                  setState(() => _suggest = const []);
+                  _focus.requestFocus();
+                },
+                child: const SizedBox(
+                    width: 26, height: 30, child: Center(child: PhosphorIcon(PhosphorIconsDuotone.x, size: 15))),
+              ),
+          ]),
         ),
         SizedBox(
           height: 36,
@@ -351,7 +362,7 @@ class _YtmSearchViewState extends State<YtmSearchView> {
             itemCount: _filters.length,
             separatorBuilder: (_, __) => const SizedBox(width: 7),
             itemBuilder: (_, i) =>
-                LuxButton(label: _filters[i], height: 34, black: i == _filter, onTap: () => _setFilter(i)),
+                LuxButton(label: _filters[i], height: 30, black: i == _filter, onTap: () => _setFilter(i)),
           ),
         ),
         const SizedBox(height: 4),
@@ -553,7 +564,7 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
                     itemCount: tabs.length,
                     separatorBuilder: (_, __) => const SizedBox(width: 7),
                     itemBuilder: (_, i) =>
-                        LuxButton(label: tabs[i], height: 34, black: i == _tab, onTap: () => setState(() => _tab = i)),
+                        LuxButton(label: tabs[i], height: 30, black: i == _tab, onTap: () => setState(() => _tab = i)),
                   ),
                 ),
                 const SizedBox(height: 6),

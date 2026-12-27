@@ -113,7 +113,7 @@ class NativeYt extends ChangeNotifier {
 
   // ---------------- Tìm kiếm ----------------
 
-  /// Đang xem: 0 = trang chủ / kết quả, 1 = lịch sử.
+  /// Đang xem: 0 = trang chủ / kết quả, 1 = đã xem (trên máy), 2 = bộ sưu tập, 3 = tài khoản.
   final ValueNotifier<int> view = ValueNotifier(0);
 
   /// Tăng lên để màn hình đặt con trỏ vào ô tìm.
@@ -143,6 +143,10 @@ class NativeYt extends ChangeNotifier {
   /// Video ngắn nằm trong danh sách đang xem (dãy "Shorts").
   List<YtVideo> shortShelf = [];
   YtProfile? profile;
+
+  /// Đang mở Lịch sử / Đã thích / Xem sau của tài khoản (đi vào từ trang Tài khoản).
+  bool get inLibraryFeed =>
+      account == true && (feed == YtAccount.history || feed == YtAccount.liked || feed == YtAccount.watchLater);
   String profileError = '';
 
   /// Vì sao lần đăng nhập vừa rồi không thành (rỗng = không có gì để báo).

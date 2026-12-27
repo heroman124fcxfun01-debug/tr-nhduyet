@@ -39,7 +39,7 @@ class MusicScreen extends StatefulWidget {
   State<MusicScreen> createState() => _MusicScreenState();
 }
 
-/// Phần của dock phụ: 0 trang chủ, 1 tìm kiếm, 2 thư viện tài khoản, 3 nhạc trên máy.
+/// Phần của mục: 0 trang chủ, 1 tìm kiếm, 2 thư viện tài khoản, 3 nhạc trên máy.
 const int _secLocal = 3;
 
 class _MusicScreenState extends State<MusicScreen> {
@@ -58,11 +58,16 @@ class _MusicScreenState extends State<MusicScreen> {
   @override
   void initState() {
     super.initState();
-    widget.nav.musicBar = () => _navBar();
+    widget.nav.musicBar = _dockPlayer;
     // Chỉ khi trình phát nhúng cũ (WebView) đang mở thì menu mới bỏ hiệu ứng cho đỡ giật.
     widget.nav.musicHeavy = () => MusicPlayer.instance.embed;
     MusicStore.instance.load();
     MusicPlayer.instance.addListener(_localStarted);
+    MusicPlayer.instance.addListener(_playerKind);
+    YtmPlayer.i.addListener(_playerKind);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _playerKind();
+    });
     MusicScreen.library = () => true;
     MusicScreen.back = () async {
       if (YtmNav.i.pop()) return true;
@@ -82,6 +87,8 @@ class _MusicScreenState extends State<MusicScreen> {
   @override
   void dispose() {
     MusicPlayer.instance.removeListener(_localStarted);
+    MusicPlayer.instance.removeListener(_playerKind);
+    YtmPlayer.i.removeListener(_playerKind);
     widget.nav.musicBar = null;
     widget.nav.musicHeavy = null;
     MusicScreen.back = null;
@@ -93,6 +100,48 @@ class _MusicScreenState extends State<MusicScreen> {
   /// Bắt đầu phát nhạc trên máy thì tắt trình phát YouTube Music, khỏi có hai thanh phát.
   void _localStarted() {
     if (MusicPlayer.instance.loading && YtmPlayer.i.current != null) unawaited(YtmPlayer.i.stop());
+  }
+
+  /// Viên phát nhạc ở đáy (chỗ dock), chỉ hiện khi đang có bài.
+  Widget? _dockPlayer() => switch (_kind) {
+        1 => const MiniPlayer(),
+        2 => const YtmMiniPlayer(),
+        _ => null,
+      };
+
+  /// 0 = không phát gì, 1 = nhạc trên máy, 2 = YouTube Music. Đổi loại thì báo dock dựng lại.
+  int _kind = 0;
+  void _playerKind() {
+    final k = MusicPlayer.instance.current != null ? 1 : (YtmPlayer.i.current != null ? 2 : 0);
+    if (k == _kind) return;
+    _kind = k;
+    widget.nav.bump();
+  }
+
+  void _openSearch() {
+    _show(1);
+    WidgetsBinding.instance.addPostFrameCallback((_) => YtmSearchView.focusField?.call());
+  }
+
+  /// Đầu trang: viên tìm kiếm mảnh và nút lọc / cài đặt.
+  Widget _topBar(int section) {
+    final cs = Theme.of(context).colorScheme;
+    final dim = cs.onSurface.withValues(alpha: 0.6);
+    return YtmTopBar(
+      onBack: section == 0 ? null : () => _show(0),
+      onMenu: _moreMenu,
+      field: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _openSearch,
+        child: Row(children: [
+          PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 17, color: dim),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text('Tìm bài hát, nghệ sĩ…',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: dim))),
+        ]),
+      ),
+    );
   }
 
   void _show(int i) {
@@ -140,8 +189,9 @@ class _MusicScreenState extends State<MusicScreen> {
           bottom: false,
           child: _PlayerInset(
             builder: (extra) {
-              final pad = (top: extra > 12 ? extra : 8.0, bottom: barTop + 12);
-              return YtmPageStack(pad: pad, root: _sections(pad));
+              final pad = (top: extra, bottom: barTop + 12);
+              // Trang con (album, nghệ sĩ...) chừa thêm chút ở mép trên.
+              return YtmPageStack(pad: (top: extra < 6 ? 6.0 : extra, bottom: pad.bottom), root: _sections(pad));
             },
           ),
         ),
@@ -151,27 +201,27 @@ class _MusicScreenState extends State<MusicScreen> {
           left: 12,
           right: 12,
           top: MediaQuery.viewPaddingOf(context).top + 6,
-          child: const Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              EmbedHost(),
-              SizedBox(height: 4),
-              MiniPlayer(),
-              YtmMiniPlayer(),
-            ],
-          ),
+          child: const EmbedHost(),
         ),
       ],
     );
   }
 
   Widget _sections(YtmPad pad) {
+    final below = (top: 4.0, bottom: pad.bottom);
+    // Các trang (trừ tìm kiếm, có ô riêng) nằm dưới đầu trang chung.
+    Widget withBar(int i, Widget child) => Column(
+          children: [
+            SizedBox(height: pad.top),
+            _topBar(i),
+            Expanded(child: child),
+          ],
+        );
     Widget view(int i) => switch (i) {
-          0 => YtmHomeView(pad: pad),
-          1 => YtmSearchView(pad: pad),
-          2 => YtmLibraryView(pad: pad),
-          _ => Padding(padding: EdgeInsets.only(top: pad.top), child: _body(pad.bottom)),
+          0 => withBar(0, YtmHomeView(pad: below)),
+          1 => YtmSearchView(pad: pad, onBack: () => _show(0), onMenu: _moreMenu),
+          2 => withBar(2, YtmLibraryView(pad: below)),
+          _ => withBar(_secLocal, _body(pad.bottom)),
         };
     return Stack(
       fit: StackFit.expand,
@@ -183,48 +233,16 @@ class _MusicScreenState extends State<MusicScreen> {
     );
   }
 
-  /// Thanh dưới của mục Music: các phần và nút thao tác.
-  Widget _navBar() {
-    final cs = Theme.of(context).colorScheme;
-    Widget item(int i, String tip, PhosphorDuotoneIconData icon) {
-      final on = _sec == i;
-      return Expanded(
-        child: Tooltip(
-          message: tip,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _show(i),
-            child: Center(child: LuxDockSlot(icon: icon, on: on)),
-          ),
-        ),
-      );
-    }
-
-    return Row(
-      children: [
-        item(0, 'Trang chủ', PhosphorIconsDuotone.houseSimple),
-        item(1, 'Tìm kiếm', PhosphorIconsDuotone.magnifyingGlass),
-        item(2, 'Thư viện', PhosphorIconsDuotone.books),
-        item(_secLocal, 'Nhạc trên máy', PhosphorIconsDuotone.folderSimple),
-        Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _moreMenu,
-            child: Center(child: PhosphorIcon(PhosphorIconsDuotone.dotsThree, size: 24, color: cs.onSurface)),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Nút ba chấm: nhạc trên máy là thêm nhạc; còn lại là tải lại, đồng bộ, tài khoản.
+  /// Nút lọc / cài đặt: chuyển phần, thêm nhạc, tải lại, đồng bộ, tài khoản.
   void _moreMenu() {
-    if (_sec == _secLocal) {
-      _addMenu();
-      return;
-    }
     final signed = YtmStore.i.signedIn == true;
     showNeoMenu(context, [
+      if (_sec != 0) NeoMenuItem('Trang chủ', PhosphorIconsDuotone.houseSimple, () => _show(0)),
+      if (_sec != 2) NeoMenuItem('Thư viện', PhosphorIconsDuotone.books, () => _show(2)),
+      if (_sec != _secLocal)
+        NeoMenuItem('Nhạc trên máy', PhosphorIconsDuotone.folderSimple, () => _show(_secLocal))
+      else
+        NeoMenuItem('Thêm nhạc', PhosphorIconsDuotone.plusCircle, _addMenu),
       NeoMenuItem('Tải lại trang chủ', PhosphorIconsDuotone.arrowClockwise, () {
         _show(0);
         YtmStore.i.refreshHome();
@@ -576,9 +594,7 @@ class _PlayerInsetState extends State<_PlayerInset> {
   static double _measure() {
     final p = MusicPlayer.instance;
     final t = p.current;
-    final yt = YtmPlayer.i.current != null ? kYtmMiniHeight : 0.0;
-    if (t == null) return yt > 0 ? yt + 8 : 12;
-    return 92 + yt + (p.embed ? embedHeight(t.source) + 4 : 0);
+    return t != null && p.embed ? embedHeight(t.source) + 8 : 0;
   }
 
   void _changed() {
@@ -590,13 +606,11 @@ class _PlayerInsetState extends State<_PlayerInset> {
   void initState() {
     super.initState();
     MusicPlayer.instance.addListener(_changed);
-    YtmPlayer.i.addListener(_changed);
   }
 
   @override
   void dispose() {
     MusicPlayer.instance.removeListener(_changed);
-    YtmPlayer.i.removeListener(_changed);
     super.dispose();
   }
 

@@ -1,4 +1,4 @@
-/// Thanh phát nhỏ trên đầu mục Nhạc và màn "đang phát" (ảnh bìa lớn, tua, trộn, lặp, hàng đợi).
+/// Thanh phát nhỏ ở đáy mục Nhạc và màn "đang phát" (ảnh bìa lớn, tua, trộn, lặp, hàng đợi).
 library;
 
 import 'dart:async';
@@ -9,92 +9,61 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../../core/theme/lux.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lux_widgets.dart';
+import '../music_models.dart';
+import '../music_player.dart';
+import 'ytm_models.dart';
 import 'ytm_nav.dart';
 import 'ytm_player.dart';
 import 'ytm_store.dart';
 import 'ytm_widgets.dart';
 
-/// Chiều cao phần thanh phát chiếm (kể cả khoảng cách) để các trang chừa chỗ.
-const double kYtmMiniHeight = 70;
-
+/// Thanh phát nhỏ của YouTube Music (đặt ở đáy, chỗ dock).
 class YtmMiniPlayer extends StatelessWidget {
   const YtmMiniPlayer({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final p = YtmPlayer.i;
-    return RepaintBoundary(
-      child: ListenableBuilder(
-        listenable: p,
-        builder: (context, _) {
-          final s = p.current;
-          if (s == null) return const SizedBox.shrink();
-          final sub = p.error.isNotEmpty ? p.error : (p.loading ? 'Đang tải…' : s.artistText);
-          // Vuốt ngang để tắt hẳn.
-          return Dismissible(
-            key: const ValueKey('ytm-mini'),
-            confirmDismiss: (_) async {
-              await p.stop();
-              return false;
+    return ListenableBuilder(
+      listenable: p,
+      builder: (context, _) {
+        final s = p.current;
+        if (s == null) return const SizedBox.shrink();
+        return MiniCapsule(
+          art: YtmArt(s.thumbnail, size: 34, radius: 17),
+          ring: ValueListenableBuilder<Duration>(
+            valueListenable: p.position,
+            builder: (_, pos, __) {
+              final total = p.duration.inMilliseconds;
+              return MiniRing(total > 0 ? pos.inMilliseconds / total : 0);
             },
-            child: GestureDetector(
-              onTap: () => showYtmNowPlaying(context),
-              child: GlassBox(
-                radius: 20,
-                blur: 0,
-                padding: const EdgeInsets.fromLTRB(8, 6, 4, 4),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Row(children: [
-                    YtmArt(s.thumbnail, size: 42, radius: 10),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(s.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-                        Text(sub,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 12,
-                                color: p.error.isNotEmpty ? cs.error : cs.onSurface.withValues(alpha: 0.65))),
-                      ]),
-                    ),
-                    IconButton(
-                        visualDensity: VisualDensity.compact,
-                        onPressed: p.prev,
-                        icon: const PhosphorIcon(PhosphorIconsDuotone.skipBack, size: 24)),
-                    _PlayButton(size: 38),
-                    IconButton(
-                        visualDensity: VisualDensity.compact,
-                        onPressed: p.next,
-                        icon: const PhosphorIcon(PhosphorIconsDuotone.skipForward, size: 24)),
-                  ]),
-                  const SizedBox(height: 4),
-                  ValueListenableBuilder<Duration>(
-                    valueListenable: p.position,
-                    builder: (_, pos, __) {
-                      final total = p.duration.inMilliseconds;
-                      return ClipRRect(
-                        borderRadius: BorderRadius.circular(2),
-                        child: LinearProgressIndicator(
-                          value: total > 0 ? (pos.inMilliseconds / total).clamp(0.0, 1.0) : 0,
-                          minHeight: 2.5,
-                          backgroundColor: cs.onSurface.withValues(alpha: 0.12),
-                        ),
-                      );
-                    },
-                  ),
-                ]),
-              ),
-            ),
-          );
-        },
-      ),
+          ),
+          title: s.title,
+          sub: p.error.isNotEmpty ? p.error : (p.loading ? 'Đang tải…' : s.artistText),
+          alert: p.error.isNotEmpty,
+          playing: p.playing,
+          busy: p.loading || p.buffering,
+          onToggle: p.toggle,
+          onNext: p.next,
+          onTap: () => showYtmNowPlaying(context),
+          onDismiss: p.stop,
+        );
+      },
     );
   }
+}
+
+/// Đường dự phòng khi luồng bị chặn: trình phát nhúng chính thức của YouTube (không phát nền).
+void _officialPlayer(BuildContext context, SongItem s) {
+  Navigator.of(context).pop();
+  unawaited(YtmPlayer.i.stop());
+  unawaited(MusicPlayer.instance.playOne(Track(
+      source: 'ytmusic',
+      sourceId: s.videoId,
+      title: s.title,
+      artist: s.artistText,
+      cover: s.thumbnail,
+      durationMs: s.duration?.inMilliseconds ?? 0)));
 }
 
 /// Nút phát / tạm dừng, xoay tròn khi đang lấy bài.
@@ -242,7 +211,19 @@ class _NowPlayingState extends State<_NowPlaying> {
                 if (p.error.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
-                    child: Text(p.error, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: cs.error)),
+                    child: Column(children: [
+                      Text(p.error, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: cs.error)),
+                      const SizedBox(height: 8),
+                      LuxButton(
+                        label: 'Phát bằng trình phát YouTube',
+                        icon: PhosphorIconsDuotone.youtubeLogo,
+                        height: 32,
+                        onTap: () => _officialPlayer(context, s),
+                      ),
+                      const SizedBox(height: 4),
+                      Text('Trình phát chính thức: chỉ phát khi đang mở app.',
+                          textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: soft)),
+                    ]),
                   ),
                 RepaintBoundary(
                   child: ValueListenableBuilder<Duration>(
