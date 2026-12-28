@@ -1070,15 +1070,15 @@ class WebErrorPage extends StatelessWidget {
     required this.message,
     required this.url,
     required this.onRetry,
-    this.onProceed,
+    this.insecure = false,
   });
 
   final String message;
   final String url;
   final VoidCallback onRetry;
 
-  /// Có khi lỗi chứng chỉ: cho phép vẫn tiếp tục (không an toàn).
-  final VoidCallback? onProceed;
+  /// Lỗi chứng chỉ: trang bị chặn hẳn.
+  final bool insecure;
 
   @override
   Widget build(BuildContext context) {
@@ -1091,10 +1091,10 @@ class WebErrorPage extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              PhosphorIcon(onProceed != null ? PhosphorIconsDuotone.shieldWarning : PhosphorIconsDuotone.cloudSlash,
+              PhosphorIcon(insecure ? PhosphorIconsDuotone.shieldWarning : PhosphorIconsDuotone.cloudSlash,
                   size: 54, color: cs.onSurfaceVariant),
               const SizedBox(height: 14),
-              Text(onProceed != null ? 'Kết nối không an toàn' : 'Không mở được trang',
+              Text(insecure ? 'Kết nối không an toàn' : 'Không mở được trang',
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
               const SizedBox(height: 8),
               Text(message,
@@ -1111,11 +1111,6 @@ class WebErrorPage extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   FilledButton(onPressed: onRetry, child: const Text('Thử lại')),
-                  if (onProceed != null) ...[
-                    const SizedBox(width: 10),
-                    OutlinedButton(
-                        onPressed: onProceed, child: const Text('Vẫn tiếp tục')),
-                  ],
                 ],
               ),
             ],

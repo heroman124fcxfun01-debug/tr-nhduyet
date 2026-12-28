@@ -185,6 +185,9 @@ class _EmbedViewState extends State<_EmbedView> implements EmbedBridge {
         useShouldOverrideUrlLoading: true,
         disableVerticalScroll: true,
         disableHorizontalScroll: true,
+        allowFileAccess: false,
+        allowContentAccess: false,
+        safeBrowsingEnabled: true,
       )),
       onWebViewCreated: (c) {
         _web = c;

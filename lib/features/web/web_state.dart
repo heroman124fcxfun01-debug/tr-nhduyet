@@ -106,7 +106,7 @@ class BrowserTab {
   /// Người dùng vừa bấm "Vẫn mở": cho qua mọi bước chuyển trang tới lúc này.
   DateTime trustUntil = DateTime(0);
 
-  /// Lỗi tải trang (rỗng nếu không lỗi) và host bị lỗi chứng chỉ (cho phép vẫn tiếp tục).
+  /// Lỗi tải trang (rỗng nếu không lỗi) và host bị lỗi chứng chỉ (chứng chỉ sai).
   String error = '';
   String sslHost = '';
 
@@ -435,8 +435,6 @@ class WebState extends ChangeNotifier {
     changed();
   }
 
-  /// Host đã được người dùng cho phép vẫn tiếp tục dù chứng chỉ lỗi (chỉ trong phiên này).
-  final Set<String> sslAllowed = {};
 
   /// Trang không có HTTPS: không nâng cấp nữa (chỉ trong phiên này).
   final Set<String> httpFallback = {};

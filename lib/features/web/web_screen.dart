@@ -1823,10 +1823,7 @@ class _WebScreenState extends State<WebScreen> {
       },
       onReceivedServerTrustAuthRequest: (c, challenge) async {
         final host = challenge.protectionSpace.host;
-        if (web.sslAllowed.contains(host) && !isSignInPage(host)) {
-          return ServerTrustAuthResponse(
-              action: ServerTrustAuthResponseAction.PROCEED);
-        }
+        // Chứng chỉ sai thì luôn huỷ, không có lối "vẫn tiếp tục".
         if (mounted && !stale()) {
           setState(() {
             t.loading = false;
@@ -1902,13 +1899,7 @@ class _WebScreenState extends State<WebScreen> {
             setState(() => t.error = '');
             t.controller?.reload();
           },
-          onProceed: t.sslHost.isEmpty || isSignInPage(t.sslHost)
-              ? null
-              : () {
-                  web.sslAllowed.add(t.sslHost);
-                  setState(() => t.error = '');
-                  t.controller?.reload();
-                },
+          insecure: t.sslHost.isNotEmpty,
         ),
       ],
     );

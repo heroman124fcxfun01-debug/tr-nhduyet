@@ -1,5 +1,5 @@
 /// Trang đăng nhập / tài khoản: nơi gõ mật khẩu nên bảo vệ chặt hơn (không chạy userscript,
-/// không cho "vẫn tiếp tục" khi chứng chỉ sai).
+/// không tự chặn như trang quảng cáo).
 bool isSignInPage(String url) {
   final u = Uri.tryParse(url.contains('://') ? url : 'https://$url');
   if (u == null || u.host.isEmpty) return false;
