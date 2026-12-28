@@ -208,11 +208,15 @@ class _BatchCoverState extends State<_BatchCover> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(t.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 11.5, height: 1.2, fontWeight: FontWeight.w700)),
+                    // Cao cố định để tên 1 dòng hay 2 dòng thì ô ảnh vẫn bằng nhau, không hở đáy.
+                    SizedBox(
+                      height: MediaQuery.textScalerOf(context).scale(30),
+                      child: Text(t.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 11.5, height: 1.2, fontWeight: FontWeight.w700)),
+                    ),
                   ]),
                 );
               },
