@@ -7,10 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/theme/lux.dart';
+import '../../../core/widgets/pane_look.dart';
 import '../../../core/widgets/lux_widgets.dart';
 import '../../macro/youtube/yt_comments.dart';
 import '../music_models.dart';
 import '../music_player.dart';
+import 'osu_style.dart';
 import 'ytm_lyrics.dart';
 import 'ytm_models.dart';
 import 'ytm_nav.dart';
@@ -108,7 +110,9 @@ Future<void> showYtmNowPlaying(BuildContext context) {
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => const _NowPlaying(),
+    builder: (_) => Osu.on
+        ? Theme(data: PaneLook.music.theme(), child: LookScope(look: PaneLook.music, child: const _NowPlaying()))
+        : const _NowPlaying(),
   );
 }
 
@@ -130,13 +134,15 @@ class _NowPlayingState extends State<_NowPlaying> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final osu = Osu.on;
     final cs = theme.colorScheme;
     final soft = cs.onSurface.withValues(alpha: 0.65);
-    final accent = Lux.accentText(Lux.isDark(context));
+    final accent = osu ? Osu.pink : Lux.accentText(Lux.isDark(context));
     final p = YtmPlayer.i;
     final width = MediaQuery.sizeOf(context).width;
     return Container(
       height: MediaQuery.sizeOf(context).height * 0.94,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: theme.scaffoldBackgroundColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -148,7 +154,7 @@ class _NowPlayingState extends State<_NowPlaying> {
           if (s == null) return const Center(child: Text('Chưa phát bài nào.'));
           final liked = YtmStore.i.liked.contains(s.videoId);
           final upNext = p.queue.length - p.index - 1;
-          return CustomScrollView(slivers: [
+          final scroll = CustomScrollView(slivers: [
             SliverToBoxAdapter(
               child: Column(children: [
                 const SizedBox(height: 8),
@@ -162,11 +168,14 @@ class _NowPlayingState extends State<_NowPlaying> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: Row(children: [
-                  IconButton(
-                      tooltip: 'Thu gọn',
-                      style: _roomy(36),
-                      onPressed: () => Navigator.pop(context),
-                      icon: const PhosphorIcon(PhosphorIconsDuotone.caretDown, size: 18)),
+                  if (osu)
+                    OsuRound(PhosphorIconsFill.caretDown, label: 'Thu gọn', size: 38, onTap: () => Navigator.pop(context))
+                  else
+                    IconButton(
+                        tooltip: 'Thu gọn',
+                        style: _roomy(36),
+                        onPressed: () => Navigator.pop(context),
+                        icon: const PhosphorIcon(PhosphorIconsDuotone.caretDown, size: 18)),
                   Expanded(
                     child: Text(p.from.isEmpty ? 'Đang phát' : p.from,
                         textAlign: TextAlign.center,
@@ -174,19 +183,29 @@ class _NowPlayingState extends State<_NowPlaying> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: soft)),
                   ),
-                  IconButton(
-                      tooltip: 'Tuỳ chọn bài',
-                      style: _roomy(36),
-                      onPressed: () => ytmSongMenu(context, s),
-                      icon: const PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 18)),
+                  if (osu)
+                    OsuRound(PhosphorIconsBold.dotsThreeVertical,
+                        label: 'Tuỳ chọn bài', size: 38, color: Osu.pink, onTap: () => ytmSongMenu(context, s))
+                  else
+                    IconButton(
+                        tooltip: 'Tuỳ chọn bài',
+                        style: _roomy(36),
+                        onPressed: () => ytmSongMenu(context, s),
+                        icon: const PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 18)),
                   ]),
                 ),
                 const SizedBox(height: 10),
                 RepaintBoundary(
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 260),
-                    child: YtmArt(s.thumbnail,
-                        key: ValueKey(s.videoId), size: (width - 80).clamp(160.0, 340.0), radius: 22),
+                    child: osu
+                        ? OsuDisc(
+                            key: ValueKey('disc-${s.videoId}'),
+                            size: (width - 44).clamp(200.0, 360.0),
+                            playing: p.playing,
+                            child: YtmArt(s.thumbnail, size: (width - 44).clamp(200.0, 360.0) * 0.72, circle: true))
+                        : YtmArt(s.thumbnail,
+                            key: ValueKey(s.videoId), size: (width - 80).clamp(160.0, 340.0), radius: 22),
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -212,7 +231,11 @@ class _NowPlayingState extends State<_NowPlaying> {
                         ),
                       ]),
                     ),
-                    IconButton(
+                    if (osu)
+                      OsuRound(liked ? PhosphorIconsFill.heart : PhosphorIconsBold.heart,
+                          label: 'Thích', size: 44, color: Osu.pink, onTap: () => ytmToggleLike(context, s))
+                    else
+                      IconButton(
                       style: _roomy(38),
                       onPressed: () => ytmToggleLike(context, s),
                       icon: PhosphorIcon(PhosphorIconsDuotone.heart,
@@ -249,7 +272,9 @@ class _NowPlayingState extends State<_NowPlaying> {
                       return Column(children: [
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: Slider(
+                          child: SliderTheme(
+                              data: osu ? SliderTheme.of(context).merge(osuSlider) : SliderTheme.of(context),
+                              child: Slider(
                             value: at,
                             max: max,
                             onChanged: total <= 0 ? null : (v) => setState(() => _drag = v),
@@ -257,7 +282,7 @@ class _NowPlayingState extends State<_NowPlaying> {
                               unawaited(p.seek(Duration(milliseconds: v.round())));
                               setState(() => _drag = null);
                             },
-                          ),
+                          )),
                         ),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 30),
@@ -271,6 +296,21 @@ class _NowPlayingState extends State<_NowPlaying> {
                     },
                   ),
                 ),
+                if (osu)
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                    OsuRound(PhosphorIconsBold.shuffle,
+                        label: 'Trộn bài', size: 44, color: p.shuffle ? Osu.pink : Osu.cyan, onTap: p.toggleShuffle),
+                    OsuRound(PhosphorIconsBold.skipBack, label: 'Bài trước', size: 46, color: Osu.pink, active: false, onTap: p.prev),
+                    if (p.loading || p.buffering)
+                      const SizedBox(width: 68, height: 68, child: Center(child: CircularProgressIndicator(color: Osu.pink)))
+                    else
+                      OsuRound(p.playing ? PhosphorIconsFill.pause : PhosphorIconsFill.play,
+                          label: p.playing ? 'Tạm dừng' : 'Phát', size: 68, color: Osu.pink, big: true, onTap: p.toggle),
+                    OsuRound(PhosphorIconsBold.skipForward, label: 'Bài sau', size: 46, color: Osu.pink, active: false, onTap: p.next),
+                    OsuRound(p.repeat == 2 ? PhosphorIconsBold.repeatOnce : PhosphorIconsBold.repeat,
+                        label: 'Lặp lại', size: 44, color: p.repeat == 0 ? Osu.cyan : Osu.pink, onTap: p.cycleRepeat),
+                  ])
+                else
                 Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                   IconButton(
                     tooltip: 'Trộn bài',
@@ -304,6 +344,26 @@ class _NowPlayingState extends State<_NowPlaying> {
                   ),
                 ]),
                 const SizedBox(height: 12),
+                if (osu)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Row(children: [
+                      Expanded(
+                          child: _OsuAction('Lời bài hát', PhosphorIconsBold.fileText, Osu.pink,
+                              () => unawaited(showYtmLyrics(context, s)))),
+                      const SizedBox(width: 12),
+                      Expanded(
+                          child: _OsuAction(
+                              'Bình luận',
+                              PhosphorIconsBold.chatCircleText,
+                              Osu.cyan,
+                              () => unawaited(showYtComments(context,
+                                  url: 'https://www.youtube.com/watch?v=${s.videoId}',
+                                  color: theme.scaffoldBackgroundColor)),
+                              left: true)),
+                    ]),
+                  )
+                else
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   LuxButton(
                       label: 'Lời bài hát',
@@ -355,8 +415,55 @@ class _NowPlayingState extends State<_NowPlaying> {
               ),
             ),
           ]);
+          if (!osu) return scroll;
+          return Stack(fit: StackFit.expand, children: [
+            // Bìa bài làm nền: giải mã cỡ rất nhỏ rồi kéo to, mờ sẵn mà không tốn như bộ lọc làm mờ.
+            if (s.thumbnail.isNotEmpty)
+              Image.network(s.thumbnail,
+                  fit: BoxFit.cover,
+                  cacheWidth: 48,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            const DecoratedBox(
+                decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: [0, 0.45, 0.75],
+                        colors: [Color(0x9912111A), Color(0xCC12111A), Color(0xFA12111A)]))),
+            scroll,
+          ]);
         },
       ),
     );
   }
+}
+
+/// Nút vát "Lời bài hát" / "Bình luận".
+class _OsuAction extends StatelessWidget {
+  const _OsuAction(this.label, this.icon, this.color, this.onTap, {this.left = false});
+  final String label;
+  final PhosphorIconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  final bool left;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: OsuSlant(
+          edge: color,
+          skew: 12,
+          left: left,
+          child: SizedBox(
+            height: 40,
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              PhosphorIcon(icon, size: 17, color: color),
+              const SizedBox(width: 7),
+              Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        ),
+      );
 }

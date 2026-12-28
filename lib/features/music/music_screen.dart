@@ -195,12 +195,16 @@ class _MusicScreenState extends State<MusicScreen> {
             data: look.theme(),
             child: LookScope(
               look: look,
+              // Phong cách osu! tự vẽ khung neon nên không lồng thêm khung nền chung.
+              framed: look.osu,
               child: ColoredBox(
                 color: look.solid,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     if (look.clear) const GlassBackdrop(key: ValueKey('music-bg')),
+                    // osu! luôn nền tối: phủ lớp xanh đen lên ảnh nền để chữ trắng đọc được.
+                    if (look.clear && look.osu) const ColoredBox(key: ValueKey('music-osu-dim'), color: Color(0xD012111A)),
                     SafeArea(
                       key: const ValueKey('music-body'),
                       bottom: false,

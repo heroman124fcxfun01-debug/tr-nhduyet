@@ -56,6 +56,16 @@ flutter:
           weight: 600
         - asset: assets/fonts/be_vietnam_pro_bold.ttf
           weight: 700
+    - family: Exo2
+      fonts:
+        - asset: assets/fonts/exo2_500.ttf
+          weight: 500
+        - asset: assets/fonts/exo2_600.ttf
+          weight: 600
+        - asset: assets/fonts/exo2_700.ttf
+          weight: 700
+        - asset: assets/fonts/exo2_800.ttf
+          weight: 800
     - family: CrimsonPro
       fonts:
         - asset: assets/fonts/crimson_pro.ttf

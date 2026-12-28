@@ -93,7 +93,7 @@ class AppSettings extends ChangeNotifier {
     transStyle = (p.getInt('as_trans') ?? 0).clamp(0, 4).toInt();
     glassWebBlur = p.getBool('as_gwb') ?? true;
     ytLook = (p.getInt('as_ytlook') ?? 2).clamp(0, 3).toInt();
-    ytmLook = (p.getInt('as_ytmlook') ?? 2).clamp(0, 3).toInt();
+    ytmLook = (p.getInt('as_ytmlook') ?? 2).clamp(0, 7).toInt();
     if (bgPath.isNotEmpty && !File(bgPath).existsSync()) bgPath = '';
     loaded = true;
     notifyListeners();

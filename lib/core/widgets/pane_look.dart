@@ -11,35 +11,41 @@ import 'lux_widgets.dart';
 /// Trong suốt thì thấy ảnh nền của app phía sau, còn chữ và video vẫn nằm trên khung trắng / đen.
 @immutable
 class PaneLook {
-  const PaneLook(this.value);
+  const PaneLook(this.value, {this.osu = false});
+
+  /// Phong cách osu! (chỉ mục YouTube Music): luôn tối, viền neon. Bit 2 của [value] bật = giao diện cũ.
+  final bool osu;
 
   /// Bit 0: tối. Bit 1: trong suốt.
   final int value;
 
   static PaneLook get youtube => PaneLook(AppSettings.instance.ytLook);
-  static PaneLook get music => PaneLook(AppSettings.instance.ytmLook);
+  static PaneLook get music {
+    final v = AppSettings.instance.ytmLook;
+    return PaneLook(v, osu: v & 4 == 0);
+  }
 
-  bool get dark => value & 1 != 0;
+  bool get dark => osu || value & 1 != 0;
   bool get clear => value & 2 != 0;
 
   /// Nền trang khi để đặc.
-  Color get solid => dark ? Colors.black : const Color(0xFFF6F5F3);
+  Color get solid => osu ? const Color(0xFF12111A) : dark ? Colors.black : const Color(0xFFF6F5F3);
 
   /// Nền trang đang dùng.
   Color get page => clear ? Colors.transparent : solid;
 
   /// Khung chứa chữ và video khi nền trong suốt.
-  Color get frame => dark ? const Color(0xE80E0E11) : const Color(0xEDFFFFFF);
+  Color get frame => osu ? const Color(0xD912111A) : dark ? const Color(0xE80E0E11) : const Color(0xEDFFFFFF);
 
   /// Tấm đặc (hộp thoại, bảng trượt).
-  Color get card => dark ? const Color(0xFF17171A) : Colors.white;
+  Color get card => osu ? const Color(0xFF1B1A26) : dark ? const Color(0xFF17171A) : Colors.white;
 
   /// Ô nhập, chip, ô giữ chỗ.
-  Color get field => dark ? const Color(0xFF1F1F23) : const Color(0xFFEFEDEA);
+  Color get field => osu ? const Color(0xFF262535) : dark ? const Color(0xFF1F1F23) : const Color(0xFFEFEDEA);
 
   Color get text => dark ? Colors.white : Lux.ink;
   Color get dim => dark ? const Color(0xFF9B9BA3) : const Color(0xFF5B5961);
-  Color get accent => dark ? Lux.goldOnBlack : const Color(0xFF8C6D2F);
+  Color get accent => osu ? const Color(0xFFFF66AB) : dark ? Lux.goldOnBlack : const Color(0xFF8C6D2F);
 
   /// Biểu tượng trên thanh trạng thái của máy.
   SystemUiOverlayStyle get overlay => AppTheme.bars(!dark);
@@ -47,11 +53,16 @@ class PaneLook {
   static final Map<String, ThemeData> _cache = {};
 
   ThemeData theme() {
-    final font = AppSettings.instance.fontFamily;
-    return _cache.putIfAbsent('$value|$font', () {
+    final font = osu ? 'Exo2' : AppSettings.instance.fontFamily;
+    return _cache.putIfAbsent('$value|$osu|$font', () {
       final base = dark ? AppTheme.dark(font: font) : AppTheme.light(font: font);
       return base.copyWith(
-        colorScheme: base.colorScheme.copyWith(surface: solid, onSurface: text, onSurfaceVariant: dim),
+        colorScheme: base.colorScheme.copyWith(
+            surface: solid,
+            onSurface: text,
+            onSurfaceVariant: dim,
+            primary: osu ? accent : null,
+            secondary: osu ? const Color(0xFF55DDEB) : null),
         scaffoldBackgroundColor: solid,
         iconTheme: IconThemeData(color: dark ? Lux.goldOnBlack : Lux.ink),
         textTheme: base.textTheme.apply(bodyColor: text, displayColor: text),
@@ -76,7 +87,7 @@ class LookScope extends InheritedWidget {
   static LookScope? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<LookScope>();
 
   @override
-  bool updateShouldNotify(LookScope old) => old.look.value != look.value || old.framed != framed;
+  bool updateShouldNotify(LookScope old) => old.look.value != look.value || old.look.osu != look.osu || old.framed != framed;
 }
 
 /// Khung trắng / đen dưới chữ và video khi mục đang để nền trong suốt. Nền đặc, hoặc đã nằm trong
@@ -106,7 +117,7 @@ class Framed extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
-          side: BorderSide(color: Lux.thread.withValues(alpha: 0.45)),
+          side: BorderSide(color: scope.look.osu ? Colors.white12 : Lux.thread.withValues(alpha: 0.45)),
         ),
         child: Padding(
           padding: padding,
@@ -145,8 +156,10 @@ Future<void> showLookSheet(BuildContext context, {required bool youtube}) => sho
         builder: (context, _) {
           final st = AppSettings.instance;
           final look = youtube ? PaneLook.youtube : PaneLook.music;
-          void set({bool? dark, bool? clear}) => st.update(() {
-                final v = ((dark ?? look.dark) ? 1 : 0) | ((clear ?? look.clear) ? 2 : 0);
+          void set({bool? dark, bool? clear, bool? osu}) => st.update(() {
+                final old = youtube ? st.ytLook : st.ytmLook;
+                final classic = osu == null ? old & 4 : (osu ? 0 : 4);
+                final v = ((dark ?? (old & 1 != 0)) ? 1 : 0) | ((clear ?? look.clear) ? 2 : 0) | (youtube ? 0 : classic);
                 if (youtube) {
                   st.ytLook = v;
                 } else {
@@ -178,8 +191,15 @@ Future<void> showLookSheet(BuildContext context, {required bool youtube}) => sho
                         children: [
                           Text(youtube ? 'Giao diện YouTube' : 'Giao diện YouTube Music',
                               style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: look.text)),
-                          label('Màu'),
-                          Wrap(spacing: 9, runSpacing: 9, children: [
+                          if (!youtube) ...[
+                            label('Phong cách'),
+                            Wrap(spacing: 9, runSpacing: 9, children: [
+                              LuxButton(label: 'osu!', icon: PhosphorIconsDuotone.circlesThree, black: look.osu, onTap: () => set(osu: true)),
+                              LuxButton(label: 'Như cũ', icon: PhosphorIconsDuotone.square, black: !look.osu, onTap: () => set(osu: false)),
+                            ]),
+                          ],
+                          if (!look.osu) label('Màu'),
+                          if (!look.osu) Wrap(spacing: 9, runSpacing: 9, children: [
                             LuxButton(
                                 label: 'Sáng',
                                 icon: PhosphorIconsDuotone.sun,
