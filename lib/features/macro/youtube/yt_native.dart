@@ -34,7 +34,17 @@ Color get _dim => _look.dim;
 Color get _text => _look.text;
 
 /// Mặt chip trên nền đen: đang chọn là đen bóng viền vàng, còn lại ô tối viền vàng mảnh.
-Decoration _chipFace(bool on) => on
+bool get _fresh => _look.cinema || _look.glass;
+
+/// Màu chữ / biểu tượng trên chip đang chọn.
+Color get _chipOnInk => _fresh ? Colors.black : Lux.goldOnBlack;
+
+Decoration _chipFace(bool on) => _fresh
+    ? BoxDecoration(
+        color: on ? Colors.white : _card,
+        borderRadius: BorderRadius.circular(_look.cinema ? 9 : 20),
+        border: _look.glass ? Border.all(color: Colors.white24) : null)
+    : on
     ? const LuxDecoration(black: true, dark: true, depth: 2, shadow: false)
     : BoxDecoration(
         color: _card,
@@ -540,8 +550,11 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
       );
 
   OutlineInputBorder _fieldBorder() => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(28),
-      borderSide: BorderSide(color: Lux.thread.withValues(alpha: _look.dark ? 0.3 : 0.75)));
+      borderRadius: BorderRadius.circular(_look.cinema ? 12 : 28),
+      borderSide: _look.cinema
+          ? BorderSide.none
+          : BorderSide(
+              color: _look.glass ? Colors.white24 : Lux.thread.withValues(alpha: _look.dark ? 0.3 : 0.75)));
 
   Widget _suggestions(double bottom) {
     final typing = _q.text.trim().isNotEmpty && _suggest.isNotEmpty;
@@ -696,12 +709,12 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (icon != null) ...[
-                  PhosphorIcon(icon, size: 15, color: on ? Lux.goldOnBlack : _gold),
+                  PhosphorIcon(icon, size: 15, color: on ? _chipOnInk : _gold),
                   const SizedBox(width: 4)
                 ],
                 Text(label,
                     style: TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? Lux.goldOnBlack : _text)),
+                        fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? _chipOnInk : _text)),
               ],
             ),
           ),
@@ -939,7 +952,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
               ]),
             ),
             SizedBox(
-              height: 248,
+              height: _look.cinema ? 292 : 248,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -948,9 +961,9 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                 itemBuilder: (context, i) => GestureDetector(
                   onTap: () => _openShorts(list, i),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(_look.cinema ? 6 : _look.glass ? 18 : 12),
                     child: SizedBox(
-                      width: 140,
+                      width: _look.cinema ? 164 : 140,
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
@@ -996,7 +1009,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
               child: Text('Xem tiếp', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             ),
             SizedBox(
-              height: 142,
+              height: _look.cinema ? 176 : 142,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1007,11 +1020,11 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                   return GestureDetector(
                     onTap: () => openYtVideo(context, v),
                     child: SizedBox(
-                      width: 160,
+                      width: _look.cinema ? 220 : 160,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _Thumb(v: v, width: 160, height: 90),
+                          _Thumb(v: v, width: _look.cinema ? 220 : 160, height: _look.cinema ? 124 : 90, radius: _look.glass ? 16 : 10),
                           const SizedBox(height: 6),
                           Text(v.title,
                               maxLines: 2,
@@ -1133,17 +1146,26 @@ class _BigTile extends StatelessWidget {
   final VoidCallback? onChannel;
 
   @override
-  Widget build(BuildContext context) => Framed(
+  Widget build(BuildContext context) {
+    final cinema = _look.cinema;
+    return Framed(
         child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: _look.clear ? const EdgeInsets.fromLTRB(8, 8, 8, 10) : const EdgeInsets.fromLTRB(10, 0, 10, 16),
+          padding: cinema
+              ? const EdgeInsets.only(bottom: 22)
+              : _look.clear
+                  ? const EdgeInsets.fromLTRB(8, 8, 8, 10)
+                  : const EdgeInsets.fromLTRB(10, 0, 10, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AspectRatio(aspectRatio: 16 / 9, child: _Thumb(v: v, radius: 12)),
-              const SizedBox(height: 9),
-              Row(
+              // Rạp phim: ảnh tràn hết bề ngang, không bo góc.
+              AspectRatio(aspectRatio: 16 / 9, child: _Thumb(v: v, radius: cinema ? 0 : 12)),
+              SizedBox(height: cinema ? 11 : 9),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: cinema ? 12 : 0),
+                child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   GestureDetector(
@@ -1158,7 +1180,10 @@ class _BigTile extends StatelessWidget {
                         Text(v.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w600)),
+                            style: TextStyle(
+                                fontSize: cinema ? 16 : 15,
+                                height: 1.3,
+                                fontWeight: cinema ? FontWeight.w700 : FontWeight.w600)),
                         const SizedBox(height: 3),
                         Text(_line(v),
                             maxLines: 1,
@@ -1168,11 +1193,12 @@ class _BigTile extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
+              )),
             ],
           ),
         ),
       ));
+  }
 }
 
 class _SmallTile extends StatelessWidget {
@@ -1190,7 +1216,7 @@ class _SmallTile extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Thumb(v: v, width: 150, height: 84, radius: 8),
+              _Thumb(v: v, width: _look.cinema ? 168 : 150, height: _look.cinema ? 95 : 84, radius: _look.glass ? 14 : 8),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -2156,11 +2182,11 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
             child: Row(
               children: [
                 PhosphorIcon(icon,
-                    size: 18, color: on ? Lux.goldOnBlack : _gold, duotoneSecondaryOpacity: on ? 1 : 0.2),
+                    size: 18, color: on ? _chipOnInk : _gold, duotoneSecondaryOpacity: on ? 1 : 0.2),
                 const SizedBox(width: 6),
                 Text(label,
                     style: TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w700, color: on ? Lux.goldOnBlack : _text)),
+                        fontSize: 13, fontWeight: FontWeight.w700, color: on ? _chipOnInk : _text)),
               ],
             ),
           ),
