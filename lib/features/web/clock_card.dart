@@ -68,55 +68,59 @@ class _ClockCardState extends State<ClockCard> with WidgetsBindingObserver {
     final dark = Lux.isDark(context);
     final cs = Theme.of(context).colorScheme;
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 108, maxHeight: 176),
+      constraints: const BoxConstraints(minHeight: 108, maxHeight: 260),
       child: Container(
         decoration: luxPanel(context, radius: 18),
         padding: const EdgeInsets.all(4),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(14),
-          // Mọi con đều Positioned nên khung tự lấy chiều cao còn trống (108 đến 176).
-          child: Stack(children: [
-            Positioned.fill(
-              child: RepaintBoundary(
-                child: Image.asset(
-                  _art,
-                  fit: BoxFit.cover,
-                  alignment: Alignment.bottomRight,
-                  filterQuality: FilterQuality.medium,
-                  color: dark ? const Color(0xB3FFFFFF) : const Color(0xFF17161A),
-                  colorBlendMode: BlendMode.srcIn,
+          // Mọi con đều Positioned nên khung tự lấy chiều cao còn trống (108 đến 260).
+          child: LayoutBuilder(builder: (context, box) {
+            // Khung thấp: tranh cao bằng khung, nằm bên phải. Khung cao: tranh trải ngang ở đáy, chữ ở trên.
+            final tall = box.maxHeight >= 190;
+            return Stack(children: [
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: Image.asset(
+                    _art,
+                    fit: tall ? BoxFit.fitWidth : BoxFit.fitHeight,
+                    alignment: Alignment.bottomRight,
+                    filterQuality: FilterQuality.medium,
+                    color: dark ? const Color(0xB3FFFFFF) : const Color(0xFF17161A),
+                    colorBlendMode: BlendMode.srcIn,
+                  ),
                 ),
               ),
-            ),
-            Positioned(
-              left: 14,
-              top: 8,
-              bottom: 8,
-              width: 156,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_greeting,
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
-                    Text('${_two(_now.hour)}:${_two(_now.minute)}',
-                        style: TextStyle(
-                            fontSize: 46,
-                            height: 1.12,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -.5,
-                            color: cs.onSurface,
-                            fontFeatures: const [FontFeature.tabularFigures()])),
-                    Text('${_days[_now.weekday - 1]}, ${_now.day} tháng ${_now.month}',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
-                  ],
+              Positioned(
+                left: 14,
+                top: tall ? 16 : 8,
+                height: tall ? 116 : box.maxHeight - 16,
+                width: tall ? 200 : 156,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_greeting,
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
+                      Text('${_two(_now.hour)}:${_two(_now.minute)}',
+                          style: TextStyle(
+                              fontSize: tall ? 58 : 46,
+                              height: 1.12,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -.5,
+                              color: cs.onSurface,
+                              fontFeatures: const [FontFeature.tabularFigures()])),
+                      Text('${_days[_now.weekday - 1]}, ${_now.day} tháng ${_now.month}',
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ]),
+            ]);
+          }),
         ),
       ),
     );

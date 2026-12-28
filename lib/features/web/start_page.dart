@@ -208,9 +208,8 @@ class _StartPageState extends State<StartPage> {
             : (yt.thumb.isEmpty ? 'https://i.ytimg.com/vi/${videoIdOf(yt.url)}/mqdefault.jpg' : yt.thumb);
         final bottom = dockStackTop(dockInset(context)) + 18;
         final top = MediaQuery.paddingOf(context).top + 8;
-        // Đồng hồ chiếm phần trống phía trên; thiếu chỗ thì trang cuộn được, phần dưới vẫn sát dock.
+        // Đồng hồ chiếm phần trống phía trên; thiếu chỗ (nhiều dấu trang) thì cuộn xuống xem tiếp.
         return CustomScrollView(
-          reverse: true,
           slivers: [
             SliverFillRemaining(
               hasScrollBody: false,
