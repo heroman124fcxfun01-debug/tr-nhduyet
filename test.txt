@@ -1,0 +1,7 @@
+
+::group::✅ Passing tests
+✅ mọi mẫu bìa
+✅ bảng đổi bìa hàng loạt
+::endgroup::
+
+🎉 2 tests passed.
