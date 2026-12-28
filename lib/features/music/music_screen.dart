@@ -23,6 +23,7 @@ import 'ytm/ytm_now_playing.dart';
 import 'ytm/ytm_player.dart';
 import 'ytm/ytm_store.dart';
 import 'ytm/ytm_views.dart';
+import 'ytm/osu_style.dart';
 import 'ytm/ytm_widgets.dart';
 
 /// Mục Music: YouTube Music (trang chủ, tìm kiếm, thư viện đồng bộ với tài khoản, phát nền ngay trong
@@ -197,7 +198,7 @@ class _MusicScreenState extends State<MusicScreen> {
               look: look,
               // Phong cách osu! tự vẽ khung neon nên không lồng thêm khung nền chung.
               framed: look.osu,
-              child: ColoredBox(
+              child: OsuText(theme: look.theme(), child: ColoredBox(
                 color: look.solid,
                 child: Stack(
                   fit: StackFit.expand,
@@ -227,7 +228,7 @@ class _MusicScreenState extends State<MusicScreen> {
                     ),
                   ],
                 ),
-              ),
+              )),
             ),
           ),
         );

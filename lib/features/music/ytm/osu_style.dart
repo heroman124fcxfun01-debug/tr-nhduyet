@@ -300,3 +300,14 @@ class _BarsPainter extends CustomPainter {
   @override
   bool shouldRepaint(_BarsPainter old) => old.radius != radius;
 }
+
+/// Chữ và biểu tượng mặc định theo giao diện của mục (Theme lồng bên trong không tự đổi phần này).
+class OsuText extends StatelessWidget {
+  const OsuText({super.key, required this.theme, required this.child});
+  final ThemeData theme;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DefaultTextStyle(
+      style: theme.textTheme.bodyMedium!, child: IconTheme(data: theme.iconTheme, child: child));
+}

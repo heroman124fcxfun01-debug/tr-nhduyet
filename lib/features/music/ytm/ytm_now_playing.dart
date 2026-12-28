@@ -111,7 +111,10 @@ Future<void> showYtmNowPlaying(BuildContext context) {
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (_) => Osu.on
-        ? Theme(data: PaneLook.music.theme(), child: LookScope(look: PaneLook.music, child: const _NowPlaying()))
+        ? Theme(
+            data: PaneLook.music.theme(),
+            child: LookScope(
+                look: PaneLook.music, child: OsuText(theme: PaneLook.music.theme(), child: const _NowPlaying())))
         : const _NowPlaying(),
   );
 }
