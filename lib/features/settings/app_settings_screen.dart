@@ -170,14 +170,16 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   }
 
   Widget _mode() {
+    // Ba nút một hàng, bỏ biểu tượng cho đủ chỗ chữ.
     return _card(PhosphorIconsDuotone.sun, 'Chế độ sáng / tối', [
       _even(3, [
-        for (final e in const [
-          (0, 'Hệ thống', PhosphorIconsDuotone.deviceMobile),
-          (1, 'Sáng', PhosphorIconsDuotone.sun),
-          (2, 'Tối', PhosphorIconsDuotone.moon),
-        ])
-          _chip(e.$3, e.$2, st.themeMode == e.$1, () => st.update(() => st.themeMode = e.$1)),
+        for (final e in const [(0, 'Hệ thống'), (1, 'Sáng'), (2, 'Tối')])
+          LuxButton(
+              label: e.$2,
+              black: st.themeMode == e.$1,
+              height: 38,
+              fontSize: 12.5,
+              onTap: () => st.update(() => st.themeMode = e.$1)),
       ]),
     ]);
   }
