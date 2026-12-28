@@ -1902,6 +1902,14 @@ class _WebScreenState extends State<WebScreen> {
         onOpen: (url) => _openInCurrent(url),
         onFocusAddress: _openSearch,
         onSubmit: _go,
+        onTabs: _openTabs,
+        onMenu: _menu,
+        tabCount: _tabs.length,
+        onYouTube: () {
+          widget.nav.goDock(DockId.youtube);
+          widget.nav.setYtDock(false);
+        },
+        onMusic: () => widget.nav.goDock(DockId.music),
       );
     }
     // Luôn giữ cùng cấu trúc: hiện trang lỗi không làm dựng lại (tải lại) trang web.

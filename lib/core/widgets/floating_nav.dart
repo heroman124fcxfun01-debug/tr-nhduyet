@@ -451,8 +451,8 @@ class _CatDockState extends State<CatDock> {
     );
   }
 
+  // Trang chủ web và tủ phim không còn thanh phụ: nút đã nằm ngay trên trang.
   bool get _hasSubBar =>
-      (nav.tab == AppTab.web && !nav.webPage) ||
       (nav.tab == AppTab.macro && nav.hubTab != 2 && nav.macroBar != null);
 
   /// Thanh nhỏ phía trên dock chính: web (thanh địa chỉ, công cụ) hoặc tủ phim (tìm kiếm, cài đặt, sắp xếp).

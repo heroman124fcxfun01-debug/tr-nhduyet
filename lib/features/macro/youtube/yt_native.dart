@@ -34,17 +34,7 @@ Color get _dim => _look.dim;
 Color get _text => _look.text;
 
 /// Mặt chip trên nền đen: đang chọn là đen bóng viền vàng, còn lại ô tối viền vàng mảnh.
-bool get _fresh => _look.cinema || _look.glass;
-
-/// Màu chữ / biểu tượng trên chip đang chọn.
-Color get _chipOnInk => _fresh ? Colors.black : Lux.goldOnBlack;
-
-Decoration _chipFace(bool on) => _fresh
-    ? BoxDecoration(
-        color: on ? Colors.white : _card,
-        borderRadius: BorderRadius.circular(_look.cinema ? 9 : 20),
-        border: _look.glass ? Border.all(color: Colors.white24) : null)
-    : on
+Decoration _chipFace(bool on) => on
     ? const LuxDecoration(black: true, dark: true, depth: 2, shadow: false)
     : BoxDecoration(
         color: _card,
@@ -53,6 +43,56 @@ Decoration _chipFace(bool on) => _fresh
 
 /// Giao diện của mục YouTube (sáng / tối theo lựa chọn riêng trong nút cài đặt cạnh ô tìm).
 ThemeData _theme() => _look.theme();
+
+/// Thẻ kính lỏng: mặt trong mờ, viền vàng mảnh, bóng nhẹ. Không làm nhòe thật để cuộn khỏi giật.
+BoxDecoration _liquid(double radius) => BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: _look.dark
+            ? const [Color(0xD92B2B33), Color(0xC7131317)]
+            : const [Color(0xE0FFFFFF), Color(0xA8FFFFFF)],
+      ),
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: Lux.thread.withValues(alpha: _look.dark ? 0.55 : 0.8), width: 1.1),
+      boxShadow: const [BoxShadow(color: Color(0x2E231708), blurRadius: 14, offset: Offset(0, 7))],
+    );
+
+/// Ô nhỏ trong lưới 2 cột.
+class _GridTile extends StatelessWidget {
+  const _GridTile({required this.v, required this.onTap, required this.onChannel});
+  final YtVideo v;
+  final VoidCallback onTap;
+  final VoidCallback onChannel;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          decoration: _liquid(20),
+          padding: const EdgeInsets.fromLTRB(7, 7, 7, 9),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(aspectRatio: 16 / 9, child: _Thumb(v: v, radius: 14)),
+              const SizedBox(height: 7),
+              Text(v.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, height: 1.3, fontWeight: FontWeight.w700, color: _text)),
+              const SizedBox(height: 3),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onChannel,
+                child: Text(v.uploader,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: _dim)),
+              ),
+            ],
+          ),
+        ),
+      );
+}
 
 String _time(int seconds) {
   if (seconds < 0) seconds = 0;
@@ -521,7 +561,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
         decoration: InputDecoration(
           isDense: true,
           filled: true,
-          fillColor: _card,
+          fillColor: _look.dark ? const Color(0xCC1F1F26) : const Color(0xD6FFFFFF),
           hintText: 'Tìm trên YouTube',
           hintStyle: TextStyle(color: _dim, fontSize: 14.5),
           prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 36),
@@ -550,11 +590,8 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
       );
 
   OutlineInputBorder _fieldBorder() => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(_look.cinema ? 12 : 28),
-      borderSide: _look.cinema
-          ? BorderSide.none
-          : BorderSide(
-              color: _look.glass ? Colors.white24 : Lux.thread.withValues(alpha: _look.dark ? 0.3 : 0.75)));
+      borderRadius: BorderRadius.circular(28),
+      borderSide: BorderSide(color: Lux.thread.withValues(alpha: _look.dark ? 0.3 : 0.75)));
 
   Widget _suggestions(double bottom) {
     final typing = _q.text.trim().isNotEmpty && _suggest.isNotEmpty;
@@ -599,12 +636,16 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
       if (!searching && yt.account != null) _feedChips(),
       if (resume.isNotEmpty) _resume(resume),
     ];
-    // Dãy Shorts chen sau hai video đầu, như trang chủ YouTube.
-    final shelf = searching || yt.shortShelf.isEmpty ? -1 : (list.length < 2 ? list.length : 2);
+    // Một video lớn trên cùng, rồi lưới 2 cột. Dãy Shorts chen sau hàng lưới đầu tiên.
+    final rows = list.isEmpty ? 0 : 1 + list.length ~/ 2;
+    final shelf = searching || yt.shortShelf.isEmpty ? -1 : (rows < 2 ? rows : 2);
+    void open(YtVideo v) => openYtVideo(context, v);
+    void channel(YtVideo v) => openYtChannel(context, url: v.url, name: v.uploader, avatar: v.avatar);
+    Widget tile(YtVideo v) => _GridTile(v: v, onTap: () => open(v), onChannel: () => channel(v));
     return ListView.builder(
       controller: _sc,
       padding: EdgeInsets.only(bottom: bottom),
-      itemCount: head.length + list.length + (shelf >= 0 ? 1 : 0) + 1,
+      itemCount: head.length + rows + (shelf >= 0 ? 1 : 0) + 1,
       itemBuilder: (context, i) {
         if (i < head.length) return head[i];
         var k = i - head.length;
@@ -612,14 +653,26 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
           if (k == shelf) return _shortsShelf(yt.shortShelf);
           if (k > shelf) k--;
         }
-        if (k < list.length) {
+        if (k < rows) {
+          if (k == 0) {
+            return _Appear(
+              order: 0,
+              child: _BigTile(v: list[0], onTap: () => open(list[0]), onChannel: () => channel(list[0])),
+            );
+          }
+          final a = 2 * k - 1;
           return _Appear(
             order: k,
-            child: _BigTile(
-              v: list[k],
-              onTap: () => openYtVideo(context, list[k]),
-              onChannel: () => openYtChannel(context,
-                  url: list[k].url, name: list[k].uploader, avatar: list[k].avatar),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: tile(list[a])),
+                  const SizedBox(width: 10),
+                  Expanded(child: a + 1 < list.length ? tile(list[a + 1]) : const SizedBox()),
+                ],
+              ),
             ),
           );
         }
@@ -709,12 +762,12 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (icon != null) ...[
-                  PhosphorIcon(icon, size: 15, color: on ? _chipOnInk : _gold),
+                  PhosphorIcon(icon, size: 15, color: on ? Lux.goldOnBlack : _gold),
                   const SizedBox(width: 4)
                 ],
                 Text(label,
                     style: TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? _chipOnInk : _text)),
+                        fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? Lux.goldOnBlack : _text)),
               ],
             ),
           ),
@@ -952,7 +1005,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
               ]),
             ),
             SizedBox(
-              height: _look.cinema ? 292 : 248,
+              height: 248,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -961,9 +1014,9 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                 itemBuilder: (context, i) => GestureDetector(
                   onTap: () => _openShorts(list, i),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(_look.cinema ? 6 : _look.glass ? 18 : 12),
+                    borderRadius: BorderRadius.circular(12),
                     child: SizedBox(
-                      width: _look.cinema ? 164 : 140,
+                      width: 140,
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
@@ -1009,7 +1062,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
               child: Text('Xem tiếp', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             ),
             SizedBox(
-              height: _look.cinema ? 176 : 142,
+              height: 142,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1020,11 +1073,11 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                   return GestureDetector(
                     onTap: () => openYtVideo(context, v),
                     child: SizedBox(
-                      width: _look.cinema ? 220 : 160,
+                      width: 160,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _Thumb(v: v, width: _look.cinema ? 220 : 160, height: _look.cinema ? 124 : 90, radius: _look.glass ? 16 : 10),
+                          _Thumb(v: v, width: 160, height: 90),
                           const SizedBox(height: 6),
                           Text(v.title,
                               maxLines: 2,
@@ -1146,59 +1199,50 @@ class _BigTile extends StatelessWidget {
   final VoidCallback? onChannel;
 
   @override
-  Widget build(BuildContext context) {
-    final cinema = _look.cinema;
-    return Framed(
-        child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: cinema
-              ? const EdgeInsets.only(bottom: 22)
-              : _look.clear
-                  ? const EdgeInsets.fromLTRB(8, 8, 8, 10)
-                  : const EdgeInsets.fromLTRB(10, 0, 10, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Rạp phim: ảnh tràn hết bề ngang, không bo góc.
-              AspectRatio(aspectRatio: 16 / 9, child: _Thumb(v: v, radius: cinema ? 0 : 12)),
-              SizedBox(height: cinema ? 11 : 9),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: cinema ? 12 : 0),
-                child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  GestureDetector(
-                    onTap: onChannel,
-                    child: ClipOval(child: _picture(v.avatar, width: 36, height: 36)),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(v.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: cinema ? 16 : 15,
-                                height: 1.3,
-                                fontWeight: cinema ? FontWeight.w700 : FontWeight.w600)),
-                        const SizedBox(height: 3),
-                        Text(_line(v),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12.5, color: _dim)),
-                      ],
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            decoration: _liquid(26),
+            padding: const EdgeInsets.fromLTRB(9, 9, 9, 11),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AspectRatio(aspectRatio: 16 / 9, child: _Thumb(v: v, radius: 19)),
+                const SizedBox(height: 9),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    GestureDetector(
+                      onTap: onChannel,
+                      child: ClipOval(child: _picture(v.avatar, width: 36, height: 36)),
                     ),
-                  ),
-                ],
-              )),
-            ],
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(v.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w700, color: _text)),
+                          const SizedBox(height: 3),
+                          Text(_line(v),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12.5, color: _dim)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
-      ));
-  }
+      );
 }
 
 class _SmallTile extends StatelessWidget {
@@ -1216,7 +1260,7 @@ class _SmallTile extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Thumb(v: v, width: _look.cinema ? 168 : 150, height: _look.cinema ? 95 : 84, radius: _look.glass ? 14 : 8),
+              _Thumb(v: v, width: 150, height: 84, radius: 8),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -2182,11 +2226,11 @@ class _YtPlayerPageState extends State<YtPlayerPage> {
             child: Row(
               children: [
                 PhosphorIcon(icon,
-                    size: 18, color: on ? _chipOnInk : _gold, duotoneSecondaryOpacity: on ? 1 : 0.2),
+                    size: 18, color: on ? Lux.goldOnBlack : _gold, duotoneSecondaryOpacity: on ? 1 : 0.2),
                 const SizedBox(width: 6),
                 Text(label,
                     style: TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w700, color: on ? _chipOnInk : _text)),
+                        fontSize: 13, fontWeight: FontWeight.w700, color: on ? Lux.goldOnBlack : _text)),
               ],
             ),
           ),

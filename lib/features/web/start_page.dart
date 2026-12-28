@@ -1,15 +1,18 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/widgets/rise_in.dart';
 import '../../core/theme/lux.dart';
-import '../../core/widgets/neo_controls.dart';
+import '../../core/widgets/floating_nav.dart' show dockInset, dockStackTop;
 import '../../core/widgets/cat_route.dart';
 import '../../core/widgets/lux_widgets.dart';
 import '../macro/library/macro_models.dart';
 import '../macro/library/macro_store.dart';
+import '../macro/library/macro_widgets.dart' show CoverImage;
+import '../music/ytm/ytm_player.dart';
 import '../macro/library/movie_detail_screen.dart';
 import '../macro/macro_mini.dart';
 import '../macro/youtube/yt_native.dart';
@@ -23,7 +26,18 @@ class StartPage extends StatefulWidget {
     required this.onOpen,
     required this.onFocusAddress,
     required this.onSubmit,
+    required this.onTabs,
+    required this.onMenu,
+    required this.tabCount,
+    required this.onYouTube,
+    required this.onMusic,
   });
+
+  final VoidCallback onTabs;
+  final VoidCallback onMenu;
+  final int tabCount;
+  final VoidCallback onYouTube;
+  final VoidCallback onMusic;
 
   final ValueChanged<String> onOpen;
   final VoidCallback onFocusAddress;
@@ -73,87 +87,114 @@ class _StartPageState extends State<StartPage> {
     return best;
   }
 
-  Widget _thumb(String url, double w, double h, PhosphorDuotoneIconData fallback) {
-    final cs = Theme.of(context).colorScheme;
+  Widget _art(String url, PhosphorDuotoneIconData fallback) {
     Widget ph() => Container(
-          width: w,
-          height: h,
-          color: cs.surfaceContainerHighest,
-          child: PhosphorIcon(fallback, color: cs.onSurfaceVariant),
+          decoration: const BoxDecoration(gradient: Lux.blackGradient),
+          alignment: Alignment.center,
+          child: PhosphorIcon(fallback, size: 46, color: Lux.goldOnBlack),
         );
-    // Ảnh giữ nguyên, chỉ thêm khung vàng.
-    return Container(
-      foregroundDecoration: const GoldFrame(radius: 12),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: url.isEmpty
-            ? ph()
-            : Image.network(url,
-                width: w,
-                height: h,
-                fit: BoxFit.cover,
-                cacheWidth: 480,
-                gaplessPlayback: true,
-                errorBuilder: (_, __, ___) => ph()),
-      ),
-    );
+    if (url.isEmpty) return ph();
+    return Image.network(url,
+        fit: BoxFit.cover, cacheWidth: 480, gaplessPlayback: true, errorBuilder: (_, __, ___) => ph());
   }
 
-  /// Thẻ nổi: tiêu đề mục, hình, tên và nút bấm.
-  Widget _card({
-    required String head,
-    required PhosphorDuotoneIconData icon,
-    required Widget thumb,
-    required String title,
-    String sub = '',
-    required String action,
-    required PhosphorDuotoneIconData actionIcon,
-    required VoidCallback onTap,
-  }) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: neoRaised(context, radius: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              LuxCardHeader(icon, head),
-              const SizedBox(height: 10),
-              Row(children: [
-                thumb,
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 14.5, fontWeight: FontWeight.w800)),
-                      if (sub.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(sub,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 12, color: cs.onSurfaceVariant)),
-                      ],
-                    ],
+  /// Phim xem gần nhất: thẻ lớn giữa trang.
+  Widget _hero(MovieItem movie) {
+    final title = movie.customTitle.isNotEmpty ? movie.customTitle : movie.title;
+    final sub = movie.episodeCount > 1 ? 'Tập ${movie.episodeIndex + 1}/${movie.episodeCount}' : movie.info;
+    final referer = MacroStore.instance.refererOf(movie);
+    Widget cover(double radius) => CoverImage(movie.cover, referer: referer, radius: radius);
+    return GestureDetector(
+      onTap: () => _openMovie(movie),
+      child: Container(
+        decoration: luxPanel(context, radius: 32),
+        padding: const EdgeInsets.all(10),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: SizedBox(
+            height: 250,
+            child: Stack(fit: StackFit.expand, children: [
+              RepaintBoundary(
+                  child: ImageFiltered(
+                      imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16, tileMode: TileMode.clamp),
+                      child: cover(0))),
+              const ColoredBox(color: Color(0x8C000000)),
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(children: [
+                  Container(
+                    width: 160,
+                    foregroundDecoration: const GoldFrame(radius: 18),
+                    child: ClipRRect(borderRadius: BorderRadius.circular(18), child: cover(18)),
                   ),
-                ),
-                const SizedBox(width: 8),
-                LuxButton(label: action, icon: actionIcon, black: true, height: 34, onTap: onTap),
-              ]),
-            ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text('Phim mới xem',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Lux.goldOnBlack)),
+                        const SizedBox(height: 6),
+                        Text(title,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 22, height: 1.15, fontWeight: FontWeight.w900, color: Colors.white)),
+                        if (sub.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(sub,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12.5, color: Colors.white70)),
+                        ],
+                        const SizedBox(height: 14),
+                        LuxButton(
+                            label: 'Xem tiếp',
+                            icon: PhosphorIconsDuotone.skipForward,
+                            black: true,
+                            height: 36,
+                            onTap: () => _openMovie(movie)),
+                      ],
+                    ),
+                  ),
+                ]),
+              ),
+            ]),
           ),
         ),
       ),
     );
+  }
+
+  /// Ô vuông: hình ở trên, tên ở dưới.
+  Widget _square(String label, PhosphorDuotoneIconData icon, String art, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        decoration: luxPanel(context),
+        padding: const EdgeInsets.fromLTRB(9, 9, 9, 10),
+        child: Column(children: [
+          AspectRatio(
+              aspectRatio: 1.3,
+              child: ClipRRect(borderRadius: BorderRadius.circular(19), child: _art(art, icon))),
+          const SizedBox(height: 9),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            PhosphorIcon(icon, size: 17, color: Lux.icon(Lux.isDark(context))),
+            const SizedBox(width: 6),
+            Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 11) return 'Chào buổi sáng';
+    if (h < 14) return 'Chào buổi trưa';
+    if (h < 18) return 'Chào buổi chiều';
+    return 'Chào buổi tối';
   }
 
   @override
@@ -161,69 +202,75 @@ class _StartPageState extends State<StartPage> {
     final web = WebState.instance;
     final cs = Theme.of(context).colorScheme;
     return ListenableBuilder(
-      listenable: Listenable.merge([web, MacroStore.instance, NativeYt.i]),
+      listenable: Listenable.merge([web, MacroStore.instance, NativeYt.i, YtmPlayer.i]),
       builder: (context, _) {
         final shown = web.bookmarks.take(12).toList();
         final movie = _lastMovie();
         final yt = NativeYt.i.history.isEmpty ? null : NativeYt.i.history.first;
-        // Từ trên xuống: video YouTube, nhạc (chưa có thì ẩn), tủ phim, rồi khung Duyệt web (tìm kiếm + yêu thích). Sát dock ở dưới.
+        // Từ trên xuống: lời chào, phim mới xem, hai ô YouTube / YT Music, khung Duyệt web. Sát dock ở dưới.
+        final ytArt = yt == null
+            ? ''
+            : (yt.thumb.isEmpty ? 'https://i.ytimg.com/vi/${videoIdOf(yt.url)}/mqdefault.jpg' : yt.thumb);
+        final bottom = dockStackTop(dockInset(context)) + 18;
+        final top = MediaQuery.paddingOf(context).top + 8;
         return LayoutBuilder(
           builder: (context, cons) => SingleChildScrollView(
             reverse: true,
-            padding: const EdgeInsets.fromLTRB(16, 24, 16, 160),
+            padding: EdgeInsets.fromLTRB(16, top, 16, bottom),
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: cons.maxHeight - 186),
+              constraints: BoxConstraints(minHeight: (cons.maxHeight - top - bottom).clamp(0.0, double.infinity)),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.end,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Hiện lần lượt từ ô sát dock lên trên.
-                  if (yt != null)
-                    RiseIn(
-                      key: const ValueKey('home-yt'),
-                      index: movie != null ? 2 : 1,
-                      child: _card(
-                      head: 'YouTube',
-                      icon: PhosphorIconsDuotone.youtubeLogo,
-                      thumb: _thumb(yt.thumb.isEmpty ? 'https://i.ytimg.com/vi/${videoIdOf(yt.url)}/mqdefault.jpg' : yt.thumb,
-                          96, 54, PhosphorIconsDuotone.youtubeLogo),
-                      title: yt.title.isEmpty ? 'Video xem gần đây' : yt.title,
-                      sub: 'Xem gần đây',
-                      action: 'Mở',
-                      actionIcon: PhosphorIconsDuotone.play,
-                      onTap: () => openYtVideo(context, yt),
-                    )),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Container(
+                      height: 40,
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      decoration: luxPanel(context, radius: 99),
+                      child: Center(
+                          widthFactor: 1,
+                          child: Text(_greeting(), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800))),
+                    ),
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                   if (movie != null)
                     RiseIn(
-                      key: const ValueKey('home-movie'),
-                      index: 1,
-                      child: _card(
-                      head: 'Tủ phim',
-                      icon: PhosphorIconsDuotone.filmSlate,
-                      thumb: _thumb(movie.cover, 54, 76, PhosphorIconsDuotone.filmStrip),
-                      title: movie.customTitle.isNotEmpty
-                          ? movie.customTitle
-                          : movie.title,
-                      sub: movie.episodeCount > 1
-                          ? 'Tập ${movie.episodeIndex + 1}/${movie.episodeCount}'
-                          : movie.info,
-                      action: 'Xem tiếp',
-                      actionIcon: PhosphorIconsDuotone.skipForward,
-                      onTap: () => _openMovie(movie),
-                    )),
+                        key: const ValueKey('home-movie'),
+                        index: 2,
+                        child: Padding(padding: const EdgeInsets.only(bottom: 14), child: _hero(movie))),
+                  RiseIn(
+                    key: const ValueKey('home-yt'),
+                    index: 1,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Row(children: [
+                        Expanded(
+                            child: _square('YouTube', PhosphorIconsDuotone.youtubeLogo, ytArt,
+                                () => yt == null ? widget.onYouTube() : openYtVideo(context, yt))),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            child: _square('YT Music', PhosphorIconsDuotone.musicNotes,
+                                YtmPlayer.i.current?.thumbnail ?? '', widget.onMusic)),
+                      ]),
+                    ),
+                  ),
                   RiseIn(
                     key: const ValueKey('home-web'),
                     index: 0,
                     child: Container(
                     padding: const EdgeInsets.all(12),
-                    decoration: neoRaised(context, radius: 20),
+                    decoration: luxPanel(context),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const LuxCardHeader(PhosphorIconsDuotone.globe, 'Duyệt web'),
-                        const SizedBox(height: 10),
-                        GestureDetector(
+                        Row(children: [
+                        Expanded(child: GestureDetector(
                           onTap: widget.onFocusAddress,
                           child: Container(
                             height: 39,
@@ -243,7 +290,12 @@ class _StartPageState extends State<StartPage> {
                               ],
                             ),
                           ),
-                        ),
+                        )),
+                        const SizedBox(width: 8),
+                        LuxRoundButton(PhosphorIconsDuotone.tabs, size: 38, onTap: widget.onTabs),
+                        const SizedBox(width: 6),
+                        LuxRoundButton(PhosphorIconsDuotone.dotsThree, size: 38, onTap: widget.onMenu),
+                        ]),
                         if (shown.isNotEmpty) ...[
                           const SizedBox(height: 12),
                           Wrap(
@@ -291,6 +343,8 @@ class _StartPageState extends State<StartPage> {
                       ],
                     ),
                   )),
+                    ],
+                  ),
                 ],
               ),
             ),

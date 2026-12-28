@@ -56,6 +56,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     ),
                     const SizedBox(height: 14),
                     RiseIn(index: n++, child: _mode()),
+                    const SizedBox(height: 12),
                     RiseIn(index: n++, child: _transition()),
                     const SizedBox(height: 12),
                     RiseIn(index: n++, child: _glass()),
@@ -111,10 +112,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   }
 
   Widget _card(PhosphorDuotoneIconData icon, String title, List<Widget> children) {
-    return GlassBox(
-      blur: 0,
-      radius: 24,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+    return Container(
+      decoration: luxPanel(context),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -126,6 +126,16 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       ),
     );
   }
+
+  /// Các nút xếp thẳng hàng, rộng bằng nhau.
+  Widget _even(int cols, List<Widget> chips) => LayoutBuilder(
+        builder: (_, box) {
+          final w = (box.maxWidth - 8 * (cols - 1)) / cols;
+          return Wrap(spacing: 8, runSpacing: 10, children: [
+            for (final c in chips) SizedBox(width: w, child: c),
+          ]);
+        },
+      );
 
   Widget _chip(PhosphorDuotoneIconData icon, String label, bool on, VoidCallback onTap) =>
       LuxButton(icon: icon, label: label, black: on, height: 38, fontSize: 12.5, onTap: onTap);
@@ -161,39 +171,29 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
 
   Widget _mode() {
     return _card(PhosphorIconsDuotone.sun, 'Chế độ sáng / tối', [
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final e in const [
-            (0, 'Theo hệ thống', PhosphorIconsDuotone.deviceMobile),
-            (1, 'Sáng', PhosphorIconsDuotone.sun),
-            (2, 'Tối', PhosphorIconsDuotone.moon),
-          ])
-            _chip(e.$3, e.$2, st.themeMode == e.$1,
-                () => st.update(() => st.themeMode = e.$1)),
-        ],
-      ),
+      _even(2, [
+        for (final e in const [
+          (0, 'Theo hệ thống', PhosphorIconsDuotone.deviceMobile),
+          (1, 'Sáng', PhosphorIconsDuotone.sun),
+          (2, 'Tối', PhosphorIconsDuotone.moon),
+        ])
+          _chip(e.$3, e.$2, st.themeMode == e.$1, () => st.update(() => st.themeMode = e.$1)),
+      ]),
     ]);
   }
 
   Widget _transition() {
     return _card(PhosphorIconsDuotone.cube, 'Chuyển cảnh', [
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final e in const [
-            (0, 'Mặc định', PhosphorIconsDuotone.deviceMobile),
-            (1, 'Lò xo', PhosphorIconsDuotone.waveSine),
-            (2, 'Trục chung', PhosphorIconsDuotone.arrowsHorizontal),
-            (3, 'Lật 3D', PhosphorIconsDuotone.cube),
-            (4, 'Phóng sâu', PhosphorIconsDuotone.frameCorners),
-          ])
-            _chip(e.$3, e.$2, st.transStyle == e.$1,
-                () => st.update(() => st.transStyle = e.$1)),
-        ],
-      ),
+      _even(2, [
+        for (final e in const [
+          (0, 'Mặc định', PhosphorIconsDuotone.deviceMobile),
+          (1, 'Lò xo', PhosphorIconsDuotone.waveSine),
+          (2, 'Trục chung', PhosphorIconsDuotone.arrowsHorizontal),
+          (3, 'Lật 3D', PhosphorIconsDuotone.cube),
+          (4, 'Phóng sâu', PhosphorIconsDuotone.frameCorners),
+        ])
+          _chip(e.$3, e.$2, st.transStyle == e.$1, () => st.update(() => st.transStyle = e.$1)),
+      ]),
     ]);
   }
 

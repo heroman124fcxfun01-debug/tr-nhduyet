@@ -133,9 +133,8 @@ class _YtmAccountCardState extends State<YtmAccountCard> {
     final soft = Theme.of(context).colorScheme.onSurfaceVariant;
     final library = _library;
     final playlists = library?.playlists.items.where((p) => p.playlistId != 'LM').toList();
-    return GlassBox(
-      blur: 0,
-      radius: 24,
+    return Container(
+      decoration: luxPanel(context),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

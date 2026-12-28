@@ -87,7 +87,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     super.initState();
     widget.nav.addListener(_navChanged);
     widget.nav.ytBar = () => const YtNativeBar();
-    widget.nav.macroBar = (ctx) => _bar();
     widget.nav.onMacroMenu = _gearMenu;
     widget.nav.macroBack = _back;
     widget.nav.hubSelect = (i) => _selectTab(_HubTab.values[i.clamp(0, 2).toInt()]);
@@ -824,6 +823,14 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             bottom: false,
             child: Column(
               children: [
+                // Đang gộp nguồn thì thanh gộp đứng vào chỗ hàng này.
+                if (_tab != _HubTab.youtube)
+                  Visibility(
+                      visible: !(_mergeMode && _tab == _HubTab.shelf),
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: _topBar()),
                 if (_store.checking) _checkBanner(),
                 Expanded(
                   child: KeyedSubtree(
@@ -909,45 +916,47 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     );
   }
 
-  /// Thanh nhỏ nổi phía trên dock chính: tìm kiếm, cài đặt, sắp xếp (sắp xếp chỉ có ở Tủ phim).
-  Widget _bar() {
+  /// Hàng trên cùng: ô tìm ngắn, rồi từng nút tròn riêng.
+  Widget _topBar() {
     final shelf = _tab == _HubTab.shelf;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _barIcon(PhosphorIconsDuotone.magnifyingGlass, _openSearch, _search.text.isNotEmpty),
-        _barIcon(PhosphorIconsDuotone.gearSix, _gearMenu, false),
-        _barIcon(shelf ? PhosphorIconsDuotone.sortAscending : PhosphorIconsDuotone.squaresFour, _toggleSort, _sortOpen),
-        // Gộp nguồn: bật rồi chọn các phim cùng tên, bấm Xong ở góc phải.
-        if (shelf) _barIcon(PhosphorIconsDuotone.arrowsMerge, _toggleMerge, _mergeMode),
-        // Nguồn đang xem kiểu lưới bìa: đổi bìa nhiều nguồn một lượt.
-        if (_tab == _HubTab.mine && _store.mineView == 1)
-          Tooltip(
-              message: 'Đổi ảnh bìa hàng loạt',
-              child: _barIcon(PhosphorIconsDuotone.images, _batchSources, false)),
-        // Nguồn trang: bấm để sang, bấm lần nữa để về Tủ phim.
-        _barIcon(
-            PhosphorIconsDuotone.puzzlePiece,
-            () => _selectTab(shelf ? _HubTab.mine : _HubTab.shelf),
-            !shelf),
-      ],
+    final dark = Lux.isDark(context);
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      child: Row(children: [
+        Expanded(
+          child: GestureDetector(
+            onTap: _openSearch,
+            child: Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              decoration: luxPanel(context, radius: 99),
+              child: Row(children: [
+                PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 17, color: Lux.icon(dark)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(_search.text.isNotEmpty ? _search.text : (shelf ? 'Tìm phim…' : 'Tìm nguồn…'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        _topIcon(PhosphorIconsDuotone.gearSix, _gearMenu, false),
+        _topIcon(shelf ? PhosphorIconsDuotone.sortAscending : PhosphorIconsDuotone.squaresFour, _toggleSort, _sortOpen),
+        if (shelf) _topIcon(PhosphorIconsDuotone.arrowsMerge, _toggleMerge, _mergeMode),
+        if (_tab == _HubTab.mine && _store.mineView == 1) _topIcon(PhosphorIconsDuotone.images, _batchSources, false),
+        _topIcon(PhosphorIconsDuotone.puzzlePiece, () => _selectTab(shelf ? _HubTab.mine : _HubTab.shelf), !shelf),
+      ]),
     );
   }
 
-  Widget _barIcon(PhosphorDuotoneIconData icon, VoidCallback onTap, bool active) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        width: 31,
-        height: 31,
-        alignment: Alignment.center,
-        decoration: active ? LuxDecoration(black: true, dark: Lux.isDark(context), depth: 0) : null,
-        child: PhosphorIcon(icon,
-            size: 17, color: active ? Lux.goldOnBlack : Lux.icon(Lux.isDark(context))),
-      ),
-    );
-  }
+  Widget _topIcon(PhosphorDuotoneIconData icon, VoidCallback onTap, bool active) => Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: LuxRoundButton(icon, size: 40, black: active, onTap: onTap),
+      );
 
   Widget _searchRow() {
     final cs = Theme.of(context).colorScheme;
@@ -1003,7 +1012,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       key: const ValueKey('sort-sheet'),
       left: 12,
       right: 12,
-      bottom: dockStackTop(inset) + kSubBarH + 16,
+      bottom: dockStackTop(inset) + 16,
       child: IgnorePointer(
         ignoring: !open,
         child: AnimatedSlide(
@@ -1187,7 +1196,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   }
 
   // Khoảng trống dưới cùng để danh sách không bị nút nổi che.
-  double _bottomPad(double inset) => dockStackTop(inset) + 14 + kSubBarH + 8;
+  double _bottomPad(double inset) => dockStackTop(inset) + 16;
 
   // -------------------------------------------------------------------- Tủ phim
 
@@ -1263,13 +1272,12 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         final cols = _store.gridCols.clamp(2, 5);
         return GridView.builder(
           key: ValueKey('grid$cols'),
-          reverse: true,
           padding: EdgeInsets.fromLTRB(12, 6, 12, _bottomPad(inset)),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: cols,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: cols >= 4 ? 0.52 : 0.58,
+            mainAxisSpacing: 14,
+            crossAxisSpacing: 12,
+            childAspectRatio: cols >= 4 ? 0.50 : 0.56,
           ),
           itemCount: items.length,
           itemBuilder: (_, i) {
@@ -1282,6 +1290,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                   item: it,
                   referer: _store.refererOf(it),
                   dense: cols >= 4,
+                  raised: true,
                   onTap: () => _openItem(it),
                   onMenu: () => _itemMenu(it),
                 ),

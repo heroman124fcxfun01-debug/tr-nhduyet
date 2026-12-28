@@ -106,8 +106,8 @@ class MacroStore extends ChangeNotifier {
       try {
         final j = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
         showAdult = j['showAdult'] == true;
-        viewMode = ((j['viewMode'] as num?)?.toInt() ?? 0).clamp(0, 2);
-        gridCols = ((j['gridCols'] as num?)?.toInt() ?? 3).clamp(2, 5);
+        viewMode = j['uiV'] == null ? 2 : ((j['viewMode'] as num?)?.toInt() ?? 0).clamp(0, 2);
+        gridCols = j['uiV'] == null ? 2 : ((j['gridCols'] as num?)?.toInt() ?? 3).clamp(2, 5);
         mineView = ((j['mineView'] as num?)?.toInt() ?? 0).clamp(0, 1);
         mineCols = ((j['mineCols'] as num?)?.toInt() ?? 3).clamp(2, 5);
         pinned.addAll([for (final id in j['pinned'] as List? ?? []) '$id']);
@@ -465,6 +465,7 @@ class MacroStore extends ChangeNotifier {
     await File('${root.path}/shelf.json').writeAsString(jsonEncode({
       'showAdult': showAdult,
       'viewMode': viewMode,
+      'uiV': 2,
       'gridCols': gridCols,
       'mineView': mineView,
       'mineCols': mineCols,

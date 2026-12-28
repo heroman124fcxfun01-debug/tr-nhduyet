@@ -224,3 +224,11 @@ class LuxDockSlot extends StatelessWidget {
     );
   }
 }
+
+/// Mặt thẻ khối nổi: viền mực, sợi vàng, đế vừa phải. Theo độ trong suốt thẻ trong Cài đặt.
+Decoration luxPanel(BuildContext context, {double radius = 28}) {
+  final dark = Lux.isDark(context);
+  final fill = GlassBox.panel(dark);
+  final solid = fill.a > 0.85;
+  return LuxDecoration(dark: dark, radius: radius, fill: fill, depth: solid ? 3.5 : 0, shadow: solid);
+}

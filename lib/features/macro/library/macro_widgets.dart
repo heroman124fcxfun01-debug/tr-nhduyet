@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../../core/widgets/lux_widgets.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/app_settings.dart';
@@ -1297,12 +1298,16 @@ class ShelfPoster extends StatelessWidget {
     required this.onMenu,
     this.dense = false,
     this.big = false,
+    this.raised = false,
   });
 
   final MovieItem item;
   final String referer;
   final VoidCallback onTap;
   final VoidCallback onMenu;
+
+  /// Lưới: bìa và tên nằm chung một thẻ khối nổi.
+  final bool raised;
 
   /// Lưới 4–5 cột: chữ và thanh nhỏ lại.
   final bool dense;
@@ -1332,7 +1337,7 @@ class ShelfPoster extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       onLongPress: onMenu,
-      child: Column(
+      child: _panel(context, Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
@@ -1391,8 +1396,8 @@ class ShelfPoster extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 4),
-          TextPlate(
-            child: Column(
+          _plate(
+            Column(
               crossAxisAlignment:
                   big ? CrossAxisAlignment.center : CrossAxisAlignment.start,
               children: [
@@ -1417,9 +1422,21 @@ class ShelfPoster extends StatelessWidget {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
+
+  Widget _plate(Widget child) => raised
+      ? Padding(padding: const EdgeInsets.fromLTRB(4, 2, 4, 0), child: child)
+      : TextPlate(child: child);
+
+  Widget _panel(BuildContext context, Widget child) => raised
+      ? Container(
+          decoration: luxPanel(context, radius: dense ? 18 : 26),
+          padding: EdgeInsets.all(dense ? 5 : 9),
+          child: child,
+        )
+      : child;
 }
 
 
