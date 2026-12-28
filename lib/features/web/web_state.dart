@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
@@ -89,6 +90,9 @@ class BrowserTab {
   String? shelfKey;
   InAppWebViewController? controller;
 
+  /// Ảnh chụp trang gần nhất cho màn chọn tab (chỉ giữ trong bộ nhớ, không ghi ra máy).
+  Uint8List? thumb;
+
   /// Tăng mỗi lần khung web của tab bị bỏ (về trang chủ). Khung cũ còn gọi lại muộn thì bỏ qua,
   /// nếu không nó đặt lại địa chỉ và tab bật về trang vừa rời.
   int gen = 0;
@@ -145,6 +149,9 @@ class WebState extends ChangeNotifier {
   /// Chế độ tối cho trang web (đảo màu trang, giữ nguyên ảnh và video).
   bool darkWeb = false;
   bool pullRefresh = true;
+
+  /// Vẽ trang web trực tiếp bằng lớp gốc của Android (cuộn mượt như trình duyệt thường).
+  bool directDraw = true;
   bool httpsUpgrade = true;
   /// Chống theo dõi nâng cao: bỏ tham số theo dõi trên link, báo GPC/DNT, giảm dấu vân tay.
   bool antiTrack = true;
@@ -200,6 +207,7 @@ class WebState extends ChangeNotifier {
         desktop = j['desktop'] == true;
         darkWeb = j['darkWeb'] == true;
         pullRefresh = j['pullRefresh'] != false;
+        directDraw = j['directDraw'] != false;
         httpsUpgrade = j['httpsUpgrade'] != false;
         antiTrack = j['antiTrack'] != false;
         videoCtl = j['videoCtl'] != false;
@@ -260,6 +268,7 @@ class WebState extends ChangeNotifier {
           'desktop': desktop,
           'darkWeb': darkWeb,
           'pullRefresh': pullRefresh,
+          'directDraw': directDraw,
           'httpsUpgrade': httpsUpgrade,
           'antiTrack': antiTrack,
           'videoCtl': videoCtl,
@@ -469,6 +478,12 @@ class WebState extends ChangeNotifier {
   void setTextZoom(int v) {
     textZoom = v.clamp(50, 200);
     ruleVersion++;
+    notifyListeners();
+    save();
+  }
+
+  void setDirectDraw(bool v) {
+    directDraw = v;
     notifyListeners();
     save();
   }

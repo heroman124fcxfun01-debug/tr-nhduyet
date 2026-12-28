@@ -12,6 +12,7 @@ import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
 import '../../../core/widgets/floating_nav.dart' show kTopButton;
 import '../../../core/widgets/batch_cover.dart';
+import '../../../core/widgets/book_swiper.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lux_widgets.dart';
 import '../../../core/widgets/pane_look.dart';
@@ -583,14 +584,57 @@ class _SwipeCards extends StatefulWidget {
   State<_SwipeCards> createState() => _SwipeCardsState();
 }
 
+/// Dòng phụ dưới tên trên bìa sách.
+String _bookCaption(YtmItem item) => switch (item) {
+      SongItem s => s.artistText,
+      AlbumItem a => [if (a.type != null) a.type!, if (a.year != null) '${a.year}', a.artistText]
+          .where((e) => e.isNotEmpty)
+          .join(' • '),
+      ArtistItem r => r.subtitle ?? 'Nghệ sĩ',
+      PlaylistItem p => p.subtitle ?? 'Danh sách phát',
+    };
+
 class _SwipeCardsState extends State<_SwipeCards> {
-  final _page = PageController(viewportFraction: 0.72);
   int _at = 0;
 
-  @override
-  void dispose() {
-    _page.dispose();
-    super.dispose();
+  Widget _face(BuildContext context, YtmItem item, double coverW, double coverH) {
+    final soft = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
+    final scaler = MediaQuery.textScalerOf(context);
+    return BookFace(
+      dark: Lux.isDark(context),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            // Ảnh nghệ sĩ là hình tròn: giữ nguyên; còn lại cắt cho đầy bìa dọc.
+            child: item is ArtistItem
+                ? Center(child: ytmCover(item, size: coverW, radius: 8))
+                : SizedBox.expand(
+                    child: FittedBox(
+                      fit: BoxFit.cover,
+                      clipBehavior: Clip.hardEdge,
+                      child: ytmCover(item, size: coverH, radius: 0),
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: scaler.scale(32),
+          child: Text(item.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.25)),
+        ),
+        SizedBox(
+          height: scaler.scale(16),
+          child: Text(_bookCaption(item),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, height: 1.3, color: soft)),
+        ),
+      ]),
+    );
   }
 
   @override
@@ -598,25 +642,26 @@ class _SwipeCardsState extends State<_SwipeCards> {
     final n = widget.items.length;
     if (n == 0) return const SizedBox.shrink();
     return LayoutBuilder(builder: (context, box) {
-      final size = (box.maxWidth * 0.66 - 20).clamp(120.0, 300.0);
+      final w = (box.maxWidth * 0.62).clamp(150.0, 320.0);
+      // Bìa dọc (dài hơn hình vuông).
+      final coverW = w - 26;
+      final coverH = coverW * 1.34;
+      final h = coverH + MediaQuery.textScalerOf(context).scale(48) + 26;
       return RiseIn(index: 0, child: Column(mainAxisSize: MainAxisSize.min, children: [
         const SizedBox(height: 8),
         SizedBox(
-          height: size + 30 + MediaQuery.textScalerOf(context).scale(50),
-          child: PageView.builder(
-            controller: _page,
-            itemCount: n,
-            onPageChanged: (i) => setState(() => _at = i),
-            itemBuilder: (_, i) => AnimatedScale(
-              scale: i == _at ? 1 : 0.86,
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
-              child: Center(
-                heightFactor: 1,
-                child: YtmCard(widget.items[i], size: size, raised: true, onTap: () => widget.onTap(i)),
-              ),
-            ),
+          height: h + 44,
+          child: BookSwiper(
+            count: n,
+            size: Size(w, h),
+            dark: Lux.isDark(context),
+            onChanged: (i) => setState(() => _at = i),
+            onTap: widget.onTap,
+            onLongPress: (i) {
+              final it = widget.items[i];
+              if (it is SongItem) ytmSongMenu(context, it);
+            },
+            book: (context, i) => _face(context, widget.items[i], coverW, coverH),
           ),
         ),
         Text('${(_at < n ? _at : n - 1) + 1} / $n', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
@@ -779,13 +824,6 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
                     _ => 'Chưa đăng ký nghệ sĩ nào.',
                   }),
                 if (_more) _moreSpinner,
-                if (!loading)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Text('Thư viện đồng bộ với tài khoản YouTube Music. Kéo xuống để tải lại.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: cs.onSurface.withValues(alpha: 0.55))),
-                  ),
               ],
             ),
           ),

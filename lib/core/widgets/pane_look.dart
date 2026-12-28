@@ -101,8 +101,11 @@ class Framed extends StatelessWidget {
     this.margin = const EdgeInsets.fromLTRB(8, 0, 8, 10),
     this.padding = EdgeInsets.zero,
     this.radius = 18,
+    this.color,
   });
 
+  /// Màu khung; để trống thì theo giao diện.
+  final Color? color;
   final Widget child;
   final EdgeInsetsGeometry margin;
   final EdgeInsetsGeometry padding;
@@ -115,7 +118,7 @@ class Framed extends StatelessWidget {
     return Padding(
       padding: margin,
       child: Material(
-        color: scope.look.frame,
+        color: color ?? scope.look.frame,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),

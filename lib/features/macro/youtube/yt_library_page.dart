@@ -16,6 +16,7 @@ import '../../../core/text_utils.dart';
 import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
 import '../../../core/widgets/batch_cover.dart';
+import '../../../core/widgets/book_swiper.dart';
 import '../../../core/widgets/cat_route.dart';
 import '../../../core/widgets/cover_art.dart';
 import '../../../core/widgets/lux_widgets.dart' show luxRaised;
@@ -59,8 +60,8 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
   int _imode = 0;
   int _icols = 2;
   int _csort = 0;
-  final PageController _cpage = PageController(viewportFraction: 0.74);
-  final PageController _vpage = PageController(viewportFraction: 0.74); // vuốt video trong bộ
+  final PageController _cpage = PageController(viewportFraction: 0.62);
+  final PageController _vpage = PageController(viewportFraction: 0.62); // vuốt video trong bộ
   bool _syncing = false;
 
   @override
@@ -350,94 +351,59 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
     );
   }
 
-  /// Kích thước bìa dọc (2:3, như bìa sách) cho kiểu vuốt: vừa bề ngang trang, không tràn chiều cao.
-  Size _portraitSize(BoxConstraints bc) {
-    final pageW = bc.maxWidth * 0.74 - 28;
-    final availH = bc.maxHeight - (widget.bottomPad - 6) - 8 - 96;
-    var h = pageW * 1.5;
-    if (h > availH) h = availH;
-    if (h < 120) h = 120;
-    return Size(h / 1.5, h);
+  /// Cỡ một cuốn trong chế độ lướt ngang: bìa dọc cộng phần tên, vừa khung đang có.
+  Size _bookSize(BoxConstraints bc) {
+    final text = MediaQuery.textScalerOf(context).scale(40);
+    var w = bc.maxWidth * 0.62;
+    var h = w * 1.45 + text;
+    final room = bc.maxHeight - (widget.bottomPad - 6) - 56;
+    if (h > room) {
+      h = room < 180 ? 180 : room;
+      w = (h - text) / 1.45;
+    }
+    return Size(w, h);
   }
+
+  Widget _bookFace(Widget cover, String title) => BookFace(
+        dark: _ytDark,
+        child: Column(children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox.expand(child: cover),
+            ),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: MediaQuery.textScalerOf(context).scale(33),
+            child: Center(
+              child: Text(title,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, height: 1.25, fontWeight: FontWeight.w700, color: _fg)),
+            ),
+          ),
+        ]),
+      );
 
   Widget _collCarousel(List<int> order) {
     return LayoutBuilder(builder: (ctx, bc) {
-    final sz = _portraitSize(bc);
-    return Padding(
-      padding: EdgeInsets.only(bottom: widget.bottomPad - 6, top: 8),
-      child: PageView.builder(
-        key: ValueKey('ccar${order.length}'),
-        controller: _cpage,
-        itemCount: order.length,
-        itemBuilder: (_, k) {
-          final i = order[k];
-          final c = lib.colls[i];
-          return AnimatedBuilder(
-            animation: _cpage,
-            builder: (_, child) {
-              var d = k.toDouble();
-              if (_cpage.positions.length == 1 && _cpage.position.haveDimensions) {
-                d = ((_cpage.page ?? 0) - k).abs();
-              }
-              final t = (1 - d * 0.18).clamp(0.74, 1.0).toDouble();
-              return Center(
-                child: Transform.scale(
-                  scale: t,
-                  child: Opacity(
-                      opacity: (1 - d * 0.4).clamp(0.45, 1.0).toDouble(), child: child),
-                ),
-              );
-            },
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _openColl(i),
-              onLongPress: () => _collMenu(c),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Center(
-                  child: _raised(Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(9),
-                        child: SizedBox(width: sz.width, height: sz.height, child: _collCover(c, hi: true)),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: sz.width,
-                        child: Text(c.name,
-                            maxLines: 2,
-                            textAlign: TextAlign.center,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 13, height: 1.25, fontWeight: FontWeight.w700, color: _fg)),
-                      ),
-                    ],
-                  ), pad: 8, radius: 14),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
+      return Padding(
+        padding: EdgeInsets.only(bottom: widget.bottomPad - 6, top: 8),
+        child: BookSwiper(
+          key: ValueKey('ccar${order.length}'),
+          controller: _cpage,
+          count: order.length,
+          size: _bookSize(bc),
+          dark: _ytDark,
+          onTap: (k) => _openColl(order[k]),
+          onLongPress: (k) => _collMenu(lib.colls[order[k]]),
+          backdrop: (_, k) => _collPic(lib.colls[order[k]], false),
+          book: (_, k) => _bookFace(_collCover(lib.colls[order[k]], hi: true), lib.colls[order[k]].name),
+        ),
+      );
     });
-  }
-
-  Widget _libTabBtn(String t, int i) {
-    final on = _libTab == i;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => setState(() => _libTab = i),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
-        child: Text(t,
-            style: TextStyle(
-                fontSize: on ? 15.5 : 14,
-                fontWeight: on ? FontWeight.w800 : FontWeight.w500,
-                color: on ? _fg : _subc)),
-      ),
-    );
   }
 
   /// Video YouTube đã tải về: tệp trong thư mục YouTube, kèm các lượt tải đang chạy.
@@ -738,68 +704,23 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
     );
   }
 
-  /// Bìa vuốt ngang: mỗi video một ảnh lớn, ảnh ở giữa to nhất.
+  /// Lướt ngang kiểu chồng sách: mỗi video một cuốn, cuốn ở giữa to nhất.
   Widget _carousel(YtColl cur, List<YtItem> items) {
     return LayoutBuilder(builder: (ctx, bc) {
-    final sz = _portraitSize(bc);
-    return Padding(
-      padding: EdgeInsets.only(bottom: widget.bottomPad - 6, top: 8),
-      child: PageView.builder(
-        key: ValueKey('ycar$_collIdx${items.length}'),
-        controller: _vpage,
-        itemCount: items.length,
-        itemBuilder: (_, i) {
-          final it = items[i];
-          return AnimatedBuilder(
-            animation: _vpage,
-            builder: (_, child) {
-              var d = i.toDouble();
-              if (_vpage.positions.length == 1 && _vpage.position.haveDimensions) {
-                d = ((_vpage.page ?? 0) - i).abs();
-              }
-              final t = (1 - d * 0.18).clamp(0.74, 1.0).toDouble();
-              return Center(
-                child: Transform.scale(
-                  scale: t,
-                  child: Opacity(
-                      opacity: (1 - d * 0.4).clamp(0.45, 1.0).toDouble(),
-                      child: child),
-                ),
-              );
-            },
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _open(it),
-              onLongPress: () => _itemMenu(cur, it),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Center(
-                  child: _raised(Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(9),
-                        child: SizedBox(width: sz.width, height: sz.height, child: _img(it, hi: true)),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: sz.width,
-                        child: Text(it.title.isEmpty ? it.id : it.title,
-                            maxLines: 2,
-                            textAlign: TextAlign.center,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 13, height: 1.25, fontWeight: FontWeight.w700, color: _fg)),
-                      ),
-                    ],
-                  ), pad: 8, radius: 14),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
+      return Padding(
+        padding: EdgeInsets.only(bottom: widget.bottomPad - 6, top: 8),
+        child: BookSwiper(
+          key: ValueKey('ycar$_collIdx${items.length}'),
+          controller: _vpage,
+          count: items.length,
+          size: _bookSize(bc),
+          dark: _ytDark,
+          onTap: (i) => _open(items[i]),
+          onLongPress: (i) => _itemMenu(cur, items[i]),
+          backdrop: (_, i) => _img(items[i]),
+          book: (_, i) => _bookFace(_img(items[i], hi: true), items[i].title.isEmpty ? items[i].id : items[i].title),
+        ),
+      );
     });
   }
 

@@ -614,13 +614,16 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
   }
 
   /// Nền trong suốt: cả trang chữ nằm trong một khung lớn, ảnh nền lộ ra quanh mép.
-  Widget _panel(double bottom, Widget Function(double pad) page) => _look.clear
-      ? Framed(margin: EdgeInsets.fromLTRB(8, 0, 8, bottom), radius: 22, child: page(8))
+  Widget _panel(double bottom, Widget Function(double pad) page, {Color? color}) => _look.clear
+      ? Framed(margin: EdgeInsets.fromLTRB(8, 0, 8, bottom), radius: 22, color: color, child: page(8))
       : page(bottom);
 
   Widget _body(double bottom) {
     if (yt.view.value == 1) return _history(bottom);
-    if (yt.view.value == 2) return _panel(bottom, (pad) => YtLibraryPage(bottomPad: pad));
+    // Thư viện để khung mờ cho thấy cảnh phía sau.
+    if (yt.view.value == 2) {
+      return _panel(bottom, (pad) => YtLibraryPage(bottomPad: pad), color: _look.frame.withValues(alpha: 0.42));
+    }
     if (yt.view.value == 3) return _account(bottom);
     final searching = yt.query.isNotEmpty;
     final list = searching ? yt.results : yt.home;

@@ -114,16 +114,45 @@ class _WebScreenState extends State<WebScreen> {
     n.bump();
   }
 
-  void _openTabs() => showTabSwitcher(
-        context,
-        tabs: _tabs,
-        current: _current,
-        onSelect: _select,
-        onClose: _closeTab,
-        onNew: _newTab,
-        onNewPrivate: () => _newTab(incognito: true),
-        onPin: _pinTab,
-      );
+  /// Chụp trang đang xem làm hình thu nhỏ cho màn chọn tab.
+  Future<void> _snapTab() async {
+    if (_tabs.isEmpty) return;
+    final t = _tab;
+    final c = t.controller;
+    if (t.isStart) {
+      t.thumb = null;
+      return;
+    }
+    if (c == null) return;
+    try {
+      final b = await c
+          .takeScreenshot(
+              screenshotConfiguration:
+                  ScreenshotConfiguration(compressFormat: CompressFormat.JPEG, quality: 55))
+          .timeout(const Duration(milliseconds: 700));
+      if (b != null) t.thumb = b;
+    } catch (_) {}
+  }
+
+  bool _openingTabs = false;
+
+  Future<void> _openTabs() async {
+    if (_openingTabs) return;
+    _openingTabs = true;
+    await _snapTab();
+    _openingTabs = false;
+    if (!mounted) return;
+    await showTabSwitcher(
+      context,
+      tabs: _tabs,
+      current: () => _current,
+      onSelect: _select,
+      onClose: _closeTab,
+      onNew: _newTab,
+      onNewPrivate: () => _newTab(incognito: true),
+      onPin: _pinTab,
+    );
+  }
 
   /// Vị trí cửa sổ nổi, luôn nằm gọn trong khung hiện tại (kể cả sau khi xoay màn hình).
   Offset _miniPosFor(Size box) {
@@ -336,8 +365,9 @@ class _WebScreenState extends State<WebScreen> {
       YtJar.shared ? YtJar.mark(_baseSettings(t)) : _baseSettings(t);
 
   InAppWebViewSettings _baseSettings(BrowserTab t) => InAppWebViewSettings(
-        // Vẽ WebView thành texture (không dùng hybrid composition): cuộn, hiệu ứng và phóng giao diện không bắt WebView vẽ lại qua lớp view gốc.
-        useHybridComposition: false,
+        // Vẽ trực tiếp (hybrid composition): trang cuộn bằng chính lớp view của Android, không phải qua
+        // ảnh trung gian của Flutter nên không khựng. Máy nào lỗi hình thì tắt trong menu (về kiểu texture).
+        useHybridComposition: web.directDraw,
         javaScriptEnabled: true,
         allowBackgroundAudioPlaying: web.bgAudio,
         javaScriptCanOpenWindowsAutomatically: !web.blockPopups,
@@ -392,6 +422,7 @@ class _WebScreenState extends State<WebScreen> {
   // --------------------------------------------------------------- tab
 
   void _newTab({bool incognito = false, String url = ''}) {
+    _snapTab();
     setState(() {
       _tabs.add(BrowserTab(id: _nextId++, url: url, incognito: incognito));
       _current = _tabs.length - 1;
@@ -1062,16 +1093,7 @@ class _WebScreenState extends State<WebScreen> {
       NeoMenuItem(
           'Các tab (${_tabs.length})',
           PhosphorIconsDuotone.tabs,
-          () => showTabSwitcher(
-                context,
-                tabs: _tabs,
-                current: _current,
-                onSelect: _select,
-                onClose: _closeTab,
-                onNew: _newTab,
-                onNewPrivate: () => _newTab(incognito: true),
-                onPin: _pinTab,
-              )),
+          _openTabs),
       if (t.canForward)
         NeoMenuItem('Trang sau', PhosphorIconsDuotone.arrowRight,
             () => t.controller?.goForward()),
@@ -1199,6 +1221,12 @@ class _WebScreenState extends State<WebScreen> {
           web.pullRefresh ? 'Tắt kéo trang xuống để tải lại' : 'Bật kéo trang xuống để tải lại',
           PhosphorIconsDuotone.arrowLineDown,
           () => web.setPullRefresh(!web.pullRefresh)),
+      NeoMenuItem(
+          web.directDraw ? 'Cuộn mượt: đang bật' : 'Cuộn mượt: đang tắt',
+          PhosphorIconsDuotone.lightning, () {
+        web.setDirectDraw(!web.directDraw);
+        showToast(context, 'Áp dụng khi mở tab mới hoặc mở lại ứng dụng.');
+      }),
       NeoMenuItem('Chặn quảng cáo', PhosphorIconsDuotone.shield, _shield),
       NeoMenuItem('Cài đặt giao diện chung', PhosphorIconsDuotone.slidersHorizontal, () {
         Navigator.of(context).push(lumiaRoute<void>((_) => const AppSettingsScreen()));
