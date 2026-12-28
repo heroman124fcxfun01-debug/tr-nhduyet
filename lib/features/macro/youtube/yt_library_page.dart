@@ -60,6 +60,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
   int _icols = 2;
   int _csort = 0;
   final PageController _cpage = PageController(viewportFraction: 0.74);
+  final PageController _vpage = PageController(viewportFraction: 0.74); // vuốt video trong bộ
   bool _syncing = false;
 
   @override
@@ -87,6 +88,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
     lib.removeListener(_changed);
     YtLibraryPage.back = null;
     _cpage.dispose();
+    _vpage.dispose();
     super.dispose();
   }
 
@@ -374,7 +376,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
             animation: _cpage,
             builder: (_, child) {
               var d = k.toDouble();
-              if (_cpage.hasClients && _cpage.position.haveDimensions) {
+              if (_cpage.positions.length == 1 && _cpage.position.haveDimensions) {
                 d = ((_cpage.page ?? 0) - k).abs();
               }
               final t = (1 - d * 0.18).clamp(0.74, 1.0).toDouble();
@@ -744,16 +746,16 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
       padding: EdgeInsets.only(bottom: widget.bottomPad - 6, top: 8),
       child: PageView.builder(
         key: ValueKey('ycar$_collIdx${items.length}'),
-        controller: _cpage,
+        controller: _vpage,
         itemCount: items.length,
         itemBuilder: (_, i) {
           final it = items[i];
           return AnimatedBuilder(
-            animation: _cpage,
+            animation: _vpage,
             builder: (_, child) {
               var d = i.toDouble();
-              if (_cpage.hasClients && _cpage.position.haveDimensions) {
-                d = ((_cpage.page ?? 0) - i).abs();
+              if (_vpage.positions.length == 1 && _vpage.position.haveDimensions) {
+                d = ((_vpage.page ?? 0) - i).abs();
               }
               final t = (1 - d * 0.18).clamp(0.74, 1.0).toDouble();
               return Center(

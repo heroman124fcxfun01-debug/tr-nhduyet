@@ -6,7 +6,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/widgets/rise_in.dart';
 import '../../core/theme/lux.dart';
-import '../../core/widgets/floating_nav.dart' show dockInset, dockStackTop;
+import '../../core/widgets/floating_nav.dart' show dockInset, dockStackTop, kTopButton;
 import '../../core/widgets/cat_route.dart';
 import '../../core/widgets/lux_widgets.dart';
 import '../../core/widgets/neo_controls.dart' show neoCapsuleDecoration;
@@ -113,7 +113,7 @@ class _StartPageState extends State<StartPage> {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: SizedBox(
-            height: 215,
+            height: 178,
             child: Stack(fit: StackFit.expand, children: [
               RepaintBoundary(
                   child: ImageFiltered(
@@ -121,14 +121,14 @@ class _StartPageState extends State<StartPage> {
                       child: cover(0))),
               const ColoredBox(color: Color(0x8C000000)),
               Padding(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(11),
                 child: Row(children: [
                   Container(
-                    width: 132,
+                    width: 108,
                     foregroundDecoration: const GoldFrame(radius: 8),
                     child: ClipRRect(borderRadius: BorderRadius.circular(8), child: cover(8)),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 11),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -141,7 +141,7 @@ class _StartPageState extends State<StartPage> {
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                fontSize: 18, height: 1.15, fontWeight: FontWeight.w900, color: Colors.white)),
+                                fontSize: 16, height: 1.15, fontWeight: FontWeight.w900, color: Colors.white)),
                         if (sub.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           Text(sub,
@@ -149,12 +149,13 @@ class _StartPageState extends State<StartPage> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 12.5, color: Colors.white70)),
                         ],
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 10),
                         LuxButton(
                             label: 'Xem tiếp',
                             icon: PhosphorIconsDuotone.skipForward,
                             black: true,
-                            height: 36,
+                            height: 32,
+                            fontSize: 12,
                             onTap: () => _openMovie(movie)),
                       ],
                     ),
@@ -174,16 +175,16 @@ class _StartPageState extends State<StartPage> {
       onTap: onTap,
       child: Container(
         decoration: luxPanel(context),
-        padding: const EdgeInsets.fromLTRB(9, 9, 9, 10),
+        padding: const EdgeInsets.fromLTRB(7, 7, 7, 8),
         child: Column(children: [
           AspectRatio(
-              aspectRatio: 1.3,
-              child: ClipRRect(borderRadius: BorderRadius.circular(19), child: _art(art, icon))),
-          const SizedBox(height: 9),
+              aspectRatio: 1.55,
+              child: ClipRRect(borderRadius: BorderRadius.circular(14), child: _art(art, icon))),
+          const SizedBox(height: 7),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            PhosphorIcon(icon, size: 17, color: Lux.icon(Lux.isDark(context))),
+            PhosphorIcon(icon, size: 15, color: Lux.icon(Lux.isDark(context))),
             const SizedBox(width: 6),
-            Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+            Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
           ]),
         ]),
       ),
@@ -226,14 +227,14 @@ class _StartPageState extends State<StartPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.only(bottom: 10),
                     child: Container(
-                      height: 40,
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      height: kTopButton,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
                       decoration: luxPanel(context, radius: 99),
                       child: Center(
                           widthFactor: 1,
-                          child: Text(_greeting(), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800))),
+                          child: Text(_greeting(), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800))),
                     ),
                   ),
                   Column(
@@ -244,17 +245,17 @@ class _StartPageState extends State<StartPage> {
                     RiseIn(
                         key: const ValueKey('home-movie'),
                         index: 2,
-                        child: Padding(padding: const EdgeInsets.only(bottom: 14), child: _hero(movie))),
+                        child: Padding(padding: const EdgeInsets.only(bottom: 10), child: _hero(movie))),
                   RiseIn(
                     key: const ValueKey('home-yt'),
                     index: 1,
                     child: Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.only(bottom: 10),
                       child: Row(children: [
                         Expanded(
                             child: _square('YouTube', PhosphorIconsDuotone.youtubeLogo, ytArt,
                                 () => yt == null ? widget.onYouTube() : openYtVideo(context, yt))),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                         Expanded(
                             child: _square('YT Music', PhosphorIconsDuotone.musicNotes,
                                 YtmPlayer.i.current?.thumbnail ?? '', widget.onMusic)),
@@ -274,20 +275,20 @@ class _StartPageState extends State<StartPage> {
                         Expanded(child: GestureDetector(
                           onTap: widget.onFocusAddress,
                           child: Container(
-                            height: 39,
-                            padding: const EdgeInsets.symmetric(horizontal: 13),
+                            height: kTopButton,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
                             decoration: neoCapsuleDecoration(context),
                             child: Row(
                               children: [
                                 PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass,
-                                    size: 19, color: Lux.icon(Lux.isDark(context))),
+                                    size: 15, color: Lux.icon(Lux.isDark(context))),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text('Tìm hoặc nhập địa chỉ',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                          fontSize: 14,
+                                          fontSize: 12.5,
                                           color: cs.onSurfaceVariant)),
                                 ),
                               ],
@@ -295,9 +296,9 @@ class _StartPageState extends State<StartPage> {
                           ),
                         )),
                         const SizedBox(width: 8),
-                        LuxRoundButton(PhosphorIconsDuotone.tabs, size: 38, onTap: widget.onTabs),
+                        LuxRoundButton(PhosphorIconsDuotone.tabs, size: kTopButton, onTap: widget.onTabs),
                         const SizedBox(width: 6),
-                        LuxRoundButton(PhosphorIconsDuotone.dotsThree, size: 38, onTap: widget.onMenu),
+                        LuxRoundButton(PhosphorIconsDuotone.dotsThree, size: kTopButton, onTap: widget.onMenu),
                         ]),
                         if (shown.isNotEmpty) ...[
                           const SizedBox(height: 12),
