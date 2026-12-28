@@ -1268,7 +1268,13 @@ class _WebScreenState extends State<WebScreen> {
           !_redirector(t.url, to) &&
           !isSignInPage(uri.toString())) {
         // Bộ chặn không còn trả trang trắng cho trang chính, nên chặn ở đây và báo rõ.
-        if (web.isAdHost(to) && !(action.isRedirect == true && _justTapped(t))) {
+        var adPage = web.isAdHost(to) && !(action.isRedirect == true && _justTapped(t));
+        // Người dùng vừa tự chạm: đợi tin báo link để không chặn nhầm link thật.
+        if (adPage && action.hasGesture == true) {
+          await _awaitTapReport();
+          adPage = !_tappedTo(t, uri);
+        }
+        if (adPage) {
           _blocked(t, uri.toString(), 'Đã chặn trang quảng cáo: $to');
           return NavigationActionPolicy.CANCEL;
         }
@@ -1337,6 +1343,9 @@ class _WebScreenState extends State<WebScreen> {
     });
     return true;
   }
+
+  /// Tin "vừa chạm link" từ trang đến sau yêu cầu mở trang một chút: đợi nó rồi mới quyết định chặn.
+  static Future<void> _awaitTapReport() => Future<void>.delayed(const Duration(milliseconds: 250));
 
   bool _justTapped(BrowserTab t) =>
       DateTime.now().difference(t.tappedAt) < const Duration(seconds: 10);
@@ -1622,7 +1631,13 @@ class _WebScreenState extends State<WebScreen> {
       onCreateWindow: (c, action) async {
         if (!mounted || stale()) return false;
         final link = action.request.url?.toString() ?? '';
-        if (_isAdWindow(t, link)) {
+        var ad = _isAdWindow(t, link);
+        if (ad && action.hasGesture == true) {
+          await _awaitTapReport();
+          if (!mounted || stale()) return false;
+          ad = _isAdWindow(t, link);
+        }
+        if (ad) {
           _adBlocked(link);
           return false;
         }

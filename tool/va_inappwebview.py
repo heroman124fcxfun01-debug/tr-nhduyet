@@ -62,11 +62,15 @@ if not handlers:
 head_old = re.compile(
     r"ContentBlockerTriggerResourceType responseResourceType = getResourceTypeFromUrl\(request\);"
 )
+# Luật không ghi loại tệp thì thư viện hiểu là "mọi loại" (không phải danh sách rỗng), nên chỉ luật có
+# danh sách ngắn hơn đủ bộ mới thật sự lọc theo loại.
+COND_OLD = "if (!blocker.getTrigger().getResourceType().isEmpty()) {"
+COND = "if (blocker.getTrigger().getResourceType().size() < ContentBlockerTriggerResourceType.values().length) {"
 head_new = (
     "// [Catweb] Chỉ hỏi máy chủ (HEAD) khi có luật lọc theo loại tệp.\n"
     "        ContentBlockerTriggerResourceType responseResourceType = ContentBlockerTriggerResourceType.RAW;\n"
     "        for (ContentBlocker blocker : ruleList) {\n"
-    "            if (!blocker.getTrigger().getResourceType().isEmpty()) {\n"
+    "            " + COND + "\n"
     "                responseResourceType = getResourceTypeFromUrl(request);\n"
     "                break;\n"
     "            }\n"
@@ -92,7 +96,15 @@ for f in handlers:
     with open(f, encoding="utf-8") as fh:
         src = fh.read()
     if "[Catweb]" in src:
-        print("đã vá từ trước:", f)
+        # Bộ nhớ đệm của CI có thể còn bản vá cũ: sửa lại điều kiện.
+        if COND_OLD in src:
+            with open(f, "w", encoding="utf-8") as fh:
+                fh.write(src.replace(COND_OLD, COND))
+            print("đã vá lại:", f)
+        elif COND in src:
+            print("đã vá từ trước:", f)
+        else:
+            sys.exit("::error::Bản vá cũ không nhận ra được: " + f)
         continue
     out, n1 = head_old.subn(lambda m: head_new, src)
     out, n2 = block_old.subn(block_new, out)
