@@ -8,6 +8,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../../core/widgets/lumia_dots.dart';
 import '../../../core/app_settings.dart';
 import '../../../core/theme/lux.dart';
+import '../../../core/widgets/floating_nav.dart' show kDockHeight;
 import '../../../core/toast.dart';
 import '../../../core/widgets/cat_route.dart';
 import '../../../core/widgets/glass.dart';
