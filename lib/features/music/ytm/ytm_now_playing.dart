@@ -169,7 +169,7 @@ class _NowPlayingState extends State<_NowPlaying> {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: Row(children: [
                   if (osu)
-                    OsuRound(PhosphorIconsFill.caretDown, label: 'Thu gọn', size: 38, onTap: () => Navigator.pop(context))
+                    OsuRound(PhosphorIconsDuotone.caretDown, label: 'Thu gọn', size: 38, onTap: () => Navigator.pop(context))
                   else
                     IconButton(
                         tooltip: 'Thu gọn',
@@ -184,7 +184,7 @@ class _NowPlayingState extends State<_NowPlaying> {
                         style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: soft)),
                   ),
                   if (osu)
-                    OsuRound(PhosphorIconsBold.dotsThreeVertical,
+                    OsuRound(PhosphorIconsDuotone.dotsThreeVertical,
                         label: 'Tuỳ chọn bài', size: 38, color: Osu.pink, onTap: () => ytmSongMenu(context, s))
                   else
                     IconButton(
@@ -232,8 +232,8 @@ class _NowPlayingState extends State<_NowPlaying> {
                       ]),
                     ),
                     if (osu)
-                      OsuRound(liked ? PhosphorIconsFill.heart : PhosphorIconsBold.heart,
-                          label: 'Thích', size: 44, color: Osu.pink, onTap: () => ytmToggleLike(context, s))
+                      OsuRound(PhosphorIconsDuotone.heart,
+                          solid: liked, label: 'Thích', size: 44, color: Osu.pink, onTap: () => ytmToggleLike(context, s))
                     else
                       IconButton(
                       style: _roomy(38),
@@ -273,7 +273,7 @@ class _NowPlayingState extends State<_NowPlaying> {
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: SliderTheme(
-                              data: osu ? SliderTheme.of(context).merge(osuSlider) : SliderTheme.of(context),
+                              data: osu ? osuSlider(SliderTheme.of(context)) : SliderTheme.of(context),
                               child: Slider(
                             value: at,
                             max: max,
@@ -298,16 +298,16 @@ class _NowPlayingState extends State<_NowPlaying> {
                 ),
                 if (osu)
                   Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                    OsuRound(PhosphorIconsBold.shuffle,
+                    OsuRound(PhosphorIconsDuotone.shuffle,
                         label: 'Trộn bài', size: 44, color: p.shuffle ? Osu.pink : Osu.cyan, onTap: p.toggleShuffle),
-                    OsuRound(PhosphorIconsBold.skipBack, label: 'Bài trước', size: 46, color: Osu.pink, active: false, onTap: p.prev),
+                    OsuRound(PhosphorIconsDuotone.skipBack, label: 'Bài trước', size: 46, color: Osu.pink, active: false, onTap: p.prev),
                     if (p.loading || p.buffering)
                       const SizedBox(width: 68, height: 68, child: Center(child: CircularProgressIndicator(color: Osu.pink)))
                     else
-                      OsuRound(p.playing ? PhosphorIconsFill.pause : PhosphorIconsFill.play,
-                          label: p.playing ? 'Tạm dừng' : 'Phát', size: 68, color: Osu.pink, big: true, onTap: p.toggle),
-                    OsuRound(PhosphorIconsBold.skipForward, label: 'Bài sau', size: 46, color: Osu.pink, active: false, onTap: p.next),
-                    OsuRound(p.repeat == 2 ? PhosphorIconsBold.repeatOnce : PhosphorIconsBold.repeat,
+                      OsuRound(p.playing ? PhosphorIconsDuotone.pause : PhosphorIconsDuotone.play,
+                          solid: true, label: p.playing ? 'Tạm dừng' : 'Phát', size: 68, color: Osu.pink, big: true, onTap: p.toggle),
+                    OsuRound(PhosphorIconsDuotone.skipForward, label: 'Bài sau', size: 46, color: Osu.pink, active: false, onTap: p.next),
+                    OsuRound(p.repeat == 2 ? PhosphorIconsDuotone.repeatOnce : PhosphorIconsDuotone.repeat,
                         label: 'Lặp lại', size: 44, color: p.repeat == 0 ? Osu.cyan : Osu.pink, onTap: p.cycleRepeat),
                   ])
                 else
@@ -349,13 +349,13 @@ class _NowPlayingState extends State<_NowPlaying> {
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Row(children: [
                       Expanded(
-                          child: _OsuAction('Lời bài hát', PhosphorIconsBold.fileText, Osu.pink,
+                          child: _OsuAction('Lời bài hát', PhosphorIconsDuotone.fileText, Osu.pink,
                               () => unawaited(showYtmLyrics(context, s)))),
                       const SizedBox(width: 12),
                       Expanded(
                           child: _OsuAction(
                               'Bình luận',
-                              PhosphorIconsBold.chatCircleText,
+                              PhosphorIconsDuotone.chatCircleText,
                               Osu.cyan,
                               () => unawaited(showYtComments(context,
                                   url: 'https://www.youtube.com/watch?v=${s.videoId}',
@@ -443,7 +443,7 @@ class _NowPlayingState extends State<_NowPlaying> {
 class _OsuAction extends StatelessWidget {
   const _OsuAction(this.label, this.icon, this.color, this.onTap, {this.left = false});
   final String label;
-  final PhosphorIconData icon;
+  final PhosphorDuotoneIconData icon;
   final Color color;
   final VoidCallback onTap;
   final bool left;

@@ -160,8 +160,9 @@ class OsuChip extends StatelessWidget {
 /// Nút tròn viền neon.
 class OsuRound extends StatelessWidget {
   const OsuRound(this.icon,
-      {super.key, required this.onTap, this.label, this.size = 40, this.color = Osu.cyan, this.active = true, this.big = false});
-  final PhosphorIconData icon;
+      {super.key, required this.onTap, this.label, this.size = 40, this.color = Osu.cyan, this.active = true, this.big = false, this.solid = false});
+  final bool solid;
+  final PhosphorDuotoneIconData icon;
   final VoidCallback? onTap;
   final String? label;
   final double size;
@@ -187,7 +188,8 @@ class OsuRound extends StatelessWidget {
             border: Border.all(color: c, width: big ? 3 : 1.6),
             boxShadow: active ? [BoxShadow(color: c.withValues(alpha: 0.45), blurRadius: big ? 18 : 9)] : null,
           ),
-          child: Center(child: PhosphorIcon(icon, size: size * 0.42, color: big ? color : Colors.white)),
+          child: Center(child: PhosphorIcon(icon,
+                  size: size * 0.42, color: big ? color : Colors.white, duotoneSecondaryOpacity: solid ? 1 : 0.2)),
         ),
       ),
     );
@@ -195,14 +197,14 @@ class OsuRound extends StatelessWidget {
 }
 
 /// Đường tua: đã nghe màu hồng, chưa nghe màu xanh.
-const osuSlider = SliderThemeData(
-  activeTrackColor: Osu.pink,
-  inactiveTrackColor: Osu.cyan,
-  thumbColor: Osu.pink,
-  overlayColor: Color(0x33FF66AB),
-  trackHeight: 3.5,
-  thumbShape: RoundSliderThumbShape(enabledThumbRadius: 8),
-);
+SliderThemeData osuSlider(SliderThemeData base) => base.copyWith(
+      activeTrackColor: Osu.pink,
+      inactiveTrackColor: Osu.cyan,
+      thumbColor: Osu.pink,
+      overlayColor: const Color(0x33FF66AB),
+      trackHeight: 3.5,
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+    );
 
 /// Ảnh bìa tròn với vòng cột nhạc. Cột chạy theo nhịp trang trí khi đang phát (không đo từ âm thanh thật).
 class OsuDisc extends StatefulWidget {
