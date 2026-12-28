@@ -171,9 +171,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
 
   Widget _mode() {
     return _card(PhosphorIconsDuotone.sun, 'Chế độ sáng / tối', [
-      _even(2, [
+      _even(3, [
         for (final e in const [
-          (0, 'Theo hệ thống', PhosphorIconsDuotone.deviceMobile),
+          (0, 'Hệ thống', PhosphorIconsDuotone.deviceMobile),
           (1, 'Sáng', PhosphorIconsDuotone.sun),
           (2, 'Tối', PhosphorIconsDuotone.moon),
         ])

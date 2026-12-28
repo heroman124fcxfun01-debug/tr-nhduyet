@@ -283,7 +283,9 @@ class _StartPageState extends State<StartPage> {
                                     size: 19, color: Lux.icon(Lux.isDark(context))),
                                 const SizedBox(width: 10),
                                 Expanded(
-                                  child: Text('Tìm kiếm hoặc nhập địa chỉ',
+                                  child: Text('Tìm hoặc nhập địa chỉ',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                           fontSize: 14,
                                           color: cs.onSurfaceVariant)),
