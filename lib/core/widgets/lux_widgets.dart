@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'floating_nav.dart' show kTopButton;
 import 'glass.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -50,8 +51,9 @@ class LuxButton extends StatelessWidget {
     final dark = Lux.isDark(context);
     final fg = textColor ?? (black ? Lux.goldOnBlack : Theme.of(context).colorScheme.onSurface);
     final ic = iconColor ?? (black ? Lux.goldOnBlack : Lux.icon(dark));
-    final lead = leading ??
-        (icon == null ? null : PhosphorIcon(icon!, size: iconSize ?? (height < 33 ? 14 : 16), color: ic));
+    // Không nút nào cao hơn chuẩn dock, kể cả chỗ gọi xin cỡ to hơn.
+    final h = height > kTopButton ? kTopButton : height;
+    final lead = leading ?? (icon == null ? null : PhosphorIcon(icon!, size: 14, color: ic));
     final content = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -64,7 +66,8 @@ class LuxButton extends StatelessWidget {
               label!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w800, color: fg, fontFamily: fontFamily),
+              style: TextStyle(
+                  fontSize: fontSize > 12.5 ? 12.5 : fontSize, fontWeight: FontWeight.w800, color: fg, fontFamily: fontFamily),
             ),
           ),
         if (trailing != null) const SizedBox(width: 8),
@@ -72,9 +75,9 @@ class LuxButton extends StatelessWidget {
       ],
     );
     final body = Container(
-      height: height,
-      constraints: BoxConstraints(minWidth: height),
-      padding: padding ?? EdgeInsets.symmetric(horizontal: label == null ? 0 : (height < 36 ? 11 : 14)),
+      height: h,
+      constraints: BoxConstraints(minWidth: h),
+      padding: padding ?? EdgeInsets.symmetric(horizontal: label == null ? 0 : 11),
       decoration: LuxDecoration(black: black, dark: dark, radius: radius),
       child: content,
     );
@@ -87,7 +90,7 @@ class LuxButton extends StatelessWidget {
 
 /// Ô biểu tượng đen bóng viền vàng (đầu mỗi thẻ, lối tắt).
 class LuxIconTile extends StatelessWidget {
-  const LuxIconTile(this.icon, {super.key, this.size = 32, this.radius = 11, this.iconSize});
+  const LuxIconTile(this.icon, {super.key, this.size = 28, this.radius = 9, this.iconSize});
 
   final PhosphorDuotoneIconData icon;
   final double size;
@@ -149,15 +152,18 @@ class LuxRoundButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Lux.isDark(context);
+    // Nút thường theo chuẩn dock; nút phát to (trên 44) trong trình phát giữ nguyên.
+    final capped = size > kTopButton && size <= 44;
+    final s = capped ? kTopButton : size;
     return NeoPressEffect(
       onTap: onTap,
       child: Container(
-        width: size,
-        height: size,
+        width: s,
+        height: s,
         alignment: Alignment.center,
         decoration: LuxDecoration(black: black, dark: dark),
         child: PhosphorIcon(icon,
-            size: iconSize ?? size * 0.52, color: color ?? (black ? Lux.goldOnBlack : Lux.icon(dark))),
+            size: capped || iconSize == null ? s * 0.52 : iconSize, color: color ?? (black ? Lux.goldOnBlack : Lux.icon(dark))),
       ),
     );
   }

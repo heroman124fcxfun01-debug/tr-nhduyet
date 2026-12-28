@@ -39,8 +39,8 @@ enum DockId {
 /// Cao 52 (hiện lên khoảng 60 do app phóng 1,15), ngang tầm thanh dưới của YouTube; giọt nước khoảng 92×44.
 const double kDockHeight = 39.5;
 
-/// Cỡ nút tròn và ô tìm ở hàng trên cùng các mục: cao bằng ô đang chọn trong dock.
-const double kTopButton = kDockHeight - 7.5;
+/// Cỡ chuẩn của nút, nút tròn và ô tìm: cao bằng ô đang chọn trong dock.
+const double kTopButton = kDockHeight - 9.5;
 const double kDockGap = 8;
 const double kDockBottom = 10;
 /// Thanh nhỏ của mục (tủ phim: tìm kiếm, cài đặt, sắp xếp) nổi ngay phía trên dock chính.

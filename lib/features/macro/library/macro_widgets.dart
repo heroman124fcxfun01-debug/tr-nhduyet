@@ -534,13 +534,13 @@ class PosterTile extends StatelessWidget {
                     right: 6,
                     child: GlassBox(
                       blur: 0,
-                      width: 26,
-                      height: 26,
+                      width: 20,
+                      height: 20,
                       child: PhosphorIcon(
                           item.favorite
                               ? PhosphorIconsDuotone.star
                               : PhosphorIconsDuotone.bookmarkSimple,
-                          size: 16,
+                          size: 12,
                           color: Lux.thread,
                           duotoneSecondaryOpacity: 1),
                     ),
@@ -555,19 +555,19 @@ class PosterTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  height: 12.5 * 1.2 * 2 + 2,
+                  height: MediaQuery.textScalerOf(context).scale(11) * 1.2 * 2 + 2,
                   child: Text(item.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                          fontSize: 12.5, fontWeight: FontWeight.w800, height: 1.2)),
+                          fontSize: 11, fontWeight: FontWeight.w800, height: 1.2)),
                 ),
                 SizedBox(
-                  height: 15,
+                  height: MediaQuery.textScalerOf(context).scale(9.5) * 1.5,
                   child: Text(item.info,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                      style: TextStyle(fontSize: 9.5, color: cs.onSurfaceVariant)),
                 ),
               ],
             ),

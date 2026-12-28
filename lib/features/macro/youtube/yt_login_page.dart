@@ -4,6 +4,8 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import 'yt_account.dart';
 import 'yt_fast.dart';
+import '../../../core/widgets/floating_nav.dart' show kDockHeight;
+import '../../../core/widgets/lux_widgets.dart';
 import '../../../core/widgets/unzoomed.dart';
 import '../../../core/yt_jar.dart';
 
@@ -89,21 +91,29 @@ class _YtLoginPageState extends State<YtLoginPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(onPressed: _finish, icon: const PhosphorIcon(PhosphorIconsDuotone.x)),
+          toolbarHeight: kDockHeight + 4,
+          leadingWidth: 46,
+          titleSpacing: 6,
+          leading: Center(child: LuxRoundButton(PhosphorIconsDuotone.x, onTap: _finish)),
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(widget.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              Text(widget.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
               // Luôn cho thấy đang gõ mật khẩu ở trang nào.
               Row(mainAxisSize: MainAxisSize.min, children: [
-                const PhosphorIcon(PhosphorIconsDuotone.lock, size: 12),
+                const PhosphorIcon(PhosphorIconsDuotone.lock, size: 10),
                 const SizedBox(width: 4),
-                Flexible(child: Text(_host, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
+                Flexible(child: Text(_host, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5))),
               ]),
             ],
           ),
           // Trang không tự đóng thì bấm "Xong" để quay lại.
-          actions: [TextButton(onPressed: _finish, child: const Text('Xong'))],
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Center(child: LuxButton(label: 'Xong', onTap: _finish)),
+            ),
+          ],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(2),
             child: _progress < 100

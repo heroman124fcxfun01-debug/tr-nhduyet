@@ -1,3 +1,4 @@
+import 'floating_nav.dart' show kTopButton;
 import 'glass.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -351,8 +352,8 @@ class NeoCircleIconButton extends StatelessWidget {
       onTap: onTap,
       enabled: enabled,
       isCircle: true,
-      width: size,
-      height: size,
+      width: size > kTopButton ? kTopButton : size,
+      height: size > kTopButton ? kTopButton : size,
       shadowOffset: 2.5,
       pressDepth: 1.8,
       black: highlighted,
@@ -384,7 +385,7 @@ class NeoPrimaryButton extends StatelessWidget {
       onTap: onTap,
       enabled: enabled,
       isPill: true,
-      height: height,
+      height: height > kTopButton + 2 ? kTopButton + 2 : height,
       width: double.infinity,
       shadowOffset: 3,
       pressDepth: 2,
@@ -442,7 +443,7 @@ class NeoSurfacePillButton extends StatelessWidget {
       onTap: onTap,
       enabled: enabled,
       isPill: true,
-      height: height,
+      height: height > kTopButton + 2 ? kTopButton + 2 : height,
       width: double.infinity,
       shadowOffset: 3,
       pressDepth: 2,

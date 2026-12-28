@@ -26,6 +26,7 @@ import '../../../core/widgets/rise_in.dart';
 import '../../../core/widgets/slide_stack.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lumia_dots.dart';
+import '../../../core/widgets/floating_nav.dart' show kTopButton;
 import '../../../core/widgets/lux_widgets.dart';
 import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_controls.dart';
@@ -1829,7 +1830,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75), width: 150),
                 ),
                 Positioned(
-                    left: 22, top: 18, child: _circle(PhosphorIconsDuotone.caretLeft, _leave, size: 40)),
+                    left: 20, top: 16, child: _circle(PhosphorIconsDuotone.caretLeft, _leave)),
               ],
             ),
           ),
@@ -1928,11 +1929,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           child: Text(
               'Tập · ${_episodes.isNotEmpty ? _episodes.length : (item.episodeCount > 0 ? item.episodeCount : '…')}',
               style:
-                  const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                  const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
         ),
         Container(
-          width: 124,
-          height: 38,
+          width: 108,
+          height: kTopButton,
           padding: const EdgeInsets.only(left: 12),
           decoration: const LuxDecoration(),
           child: Row(
@@ -1944,7 +1945,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   textInputAction: TextInputAction.go,
                   onSubmitted: (_) => _jumpTo(),
                   style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: Color(0xFF17130F)),
                   decoration: const InputDecoration(
@@ -1956,7 +1957,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     contentPadding: EdgeInsets.zero,
                     hintText: 'Số tập',
                     hintStyle: TextStyle(
-                        fontSize: 13,
+                        fontSize: 11,
                         color: Color(0xFF8A8A8A),
                         fontWeight: FontWeight.w500),
                   ),
@@ -1966,10 +1967,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 behavior: HitTestBehavior.opaque,
                 onTap: _jumpTo,
                 child: const SizedBox(
-                  width: 38,
-                  height: 38,
+                  width: kTopButton,
+                  height: kTopButton,
                   child: PhosphorIcon(PhosphorIconsDuotone.arrowRight,
-                      size: 20, color: Color(0xFF17130F)),
+                      size: 15, color: Color(0xFF17130F)),
                 ),
               ),
             ],
@@ -2022,10 +2023,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       children.add(GestureDetector(
         onTap: () => setState(() => _allEps = false),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: neoRaised(context, radius: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: neoRaised(context, radius: 10),
           child: const Text('Thu gọn',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
         ),
       ));
     }
@@ -2036,18 +2037,18 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     return GestureDetector(
       onTap: () => setState(() => _allEps = true),
       child: Container(
-        constraints: const BoxConstraints(minWidth: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: neoRaised(context, radius: 14),
+        constraints: const BoxConstraints(minWidth: 36),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: neoRaised(context, radius: 10),
         child: const Text('···',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
       ),
     );
   }
 
   Widget _circle(PhosphorDuotoneIconData icon, VoidCallback onTap,
-      {double size = 38, Color? color, bool filled = false}) {
+      {double size = kTopButton, Color? color, bool filled = false}) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -2075,15 +2076,15 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             : 'Phát từ tập 1');
     return GlassBox(
       blur: 0,
-      radius: 26,
-      padding: const EdgeInsets.all(10),
+      radius: 22,
+      padding: const EdgeInsets.all(8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              _circle(PhosphorIconsDuotone.caretLeft, _leave, size: 40),
-              const SizedBox(width: 10),
+              _circle(PhosphorIconsDuotone.caretLeft, _leave),
+              const SizedBox(width: 8),
               Expanded(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -2091,14 +2092,14 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       ? (d) => _play(_targetIndex, from: d.globalPosition)
                       : null,
                   child: Container(
-                    height: 46,
+                    height: kTopButton + 2,
                     alignment: Alignment.center,
                     decoration: LuxDecoration(black: ready, dark: Lux.isDark(context)),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         PhosphorIcon(PhosphorIconsDuotone.play,
-                            size: 24,
+                            size: 16,
                             color: ready ? Lux.goldOnBlack : cs.onSurfaceVariant),
                         const SizedBox(width: 6),
                         Flexible(
@@ -2109,7 +2110,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 14,
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.w900,
                                   color: ready ? Lux.goldOnBlack : cs.onSurfaceVariant)),
                           ),
@@ -2119,11 +2120,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               _circle(
                 PhosphorIconsDuotone.star,
                 () => showFilmMarks(context, item),
-                size: 40,
                 color: item.favorite ? Lux.thread : null,
                 filled: item.favorite,
               ),
@@ -2149,7 +2149,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   /// Tùy chọn phát xếp ngang, lướt để chọn, nằm ngay trên khung tập.
   // Chừa sẵn chỗ: link 1080p, V2... đến sau chỉ mờ vào, không đẩy các khung khác.
   Widget _optionsRow() => SizedBox(
-        height: MediaQuery.textScalerOf(context).scale(16) + 50,
+        height: MediaQuery.textScalerOf(context).scale(14) + 44,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 260),
           child: KeyedSubtree(
@@ -2173,7 +2173,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             children: [
               Text('Tùy chọn phát',
                   style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 10,
                       fontWeight: FontWeight.w800,
                       color: cs.onSurfaceVariant)),
               if (_optionsLoading) ...[
@@ -2187,7 +2187,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           ),
           const SizedBox(height: 6),
           SizedBox(
-            height: 34,
+            height: 28,
             child: ListView(
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
@@ -2240,11 +2240,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: LuxDecoration(black: selected, dark: Lux.isDark(context), depth: 2, shadow: false),
         child: Text(label,
             style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 10.5,
                 fontWeight: FontWeight.w800,
                 color: selected
                     ? Lux.goldOnBlack
@@ -2261,18 +2261,18 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         : '${_episodes.length} tập';
     return GlassBox(
       blur: 0,
-      radius: 26,
-      padding: const EdgeInsets.all(12),
+      radius: 20,
+      padding: const EdgeInsets.all(10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            height: 132,
+            height: 108,
             child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               CoverImage(item.cover,
-                  referer: _ext?.site ?? '', width: 92, height: 132, radius: 7),
+                  referer: _ext?.site ?? '', width: 74, height: 108, radius: 6),
               const SizedBox(width: 12),
               Expanded(
                 child: SingleChildScrollView(
@@ -2284,22 +2284,22 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w900)),
+                            fontSize: 13, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 4),
                     if (item.info.isNotEmpty)
                       Text(item.info,
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              fontSize: 12, color: cs.onSurfaceVariant)),
+                              fontSize: 10.5, color: cs.onSurfaceVariant)),
                     const SizedBox(height: 4),
                     if (count.isNotEmpty)
                       Text(count,
                           style: const TextStyle(
-                              fontWeight: FontWeight.w800, fontSize: 12.5)),
+                              fontWeight: FontWeight.w800, fontSize: 11)),
                     Text(_ext?.name ?? kExpiredSource,
                         style: TextStyle(
-                            fontSize: 11.5, color: cs.onSurfaceVariant)),
+                            fontSize: 10, color: cs.onSurfaceVariant)),
                   ],
                 )),
               ),
@@ -2310,7 +2310,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           // Ba dòng mô tả chừa sẵn; mô tả đến sau thì mờ vào đúng chỗ.
           ConstrainedBox(
             constraints: BoxConstraints(
-                minHeight: MediaQuery.textScalerOf(context).scale(13) * 1.4 * 3 + 1),
+                minHeight: MediaQuery.textScalerOf(context).scale(11.5) * 1.4 * 3 + 1),
             child: AnimatedOpacity(
               duration: const Duration(milliseconds: 300),
               opacity: item.description.isEmpty ? 0 : 1,
@@ -2329,13 +2329,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         child: SingleChildScrollView(
                           child: Text(item.description,
                               style:
-                                  const TextStyle(height: 1.4, fontSize: 13)),
+                                  const TextStyle(height: 1.4, fontSize: 11.5)),
                         ),
                       )
                     : Text(item.description,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(height: 1.4, fontSize: 13)),
+                        style: const TextStyle(height: 1.4, fontSize: 11.5)),
               ),
             ),
             ),
@@ -2352,10 +2352,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     return GestureDetector(
       onTapUp: (d) => _play(index, from: d.globalPosition),
       child: Container(
-        constraints: const BoxConstraints(minWidth: 50),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        constraints: const BoxConstraints(minWidth: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: neoRaised(context,
-            radius: 14, color: current ? AppColors.amberGold : null),
+            radius: 10, color: current ? AppColors.amberGold : null),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2363,11 +2363,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               Padding(
                 padding: const EdgeInsets.only(right: 4),
                 child: PhosphorIcon(PhosphorIconsDuotone.check,
-                    size: 14, color: current ? Lux.goldOnBlack : Lux.thread),
+                    size: 11, color: current ? Lux.goldOnBlack : Lux.thread),
               ),
             Text(shortEpisode(e.title.isEmpty ? '${index + 1}' : e.title),
                 style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
                     color: current ? Lux.goldOnBlack : null)),
           ],

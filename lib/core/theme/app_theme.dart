@@ -133,6 +133,11 @@ class AppTheme {
     ButtonStyle button({required bool black, double radius = 999}) => ButtonStyle(
           shape: WidgetStatePropertyAll(LuxShape(black: black, dark: dark, radius: radius)),
           side: const WidgetStatePropertyAll(BorderSide.none),
+          minimumSize: const WidgetStatePropertyAll(Size(48, 30)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 13)),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          textStyle: WidgetStatePropertyAll(
+              base.textTheme.labelLarge?.copyWith(fontSize: 12.5, fontWeight: FontWeight.w800)),
           elevation: const WidgetStatePropertyAll(2),
           shadowColor: const WidgetStatePropertyAll(Color(0x66000000)),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -192,9 +197,9 @@ class AppTheme {
       ),
       iconButtonTheme: IconButtonThemeData(
         style: button(black: false).copyWith(
-          minimumSize: const WidgetStatePropertyAll(Size(34, 34)),
+          minimumSize: const WidgetStatePropertyAll(Size(30, 30)),
           padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-          iconSize: const WidgetStatePropertyAll(18),
+          iconSize: const WidgetStatePropertyAll(16),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),

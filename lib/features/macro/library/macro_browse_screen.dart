@@ -15,7 +15,7 @@ import 'macro_widgets.dart';
 import 'movie_detail_screen.dart';
 
 /// Thanh đáy riêng của trang duyệt (thấp hơn dock chính).
-const double _kBarH = 48;
+const double _kBarH = kTopButton + 2;
 
 /// Duyệt một nguồn: các danh mục (home/genre), lưới áp phích, tìm kiếm.
 class MacroBrowseScreen extends StatefulWidget {
@@ -162,7 +162,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
     final inset = MediaQuery.paddingOf(context).bottom;
     final showTabs = _tabs.length > 1 && _query.isEmpty && !_searchMode;
     // Chừa chỗ cho thanh viên thuốc ở đáy (và hàng mục phía trên nó).
-    final bottomPad = inset + kDockBottom + _kBarH + 14 + (showTabs ? 52 : 0);
+    final bottomPad = inset + kDockBottom + _kBarH + 14 + (showTabs ? 40 : 0);
     return Scaffold(
       body: Stack(
         children: [
@@ -209,19 +209,19 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
   Widget _tabBar(ColorScheme cs) {
     final n = _tabs.length;
     return Container(
-      height: 44,
+      height: _kBarH,
       padding: const EdgeInsets.all(3),
       decoration: raisedPill(cs),
       child: LayoutBuilder(builder: (context, box) {
-        // Ít mục thì chia đều; nhiều mục thì mỗi mục rộng tối thiểu 96 và vuốt ngang trong viên thuốc.
-        final each = box.maxWidth / n < 96 ? 96.0 : box.maxWidth / n;
+        // Ít mục thì chia đều; nhiều mục thì mỗi mục rộng tối thiểu 82 và vuốt ngang trong viên thuốc.
+        final each = box.maxWidth / n < 82 ? 82.0 : box.maxWidth / n;
         return ClipRRect(
           borderRadius: BorderRadius.circular(99),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: SizedBox(
               width: each * n,
-              height: 38,
+              height: _kBarH - 6,
               child: Stack(
                 children: [
                   AnimatedPositioned(
@@ -247,13 +247,13 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
                             },
                             child: Center(
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
                                 child: Text(
                                   _tabs[i].title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 12.5,
+                                    fontSize: 11,
                                     fontWeight:
                                         i == _tabIndex ? FontWeight.w800 : FontWeight.w500,
                                     color: i == _tabIndex ? Lux.goldOnBlack : cs.onSurface,
@@ -282,7 +282,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
         Container(
           height: _kBarH,
           constraints: BoxConstraints(maxWidth: maxName),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           alignment: Alignment.center,
           decoration: raisedPill(cs),
           child: Text(
@@ -290,7 +290,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w800, color: cs.onSurface),
+                fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurface),
           ),
         ),
         const SizedBox(width: 8),
@@ -305,12 +305,12 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
                   },
                   child: Container(
                     height: _kBarH,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: const EdgeInsets.symmetric(horizontal: 11),
                     decoration: raisedPill(cs),
                     child: Row(
                       children: [
                         PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass,
-                            size: 22,
+                            size: 15,
                             color: _query.isNotEmpty ? Lux.thread : cs.onSurface),
                         const SizedBox(width: 8),
                         Expanded(
@@ -319,7 +319,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: 14,
+                                fontSize: 12,
                                 fontWeight:
                                     _query.isEmpty ? FontWeight.w500 : FontWeight.w800,
                                 color: _query.isEmpty
@@ -342,7 +342,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
             height: _kBarH,
             alignment: Alignment.center,
             decoration: raisedPill(cs),
-            child: PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 22, color: cs.onSurface),
+            child: PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 15, color: cs.onSurface),
           ),
         ),
       ],
@@ -360,9 +360,9 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
             setState(() => _searchMode = false);
           },
           child: SizedBox(
-            width: 40,
+            width: 32,
             height: _kBarH,
-            child: PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 22, color: cs.onSurface),
+            child: PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 15, color: cs.onSurface),
           ),
         ),
         Expanded(
@@ -370,7 +370,7 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
             controller: _search,
             focusNode: _searchFocus,
             textInputAction: TextInputAction.search,
-            style: const TextStyle(fontSize: 14),
+            style: const TextStyle(fontSize: 12.5),
             decoration: InputDecoration(
               isDense: true,
               filled: false,
@@ -392,9 +392,9 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
             if (_query.isNotEmpty) _doSearch('');
           },
           child: SizedBox(
-            width: 40,
+            width: 32,
             height: _kBarH,
-            child: PhosphorIcon(PhosphorIconsDuotone.x, size: 20, color: cs.onSurface),
+            child: PhosphorIcon(PhosphorIconsDuotone.x, size: 14, color: cs.onSurface),
           ),
         ),
       ],
@@ -418,10 +418,10 @@ class _MacroBrowseScreenState extends State<MacroBrowseScreen> {
             onTap: _tabs.isEmpty ? _start : _loadFirst,
             child: GlassBox(
               blur: 0,
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              height: kTopButton,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: const Text('Thử lại',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
             ),
           ),
         ],
