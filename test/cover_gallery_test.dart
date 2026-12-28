@@ -1,5 +1,8 @@
 // Vẽ thử mọi mẫu bìa và bảng đổi bìa hàng loạt ra ảnh để xem bằng mắt (chỉ trên nhánh thử).
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cubix/core/theme/app_theme.dart';
@@ -36,7 +39,21 @@ class _Scene extends CustomPainter {
 
 Widget scene(int n) => CustomPaint(painter: _Scene(n), child: const SizedBox.expand());
 
+Future<void> _fonts() async {
+  for (final (family, files) in [
+    ('BeVietnamPro', ['be_vietnam_pro', 'be_vietnam_pro_semibold', 'be_vietnam_pro_bold']),
+    ('CrimsonPro', ['crimson_pro', 'crimson_pro_semibold', 'crimson_pro_bold']),
+  ]) {
+    final l = FontLoader(family);
+    for (final f in files) {
+      l.addFont(Future.value(ByteData.sublistView(File('assets/fonts/$f.ttf').readAsBytesSync())));
+    }
+    await l.load();
+  }
+}
+
 void main() {
+  setUpAll(_fonts);
   testWidgets('mọi mẫu bìa', (t) async {
     t.view.physicalSize = const Size(1560, 2000);
     t.view.devicePixelRatio = 2;
