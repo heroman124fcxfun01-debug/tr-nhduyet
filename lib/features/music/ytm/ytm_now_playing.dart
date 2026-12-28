@@ -308,13 +308,6 @@ class _NowPlayingState extends State<_NowPlaying> {
                       const SizedBox(width: 72, height: 72, child: Center(child: CircularProgressIndicator(color: Osu.pink)))
                     else
                       OsuRound(p.playing ? PhosphorIconsDuotone.pause : PhosphorIconsDuotone.play,
-                          solid: true, label: p.playing ? 'Tạm dừng' : 'Phát', size: 72, big: true, onTap: p.toggle),
-                    OsuRound(PhosphorIconsDuotone.skipForward, label: 'Bài sau', size: 50, onTap: p.next),
-                    OsuRound(p.repeat == 2 ? PhosphorIconsDuotone.repeatOnce : PhosphorIconsDuotone.repeat,
-                        label: 'Lặp lại', size: 44, lit: p.repeat != 0, onTap: p.cycleRepeat),
-                  ])
-                else
-                      OsuRound(p.playing ? PhosphorIconsDuotone.pause : PhosphorIconsDuotone.play,
                           solid: true, label: p.playing ? 'Tạm dừng' : 'Phát', size: 68, color: Osu.pink, big: true, onTap: p.toggle),
                     OsuRound(PhosphorIconsDuotone.skipForward, label: 'Bài sau', size: 46, color: Osu.pink, active: false, onTap: p.next),
                     OsuRound(p.repeat == 2 ? PhosphorIconsDuotone.repeatOnce : PhosphorIconsDuotone.repeat,
