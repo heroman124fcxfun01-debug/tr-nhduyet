@@ -406,6 +406,22 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
     });
   }
 
+  Widget _libTabBtn(String t, int i) {
+    final on = _libTab == i;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _libTab = i),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
+        child: Text(t,
+            style: TextStyle(
+                fontSize: on ? 15.5 : 14,
+                fontWeight: on ? FontWeight.w800 : FontWeight.w500,
+                color: on ? _fg : _subc)),
+      ),
+    );
+  }
+
   /// Video YouTube đã tải về: tệp trong thư mục YouTube, kèm các lượt tải đang chạy.
   Future<List<FileSystemEntity>> _dlFiles() async {
     try {
