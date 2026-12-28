@@ -82,11 +82,9 @@ class _TabDeckState extends State<_TabDeck> {
   void _close(int i) {
     final last = widget.tabs.length == 1;
     widget.onClose(i);
-    if (last) {
-      _leave();
-    } else {
-      setState(() {});
-    }
+    // Luôn vẽ lại trước: thẻ vừa vuốt bỏ phải ra khỏi cây ngay.
+    setState(() {});
+    if (last) _leave();
   }
 
   @override
