@@ -290,7 +290,7 @@ class YtmSongTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final soft = cs.onSurface.withValues(alpha: 0.62);
-    final accent = Lux.accentText(Lux.isDark(context));
+    final accent = Osu.on ? Osu.pink : Lux.accentText(Lux.isDark(context));
     final size = dense ? 46.0 : 50.0;
     return ListenableBuilder(
       listenable: YtmPlayer.i,
@@ -332,7 +332,7 @@ class YtmSongTile extends StatelessWidget {
                 ]),
               const SizedBox(width: 11),
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(song.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
