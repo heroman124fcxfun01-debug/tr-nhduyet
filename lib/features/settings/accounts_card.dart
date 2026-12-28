@@ -6,19 +6,21 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/cookies.dart';
 import '../../core/toast.dart';
-import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/lux_widgets.dart';
+import '../../core/yt_jar.dart';
 import '../macro/youtube/yt_account.dart';
+import '../macro/youtube/yt_login_page.dart';
 import '../music/ytm/ytm_session.dart';
 import '../web/web_state.dart';
 
 /// Một dịch vụ hoặc trang web đang lưu phiên đăng nhập trong app.
 class _Acc {
-  _Acc(this.name, this.urls, [this.keys = const []]);
+  _Acc(this.name, this.urls, [this.keys = const [], this.yt = false]);
   final String name;
   final List<String> urls;
   final List<String> keys; // tên cookie chỉ có khi đã đăng nhập
+  final bool yt; // nằm trong kho riêng của YouTube / YouTube Music
 }
 
 /// Cài đặt → Tài khoản đã đăng nhập. App không giữ mật khẩu: đăng nhập là cookie và dữ liệu
@@ -32,7 +34,9 @@ class AccountsCard extends StatefulWidget {
 
 class _AccountsCardState extends State<AccountsCard> {
   static final _known = [
-    _Acc('Google / YouTube', googleSites, ['SAPISID', '__Secure-3PAPISID', 'SID']),
+    _Acc('YouTube và YouTube Music', googleSites, ['SAPISID', '__Secure-3PAPISID', 'SID'], true),
+    // Google đăng nhập riêng bên lướt web (chỉ hiện khi máy tách được hai kho).
+    if (YtJar.separate) _Acc('Google (lướt web)', googleSites, ['SAPISID', '__Secure-3PAPISID', 'SID']),
     _Acc('Facebook', ['https://www.facebook.com', 'https://m.facebook.com'], ['c_user']),
     _Acc('Spotify', ['https://open.spotify.com', 'https://accounts.spotify.com'], ['sp_dc']),
     _Acc('TikTok', ['https://www.tiktok.com'], ['sessionid']),
@@ -59,7 +63,7 @@ class _AccountsCardState extends State<AccountsCard> {
     for (final a in _known) {
       for (final u in a.urls) {
         covered.add(baseDomain(Uri.parse(u).host));
-        final c = await siteCookies(u);
+        final c = a.yt ? await YtJar.cookies(u) : await siteCookies(u);
         if (!found.contains(a) && c.any((e) => a.keys.contains(e.name))) found.add(a);
       }
     }
@@ -90,7 +94,7 @@ class _AccountsCardState extends State<AccountsCard> {
       _other = other;
       _google = null;
     });
-    if (found.any((a) => identical(a.urls, googleSites))) unawaited(_loadName());
+    if (found.any((a) => a.yt)) unawaited(_loadName());
   }
 
   Future<void> _loadName() async {
@@ -126,17 +130,11 @@ class _AccountsCardState extends State<AccountsCard> {
   }
 
   /// Trang của Google liệt kê những nơi đã "Đăng nhập bằng Google"; app không tự biết được việc này.
+  /// Mở bằng phiên của YouTube (lướt web không có phiên đó).
   void _googleLinks() {
-    const url = 'https://myaccount.google.com/connections';
-    final web = WebState.instance;
-    Navigator.of(context).pop();
-    NavController.current?.select(AppTab.web);
-    final open = web.openExternal;
-    if (open != null) {
-      open(url);
-    } else {
-      web.pendingUrl = url;
-    }
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const YtLoginPage(
+            page: 'https://myaccount.google.com/connections', title: 'Tài khoản Google')));
   }
 
   Future<bool> _confirm(String title, String body) async =>
@@ -159,8 +157,14 @@ class _AccountsCardState extends State<AccountsCard> {
       return;
     }
     setState(() => _busy = true);
-    await wipeSites(a.urls);
-    if (identical(a.urls, googleSites)) await YtmSession.i.clear();
+    if (a.yt) {
+      await YtJar.clear();
+      await YtmSession.i.clear();
+    } else {
+      await wipeSites(a.urls);
+      // Máy chưa tách được kho thì YouTube dùng chung phiên này.
+      if (!YtJar.separate && identical(a.urls, googleSites)) await YtmSession.i.clear();
+    }
     YtAccount.i.changed();
     await _scan();
     if (!mounted) return;
@@ -178,6 +182,7 @@ class _AccountsCardState extends State<AccountsCard> {
       await CookieManager.instance().deleteAllCookies();
       await WebStorageManager.instance().deleteAllData();
       await InAppWebViewController.clearAllCache();
+      if (YtJar.separate) await YtJar.clear();
     } catch (_) {}
     await YtmSession.i.clear();
     YtAccount.i.changed();
@@ -221,7 +226,7 @@ class _AccountsCardState extends State<AccountsCard> {
   }
 
   String _googleNote(_Acc a) {
-    final me = identical(a.urls, googleSites) ? _google : null;
+    final me = a.yt ? _google : null;
     if (me == null) return 'Đã đăng nhập';
     return me.handle.isEmpty ? me.name : '${me.name} · ${me.handle}';
   }
@@ -283,8 +288,8 @@ class _AccountsCardState extends State<AccountsCard> {
           else ...[
             if (found.isEmpty) const Text('Chưa đăng nhập tài khoản nào.', style: TextStyle(fontSize: 12.5)),
             for (final a in found) ...[
-              _row(a, _googleNote(a), photo: identical(a.urls, googleSites) ? _google?.photo ?? '' : ''),
-              if (identical(a.urls, googleSites))
+              _row(a, _googleNote(a), photo: a.yt ? _google?.photo ?? '' : ''),
+              if (a.yt)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: LuxButton(

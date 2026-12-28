@@ -24,11 +24,14 @@ import 'features/macro/library/macro_store.dart';
 import 'features/music/music_screen.dart';
 import 'features/music/ytm/ytm_player.dart';
 import 'features/web/web_screen.dart';
+import 'core/yt_jar.dart';
 import 'features/web/web_state.dart';
 import 'features/web/web_tools.dart' show DownloadCenter;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Trước mọi WebView: tách kho đăng nhập YouTube khỏi phần còn lại.
+  await YtJar.init();
   watchMenuTaps();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await AppSettings.instance.load();

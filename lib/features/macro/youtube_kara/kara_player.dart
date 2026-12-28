@@ -15,6 +15,7 @@ import '../../web/web_state.dart';
 import 'kara_lyrics.dart';
 import 'kara_models.dart';
 import '../../../core/widgets/unzoomed.dart';
+import '../../../core/yt_jar.dart';
 
 /// Tình trạng video do trang báo về (khoảng 4 lần mỗi giây).
 class KState {
@@ -297,7 +298,7 @@ class _KaraPlayerState extends State<KaraPlayer> {
             child: Unzoomed(child: InAppWebView(
               initialUrlRequest:
                   URLRequest(url: WebUri('https://m.youtube.com/watch?v=${widget.video.id}')),
-              initialSettings: InAppWebViewSettings(
+              initialSettings: YtJar.mark(InAppWebViewSettings(
                 javaScriptEnabled: true,
                 useHybridComposition: false,
                 userAgent: _ua,
@@ -315,7 +316,7 @@ class _KaraPlayerState extends State<KaraPlayer> {
                 allowUniversalAccessFromFileURLs: false,
                 safeBrowsingEnabled: true,
                 saveFormData: false,
-              ),
+              )),
               initialUserScripts: UnmodifiableListView([
                 UserScript(
                   source: BgAudio.js,

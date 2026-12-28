@@ -17,6 +17,7 @@ import '../macro_mini.dart';
 import 'yt_fast.dart';
 import 'yt_tools.dart';
 import '../../../core/widgets/unzoomed.dart';
+import '../../../core/yt_jar.dart';
 
 /// Video YouTube xem gần nhất (hiện ở trang chủ).
 class YtLast {
@@ -521,7 +522,7 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
     return Unzoomed(child: InAppWebView(
       key: const ValueKey('ytp-webview'),
       initialUrlRequest: URLRequest(url: WebUri(_p.startUrl)),
-      initialSettings: InAppWebViewSettings(
+      initialSettings: YtJar.mark(InAppWebViewSettings(
         javaScriptEnabled: true,
         useHybridComposition: false,
         transparentBackground: true,
@@ -540,7 +541,7 @@ class _YtStageState extends State<_YtStage> with TickerProviderStateMixin {
         allowUniversalAccessFromFileURLs: false,
         safeBrowsingEnabled: true,
         saveFormData: false,
-      ),
+      )),
       initialUserScripts: UnmodifiableListView([
         // Phải chạy trước mã của trang: YouTube chỉ chọn luồng H.264 (giải mã bằng phần cứng, mượt hơn VP9/AV1).
         if (YtFast.h264)

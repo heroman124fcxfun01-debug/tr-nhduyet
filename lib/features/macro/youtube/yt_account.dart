@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
-import '../../../core/cookies.dart';
 import '../../music/ytm/ytm_session.dart';
 import 'yt_fast.dart';
 import 'yt_native_player.dart';
+import '../../../core/yt_jar.dart';
 
 /// Một đoạn danh sách theo tài khoản; [next] rỗng là hết. [shorts] là các video ngắn nằm xen trong đó.
 class YtFeedPage {
@@ -59,7 +59,7 @@ class YtAccount extends ChangeNotifier {
 
   /// Trong app đang có phiên đăng nhập YouTube hay không (chỉ xem tên cookie, không dùng giá trị).
   Future<bool> hasSession() async {
-    final list = await siteCookies('https://m.youtube.com');
+    final list = await YtJar.cookies('https://m.youtube.com');
     return list.any((c) => c.name == 'SAPISID' || c.name == '__Secure-3PAPISID');
   }
 
@@ -69,10 +69,10 @@ class YtAccount extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Đăng xuất Google khỏi cả app (tab web và YouTube Music dùng chung kho cookie này).
+  /// Đăng xuất YouTube và YouTube Music (kho riêng, lướt web không liên quan).
   Future<void> signOut() async {
     _drop();
-    await wipeSites(googleSites);
+    await YtJar.clear();
     await YtmSession.i.clear();
     changed();
   }
@@ -109,7 +109,7 @@ class YtAccount extends ChangeNotifier {
     ready.future.ignore();
     final web = HeadlessInAppWebView(
       initialUrlRequest: URLRequest(url: WebUri('https://m.youtube.com/')),
-      initialSettings: InAppWebViewSettings(
+      initialSettings: YtJar.mark(InAppWebViewSettings(
         javaScriptEnabled: true,
         userAgent: YtFast.mobileUa,
         mediaPlaybackRequiresUserGesture: true,
@@ -120,7 +120,7 @@ class YtAccount extends ChangeNotifier {
         saveFormData: false,
         safeBrowsingEnabled: true,
         supportMultipleWindows: false,
-      ),
+      )),
       onLoadStop: (c, _) {
         if (!ready.isCompleted) ready.complete(c);
       },

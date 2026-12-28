@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../../core/yt_jar.dart';
 import 'ytm_sign.dart';
 
 /// Phiên đăng nhập YouTube Music.
@@ -55,7 +55,7 @@ class YtmSession extends ChangeNotifier {
   /// Cookie mà WebView đang giữ cho music.youtube.com; null = không đọc được.
   Future<String?> _webView() async {
     try {
-      final list = await CookieManager.instance().getCookies(url: WebUri('$ytmOrigin/'));
+      final list = await YtJar.cookies('$ytmOrigin/');
       return [for (final c in list) '${c.name}=${c.value}'].join('; ');
     } catch (_) {
       return null;

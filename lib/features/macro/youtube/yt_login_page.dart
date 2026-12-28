@@ -5,6 +5,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'yt_account.dart';
 import 'yt_fast.dart';
 import '../../../core/widgets/unzoomed.dart';
+import '../../../core/yt_jar.dart';
 
 /// Kết quả trang đăng nhập: đã có phiên chưa, và trang dừng ở đâu. Chỉ giữ tên trang + đường dẫn,
 /// bỏ phần sau dấu "?" vì trong đó có mã của phiên đăng nhập.
@@ -21,7 +22,11 @@ class YtLoginResult {
 /// App không đọc ô mật khẩu, không chèn script; phiên đăng nhập nằm trong kho cookie của WebView như khi
 /// đăng nhập ở bản web.
 class YtLoginPage extends StatefulWidget {
-  const YtLoginPage({super.key});
+  const YtLoginPage({super.key, this.page, this.title = 'Đăng nhập Google'});
+
+  /// Mở trang Google khác bằng đúng phiên của YouTube; null = trang đăng nhập.
+  final String? page;
+  final String title;
 
   /// Đúng dạng nút "Đăng nhập" của YouTube: Google xong thì qua youtube.com/signin để YouTube mở phiên
   /// của nó, rồi mới về trang chủ.
@@ -88,7 +93,7 @@ class _YtLoginPageState extends State<YtLoginPage> {
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Đăng nhập Google', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              Text(widget.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               // Luôn cho thấy đang gõ mật khẩu ở trang nào.
               Row(mainAxisSize: MainAxisSize.min, children: [
                 const PhosphorIcon(PhosphorIconsDuotone.lock, size: 12),
@@ -111,8 +116,8 @@ class _YtLoginPageState extends State<YtLoginPage> {
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) return const SizedBox.expand();
             return Unzoomed(child: InAppWebView(
-              initialUrlRequest: URLRequest(url: WebUri(YtLoginPage.url)),
-              initialSettings: InAppWebViewSettings(
+              initialUrlRequest: URLRequest(url: WebUri(widget.page ?? YtLoginPage.url)),
+              initialSettings: YtJar.mark(InAppWebViewSettings(
                 javaScriptEnabled: true,
                 userAgent: YtFast.mobileUa,
                 allowFileAccess: false,
@@ -120,7 +125,7 @@ class _YtLoginPageState extends State<YtLoginPage> {
                 saveFormData: false,
                 safeBrowsingEnabled: true,
                 supportMultipleWindows: false,
-              ),
+              )),
               onWebViewCreated: (c) => _c = c,
               onProgressChanged: (c, p) {
                 if (mounted) setState(() => _progress = p);

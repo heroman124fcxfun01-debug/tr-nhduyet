@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/widgets/select.dart';
 import '../music_models.dart';
 import '../music_player.dart';
+import '../../../core/yt_jar.dart';
 
 /// Địa chỉ gốc của trang chứa trình phát. YouTube bắt buộc ứng dụng gửi Referer là mã gói của app,
 /// thiếu thì báo lỗi 153.
@@ -175,14 +176,16 @@ class _EmbedViewState extends State<_EmbedView> implements EmbedBridge {
   Widget build(BuildContext context) {
     return InAppWebView(
       initialData: InAppWebViewInitialData(data: _html(widget.track), baseUrl: WebUri('$_origin/')),
-      initialSettings: InAppWebViewSettings(
+      // Chỉ bài YouTube Music dùng kho đăng nhập của YouTube.
+      initialSettings: _jar(
+          InAppWebViewSettings(
         mediaPlaybackRequiresUserGesture: false,
         allowsInlineMediaPlayback: true,
         transparentBackground: true,
         useShouldOverrideUrlLoading: true,
         disableVerticalScroll: true,
         disableHorizontalScroll: true,
-      ),
+      )),
       onWebViewCreated: (c) {
         _web = c;
         c.addJavaScriptHandler(
@@ -211,6 +214,8 @@ class _EmbedViewState extends State<_EmbedView> implements EmbedBridge {
       },
     );
   }
+
+  InAppWebViewSettings _jar(InAppWebViewSettings s) => widget.track.source == 'ytmusic' ? YtJar.mark(s) : s;
 
   String _html(Track t) {
     const head = '<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">'

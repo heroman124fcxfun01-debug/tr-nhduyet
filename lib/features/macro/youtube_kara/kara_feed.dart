@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import 'kara_models.dart';
+import '../../../core/yt_jar.dart';
 
 /// Lấy danh sách video từ YouTube: một WebView ẩn mở m.youtube.com, rồi gọi lệnh nội bộ của chính trang đó
 /// (tìm kiếm, trang chủ) và đọc kết quả thành danh sách để app tự vẽ bằng Flutter.
@@ -142,7 +143,7 @@ try {
       ready.future.ignore();
       final h = HeadlessInAppWebView(
         initialUrlRequest: URLRequest(url: WebUri('https://m.youtube.com/')),
-        initialSettings: InAppWebViewSettings(
+        initialSettings: YtJar.mark(InAppWebViewSettings(
           javaScriptEnabled: true,
           userAgent: _ua,
           mediaPlaybackRequiresUserGesture: true,
@@ -153,7 +154,7 @@ try {
           saveFormData: false,
           safeBrowsingEnabled: true,
           supportMultipleWindows: false,
-        ),
+        )),
         onWebViewCreated: (c) => _c = c,
         onLoadStop: (c, u) {
           if (!ready.isCompleted) ready.complete();

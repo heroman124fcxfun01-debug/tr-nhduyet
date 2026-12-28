@@ -45,6 +45,7 @@ import 'web_sheets.dart';
 import 'web_touch.dart';
 import 'backup.dart';
 import '../../core/cookies.dart';
+import '../../core/yt_jar.dart';
 import 'userscripts.dart';
 import 'web_tools.dart';
 import 'package:http/http.dart' as http;
@@ -889,9 +890,10 @@ class _WebScreenState extends State<WebScreen> {
             const Text('Xóa dữ liệu duyệt web?',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
-            const Text(
-                'Xóa cookie, bộ nhớ đệm và lịch sử. Bạn sẽ bị đăng xuất khỏi các trang. Yêu thích được giữ lại.',
-                style: TextStyle(fontSize: 13.5, height: 1.4)),
+            Text(
+                'Xóa cookie, bộ nhớ đệm và lịch sử. Bạn sẽ bị đăng xuất khỏi các trang. Yêu thích được giữ lại.'
+                '${YtJar.separate ? ' Đăng nhập YouTube và YouTube Music không bị ảnh hưởng.' : ''}',
+                style: const TextStyle(fontSize: 13.5, height: 1.4)),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -917,8 +919,11 @@ class _WebScreenState extends State<WebScreen> {
     if (ok != true) return;
     await CookieManager.instance().deleteAllCookies();
     await InAppWebViewController.clearAllCache();
-    await YtmSession.i.clear();
-    YtAccount.i.changed();
+    // YouTube và YouTube Music có kho riêng, giữ nguyên; máy chưa tách được thì bị đăng xuất theo.
+    if (!YtJar.separate) {
+      await YtmSession.i.clear();
+      YtAccount.i.changed();
+    }
     web.clearHistory();
     if (mounted) showToast(context, 'Đã xóa dữ liệu duyệt web.');
   }
