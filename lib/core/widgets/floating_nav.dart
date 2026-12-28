@@ -44,6 +44,8 @@ const double kDockBottom = 10;
 const double kSubBarH = 39;
 /// Thanh địa chỉ đã gộp vào dock nên không còn thanh riêng phía trên.
 const double kAddressHeight = 0;
+/// Ô địa chỉ dài nằm trên hàng nút khi đang lướt web.
+const double kWebAddressH = 42;
 
 /// Chiều cao từ đáy màn hình tới mép trên của thanh địa chỉ (dock + thanh).
 double dockStackTop(double inset) =>
@@ -470,13 +472,23 @@ class _CatDockState extends State<CatDock> {
     );
   }
 
-  /// Thanh phụ của web, luôn hiện đủ: nút tìm kiếm rồi các công cụ.
+  /// Hàng nút của web, cao bằng dock chính.
+  Widget _webTools(BuildContext context) => GlassBox(
+        height: kDockHeight,
+        liquid: true,
+        blur: _glassBlur,
+        base: true,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(children: [for (final w in _toolItems(context)) Expanded(child: w)]),
+      );
+
+  /// Trang chủ web: nút tìm kiếm tròn rồi hàng nút.
   Widget _webRow(BuildContext context) {
     return Row(
       children: [
         GlassBox(
-          width: kSubBarH,
-          height: kSubBarH,
+          width: kDockHeight,
+          height: kDockHeight,
           liquid: true,
           blur: _glassBlur,
           base: true,
@@ -485,19 +497,33 @@ class _CatDockState extends State<CatDock> {
             behavior: HitTestBehavior.opaque,
             onTap: nav.onSearch,
             child: const SizedBox.expand(
-                child: Center(child: PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 17))),
+                child: Center(child: PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 19))),
           ),
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: GlassBox(
-            height: kSubBarH,
-            liquid: true,
-            blur: _glassBlur,
-            base: true,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Row(children: [for (final w in _toolItems(context)) Expanded(child: w)]),
-          ),
+        const SizedBox(width: kDockGap),
+        Expanded(child: _webTools(context)),
+      ],
+    );
+  }
+
+  /// Đang lướt web: ô địa chỉ dài trải hết bề ngang, dưới là hàng nút cạnh nút ngôi nhà.
+  Widget _webPanel(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GlassBox(
+          height: kWebAddressH,
+          liquid: true,
+          blur: _glassBlur,
+          base: true,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: nav.webBar?.call(context) ?? const SizedBox.shrink(),
+        ),
+        const SizedBox(height: kDockGap),
+        Padding(
+          padding: const EdgeInsets.only(right: kDockHeight + kDockGap),
+          child: _webTools(context),
         ),
       ],
     );
@@ -515,8 +541,10 @@ class _CatDockState extends State<CatDock> {
     final side = mini ? kDockHeight + kDockGap : 0.0;
     final main = RepaintBoundary(child: _mainBar(cs));
     final own = !mini || web ? null : (music ? nav.musicBar : nav.ytBar)?.call();
+    // Web có thêm ô địa chỉ phía trên hàng nút.
+    final extra = web ? kWebAddressH + kDockGap : 0.0;
     final bar = web
-        ? RepaintBoundary(child: Center(child: _webRow(context)))
+        ? RepaintBoundary(child: _webPanel(context))
         : own == null
             ? null
             : RepaintBoundary(
@@ -540,7 +568,7 @@ class _CatDockState extends State<CatDock> {
       builder: (context, t, _) {
         final raised = mini && (open || t > 0.001);
         return SizedBox(
-          height: raised ? kDockHeight * 2 + kDockGap : kDockHeight,
+          height: (raised ? kDockHeight * 2 + kDockGap : kDockHeight) + extra,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -566,9 +594,9 @@ class _CatDockState extends State<CatDock> {
               Positioned(
                 key: const ValueKey('own'),
                 left: 0,
-                right: kDockHeight + kDockGap,
+                right: web ? 0 : kDockHeight + kDockGap,
                 bottom: 0,
-                height: kDockHeight,
+                height: kDockHeight + extra,
                 // Transform phải nằm ngoài cùng để thanh đã nhích lên vẫn bấm được.
                 child: Transform.translate(
                   offset: Offset(0, -(kDockHeight + kDockGap) * t),
@@ -710,7 +738,7 @@ class _CatDockState extends State<CatDock> {
     Widget item(Widget icon, VoidCallback? onTap) => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: SizedBox(height: kSubBarH, child: Center(child: icon)),
+          child: SizedBox(height: kDockHeight, child: Center(child: icon)),
         );
     final marked = nav.bookmarked.value;
     return [

@@ -1144,48 +1144,51 @@ class _WebScreenState extends State<WebScreen> {
     );
   }
 
-  /// Thanh địa chỉ cạnh nút công cụ: bấm để gõ địa chỉ hoặc từ khóa, giữ để sao chép.
+  /// Ô địa chỉ phía trên hàng nút: bấm để gõ địa chỉ hoặc từ khóa, có nút sao chép và tải lại.
   Widget _addressBar(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final dark = cs.brightness == Brightness.dark;
     final t = _tab;
-    final shieldOn = web.adblock && !(t.host.isNotEmpty && web.isExcepted(t.host));
-    final translated = !t.isStart && _untranslated(t.url) != null;
-    final foreign = !t.isStart && t.url.startsWith('http') && t.lang.isNotEmpty && !t.lang.startsWith('vi');
-    Widget tap(PhosphorDuotoneIconData icon, VoidCallback onTap, {Color? color, bool filled = false}) =>
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox(
-            width: 31,
-            height: kSubBarH,
-            child: Center(
-              child: PhosphorIcon(icon, size: 17, color: color, duotoneSecondaryOpacity: filled ? 1 : 0.2),
+    Widget tap(PhosphorDuotoneIconData icon, String tip, VoidCallback onTap) => Tooltip(
+          message: tip,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: SizedBox(
+              width: 36,
+              height: kWebAddressH,
+              child: Center(child: PhosphorIcon(icon, size: 18, color: cs.onSurface)),
             ),
           ),
         );
-    final label = t.isStart ? 'Tìm kiếm hoặc nhập địa chỉ' : (t.host.isNotEmpty ? t.host : t.url);
+    void copy() {
+      Clipboard.setData(ClipboardData(text: t.url));
+      showToast(context, 'Đã sao chép địa chỉ.');
+    }
+
+    // Tên trang đậm, phần đường dẫn phía sau mờ hơn.
+    final uri = Uri.tryParse(t.url);
+    final host = t.host.isNotEmpty ? t.host : t.url;
+    var rest = '';
+    if (uri != null && t.host.isNotEmpty) {
+      rest = '${uri.path == '/' ? '' : uri.path}${uri.hasQuery ? '?${uri.query}' : ''}';
+      try {
+        rest = Uri.decodeFull(rest);
+      } catch (_) {}
+    }
     return Row(
       children: [
-        if (t.isStart)
-          tap(PhosphorIconsDuotone.magnifyingGlass, _openSearch)
-        else
-          tap(shieldOn ? PhosphorIconsDuotone.shieldCheck : PhosphorIconsDuotone.shield, _shield,
-              color: shieldOn ? Lux.accentText(dark) : cs.onSurfaceVariant, filled: shieldOn),
         Expanded(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: _openSearch,
-            onLongPress: t.isStart
-                ? null
-                : () {
-                    Clipboard.setData(ClipboardData(text: t.url));
-                    showToast(context, 'Đã sao chép địa chỉ.');
-                  },
+            onLongPress: copy,
             child: SizedBox(
-              height: kSubBarH,
+              height: kWebAddressH,
               child: Row(
                 children: [
+                  const SizedBox(width: 8),
+                  PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 17, color: cs.onSurfaceVariant),
+                  const SizedBox(width: 9),
                   // Trang không mã hoá thì báo rõ.
                   if (t.url.startsWith('http://'))
                     Padding(
@@ -1193,14 +1196,18 @@ class _WebScreenState extends State<WebScreen> {
                       child: PhosphorIcon(PhosphorIconsDuotone.warning, size: 15, color: cs.error),
                     ),
                   Expanded(
-                    child: Text(
-                      label,
+                    child: Text.rich(
+                      TextSpan(children: [
+                        TextSpan(
+                            text: host,
+                            style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurface)),
+                        TextSpan(
+                            text: rest,
+                            style: TextStyle(fontWeight: FontWeight.w500, color: cs.onSurfaceVariant)),
+                      ]),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: t.isStart ? FontWeight.w500 : FontWeight.w700,
-                          color: t.isStart ? cs.onSurfaceVariant : cs.onSurface),
+                      style: const TextStyle(fontSize: 13.5),
                     ),
                   ),
                 ],
@@ -1208,20 +1215,17 @@ class _WebScreenState extends State<WebScreen> {
             ),
           ),
         ),
-        if (translated || foreign)
-          tap(PhosphorIconsDuotone.translate, _translate,
-              color: translated ? Lux.accentText(dark) : null, filled: translated),
-        if (!t.isStart)
-          tap(t.loading ? PhosphorIconsDuotone.x : PhosphorIconsDuotone.arrowClockwise, () {
-            if (t.loading) {
-              t.controller?.stopLoading();
-              setState(() => t.loading = false);
-            } else {
-              t.controller?.reload();
-            }
-          })
-        else
-          const SizedBox(width: 8),
+        tap(PhosphorIconsDuotone.copy, 'Sao chép địa chỉ', copy),
+        tap(t.loading ? PhosphorIconsDuotone.x : PhosphorIconsDuotone.arrowClockwise,
+            t.loading ? 'Dừng tải' : 'Tải lại', () {
+          if (t.loading) {
+            t.controller?.stopLoading();
+            setState(() => t.loading = false);
+          } else {
+            t.controller?.reload();
+          }
+          widget.nav.bump();
+        }),
       ],
     );
   }
@@ -1363,8 +1367,9 @@ class _WebScreenState extends State<WebScreen> {
       ..showSnackBar(SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
-        // Nằm trên thanh dock, không che các nút.
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 72),
+        // Nằm trên ô địa chỉ và hàng nút, không che gì.
+        margin: const EdgeInsets.fromLTRB(
+            12, 0, 12, kDockBottom + kDockHeight + kDockGap + kWebAddressH + 10),
         duration: const Duration(seconds: 5),
         persist: false,
         action: SnackBarAction(label: label, onPressed: onPressed),
