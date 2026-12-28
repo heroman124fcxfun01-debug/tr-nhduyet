@@ -10,6 +10,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/yt_jar.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/lux.dart';
 import '../../core/toast.dart';
@@ -195,7 +196,9 @@ class DownloadCenter extends ChangeNotifier {
       if (userAgent.isNotEmpty) hdr['User-Agent'] = userAgent;
       if (referer.isNotEmpty) hdr['Referer'] = referer;
       try {
-        final cookies = await CookieManager.instance().getCookies(url: WebUri(uri.toString()));
+        final cookies = YtJar.shared
+            ? await YtJar.cookies(uri.toString())
+            : await CookieManager.instance().getCookies(url: WebUri(uri.toString()));
         if (cookies.isNotEmpty) {
           hdr['Cookie'] = cookies.map((c) => '${c.name}=${c.value}').join('; ');
         }

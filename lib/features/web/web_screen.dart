@@ -35,6 +35,7 @@ import '../../core/widgets/lux_widgets.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
 import '../macro/youtube/yt_account.dart';
+import '../macro/youtube/yt_login_page.dart';
 import '../music/ytm/ytm_session.dart';
 import '../macro/library/macro_store.dart';
 import '../settings/app_settings_screen.dart';
@@ -331,7 +332,10 @@ class _WebScreenState extends State<WebScreen> {
 
   // ------------------------------------------------------------- cài đặt
 
-  InAppWebViewSettings _settingsFor(BrowserTab t) => InAppWebViewSettings(
+  InAppWebViewSettings _settingsFor(BrowserTab t) =>
+      YtJar.shared ? YtJar.mark(_baseSettings(t)) : _baseSettings(t);
+
+  InAppWebViewSettings _baseSettings(BrowserTab t) => InAppWebViewSettings(
         // Vẽ WebView thành texture (không dùng hybrid composition): cuộn, hiệu ứng và phóng giao diện không bắt WebView vẽ lại qua lớp view gốc.
         useHybridComposition: false,
         javaScriptEnabled: true,
@@ -892,7 +896,7 @@ class _WebScreenState extends State<WebScreen> {
             const SizedBox(height: 8),
             Text(
                 'Xóa cookie, bộ nhớ đệm và lịch sử. Bạn sẽ bị đăng xuất khỏi các trang. Yêu thích được giữ lại.'
-                '${YtJar.separate ? ' Đăng nhập YouTube và YouTube Music không bị ảnh hưởng.' : ''}',
+                '${YtJar.separate && !YtJar.webShare ? ' Đăng nhập YouTube và YouTube Music không bị ảnh hưởng.' : ''}',
                 style: const TextStyle(fontSize: 13.5, height: 1.4)),
             const SizedBox(height: 16),
             Row(
@@ -919,13 +923,104 @@ class _WebScreenState extends State<WebScreen> {
     if (ok != true) return;
     await CookieManager.instance().deleteAllCookies();
     await InAppWebViewController.clearAllCache();
-    // YouTube và YouTube Music có kho riêng, giữ nguyên; máy chưa tách được thì bị đăng xuất theo.
-    if (!YtJar.separate) {
+    // YouTube và YouTube Music có kho riêng, giữ nguyên. Đang dùng chung (hoặc máy chưa tách được) thì
+    // xoá dữ liệu lướt web cũng đăng xuất YouTube.
+    if (YtJar.shared) await YtJar.clear();
+    if (!YtJar.separate || YtJar.webShare) {
       await YtmSession.i.clear();
       YtAccount.i.changed();
     }
     web.clearHistory();
     if (mounted) showToast(context, 'Đã xóa dữ liệu duyệt web.');
+  }
+
+  // --------------------------------------------- đăng nhập cùng YouTube
+
+  bool _askedShare = false;
+
+  /// Vừa vào trang đăng nhập Google: hỏi có dùng luôn tài khoản YouTube không (mỗi lần mở app hỏi một lần).
+  Future<void> _offerShare(BrowserTab t, Uri? url) async {
+    if (!YtJar.separate || YtJar.webShare || _askedShare || t.incognito || !identical(t, _tab)) return;
+    if (url == null || url.host != 'accounts.google.com') return;
+    if (!RegExp('signin|ServiceLogin|oauth|AccountChooser', caseSensitive: false).hasMatch(url.path)) return;
+    _askedShare = true;
+    final next = Uri.tryParse(url.queryParameters['continue'] ?? '');
+    final back = next != null && next.scheme == 'https' && isAccountSite(next.toString())
+        ? next.toString()
+        : 'https://www.google.com';
+    await _enableShare(back: back);
+  }
+
+  Future<bool> _ask(String title, String body, String yes, String? no) async =>
+      mounted &&
+      await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: Text(title),
+              content: Text(body),
+              actions: [
+                if (no != null) TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(no)),
+                TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(yes)),
+              ],
+            ),
+          ) ==
+          true;
+
+  Future<bool> _hasGoogle() async =>
+      (await YtJar.cookies('https://www.google.com')).any((c) => c.name == 'SID' || c.name == 'SAPISID');
+
+  Future<void> _enableShare({String? back}) async {
+    final ok = await _ask(
+        'Đồng bộ với tài khoản YouTube?',
+        'Lướt web sẽ đăng nhập bằng đúng tài khoản Google đang dùng ở YouTube. Trong lúc bật, các trang khác '
+            'bạn đã đăng nhập riêng khi lướt web sẽ tạm ở trạng thái chưa đăng nhập; tắt đi là có lại.',
+        'Đồng ý',
+        'Không');
+    if (!ok || !mounted) return;
+    if (!await _hasGoogle()) {
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const YtLoginPage()));
+      YtAccount.i.changed();
+      if (!await _hasGoogle()) {
+        if (mounted) showToast(context, 'Chưa đăng nhập YouTube nên chưa đồng bộ.');
+        return;
+      }
+    }
+    await _applyShare(true, back: back);
+    if (!mounted) return;
+    var who = '';
+    try {
+      final me = await YtAccount.i.me().timeout(const Duration(seconds: 15));
+      who = [me.name, me.handle].where((e) => e.isNotEmpty).join(' · ');
+    } catch (_) {}
+    await _ask(
+        'Đã đăng nhập trên lướt web',
+        '${who.isEmpty ? 'Đang dùng tài khoản Google của YouTube.' : 'Tài khoản: $who'}\n\n'
+            'Tắt trong menu lướt web: "Tắt đăng nhập cùng YouTube".',
+        'Xong',
+        null);
+  }
+
+  /// Đổi kho đăng nhập: khung web chỉ chọn được kho lúc tạo nên phải tạo lại các tab.
+  Future<void> _applyShare(bool v, {String? back}) async {
+    final current = _tab;
+    await YtJar.setWebShare(v);
+    if (!mounted) return;
+    VideoCtl.instance.reset();
+    setState(() {
+      _miniTab = null;
+      for (final t in _tabs) {
+        if (identical(t, current) && back != null) t.url = back;
+        if (t.controller == null) continue;
+        BgAudio.instance.release(t.controller);
+        t.gen++;
+        t.controller = null;
+        t.windowId = null;
+        t.loading = false;
+        t.canBack = false;
+        t.canForward = false;
+      }
+    });
   }
 
   void _menu() {
@@ -959,6 +1054,11 @@ class _WebScreenState extends State<WebScreen> {
         NeoMenuItem('Trang sau', PhosphorIconsDuotone.arrowRight,
             () => t.controller?.goForward()),
       NeoMenuItem('Tab mới', PhosphorIconsDuotone.plusSquare, _newTab),
+      if (YtJar.separate)
+        NeoMenuItem(
+            YtJar.webShare ? 'Tắt đăng nhập cùng YouTube' : 'Bật đăng nhập cùng YouTube',
+            PhosphorIconsDuotone.userCircle,
+            () => YtJar.webShare ? _applyShare(false) : _enableShare()),
       NeoMenuItem('Tab riêng tư', PhosphorIconsDuotone.eyeSlash,
           () => _newTab(incognito: true)),
       if (!t.isStart)
@@ -1573,6 +1673,7 @@ class _WebScreenState extends State<WebScreen> {
           _applyFullscreen(false);
         }
         if (identical(t, _tab)) _syncAddress();
+        _offerShare(t, url);
       },
       onUpdateVisitedHistory: (c, url, isReload) {
         if (!mounted || url == null || stale()) return;

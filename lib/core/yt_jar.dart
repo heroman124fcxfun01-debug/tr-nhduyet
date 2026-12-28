@@ -21,6 +21,19 @@ class YtJar {
   /// Máy tách được hai kho đăng nhập.
   static bool separate = false;
 
+  /// Người dùng đã đồng ý cho lướt web dùng chung tài khoản YouTube (mặc định tắt).
+  static bool webShare = false;
+  static const _share = 'yt_web_share';
+
+  /// Tab lướt web đang dùng kho YouTube.
+  static bool get shared => separate && webShare;
+
+  static Future<void> setWebShare(bool v) async {
+    webShare = v;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_share, v);
+  }
+
   /// Gọi một lần lúc mở app, trước khi tạo WebView nào.
   static Future<void> init() async {
     try {
@@ -29,6 +42,7 @@ class YtJar {
     if (!separate) return;
     try {
       final prefs = await SharedPreferences.getInstance();
+      webShare = prefs.getBool(_share) ?? false;
       if (prefs.getBool(_moved) == true) return;
       // Phiên Google của bản cũ nằm ở kho chung (lướt web cũng thấy): xoá, đăng nhập lại một lần ở YouTube.
       await wipeSites(googleSites);
