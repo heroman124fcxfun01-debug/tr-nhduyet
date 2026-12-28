@@ -9,6 +9,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
+import '../../../core/widgets/floating_nav.dart' show kTopButton;
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lux_widgets.dart';
 import '../../../core/widgets/pane_look.dart';
@@ -51,26 +52,26 @@ class YtmTopBar extends StatelessWidget {
     Theme.of(context);
     if (Osu.on) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
         child: Row(children: [
           if (onBack != null) ...[
-            OsuRound(PhosphorIconsDuotone.arrowLeft, label: 'Về', size: 38, onTap: onBack),
+            OsuRound(PhosphorIconsDuotone.arrowLeft, label: 'Về', size: kTopButton, onTap: onBack),
             const SizedBox(width: 8),
           ],
           Expanded(
             child: Container(
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: osuCard(20),
+              height: kTopButton,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: osuCard(kTopButton / 2),
               child: field,
             ),
           ),
           if (onLibrary != null) ...[
             const SizedBox(width: 9),
-            OsuRound(PhosphorIconsDuotone.books, label: 'Bộ sưu tập nhạc', size: 40, lit: inLibrary, onTap: onLibrary),
+            OsuRound(PhosphorIconsDuotone.books, label: 'Bộ sưu tập nhạc', size: kTopButton, lit: inLibrary, onTap: onLibrary),
           ],
           const SizedBox(width: 9),
-          OsuRound(PhosphorIconsDuotone.slidersHorizontal, label: 'Lọc và cài đặt', size: 40, onTap: onMenu),
+          OsuRound(PhosphorIconsDuotone.slidersHorizontal, label: 'Lọc và cài đặt', size: kTopButton, onTap: onMenu),
         ]),
       );
     }
@@ -161,13 +162,13 @@ class MiniCapsule extends StatelessWidget {
           children: [
             const SizedBox(width: 2),
             SizedBox(
-              width: 37,
-              height: 37,
+              width: 32,
+              height: 32,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
                   Positioned.fill(child: RepaintBoundary(child: ring)),
-                  ClipOval(child: SizedBox(width: 30, height: 30, child: art)),
+                  ClipOval(child: SizedBox(width: 26, height: 26, child: art)),
                 ],
               ),
             ),
@@ -285,7 +286,11 @@ class YtmArt extends StatelessWidget {
 
 /// Một dòng bài hát.
 class YtmSongTile extends StatelessWidget {
-  const YtmSongTile(this.song, {super.key, required this.onTap, this.number, this.dense = false, this.onRemove});
+  const YtmSongTile(this.song,
+      {super.key, required this.onTap, this.number, this.dense = false, this.onRemove, this.flat = false});
+
+  /// Nằm trong khung chung: không có thẻ riêng, chỉ bài đang phát được tô.
+  final bool flat;
 
   final SongItem song;
   final VoidCallback onTap;
@@ -298,7 +303,7 @@ class YtmSongTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final size = dense ? 46.0 : 50.0;
+    final size = dense ? 38.0 : 42.0;
     return ListenableBuilder(
       listenable: YtmPlayer.i,
       builder: (context, _) {
@@ -344,18 +349,17 @@ class YtmSongTile extends StatelessWidget {
                       ),
                     ),
                 ]),
-              const SizedBox(width: 11),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(song.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: on ? accent : null)),
-                  const SizedBox(height: 2),
+                      style: TextStyle(fontSize: 14, height: 1.25, fontWeight: FontWeight.w700, color: on ? accent : null)),
                   Text(sub,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12.5, color: soft)),
+                      style: TextStyle(fontSize: 12, height: 1.25, color: soft)),
                 ]),
               ),
               if (song.duration != null && (!dense || Osu.on))
@@ -369,14 +373,19 @@ class YtmSongTile extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 onTap: () => ytmSongMenu(context, song, onRemove: onRemove),
                 child: SizedBox(
-                    width: 30,
-                    height: 40,
-                    child: Center(child: PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 17, color: soft))),
+                    width: 26,
+                    height: 34,
+                    child: Center(child: PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 15, color: soft))),
               ),
             ]),
           ),
         );
         if (!Osu.on) return row;
+        if (flat) {
+          if (!on) return row;
+          return DecoratedBox(
+              decoration: LuxDecoration(black: true, dark: Osu.dark, radius: 10, depth: 0, shadow: false), child: row);
+        }
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
           child: OsuSlant(on: on, child: row),
@@ -416,7 +425,10 @@ String _caption(YtmItem item) => switch (item) {
 
 /// Một ô vuông: ảnh, tên, dòng phụ.
 class YtmCard extends StatelessWidget {
-  const YtmCard(this.item, {super.key, this.size = 132, this.onTap});
+  const YtmCard(this.item, {super.key, this.size = 112, this.onTap, this.raised = false});
+
+  /// Bìa và tên nằm chung một thẻ nổi khối (xem cột, lướt ngang). [size] là cạnh bìa.
+  final bool raised;
 
   final YtmItem item;
   final double size;
@@ -428,7 +440,9 @@ class YtmCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final soft = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62);
     final artist = item is ArtistItem;
-    return SizedBox(
+    Widget caption(Widget child, double lines) =>
+        raised ? SizedBox(height: MediaQuery.textScalerOf(context).scale(lines), child: child) : child;
+    final card = SizedBox(
       width: size,
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -438,20 +452,30 @@ class YtmCard extends StatelessWidget {
           crossAxisAlignment: artist ? CrossAxisAlignment.center : CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            ytmCover(item, size: size, radius: 12),
-            const SizedBox(height: 7),
-            Text(item.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: artist ? TextAlign.center : TextAlign.start,
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.25)),
-            Text(_caption(item),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11.5, color: soft)),
+            ytmCover(item, size: size, radius: 8),
+            const SizedBox(height: 6),
+            caption(
+                Text(item.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: artist ? TextAlign.center : TextAlign.start,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.25)),
+                12.5 * 1.25 * 2 + 1),
+            caption(
+                Text(_caption(item),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, height: 1.3, color: soft)),
+                11 * 1.3 + 1),
           ],
         ),
       ),
+    );
+    if (!raised) return card;
+    return Container(
+      padding: const EdgeInsets.all(6),
+      decoration: luxRaised(Lux.isDark(context)),
+      child: card,
     );
   }
 }
@@ -464,11 +488,11 @@ class OsuBigCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 200,
+      width: 158,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         child: Stack(fit: StackFit.expand, children: [
-          FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: ytmCover(item, size: 200, radius: 0)),
+          FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: ytmCover(item, size: 158, radius: 0)),
           const DecoratedBox(
               decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -476,12 +500,12 @@ class OsuBigCard extends StatelessWidget {
                       end: Alignment.bottomCenter,
                       colors: [Color(0x1012111A), Color(0x6612111A), Color(0xF212111A)]))),
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(9),
             child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(item.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14.5, height: 1.2, fontWeight: FontWeight.w800, color: Colors.white)),
+                  style: const TextStyle(fontSize: 13, height: 1.2, fontWeight: FontWeight.w800, color: Colors.white)),
               const SizedBox(height: 4),
               Row(children: [
                 const PhosphorIcon(PhosphorIconsDuotone.headphones, size: 13, color: Colors.white70),
@@ -501,7 +525,7 @@ class OsuBigCard extends StatelessWidget {
               onLongPress: item is SongItem ? () => ytmSongMenu(context, item as SongItem) : null,
               child: DecoratedBox(
                   decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16), border: Border.all(color: Lux.thread, width: 1.4))),
+                      borderRadius: BorderRadius.circular(12), border: Border.all(color: Lux.thread, width: 1.4))),
             ),
           ),
         ]),
@@ -523,16 +547,16 @@ class YtmSectionTitle extends StatelessWidget {
     final text = Text(title,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: Osu.on ? 19 : 17.5, fontWeight: Osu.on ? FontWeight.w800 : FontWeight.w900));
+        style: TextStyle(fontSize: Osu.on ? 17 : 16, fontWeight: Osu.on ? FontWeight.w800 : FontWeight.w900));
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 14, 8, 8),
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 6),
       child: Row(children: [
         Expanded(
           child: Osu.on
               ? Row(children: [Flexible(child: text), const SizedBox(width: 10), const OsuMark()])
               : text,
         ),
-        if (onMore != null) LuxButton(label: 'Xem thêm', height: 30, fontSize: 12, onTap: onMore),
+        if (onMore != null) LuxButton(label: 'Xem thêm', height: 26, fontSize: 11.5, onTap: onMore),
       ]),
     );
   }
@@ -557,38 +581,40 @@ class YtmShelf extends StatelessWidget {
       YtmSectionTitle(section.title,
           onMore: more == null ? null : () => YtmNav.i.push(YtmMoreRoute(section.title, more))),
       if (grid)
-        LayoutBuilder(builder: (context, c) {
+        // Mỗi lần vuốt sang đúng một cột, dừng giữa khung; không lộ mép cột bên cạnh.
+        Builder(builder: (context) {
           const rows = 4;
-          final h = Osu.on ? 66.0 : 58.0;
+          // Đủ chỗ cho ảnh 38 và hai dòng chữ ở cỡ chữ đang dùng.
+          final text = MediaQuery.textScalerOf(context).scale(34) + 10;
+          final h = text < 48 ? 48.0 : text;
           final per = songs.length < rows ? songs.length : rows;
-          final w = songs.length > rows ? c.maxWidth * (Osu.on ? 0.9 : 0.86) : c.maxWidth - (Osu.on ? 12 : 8);
-          final list = SizedBox(
-            height: h * per,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              itemCount: (songs.length / rows).ceil(),
-              itemBuilder: (_, col) => SizedBox(
-                width: w,
-                child: Column(children: [
-                  for (var i = col * rows; i < songs.length && i < (col + 1) * rows; i++)
-                    SizedBox(
-                        height: h,
-                        child: YtmSongTile(songs[i], dense: true, onTap: () => YtmPlayer.i.playSong(songs[i]))),
-                ]),
-              ),
-            ),
+          final pages = PageView.builder(
+            key: PageStorageKey('ytm-shelf-${section.title}'),
+            itemCount: (songs.length / rows).ceil(),
+            itemBuilder: (_, col) => Column(children: [
+              for (var i = col * rows; i < songs.length && i < (col + 1) * rows; i++)
+                SizedBox(
+                    height: h,
+                    child: YtmSongTile(songs[i],
+                        dense: true, flat: true, onTap: () => YtmPlayer.i.playSong(songs[i]))),
+            ]),
           );
-          return Osu.on ? Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: OsuFrame(child: list)) : list;
+          final list = SizedBox(
+              height: h * per, child: ClipRRect(borderRadius: BorderRadius.circular(8), child: pages));
+          return Osu.on
+              ? Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: OsuFrame(child: list))
+              : Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: list);
         })
       else
         SizedBox(
-          height: Osu.on && section.items.every((e) => e is! ArtistItem) ? 168 : 132 + 62,
+          height: Osu.on && section.items.every((e) => e is! ArtistItem)
+              ? 132
+              : 112 + 6 + MediaQuery.textScalerOf(context).scale(48),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             itemCount: section.items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
             itemBuilder: (_, i) => Osu.on && section.items.every((e) => e is! ArtistItem)
                 ? OsuBigCard(section.items[i])
                 : YtmCard(section.items[i]),

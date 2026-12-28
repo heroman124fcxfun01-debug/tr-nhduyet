@@ -212,14 +212,14 @@ class LuxDockSlot extends StatelessWidget {
     final dark = Lux.isDark(context);
     final ink = Theme.of(context).colorScheme.onSurface;
     return SizedBox(
-      width: 40,
-      height: 32,
+      width: 36,
+      height: 29,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          if (on) LiquidLens(size: const Size(40, 32), dark: dark, rim: true, magnify: 1),
+          if (on) LiquidLens(size: const Size(36, 29), dark: dark, rim: true, magnify: 1),
           child ??
-              PhosphorIcon(icon, size: on ? 19 : 18, color: on ? Lux.icon(dark) : ink.withValues(alpha: 0.75)),
+              PhosphorIcon(icon, size: on ? 17 : 16, color: on ? Lux.icon(dark) : ink.withValues(alpha: 0.75)),
         ],
       ),
     );
@@ -233,3 +233,7 @@ Decoration luxPanel(BuildContext context, {double radius = 28}) {
   final solid = fill.a > 0.85;
   return LuxDecoration(dark: dark, radius: radius, fill: fill, depth: solid ? 3.5 : 0, shadow: solid);
 }
+
+/// Thẻ nổi khối cho ô bìa (xem cột, lướt ngang): luôn có đế và bóng, kể cả khi thẻ chung để trong suốt.
+Decoration luxRaised(bool dark, {double radius = 12}) => LuxDecoration(
+    dark: dark, radius: radius, depth: 3, fill: dark ? const Color(0xF2201F27) : const Color(0xF5FFFFFF));

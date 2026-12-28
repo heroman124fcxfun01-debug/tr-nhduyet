@@ -72,8 +72,8 @@ class OsuFrame extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Container(
-      decoration: osuCard(24), padding: const EdgeInsets.symmetric(vertical: 8), child: child);
+  Widget build(BuildContext context) =>
+      Container(decoration: osuCard(14), padding: const EdgeInsets.all(6), child: child);
 }
 
 /// Vạch xiên nhiều màu cạnh đầu đề.
@@ -84,8 +84,8 @@ class OsuMark extends StatelessWidget {
   Widget build(BuildContext context) => Transform(
         transform: Matrix4.skewX(-0.5),
         child: const SizedBox(
-          width: 34,
-          height: 5,
+          width: 26,
+          height: 4,
           child: DecoratedBox(decoration: BoxDecoration(gradient: Osu.strip)),
         ),
       );
@@ -140,7 +140,7 @@ class OsuRound extends StatelessWidget {
               : null,
           child: Center(
               child: PhosphorIcon(icon,
-                  size: size * 0.42,
+                  size: size * 0.5,
                   color: active ? ink : ink.withValues(alpha: 0.4),
                   duotoneSecondaryOpacity: solid ? 1 : 0.2)),
         ),
@@ -307,4 +307,17 @@ class _TrianglesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TrianglesPainter o) => o.dark != dark || o.image != image;
+}
+
+/// Chữ trong mục Nhạc nhỏ hơn phần còn lại của app một bậc.
+class MusicText extends StatelessWidget {
+  const MusicText({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return MediaQuery(
+        data: mq.copyWith(textScaler: TextScaler.linear(mq.textScaler.scale(1.0) * 0.88)), child: child);
+  }
 }

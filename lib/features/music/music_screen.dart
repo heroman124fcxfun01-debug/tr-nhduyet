@@ -140,11 +140,11 @@ class _MusicScreenState extends State<MusicScreen> {
         behavior: HitTestBehavior.opaque,
         onTap: _openSearch,
         child: Row(children: [
-          PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 17, color: dim),
+          PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 15, color: dim),
           const SizedBox(width: 8),
           Expanded(
               child: Text('Tìm bài hát, nghệ sĩ…',
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: dim))),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: dim))),
         ]),
       ),
     );
@@ -200,7 +200,7 @@ class _MusicScreenState extends State<MusicScreen> {
               look: look,
               // Phong cách osu! tự vẽ khung neon nên không lồng thêm khung nền chung.
               framed: look.osu,
-              child: OsuText(theme: look.theme(), child: ColoredBox(
+              child: OsuText(theme: look.theme(), child: MusicText(child: ColoredBox(
                 color: look.solid,
                 child: Stack(
                   fit: StackFit.expand,
@@ -233,7 +233,7 @@ class _MusicScreenState extends State<MusicScreen> {
                     ),
                   ],
                 ),
-              )),
+              ))),
             ),
           ),
         );

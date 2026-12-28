@@ -252,7 +252,7 @@ class YtNativeBar extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onTap,
-              child: SizedBox(height: 44, child: Center(child: slot)),
+              child: SizedBox(height: kDockHeight, child: Center(child: slot)),
             ),
           ),
         );

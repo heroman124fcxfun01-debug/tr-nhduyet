@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
+import '../../../core/widgets/floating_nav.dart' show kTopButton;
 import '../../../core/widgets/batch_cover.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lux_widgets.dart';
@@ -87,8 +88,12 @@ class _YtmHomeViewState extends State<YtmHomeView> {
     if (mounted && YtmStore.i.home == null && !_busy) _load();
   }
 
+  bool _hot = false; // đang tải bài thịnh hành
+  bool _tried = false;
+
   Future<void> _loadTrending() async {
-    if (YtmStore.i.trending != null) return;
+    if (YtmStore.i.trending != null || _hot) return;
+    _hot = true;
     try {
       final songs = await YtmStore.i.client.trending();
       if (!mounted) return;
@@ -96,6 +101,9 @@ class _YtmHomeViewState extends State<YtmHomeView> {
       setState(() {});
     } catch (_) {
       // Không lấy được thì bỏ mục này, kéo xuống tải lại sẽ thử tiếp.
+    } finally {
+      _hot = false;
+      if (mounted) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? setState(() {}) : null);
     }
   }
 
@@ -142,7 +150,11 @@ class _YtmHomeViewState extends State<YtmHomeView> {
     final sections = YtmStore.i.home?.sections ?? const <YtmSection>[];
     final trending = YtmStore.i.trending ?? const <SongItem>[];
     // Đã có trang chủ (chuyển qua lại) mà chưa có bài thịnh hành thì tải.
-    if (YtmStore.i.home != null && YtmStore.i.trending == null && !_busy) unawaited(_loadTrending());
+    // Chỉ tự thử một lần mỗi lần dựng mục, không lặp mãi khi mạng lỗi.
+    if (YtmStore.i.home != null && YtmStore.i.trending == null && !_busy && !_tried) {
+      _tried = true;
+      unawaited(_loadTrending());
+    }
     return RefreshIndicator(
       edgeOffset: widget.pad.top,
       onRefresh: () async {
@@ -156,12 +168,19 @@ class _YtmHomeViewState extends State<YtmHomeView> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.only(top: widget.pad.top, bottom: widget.pad.bottom),
           children: [
-            if (Osu.on) const _Resume(),
-            if (trending.isNotEmpty) YtmShelf(YtmSection('Bài hát thịnh hành', trending)),
+            if (Osu.on) const RiseIn(key: ValueKey('ytm-resume'), index: 0, child: _Resume()),
+            if (trending.isNotEmpty)
+              RiseIn(
+                  key: const ValueKey('ytm-trending'),
+                  index: 1,
+                  child: YtmShelf(YtmSection('Bài hát thịnh hành', trending)))
+            else if (_hot && sections.isNotEmpty)
+              // Giữ chỗ trong lúc tải để các mục dưới không bị đẩy giật xuống.
+              const Framed(padding: EdgeInsets.only(bottom: 10), child: YtmSkeleton(rows: 4)),
             if (sections.isEmpty && _busy) const Framed(padding: EdgeInsets.only(bottom: 8), child: YtmSkeleton()),
             if (sections.isEmpty && !_busy && _error.isNotEmpty) Framed(child: YtmError(_error, onRetry: _load)),
             for (var i = 0; i < sections.length; i++)
-              _rise(i, YtmShelf(sections[i], key: ValueKey('${sections[i].title}-$i'))),
+              _rise(i + 2, YtmShelf(sections[i], key: ValueKey('${sections[i].title}-$i'))),
             if (_more) _moreSpinner,
           ],
         ),
@@ -478,7 +497,7 @@ class _YtmSearchViewState extends State<YtmSearchView> {
 
 /// Một mục dạng dòng (bài hát, album, nghệ sĩ, playlist).
 class YtmItemRow extends StatelessWidget {
-  const YtmItemRow(this.item, {super.key, this.art = 52});
+  const YtmItemRow(this.item, {super.key, this.art = 42});
   final YtmItem item;
 
   /// Cạnh ảnh đại diện.
@@ -533,7 +552,7 @@ Widget _viewBar(BuildContext context, {required bool inside, required int cols, 
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
             child: PhosphorIcon(icon,
-                size: 19, color: on ? Lux.accentText(Lux.isDark(context)) : cs.onSurface.withValues(alpha: 0.45)),
+                size: 17, color: on ? Lux.accentText(Lux.isDark(context)) : cs.onSurface.withValues(alpha: 0.45)),
           ),
         ),
       );
@@ -579,11 +598,11 @@ class _SwipeCardsState extends State<_SwipeCards> {
     final n = widget.items.length;
     if (n == 0) return const SizedBox.shrink();
     return LayoutBuilder(builder: (context, box) {
-      final size = (box.maxWidth * 0.72 - 20).clamp(120.0, 340.0);
-      return Column(mainAxisSize: MainAxisSize.min, children: [
+      final size = (box.maxWidth * 0.66 - 20).clamp(120.0, 300.0);
+      return RiseIn(index: 0, child: Column(mainAxisSize: MainAxisSize.min, children: [
         const SizedBox(height: 8),
         SizedBox(
-          height: size + MediaQuery.textScalerOf(context).scale(70),
+          height: size + 30 + MediaQuery.textScalerOf(context).scale(50),
           child: PageView.builder(
             controller: _page,
             itemCount: n,
@@ -595,14 +614,14 @@ class _SwipeCardsState extends State<_SwipeCards> {
               alignment: Alignment.topCenter,
               child: Center(
                 heightFactor: 1,
-                child: YtmCard(widget.items[i], size: size, onTap: () => widget.onTap(i)),
+                child: YtmCard(widget.items[i], size: size, raised: true, onTap: () => widget.onTap(i)),
               ),
             ),
           ),
         ),
         Text('${(_at < n ? _at : n - 1) + 1} / $n', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
-      ]);
+      ]));
     });
   }
 }
@@ -620,7 +639,8 @@ List<Widget> _cardRows(BuildContext context, List<YtmItem> items, int cols, void
                 Expanded(
                   child: i < items.length
                       ? LayoutBuilder(
-                          builder: (_, box) => YtmCard(items[i], size: box.maxWidth, onTap: () => onTap(i)))
+                          builder: (_, box) =>
+                              YtmCard(items[i], size: box.maxWidth - 12, raised: true, onTap: () => onTap(i)))
                       : const SizedBox.shrink(),
                 ),
               ],
@@ -960,10 +980,10 @@ class _YtmCollectionViewState extends State<YtmCollectionView> {
             alignment: Alignment.centerLeft,
             child: IconButton(
               onPressed: YtmNav.i.pop,
-              icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 26),
+              icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 21),
             ),
           ),
-          Center(child: YtmArt(c?.thumbnail ?? widget.route.thumbnail, size: 190, radius: 18)),
+          Center(child: YtmArt(c?.thumbnail ?? widget.route.thumbnail, size: 150, radius: 12)),
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 22),
@@ -999,17 +1019,17 @@ class _YtmCollectionViewState extends State<YtmCollectionView> {
               spacing: 9,
               runSpacing: 9,
               children: [
-                LuxButton(label: 'Phát', icon: PhosphorIconsDuotone.play, black: true, height: 42, onTap: _play),
+                LuxButton(label: 'Phát', icon: PhosphorIconsDuotone.play, black: true, height: 34, onTap: _play),
                 LuxButton(
                     label: 'Trộn bài',
                     icon: PhosphorIconsDuotone.shuffle,
-                    height: 42,
+                    height: 34,
                     onTap: () => _play(shuffled: true)),
                 if (c.playlistId != null)
                   LuxButton(
                       label: _saved == true ? 'Đã lưu' : 'Lưu',
                       icon: _saved == true ? PhosphorIconsDuotone.check : PhosphorIconsDuotone.bookmarkSimple,
-                      height: 42,
+                      height: 34,
                       onTap: _toggleSaved),
               ],
             ),
@@ -1111,7 +1131,7 @@ class _YtmArtistViewState extends State<YtmArtistView> {
           alignment: Alignment.centerLeft,
           child: IconButton(
             onPressed: YtmNav.i.pop,
-            icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 26),
+            icon: const PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 21),
           ),
         ),
         Center(child: YtmArt(a?.thumbnail ?? '', size: (width * 0.5).clamp(140.0, 210.0), circle: true)),
@@ -1139,7 +1159,7 @@ class _YtmArtistViewState extends State<YtmArtistView> {
                 label: 'Phát đài của nghệ sĩ',
                 icon: PhosphorIconsDuotone.broadcast,
                 black: true,
-                height: 42,
+                height: 34,
                 onTap: _radio),
           ),
         if (a == null && _error.isEmpty) const YtmSkeleton(),
@@ -1415,26 +1435,26 @@ class _Resume extends StatelessWidget {
         final here = p.current != null;
         final soft = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65);
         return Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 14),
+          padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => here ? showYtmNowPlaying(context) : p.playSong(s),
             child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: osuCard(26, depth: 3.5),
+              padding: const EdgeInsets.all(9),
+              decoration: osuCard(14),
               child: Row(children: [
-                YtmArt(s.thumbnail, size: 92, radius: 18),
-                const SizedBox(width: 14),
+                YtmArt(s.thumbnail, size: 64, radius: 9),
+                const SizedBox(width: 11),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                     Text('Nghe tiếp', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: soft)),
                     Text(s.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 17, height: 1.2, fontWeight: FontWeight.w800)),
+                        style: const TextStyle(fontSize: 14.5, height: 1.2, fontWeight: FontWeight.w800)),
                     Text(s.artistText,
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: soft)),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
                     ValueListenableBuilder<Duration>(
                       valueListenable: p.position,
                       builder: (_, pos, __) {
@@ -1461,7 +1481,7 @@ class _Resume extends StatelessWidget {
                 OsuRound(here && p.playing ? PhosphorIconsDuotone.pause : PhosphorIconsDuotone.play,
                     solid: true,
                     lit: true,
-                    size: 46,
+                    size: kTopButton,
                     label: here && p.playing ? 'Tạm dừng' : 'Phát',
                     onTap: () => here ? p.toggle() : p.playSong(s)),
               ]),

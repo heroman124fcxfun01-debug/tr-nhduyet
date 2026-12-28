@@ -18,6 +18,7 @@ import '../../../core/toast.dart';
 import '../../../core/widgets/batch_cover.dart';
 import '../../../core/widgets/cat_route.dart';
 import '../../../core/widgets/cover_art.dart';
+import '../../../core/widgets/lux_widgets.dart' show luxRaised;
 import '../../../core/widgets/neo_controls.dart';
 import '../../../core/widgets/pane_look.dart';
 import '../../../core/widgets/rise_in.dart';
@@ -311,37 +312,46 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
     );
   }
 
+  /// Thẻ nổi khối bọc bìa và tên (xem cột, vuốt ngang).
+  Widget _raised(Widget child, {double pad = 5, double radius = 10}) => Container(
+        padding: EdgeInsets.all(pad),
+        decoration: luxRaised(_ytDark, radius: radius),
+        child: child,
+      );
+
   Widget _collTile(int i, {bool dense = false}) {
     final c = lib.colls[i];
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _openColl(i),
       onLongPress: () => _collMenu(c),
-      child: Column(
+      child: _raised(Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(6),
             child: AspectRatio(aspectRatio: 2 / 3, child: _collCover(c)),
           ),
           const SizedBox(height: 6),
-          Text(c.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontSize: dense ? 11 : 12.5,
-                  height: 1.25,
-                  fontWeight: FontWeight.w600,
-                  color: _fg)),
+          Expanded(
+            child: Text(c.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: dense ? 10.5 : 12,
+                    height: 1.25,
+                    fontWeight: FontWeight.w700,
+                    color: _fg)),
+          ),
         ],
-      ),
+      ), pad: dense ? 4 : 5),
     );
   }
 
   /// Kích thước bìa dọc (2:3, như bìa sách) cho kiểu vuốt: vừa bề ngang trang, không tràn chiều cao.
   Size _portraitSize(BoxConstraints bc) {
-    final pageW = bc.maxWidth * 0.74 - 12;
-    final availH = bc.maxHeight - (widget.bottomPad - 6) - 8 - 80;
+    final pageW = bc.maxWidth * 0.74 - 28;
+    final availH = bc.maxHeight - (widget.bottomPad - 6) - 8 - 96;
     var h = pageW * 1.5;
     if (h > availH) h = availH;
     if (h < 120) h = 120;
@@ -382,33 +392,26 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
               onLongPress: () => _collMenu(c),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: const [
-                          BoxShadow(
-                              color: Colors.black38, blurRadius: 14, offset: Offset(0, 6)),
-                        ],
+                child: Center(
+                  child: _raised(Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(9),
+                        child: SizedBox(width: sz.width, height: sz.height, child: _collCover(c, hi: true)),
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: SizedBox(
-                            width: sz.width,
-                            height: sz.height,
-                            child: _collCover(c, hi: true)),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: sz.width,
+                        child: Text(c.name,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 13, height: 1.25, fontWeight: FontWeight.w700, color: _fg)),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(c.name,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w600, color: _fg)),
-                  ],
+                    ],
+                  ), pad: 8, radius: 14),
                 ),
               ),
             ),
@@ -610,7 +613,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
           child: _libTab == 1
               ? _dlView()
               : _mode == 1
-              ? _collCarousel(order)
+              ? _rise(0, _collCarousel(order))
               : _mode == 2
                   ? GridView.builder(
                       key: ValueKey('cgrid$_cols'),
@@ -620,7 +623,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
                         crossAxisCount: _cols,
                         mainAxisSpacing: 10,
                         crossAxisSpacing: 10,
-                        childAspectRatio: const [0.57, 0.54, 0.5, 0.47][_cols - 2],
+                        childAspectRatio: const [0.55, 0.51, 0.47, 0.44][_cols - 2],
                       ),
                       itemCount: order.length,
                       itemBuilder: (_, k) => _rise(k, _collTile(order[k], dense: _cols >= 4)),
@@ -768,35 +771,26 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
               onLongPress: () => _itemMenu(cur, it),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: const [
-                          BoxShadow(color: Colors.black38, blurRadius: 14, offset: Offset(0, 6)),
-                        ],
+                child: Center(
+                  child: _raised(Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(9),
+                        child: SizedBox(width: sz.width, height: sz.height, child: _img(it, hi: true)),
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: SizedBox(
-                            width: sz.width,
-                            height: sz.height,
-                            child: _img(it, hi: true)),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: sz.width,
+                        child: Text(it.title.isEmpty ? it.id : it.title,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 13, height: 1.25, fontWeight: FontWeight.w700, color: _fg)),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(it.title.isEmpty ? it.id : it.title,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 14,
-                            height: 1.25,
-                            fontWeight: FontWeight.w600,
-                            color: _fg)),
-                  ],
+                    ],
+                  ), pad: 8, radius: 14),
                 ),
               ),
             ),
@@ -862,7 +856,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
                   ),
                 )
               : _imode == 1
-                  ? _carousel(cur, items)
+                  ? _rise(0, _carousel(cur, items))
                   : _imode == 2
                       ? GridView.builder(
                           key: ValueKey('ygrid$_icols'),
@@ -873,7 +867,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
                             crossAxisCount: _icols,
                             mainAxisSpacing: 10,
                             crossAxisSpacing: 10,
-                            childAspectRatio: const [0.57, 0.54, 0.5, 0.47][_icols - 2],
+                            childAspectRatio: const [0.55, 0.51, 0.47, 0.44][_icols - 2],
                           ),
                           itemCount: items.length,
                           itemBuilder: (_, i) =>
@@ -945,7 +939,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-            fontSize: dense ? 11 : (small ? 12.5 : 14.5),
+            fontSize: dense ? 10.5 : (small ? 12 : 14),
             height: 1.25,
             fontWeight: FontWeight.w500,
             color: _fg));
@@ -954,7 +948,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
       onTap: () => _itemMenu(coll, it),
       child: Padding(
         padding: EdgeInsets.fromLTRB(dense ? 2 : 6, 0, 0, 0),
-        child: PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: dense ? 15 : (small ? 20 : 22), color: _fg),
+        child: PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: dense ? 14 : (small ? 16 : 20), color: _fg),
       ),
     );
     return GestureDetector(
@@ -962,11 +956,11 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
       onTap: () => _open(it),
       onLongPress: () => _itemMenu(coll, it),
       child: small
-          ? Column(
+          ? _raised(Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(6),
                   child: AspectRatio(aspectRatio: 2 / 3, child: _img(it, hi: true)),
                 ),
                 const SizedBox(height: 6),
@@ -977,7 +971,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
                   ),
                 ),
               ],
-            )
+            ), pad: dense ? 4 : 5)
           : Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Column(

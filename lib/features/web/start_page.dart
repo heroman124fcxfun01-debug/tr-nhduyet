@@ -108,12 +108,12 @@ class _StartPageState extends State<StartPage> {
     return GestureDetector(
       onTap: () => _openMovie(movie),
       child: Container(
-        decoration: luxPanel(context, radius: 32),
+        decoration: luxPanel(context, radius: 18),
         padding: const EdgeInsets.all(10),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(12),
           child: SizedBox(
-            height: 250,
+            height: 215,
             child: Stack(fit: StackFit.expand, children: [
               RepaintBoundary(
                   child: ImageFiltered(
@@ -124,9 +124,9 @@ class _StartPageState extends State<StartPage> {
                 padding: const EdgeInsets.all(14),
                 child: Row(children: [
                   Container(
-                    width: 160,
-                    foregroundDecoration: const GoldFrame(radius: 18),
-                    child: ClipRRect(borderRadius: BorderRadius.circular(18), child: cover(18)),
+                    width: 132,
+                    foregroundDecoration: const GoldFrame(radius: 8),
+                    child: ClipRRect(borderRadius: BorderRadius.circular(8), child: cover(8)),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -141,7 +141,7 @@ class _StartPageState extends State<StartPage> {
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                fontSize: 22, height: 1.15, fontWeight: FontWeight.w900, color: Colors.white)),
+                                fontSize: 18, height: 1.15, fontWeight: FontWeight.w900, color: Colors.white)),
                         if (sub.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           Text(sub,

@@ -37,7 +37,10 @@ enum DockId {
 
 /// Kích thước dock dưới cùng (dùng chung để đặt thanh nằm ngay phía trên).
 /// Cao 52 (hiện lên khoảng 60 do app phóng 1,15), ngang tầm thanh dưới của YouTube; giọt nước khoảng 92×44.
-const double kDockHeight = 46;
+const double kDockHeight = 39.5;
+
+/// Cỡ nút tròn và ô tìm ở hàng trên cùng các mục: cao bằng ô đang chọn trong dock.
+const double kTopButton = kDockHeight - 7.5;
 const double kDockGap = 8;
 const double kDockBottom = 10;
 /// Thanh nhỏ của mục (tủ phim: tìm kiếm, cài đặt, sắp xếp) nổi ngay phía trên dock chính.
@@ -45,7 +48,7 @@ const double kSubBarH = 39;
 /// Thanh địa chỉ đã gộp vào dock nên không còn thanh riêng phía trên.
 const double kAddressHeight = 0;
 /// Ô địa chỉ dài nằm trên hàng nút khi đang lướt web.
-const double kWebAddressH = 42;
+const double kWebAddressH = 38;
 
 /// Chiều cao từ đáy màn hình tới mép trên của thanh địa chỉ (dock + thanh).
 double dockStackTop(double inset) =>
@@ -618,7 +621,7 @@ class _CatDockState extends State<CatDock> {
                             ? PhosphorIconsDuotone.musicNotes
                             : PhosphorIconsDuotone.youtubeLogo,
                     size: kDockHeight,
-                    iconSize: 20,
+                    iconSize: 17,
                     black: true,
                     onTap: () => nav.setYtDock(!nav.ytDockOpen),
                   ),
@@ -673,7 +676,7 @@ class _CatDockState extends State<CatDock> {
           scale: on ? 1.12 : 1.0,
           duration: const Duration(milliseconds: 320),
           curve: Curves.easeOutCubic,
-          child: PhosphorIcon(d.icon, size: 19, color: Lux.icon(cs.brightness == Brightness.dark)),
+          child: PhosphorIcon(d.icon, size: 17, color: Lux.icon(cs.brightness == Brightness.dark)),
         ),
       ),
     );

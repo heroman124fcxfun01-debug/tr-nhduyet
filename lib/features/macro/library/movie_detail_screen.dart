@@ -2272,7 +2272,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               CoverImage(item.cover,
-                  referer: _ext?.site ?? '', width: 92, height: 132, radius: 16),
+                  referer: _ext?.site ?? '', width: 92, height: 132, radius: 7),
               const SizedBox(width: 12),
               Expanded(
                 child: SingleChildScrollView(

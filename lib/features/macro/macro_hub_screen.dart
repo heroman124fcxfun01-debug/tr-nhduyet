@@ -907,23 +907,23 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     final dark = Lux.isDark(context);
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
       child: Row(children: [
         Expanded(
           child: GestureDetector(
             onTap: _openSearch,
             child: Container(
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 13),
+              height: kTopButton,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: luxPanel(context, radius: 99),
               child: Row(children: [
-                PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 17, color: Lux.icon(dark)),
+                PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 15, color: Lux.icon(dark)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(_search.text.isNotEmpty ? _search.text : (shelf ? 'Tìm phim…' : 'Tìm nguồn…'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant)),
+                      style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
                 ),
               ]),
             ),
@@ -939,8 +939,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   }
 
   Widget _topIcon(PhosphorDuotoneIconData icon, VoidCallback onTap, bool active) => Padding(
-        padding: const EdgeInsets.only(left: 8),
-        child: LuxRoundButton(icon, size: 40, black: active, onTap: onTap),
+        padding: const EdgeInsets.only(left: 7),
+        child: LuxRoundButton(icon, size: kTopButton, black: active, onTap: onTap),
       );
 
   /// Bảng lọc và sắp xếp xổ từ dưới lên, ngay trên thanh ba mục.

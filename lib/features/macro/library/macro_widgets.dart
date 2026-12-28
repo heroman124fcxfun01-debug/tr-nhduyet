@@ -374,7 +374,7 @@ class MovieCard extends StatelessWidget {
         onLongPress: onMenu,
         child: GlassBox(
           blur: 0,
-          radius: 18,
+          radius: 12,
           padding: const EdgeInsets.all(8),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -383,7 +383,7 @@ class MovieCard extends StatelessWidget {
                   referer: MacroStore.instance.refererOf(item),
                   width: 46,
                   height: 66,
-                  radius: 12),
+                  radius: 6),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -518,7 +518,7 @@ class PosterTile extends StatelessWidget {
               children: [
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(8),
                     boxShadow: [
                       BoxShadow(
                           color: Colors.black.withValues(alpha: 0.16),
@@ -526,7 +526,7 @@ class PosterTile extends StatelessWidget {
                           offset: const Offset(0, 4)),
                     ],
                   ),
-                  child: CoverImage(item.cover, referer: referer, radius: 16),
+                  child: CoverImage(item.cover, referer: referer, radius: 8),
                 ),
                 if (item.inShelf)
                   Positioned(
@@ -1318,11 +1318,11 @@ class ShelfPoster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final r = big ? 24.0 : (dense ? 12.0 : 16.0);
+    final r = big ? 10.0 : (dense ? 5.0 : 7.0);
     final ep = item.episodeCount > 0
         ? '${item.watching || item.done.isNotEmpty ? item.episodeIndex + 1 : 0}/${item.episodeCount}'
         : (item.watching ? 'Tập ${item.episodeIndex + 1}' : '');
-    final titleSize = big ? 15.0 : (dense ? 10.5 : 12.5);
+    final titleSize = big ? 13.5 : (dense ? 10.0 : 11.5);
     return ListenableBuilder(
       listenable: AppSettings.instance,
       builder: (context, _) => _body(context, cs, r, ep, titleSize),
@@ -1402,7 +1402,7 @@ class ShelfPoster extends StatelessWidget {
                   big ? CrossAxisAlignment.center : CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  height: titleSize * 1.2 * 2 + 2,
+                  height: MediaQuery.textScalerOf(context).scale(titleSize * 1.2 * 2) + 2,
                   child: Text(item.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -1432,8 +1432,8 @@ class ShelfPoster extends StatelessWidget {
 
   Widget _panel(BuildContext context, Widget child) => raised
       ? Container(
-          decoration: luxPanel(context, radius: dense ? 18 : 26),
-          padding: EdgeInsets.all(dense ? 5 : 9),
+          decoration: luxPanel(context, radius: dense ? 9 : 12),
+          padding: EdgeInsets.all(dense ? 4 : 6),
           child: child,
         )
       : child;
