@@ -129,7 +129,7 @@ Future<void> showFilmMarks(BuildContext context, MovieItem item) async {
 
 /// Chép ảnh người dùng chọn vào thư mục của app (bìa không phụ thuộc file gốc) và trả đường dẫn mới.
 Future<String?> importCoverImage({String? oldPath}) async {
-  final res = await FilePicker.platform.pickFiles(type: FileType.image);
+  final res = await FilePicker.platform.pickFiles(type: FileType.image, compressionQuality: 0);
   final src = res?.files.single.path;
   if (src == null) return null;
   final docs = await getApplicationDocumentsDirectory();

@@ -1018,7 +1018,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
   }
 
   Future<void> _coverFromDevice(YtColl c) async {
-    final res = await FilePicker.platform.pickFiles(type: FileType.image);
+    final res = await FilePicker.platform.pickFiles(type: FileType.image, compressionQuality: 0);
     final src = res?.files.single.path;
     if (src == null) return;
     try {

@@ -86,7 +86,7 @@ class _BatchCoverState extends State<_BatchCover> {
 
   /// Chọn một hay nhiều ảnh; ít ảnh hơn số mục thì quay vòng lại từ ảnh đầu.
   Future<void> _fromDevice() async {
-    final res = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: true);
+    final res = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: true, compressionQuality: 0);
     final paths = [for (final f in res?.files ?? const <PlatformFile>[]) if (f.path != null) f.path!];
     if (paths.isEmpty || !mounted) return;
     await _applyEach((n, _) => copyCoverImage(widget.folder, paths[n % paths.length]));

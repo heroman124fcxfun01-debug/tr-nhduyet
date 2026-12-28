@@ -148,7 +148,7 @@ class AppSettings extends ChangeNotifier {
   /// Chọn ảnh làm hình nền: chép vào bộ nhớ của app để không phụ thuộc thư viện.
   Future<bool> pickBackground() async {
     final res = await FilePicker.platform
-        .pickFiles(type: FileType.image, allowMultiple: false);
+        .pickFiles(type: FileType.image, allowMultiple: false, compressionQuality: 0);
     final src = res?.files.single.path;
     if (src == null) return false;
     final dir = await getApplicationSupportDirectory();

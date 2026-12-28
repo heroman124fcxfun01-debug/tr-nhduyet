@@ -554,7 +554,9 @@ Future<String?> showCoverPicker(BuildContext context,
 
 /// Chọn một ảnh trong máy và chép vào thư mục riêng của app. Trả về 'f:<đường dẫn>' hoặc null.
 Future<String?> importCoverImage(String folder) async {
-  final res = await FilePicker.platform.pickFiles(type: FileType.image);
+  // compressionQuality: 0 ở MỌI chỗ chọn ảnh: mặc định file_picker nén ảnh (chất lượng 30) rồi ghi
+  // bản nén vào thư mục Pictures, thư viện ảnh của máy bị thêm ảnh trùng.
+  final res = await FilePicker.platform.pickFiles(type: FileType.image, compressionQuality: 0);
   final src = res?.files.single.path;
   if (src == null) return null;
   return copyCoverImage(folder, src);
