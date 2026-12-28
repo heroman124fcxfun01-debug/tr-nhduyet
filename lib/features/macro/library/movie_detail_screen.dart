@@ -60,6 +60,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   /// Movie, OVA, phần khác của bộ này, tìm theo tên trong cùng nguồn.
   List<MovieItem> _related = const [];
   bool _relatedAsked = false;
+
+  /// Tập đã thấy phát ở đoạn đầu/giữa; chỉ tập này mới được tự đánh dấu đã xem khi tới cuối.
+  int _armedEp = -1;
   bool _loading = true;
   String _error = '';
   bool _descOpen = false;
@@ -229,6 +232,22 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       _posAt = DateTime.now();
     }
     if (v.playing) _everPlayed = true;
+    _markSeen(v);
+  }
+
+  /// Phát tới 90% thì ghi "đã xem" (trang nguồn không tự báo xong). Bỏ qua video ngắn như quảng cáo.
+  void _markSeen(VideoCtl v) {
+    if (!_theater || v.dur <= 180 || _embedEp < 0 || _embedEp >= _episodes.length) return;
+    if (v.pos < v.dur * 0.85) {
+      _armedEp = _embedEp;
+    } else if (v.pos >= v.dur * 0.9 && _armedEp == _embedEp && !item.done.contains(_embedEp)) {
+      _store.saveProgress(item,
+          episode: _embedEp,
+          total: _episodes.length,
+          positionMs: (v.pos * 1000).round(),
+          durationMs: (v.dur * 1000).round(),
+          finished: true);
+    }
   }
 
   /// Tùy chọn phát chọn gần nhất của nguồn này, dùng làm mặc định cho lần sau.
@@ -363,8 +382,19 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 
   /// Khung "Movie & phần khác": mỗi dòng một phim cùng tên, bấm là mở trang phim đó.
+  /// Phần đang xem dở gần nhất lên đầu; xem rồi thì có tích xanh.
   Widget _relatedBox() {
     if (_related.isEmpty) return const SizedBox.shrink();
+    // Lấy bản trong tủ (nếu có) để tiến độ luôn mới.
+    final list = [for (final r in _related) _store.shelf[r.key] ?? r];
+    MovieItem? now;
+    for (final i in list) {
+      if (i.watching && !_seen(i) && (now == null || i.openedAt > now.openedAt)) now = i;
+    }
+    if (now != null) {
+      list.remove(now);
+      list.insert(0, now);
+    }
     final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -376,18 +406,18 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Movie & phần khác · ${_related.length}',
+            Text('Movie & phần khác · ${list.length}',
                 style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
             const SizedBox(height: 4),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 132),
+              constraints: const BoxConstraints(maxHeight: 148),
               child: ListView.builder(
                 shrinkWrap: true,
                 padding: EdgeInsets.zero,
                 physics: const ClampingScrollPhysics(),
-                itemCount: _related.length,
+                itemCount: list.length,
                 itemBuilder: (_, i) {
-                  final it = _related[i];
+                  final it = list[i];
                   return GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => _openTwin(it),
@@ -395,13 +425,20 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 3),
                       child: Row(
                         children: [
-                          CoverImage(it.cover, referer: _ext?.site ?? '', width: 28, height: 38, radius: 5),
+                          CoverImage(it.cover, referer: _ext?.site ?? '', width: 30, height: 42, radius: 5),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: Text(it.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11.5, height: 1.25, fontWeight: FontWeight.w800)),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(it.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11.5, height: 1.25, fontWeight: FontWeight.w800)),
+                                _seenLine(it),
+                              ],
+                            ),
                           ),
                           PhosphorIcon(PhosphorIconsDuotone.caretRight, size: 14, color: cs.onSurfaceVariant),
                         ],
@@ -414,6 +451,49 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Movie chỉ cần xem xong một lần; phim bộ thì phải xong hết các tập.
+  bool _seen(MovieItem i) => MacroStore.isMovieTitle(i.title) ? i.done.isNotEmpty : i.finished;
+
+  /// Dòng nhỏ dưới tên: "Movie ✓ Đã xem", "Đang xem · tập 5/20"...
+  Widget _seenLine(MovieItem i) {
+    const green = Color(0xFF1F9D55);
+    final movie = MacroStore.isMovieTitle(i.title);
+    final seen = _seen(i);
+    final String text;
+    if (seen) {
+      text = movie ? 'Đã xem' : 'Đã xem hết';
+    } else if (i.watching) {
+      text = movie || i.episodeCount <= 1
+          ? 'Đang xem'
+          : 'Đang xem · tập ${i.episodeIndex + 1}/${i.episodeCount}';
+    } else {
+      text = '';
+    }
+    if (!movie && text.isEmpty) return const SizedBox.shrink();
+    final color = seen ? green : (i.watching ? Lux.accentText(Lux.isDark(context)) : null);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (movie)
+          Text('Movie',
+              style: TextStyle(
+                  fontSize: 10, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        if (movie && text.isNotEmpty) const SizedBox(width: 5),
+        if (seen) ...[
+          const PhosphorIcon(PhosphorIconsDuotone.checkCircle,
+              size: 13, color: green, duotoneSecondaryOpacity: 0.3),
+          const SizedBox(width: 3),
+        ],
+        Flexible(
+          child: Text(text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: color)),
+        ),
+      ],
     );
   }
 

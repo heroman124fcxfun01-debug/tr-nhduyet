@@ -662,6 +662,9 @@ class MacroStore extends ChangeNotifier {
 
   static final _movieMark = RegExp(r'\b(movie|ova|dien anh)\b');
 
+  /// Tên có chữ Movie / OVA / điện ảnh.
+  static bool isMovieTitle(String title) => _movieMark.hasMatch(foldVietnamese(title));
+
   final Map<String, List<MovieItem>> _relatedCache = {};
 
   /// Các phần khác của cùng bộ (movie, OVA, phần mới...) tìm theo tên ngay trong nguồn đó.
@@ -675,7 +678,7 @@ class MacroStore extends ChangeNotifier {
             ext, await _run(ext, _script(ext, 'search'), [base, ''], stale: stale, low: true))
         .items;
     final same = [for (final i in found) if (i.url != item.url && titleKey(i.title).contains(k)) i];
-    bool movie(MovieItem i) => _movieMark.hasMatch(foldVietnamese(i.title));
+    bool movie(MovieItem i) => isMovieTitle(i.title);
     return [...same.where(movie), ...same.where((i) => !movie(i))].take(20).toList();
   }
 
