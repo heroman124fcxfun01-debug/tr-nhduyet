@@ -1363,6 +1363,8 @@ class _WebScreenState extends State<WebScreen> {
       ..showSnackBar(SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
+        // Nằm trên thanh dock, không che các nút.
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 72),
         duration: const Duration(seconds: 5),
         persist: false,
         action: SnackBarAction(label: label, onPressed: onPressed),
