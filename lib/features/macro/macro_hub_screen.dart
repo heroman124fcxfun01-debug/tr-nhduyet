@@ -733,7 +733,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   // ------------------------------------------------------------------- giao diện
 
-  static const double _barH = 42;
 
   String get _q => foldVietnamese(_search.text.trim());
 
@@ -902,20 +901,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   /// Mục YouTube: tìm, xem và nghe video, trang kênh, thư viện riêng theo bộ sưu tập.
   Widget _youtube(double inset) => NativeYtScreen(bottomPad: dockStackTop(inset) + 14);
 
-  Widget _glassIcon(PhosphorDuotoneIconData icon, VoidCallback onTap) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: GlassBox(
-        width: 32,
-        height: 32,
-        blur: 0,
-        child: PhosphorIcon(icon,
-            size: 16, color: Theme.of(context).colorScheme.onSurface),
-      ),
-    );
-  }
-
   /// Hàng trên cùng: ô tìm ngắn, rồi từng nút tròn riêng.
   Widget _topBar() {
     final shelf = _tab == _HubTab.shelf;
@@ -957,49 +942,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         padding: const EdgeInsets.only(left: 8),
         child: LuxRoundButton(icon, size: 40, black: active, onTap: onTap),
       );
-
-  Widget _searchRow() {
-    final cs = Theme.of(context).colorScheme;
-    return Row(
-      key: const ValueKey('search'),
-      children: [
-        const SizedBox(width: 10),
-        PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 15, color: cs.onSurfaceVariant),
-        const SizedBox(width: 6),
-        Expanded(
-          child: TextField(
-            controller: _search,
-            focusNode: _focus,
-            textInputAction: TextInputAction.search,
-            style: const TextStyle(fontSize: 13),
-            decoration: InputDecoration(
-              isDense: true,
-              filled: false,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              contentPadding: EdgeInsets.zero,
-              hintText: switch (_tab) {
-                _HubTab.shelf => 'Tìm trong tủ phim',
-                _HubTab.mine => 'Tìm nguồn',
-                _HubTab.youtube => 'Tìm trên YouTube',
-              },
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
-        ),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _closeSearch,
-          child: const SizedBox(
-            width: 31,
-            height: 31,
-            child: PhosphorIcon(PhosphorIconsDuotone.x, size: 16),
-          ),
-        ),
-      ],
-    );
-  }
 
   /// Bảng lọc và sắp xếp xổ từ dưới lên, ngay trên thanh ba mục.
   Widget _sortSheet(double inset) {
