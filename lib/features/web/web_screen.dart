@@ -934,6 +934,24 @@ class _WebScreenState extends State<WebScreen> {
     if (mounted) showToast(context, 'Đã xóa dữ liệu duyệt web.');
   }
 
+  /// Vào trang có chứng chỉ sai: phải đồng ý 2 lần, chỉ nhớ tới khi đóng app.
+  Future<void> _proceedInsecure(BrowserTab t) async {
+    final host = t.sslHost;
+    if (!await _ask('Kết nối không an toàn',
+        'Chứng chỉ của $host không hợp lệ. Người khác có thể xem được những gì bạn gửi và nhận ở trang này.',
+        'Tiếp tục', 'Quay lại')) {
+      return;
+    }
+    if (!await _ask('Bạn chắc chắn muốn vào $host?',
+        'Đừng nhập mật khẩu, số thẻ hay thông tin riêng ở trang này.', 'Vẫn vào', 'Hủy')) {
+      return;
+    }
+    if (!mounted || t.sslHost != host) return;
+    web.sslAllowed.add(host);
+    setState(() => t.error = '');
+    t.controller?.reload();
+  }
+
   // --------------------------------------------- đăng nhập cùng YouTube
 
   bool _askedShare = false;
@@ -1823,7 +1841,11 @@ class _WebScreenState extends State<WebScreen> {
       },
       onReceivedServerTrustAuthRequest: (c, challenge) async {
         final host = challenge.protectionSpace.host;
-        // Chứng chỉ sai thì luôn huỷ, không có lối "vẫn tiếp tục".
+        // Chứng chỉ sai thì huỷ, trừ host người dùng đã tự xác nhận 2 lần (không áp dụng cho trang đăng nhập).
+        if (web.sslAllowed.contains(host) && !isSignInPage(host)) {
+          return ServerTrustAuthResponse(
+              action: ServerTrustAuthResponseAction.PROCEED);
+        }
         if (mounted && !stale()) {
           setState(() {
             t.loading = false;
@@ -1900,6 +1922,7 @@ class _WebScreenState extends State<WebScreen> {
             t.controller?.reload();
           },
           insecure: t.sslHost.isNotEmpty,
+          onProceed: t.sslHost.isEmpty || isSignInPage(t.sslHost) ? null : () => _proceedInsecure(t),
         ),
       ],
     );

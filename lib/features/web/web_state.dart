@@ -436,6 +436,9 @@ class WebState extends ChangeNotifier {
   }
 
 
+  /// Host đã được người dùng xác nhận 2 lần để vào dù chứng chỉ lỗi (chỉ trong phiên này).
+  final Set<String> sslAllowed = {};
+
   /// Trang không có HTTPS: không nâng cấp nữa (chỉ trong phiên này).
   final Set<String> httpFallback = {};
 

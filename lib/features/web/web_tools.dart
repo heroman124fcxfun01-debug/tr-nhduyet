@@ -1071,14 +1071,18 @@ class WebErrorPage extends StatelessWidget {
     required this.url,
     required this.onRetry,
     this.insecure = false,
+    this.onProceed,
   });
 
   final String message;
   final String url;
   final VoidCallback onRetry;
 
-  /// Lỗi chứng chỉ: trang bị chặn hẳn.
+  /// Lỗi chứng chỉ.
   final bool insecure;
+
+  /// Có thì cho bấm "Vẫn tiếp tục" (sẽ hỏi xác nhận 2 lần).
+  final VoidCallback? onProceed;
 
   @override
   Widget build(BuildContext context) {
@@ -1111,6 +1115,10 @@ class WebErrorPage extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   FilledButton(onPressed: onRetry, child: const Text('Thử lại')),
+                  if (onProceed != null) ...[
+                    const SizedBox(width: 10),
+                    OutlinedButton(onPressed: onProceed, child: const Text('Vẫn tiếp tục')),
+                  ],
                 ],
               ),
             ],
