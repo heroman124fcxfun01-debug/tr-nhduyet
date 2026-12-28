@@ -944,11 +944,15 @@ class _WebScreenState extends State<WebScreen> {
     if (url == null || url.host != 'accounts.google.com') return;
     if (!RegExp('signin|ServiceLogin|oauth|AccountChooser', caseSensitive: false).hasMatch(url.path)) return;
     _askedShare = true;
-    final next = Uri.tryParse(url.queryParameters['continue'] ?? '');
-    final back = next != null && next.scheme == 'https' && isAccountSite(next.toString())
+    await _enableShare(back: _backFrom(url));
+  }
+
+  /// Trang cần quay lại sau khi đăng nhập (tham số continue của Google), không có thì Google.
+  String _backFrom(Uri? url) {
+    final next = Uri.tryParse(url?.queryParameters['continue'] ?? '');
+    return next != null && next.scheme == 'https' && isAccountSite(next.toString())
         ? next.toString()
         : 'https://www.google.com';
-    await _enableShare(back: back);
   }
 
   Future<bool> _ask(String title, String body, String yes, String? no) async =>
@@ -974,8 +978,8 @@ class _WebScreenState extends State<WebScreen> {
         'Đồng bộ với tài khoản YouTube?',
         'Lướt web sẽ đăng nhập bằng đúng tài khoản Google đang dùng ở YouTube. Trong lúc bật, các trang khác '
             'bạn đã đăng nhập riêng khi lướt web sẽ tạm ở trạng thái chưa đăng nhập; tắt đi là có lại.',
-        'Đồng ý',
-        'Không');
+        'Đăng nhập với YouTube',
+        'Đăng nhập thủ công');
     if (!ok || !mounted) return;
     if (!await _hasGoogle()) {
       if (!mounted) return;
@@ -2368,6 +2372,20 @@ class _WebScreenState extends State<WebScreen> {
                     );
                   },
                 ),
+              ),
+            // Đang ở trang đăng nhập Google (kể cả trang báo bị chặn): luôn còn nút dùng tài khoản YouTube.
+            if (!immersive && !_searchOpen && !t.incognito && YtJar.separate && !YtJar.webShare &&
+                Uri.tryParse(t.url)?.host == 'accounts.google.com')
+              Positioned(
+                key: const ValueKey('yt-login'),
+                top: MediaQuery.paddingOf(context).top + 6,
+                right: 10,
+                child: LuxButton(
+                    label: 'Đăng nhập với YouTube',
+                    icon: PhosphorIconsDuotone.youtubeLogo,
+                    height: 34,
+                    fontSize: 12,
+                    onTap: () => _enableShare(back: _backFrom(Uri.tryParse(t.url)))),
               ),
             // Tab riêng tư: nhãn nhỏ ở đầu màn hình để biết đang bật.
             if (!immersive && t.incognito)
