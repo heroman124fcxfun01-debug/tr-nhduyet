@@ -2401,8 +2401,9 @@ class _WebScreenState extends State<WebScreen> {
             if (!immersive && !_searchOpen && t.isStart)
               Positioned(
                 key: const ValueKey('web-gear'),
-                top: MediaQuery.paddingOf(context).top + 6,
-                right: 10,
+                // Nằm gọn trong góc khung đồng hồ.
+                top: MediaQuery.paddingOf(context).top + 16,
+                right: 24,
                 child: ListenableBuilder(
                   listenable: widget.nav,
                   builder: (context, _) {

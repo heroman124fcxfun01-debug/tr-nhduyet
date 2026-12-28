@@ -45,6 +45,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/ext_runtime.js
+    - assets/images/son_thuy.png
   fonts:
     - family: BeVietnamPro
       fonts:

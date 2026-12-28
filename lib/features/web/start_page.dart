@@ -18,6 +18,7 @@ import '../macro/library/movie_detail_screen.dart';
 import '../macro/macro_mini.dart';
 import '../macro/youtube/yt_native.dart';
 import '../macro/youtube/yt_native_player.dart';
+import 'clock_card.dart';
 import 'web_state.dart';
 
 /// Trang bắt đầu của tab mới: lối tắt tới các trang yêu thích.
@@ -191,14 +192,6 @@ class _StartPageState extends State<StartPage> {
     );
   }
 
-  String _greeting() {
-    final h = DateTime.now().hour;
-    if (h < 11) return 'Chào buổi sáng';
-    if (h < 14) return 'Chào buổi trưa';
-    if (h < 18) return 'Chào buổi chiều';
-    return 'Chào buổi tối';
-  }
-
   @override
   Widget build(BuildContext context) {
     final web = WebState.instance;
@@ -215,32 +208,26 @@ class _StartPageState extends State<StartPage> {
             : (yt.thumb.isEmpty ? 'https://i.ytimg.com/vi/${videoIdOf(yt.url)}/mqdefault.jpg' : yt.thumb);
         final bottom = dockStackTop(dockInset(context)) + 18;
         final top = MediaQuery.paddingOf(context).top + 8;
-        return LayoutBuilder(
-          builder: (context, cons) => SingleChildScrollView(
-            reverse: true,
-            padding: EdgeInsets.fromLTRB(16, top, 16, bottom),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: (cons.maxHeight - top - bottom).clamp(0.0, double.infinity)),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Container(
-                      height: kTopButton,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: luxPanel(context, radius: 99),
-                      child: Center(
-                          widthFactor: 1,
-                          child: Text(_greeting(), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800))),
+        // Đồng hồ chiếm phần trống phía trên; thiếu chỗ thì trang cuộn được, phần dưới vẫn sát dock.
+        return CustomScrollView(
+          reverse: true,
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, top, 16, bottom),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Expanded(
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: RiseIn(
+                            key: ValueKey('home-clock'),
+                            index: 3,
+                            child: Padding(padding: EdgeInsets.only(bottom: 10), child: ClockCard())),
+                      ),
                     ),
-                  ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
                   if (movie != null)
                     RiseIn(
                         key: const ValueKey('home-movie'),
@@ -347,12 +334,11 @@ class _StartPageState extends State<StartPage> {
                       ],
                     ),
                   )),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
+          ],
         );
       },
     );
