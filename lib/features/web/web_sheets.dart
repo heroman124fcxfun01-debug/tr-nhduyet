@@ -112,16 +112,15 @@ class _TabDeckState extends State<_TabDeck> {
             child: LayoutBuilder(builder: (context, box) {
               final viewH = box.maxHeight;
               final cardH = viewH * 0.56;
-              final step = viewH * 0.27;
+              final step = viewH * 0.2;
               final n = tabs.length;
-              const bottomRoom = 92.0;
-              final stack = cardH + (n - 1) * step;
-              // Ít tab thì cả chồng nằm giữa màn.
-              final top = stack + bottomRoom < viewH ? (viewH - bottomRoom - stack) / 2 : 12.0;
-              final total = math.max(viewH, top + stack + bottomRoom);
+              // Thẻ cuối nằm ở nửa dưới màn, các thẻ trước ló tiêu đề phía trên như một chồng giấy.
+              final lastY = n == 1 ? (viewH - cardH) / 2 - 24 : viewH * 0.55;
+              final top = math.max(12.0, lastY - (n - 1) * step);
+              final total = math.max(viewH, top + (n - 1) * step + viewH - lastY);
               final sc = _scroll ??= ScrollController(
                   initialScrollOffset:
-                      (top + widget.current() * step - viewH * 0.3).clamp(0.0, total - viewH).toDouble());
+                      (top + widget.current() * step - lastY).clamp(0.0, total - viewH).toDouble());
               return Stack(children: [
                 SingleChildScrollView(
                   controller: sc,
