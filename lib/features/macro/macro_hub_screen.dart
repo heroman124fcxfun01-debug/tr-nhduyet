@@ -922,7 +922,9 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         if (shelf) _barIcon(PhosphorIconsDuotone.arrowsMerge, _toggleMerge, _mergeMode),
         // Nguồn đang xem kiểu lưới bìa: đổi bìa nhiều nguồn một lượt.
         if (_tab == _HubTab.mine && _store.mineView == 1)
-          _barIcon(PhosphorIconsDuotone.images, _batchSources, false),
+          Tooltip(
+              message: 'Đổi ảnh bìa hàng loạt',
+              child: _barIcon(PhosphorIconsDuotone.images, _batchSources, false)),
         // Nguồn trang: bấm để sang, bấm lần nữa để về Tủ phim.
         _barIcon(
             PhosphorIconsDuotone.puzzlePiece,

@@ -296,8 +296,8 @@ class CoverTemplate extends StatelessWidget {
       case 5: // xòe bài
         return Stack(fit: StackFit.expand, children: [
           _blurred(p(0), s, 0.45),
-          _placed(_print(p(1), s, border: Colors.white), 2 / 3, width: 0.56, angle: -0.28, shift: const Offset(-0.2, 0.03)),
-          _placed(_print(p(2), s, border: Colors.white), 2 / 3, width: 0.56, angle: 0.28, shift: const Offset(0.2, 0.03)),
+          _placed(_print(p(1), s, border: Colors.white), 2 / 3, width: 0.56, angle: -0.24, shift: const Offset(-0.34, 0.05)),
+          _placed(_print(p(2), s, border: Colors.white), 2 / 3, width: 0.56, angle: 0.24, shift: const Offset(0.34, 0.05)),
           _placed(_print(p(0), s, border: Colors.white), 2 / 3, width: 0.6),
         ]);
       case 6: // ba ảnh ngang nguyên vẹn trên nền nhòe
