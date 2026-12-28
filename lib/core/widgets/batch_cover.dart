@@ -158,10 +158,16 @@ class _BatchCoverState extends State<_BatchCover> {
             ]),
           ),
           Expanded(
-            child: GridView.builder(
+            child: LayoutBuilder(builder: (context, box) => GridView.builder(
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.56),
+              // Ô cao theo tỷ lệ bìa (bài nhạc vuông, phim và video dọc) cộng 2 dòng tên.
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  mainAxisExtent: (box.maxWidth - 48) / 3 / widget.aspect +
+                      MediaQuery.textScalerOf(context).scale(30) +
+                      6),
               itemCount: widget.targets.length,
               itemBuilder: (_, i) {
                 final t = widget.targets[i];
@@ -210,7 +216,7 @@ class _BatchCoverState extends State<_BatchCover> {
                   ]),
                 );
               },
-            ),
+            )),
           ),
           if (_busy)
             Padding(
