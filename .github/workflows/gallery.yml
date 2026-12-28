@@ -1,0 +1,25 @@
+name: Vẽ thử mẫu bìa (nhánh tạm)
+on:
+  push:
+    branches: [gallery-probe]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Vẽ
+        run: flutter test test/cover_gallery_test.dart --update-goldens 2>&1 | tee /tmp/test.txt
+      - name: Đẩy ảnh
+        if: always()
+        run: |
+          mkdir -p /tmp/out && cp test/goldens/*.png /tmp/out/ 2>/dev/null || true
+          cp /tmp/test.txt /tmp/out/
+          cd /tmp/out && git init -q && git add -A && git -c user.name=ci -c user.email=ci@x commit -qm anh
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/gallery-shots
