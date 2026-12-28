@@ -9,6 +9,7 @@ import '../../core/theme/lux.dart';
 import '../../core/widgets/floating_nav.dart' show dockInset, dockStackTop;
 import '../../core/widgets/cat_route.dart';
 import '../../core/widgets/lux_widgets.dart';
+import '../../core/widgets/neo_controls.dart' show neoCapsuleDecoration;
 import '../macro/library/macro_models.dart';
 import '../macro/library/macro_store.dart';
 import '../macro/library/macro_widgets.dart' show CoverImage;

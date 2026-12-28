@@ -6,7 +6,6 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/cookies.dart';
 import '../../core/toast.dart';
-import '../../core/widgets/glass.dart';
 import '../../core/widgets/lux_widgets.dart';
 import '../../core/yt_jar.dart';
 import '../macro/youtube/yt_account.dart';
