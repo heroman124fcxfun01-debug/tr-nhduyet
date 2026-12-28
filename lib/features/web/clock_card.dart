@@ -74,8 +74,10 @@ class _ClockCardState extends State<ClockCard> with WidgetsBindingObserver {
         padding: const EdgeInsets.all(4),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(14),
-          // Mọi con đều Positioned nên khung tự lấy chiều cao còn trống (108 đến 260).
-          child: LayoutBuilder(builder: (context, box) {
+          // Trang chủ đo chiều cao tối thiểu của khung; LayoutBuilder không đo được kiểu đó nên phải nằm
+          // trong Positioned (Stack bỏ qua con Positioned khi đo). Khung lấy chiều cao còn trống (108 đến 260).
+          child: Stack(children: [
+            Positioned.fill(child: LayoutBuilder(builder: (context, box) {
             // Khung thấp: tranh cao bằng khung, nằm bên phải. Khung cao: tranh trải ngang ở đáy, chữ ở trên.
             final tall = box.maxHeight >= 190;
             return Stack(children: [
@@ -120,7 +122,8 @@ class _ClockCardState extends State<ClockCard> with WidgetsBindingObserver {
                 ),
               ),
             ]);
-          }),
+            })),
+          ]),
         ),
       ),
     );
