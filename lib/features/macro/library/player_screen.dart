@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
@@ -643,6 +644,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
         allowsInlineMediaPlayback: true,
         contentBlockers: web.rules,
       ),
+      initialUserScripts: UnmodifiableListView<UserScript>([
+        if (web.cosmeticUserScript case final hide?) hide,
+      ]),
       // Trang nhúng không được tự mở trang khác hay ứng dụng khác.
       shouldOverrideUrlLoading: (controller, action) async {
         final u = action.request.url?.toString() ?? '';

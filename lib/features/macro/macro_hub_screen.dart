@@ -13,6 +13,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/lux.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/floating_nav.dart';
+import '../../core/widgets/batch_cover.dart';
 import '../../core/widgets/cover_art.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_components.dart';
@@ -919,6 +920,9 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         _barIcon(shelf ? PhosphorIconsDuotone.sortAscending : PhosphorIconsDuotone.squaresFour, _toggleSort, _sortOpen),
         // Gộp nguồn: bật rồi chọn các phim cùng tên, bấm Xong ở góc phải.
         if (shelf) _barIcon(PhosphorIconsDuotone.arrowsMerge, _toggleMerge, _mergeMode),
+        // Nguồn đang xem kiểu lưới bìa: đổi bìa nhiều nguồn một lượt.
+        if (_tab == _HubTab.mine && _store.mineView == 1)
+          _barIcon(PhosphorIconsDuotone.images, _batchSources, false),
         // Nguồn trang: bấm để sang, bấm lần nữa để về Tủ phim.
         _barIcon(
             PhosphorIconsDuotone.puzzlePiece,
@@ -1471,7 +1475,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   Future<void> _sourceCoverPicker(MacroInfo e) async {
     final r = await showCoverPicker(context,
-        original: _iconFill(e), current: e.userConfig['_cover'] ?? '');
+        original: _iconFill(e), current: e.userConfig['_cover'] ?? '', aspect: 3 / 4);
     if (r == null || !mounted) return;
     if (r != 'import') {
       await _store.setCover(e, r);
@@ -1484,6 +1488,16 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       if (mounted) showToast(context, 'Không đặt được ảnh bìa này.');
     }
   }
+
+  Future<void> _batchSources() => showBatchCover(context, folder: 'src_cov', aspect: 3 / 4, targets: [
+        for (final e in _store.ordered.where((e) => _store.showAdult || !e.nsfw))
+          CoverTarget(
+            name: e.name,
+            preview: () => _sourceCover(e),
+            original: () => _iconFill(e),
+            apply: (cover) => _store.setCover(e, cover),
+          ),
+      ]);
 
   Widget _mineRow(MacroInfo e) {
     final broken = _store.broken[e.id];

@@ -1307,6 +1307,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: false,
         ),
+        if (WebState.instance.cosmeticUserScript case final hide?) hide,
       ]),
       onConsoleMessage: (c, m) {
         if (VideoCtl.instance.handle(m.message, (on) {

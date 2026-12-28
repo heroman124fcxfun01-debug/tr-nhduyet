@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -347,12 +348,17 @@ class AdBlock {
       hosts.map(_escape).join('|') +
       r')(?:[:/?#].*)?$';
 
-  /// Dựng luật cho WebView. [exceptHosts] là các trang người dùng tắt chặn.
+  /// Dấu cho bản vá thư viện (tool/va_inappwebview.py): tab lướt web không để bộ chặn
+  /// trả trang trắng cho chính trang đang mở; phần Dart tự quyết và báo cho người dùng.
+  static final mainFrameMarker = ContentBlocker(
+    trigger: ContentBlockerTrigger(urlFilter: 'catweb-allow-main-frame'),
+    action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
+  );
+
+  /// Dựng luật chặn theo tên miền cho WebView. [exceptHosts] là các trang người dùng tắt chặn.
   static List<ContentBlocker> buildRules({
     required Iterable<String> hosts,
-    required bool cosmetic,
     List<String> exceptHosts = const [],
-    List<String> extraSelectors = const [],
   }) {
     final unique = hosts.toSet().toList()..sort();
     final unless = exceptHosts.isEmpty
@@ -371,19 +377,37 @@ class AdBlock {
         action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
       ));
     }
-    if (cosmetic) {
-      rules.add(ContentBlocker(
-        trigger: ContentBlockerTrigger(
-          urlFilter: '.*',
-          unlessTopUrl: unless,
-        ),
-        action: ContentBlockerAction(
-          type: ContentBlockerActionType.CSS_DISPLAY_NONE,
-          // Danh sách ẩn phần tử quá dài làm mọi trang tải chậm: giới hạn số bộ chọn thêm.
-          selector: [...cosmeticSelectors, ...extraSelectors.take(1200)].join(', '),
-        ),
-      ));
-    }
     return rules;
   }
+
+  /// Ẩn khung quảng cáo còn sót bằng một bảng kiểu gắn một lần lúc trang bắt đầu tải.
+  /// (Luật CSS_DISPLAY_NONE của thư viện chạy lại cho TỪNG tệp tải về, làm trang đơ, ấn không ăn.)
+  static String cosmeticScript(List<String> selectors, List<String> exceptHosts) => '''
+(function () {
+  if (window.__cwHide) return;
+  window.__cwHide = true;
+  var ex = ${jsonEncode(exceptHosts)}, h = location.hostname;
+  for (var i = 0; i < ex.length; i++) {
+    if (h === ex[i] || h.slice(-ex[i].length - 1) === '.' + ex[i]) return;
+  }
+  var list = ${jsonEncode(selectors)};
+  function fill(sheet) {
+    for (var i = 0; i < list.length; i++) {
+      try { sheet.insertRule(list[i] + '{display:none!important}', sheet.cssRules.length); } catch (e) {}
+    }
+  }
+  try {
+    var s = new CSSStyleSheet();
+    fill(s);
+    document.adoptedStyleSheets = Array.prototype.slice.call(document.adoptedStyleSheets).concat([s]);
+  } catch (e) {
+    var add = function () {
+      var st = document.createElement('style');
+      (document.head || document.documentElement).appendChild(st);
+      if (st.sheet) fill(st.sheet);
+    };
+    if (document.documentElement) add(); else document.addEventListener('DOMContentLoaded', add);
+  }
+})();
+''';
 }

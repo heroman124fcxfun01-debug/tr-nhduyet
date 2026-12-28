@@ -1,10 +1,20 @@
 #!/usr/bin/env python3
-"""Vá lỗi sập khi thoát app của flutter_inappwebview_android (chạy sau `flutter pub get`).
+"""Vá mã Java của flutter_inappwebview_android (chạy sau `flutter pub get`).
+
+1) Lỗi sập khi thoát app.
 
 InAppWebViewManager.disposeKeepAlive() để lại giá trị null trong bảng keepAliveWebViews;
 lúc đóng app, dispose() duyệt bảng đó mà không kiểm tra null -> NullPointerException
 "Unable to destroy activity". Tức là đã xem phim (hoặc mở trình phát nổi) rồi bấm Back
 thoát app là sập. Bản mới của thư viện đã kiểm tra null; bản đang dùng thì chưa.
+
+2) Ấn link không phản hồi / trang tải rất chậm khi bật chặn quảng cáo.
+Bộ chặn (ContentBlockerHandler) gửi thêm một yêu cầu HEAD tới máy chủ TRƯỚC MỖI tệp
+(chờ tối đa 15 + 15 giây) chỉ để đoán loại tệp, dù không luật nào lọc theo loại tệp.
+Nó còn trả trang trắng khi chính trang đang mở nằm trong danh sách chặn. Vá:
+  - chỉ gửi HEAD khi có luật lọc theo loại tệp;
+  - nếu danh sách luật có "dấu" catweb-allow-main-frame (chỉ tab lướt web gắn) thì
+    không chặn câm trang chính: phần Dart tự quyết và báo cho người dùng.
 """
 import glob
 import os
@@ -36,6 +46,59 @@ for f in files:
     out, n = loop.subn(r"\1\2if (flutterWebView == null) continue;\2\3", src)
     if n != 1:
         sys.exit("::error::Mã thư viện đã đổi, không vá được: " + f)
+    with open(f, "w", encoding="utf-8") as fh:
+        fh.write(out)
+    print("đã vá:", f)
+
+
+# ----------------------------------------------------------- bộ chặn nội dung
+handlers = glob.glob(
+    cache + "/hosted/pub.dev/flutter_inappwebview_android-*/android/src/main/java/"
+    "com/pichillilorenzo/flutter_inappwebview_android/content_blocker/ContentBlockerHandler.java"
+)
+if not handlers:
+    sys.exit("::error::Không thấy ContentBlockerHandler.java để vá")
+
+head_old = re.compile(
+    r"ContentBlockerTriggerResourceType responseResourceType = getResourceTypeFromUrl\(request\);"
+)
+head_new = (
+    "// [Catweb] Chỉ hỏi máy chủ (HEAD) khi có luật lọc theo loại tệp.\n"
+    "        ContentBlockerTriggerResourceType responseResourceType = ContentBlockerTriggerResourceType.RAW;\n"
+    "        for (ContentBlocker blocker : ruleList) {\n"
+    "            if (!blocker.getTrigger().getResourceType().isEmpty()) {\n"
+    "                responseResourceType = getResourceTypeFromUrl(request);\n"
+    "                break;\n"
+    "            }\n"
+    "        }"
+)
+block_old = re.compile(r'(case BLOCK:)(\s*)(return new WebResourceResponse\("", "", null\);)')
+block_new = (
+    r"\1\2// [Catweb] Tab lướt web: không trả trang trắng cho trang chính, Dart sẽ báo.\2"
+    r"if (request.isForMainFrame() && catwebAllowsMainFrame(ruleListCopy)) break;\2\3"
+)
+helper = (
+    "    // [Catweb] Luật đánh dấu do tab lướt web thêm vào.\n"
+    "    private static boolean catwebAllowsMainFrame(List<ContentBlocker> rules) {\n"
+    "        for (ContentBlocker rule : rules) {\n"
+    '            if ("catweb-allow-main-frame".equals(rule.getTrigger().getUrlFilter())) return true;\n'
+    "        }\n"
+    "        return false;\n"
+    "    }\n\n"
+    "    public ContentBlockerTriggerResourceType getResourceTypeFromUrl("
+)
+anchor = "    public ContentBlockerTriggerResourceType getResourceTypeFromUrl("
+for f in handlers:
+    with open(f, encoding="utf-8") as fh:
+        src = fh.read()
+    if "[Catweb]" in src:
+        print("đã vá từ trước:", f)
+        continue
+    out, n1 = head_old.subn(lambda m: head_new, src)
+    out, n2 = block_old.subn(block_new, out)
+    if n1 != 1 or n2 != 1 or out.count(anchor) != 1:
+        sys.exit("::error::Mã thư viện đã đổi, không vá được: " + f)
+    out = out.replace(anchor, helper)
     with open(f, "w", encoding="utf-8") as fh:
         fh.write(out)
     print("đã vá:", f)

@@ -10,11 +10,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
+import '../../../core/widgets/batch_cover.dart';
 import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lux_widgets.dart';
 import '../../../core/widgets/pane_look.dart';
 import '../../../core/widgets/rise_in.dart';
 import 'ytm_client.dart';
+import 'ytm_look.dart';
 import 'ytm_models.dart';
 import 'ytm_nav.dart';
 import 'ytm_player.dart';
@@ -480,7 +482,7 @@ class YtmItemRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
         child: Row(children: [
-          YtmArt(it.thumbnail, size: art, circle: it is ArtistItem),
+          ytmCover(it, size: art),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -498,6 +500,59 @@ class YtmItemRow extends StatelessWidget {
     );
   }
 }
+
+/// Dòng chọn cách xem: danh sách hay thẻ 2 / 3 cột; đang xem thẻ thì có nút đổi bìa hàng loạt.
+Widget _viewBar(BuildContext context, {required bool inside, required int cols, required List<YtmItem> items}) {
+  final cs = Theme.of(context).colorScheme;
+  Widget pick(PhosphorDuotoneIconData icon, String tip, bool on, VoidCallback f) => Tooltip(
+        message: tip,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: f,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+            child: PhosphorIcon(icon,
+                size: 19, color: on ? Lux.accentText(Lux.isDark(context)) : cs.onSurface.withValues(alpha: 0.45)),
+          ),
+        ),
+      );
+  void set(int n) => YtmLook.i.setCols(inside: inside, cols: n);
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+    child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+      if (cols > 0 && items.isNotEmpty)
+        pick(PhosphorIconsDuotone.images, 'Đổi ảnh bìa hàng loạt', true,
+            () => showBatchCover(context,
+                folder: 'ytm_cov', aspect: 1, targets: [for (final it in items) YtmLook.i.target(it)])),
+      const Spacer(),
+      pick(PhosphorIconsDuotone.listBullets, 'Danh sách', cols == 0, () => set(0)),
+      pick(PhosphorIconsDuotone.squaresFour, 'Thẻ 2 cột', cols == 2, () => set(2)),
+      pick(PhosphorIconsDuotone.gridNine, 'Thẻ 3 cột', cols == 3, () => set(3)),
+    ]),
+  );
+}
+
+/// Các mục xếp thành hàng thẻ [cols] cột.
+List<Widget> _cardRows(BuildContext context, List<YtmItem> items, int cols, void Function(int) onTap) => [
+      for (var r = 0; r < items.length; r += cols)
+        _rise(
+          r ~/ cols,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (var i = r; i < r + cols; i++) ...[
+                if (i > r) const SizedBox(width: 10),
+                Expanded(
+                  child: i < items.length
+                      ? LayoutBuilder(
+                          builder: (_, box) => YtmCard(items[i], size: box.maxWidth, onTap: () => onTap(i)))
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ]),
+          ),
+        ),
+    ];
 
 // ---------------------------------------------------------------- Thư viện của tài khoản
 
@@ -541,7 +596,7 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return ListenableBuilder(
-      listenable: YtmStore.i,
+      listenable: Listenable.merge([YtmStore.i, YtmLook.i]),
       builder: (context, _) {
         final st = YtmStore.i;
         if (st.signedIn != true) return _signedOut(cs, st.signedIn == null);
@@ -554,6 +609,9 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
           if (_tab == 2) ...st.albums,
           if (_tab == 3) ...st.artists,
         ];
+        // Tab "Đã thích" là bên trong một bộ, các tab còn lại là danh sách bộ: cách xem riêng.
+        final inside = _tab == 1;
+        final cols = inside ? YtmLook.i.inCols : YtmLook.i.libCols;
         return FramedPage(
           top: widget.pad.top,
           bottom: widget.pad.bottom,
@@ -586,20 +644,30 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 6),
+                _viewBar(context, inside: inside, cols: cols, items: items),
                 if (st.libraryError.isNotEmpty)
                   YtmError(st.libraryError, onRetry: () => st.loadLibrary(force: true)),
                 if (loading) const YtmSkeleton(),
                 if (_tab == 0 && !loading) _likedTile(context, liked),
                 if (_tab == 1 && items.isNotEmpty) _playButtons(liked!.items),
-                for (final (i, it) in items.indexed)
-                  _rise(
-                    i,
-                    it is SongItem
-                        ? YtmSongTile(it,
-                            onTap: () => YtmPlayer.i.playAll(liked!.items, start: i, from: 'Nhạc đã thích'))
-                        : YtmItemRow(it, art: 40),
-                  ),
+                if (cols > 0)
+                  ..._cardRows(context, items, cols, (i) {
+                    final it = items[i];
+                    if (it is SongItem) {
+                      YtmPlayer.i.playAll(liked!.items, start: i, from: 'Nhạc đã thích');
+                    } else {
+                      openYtmItem(context, it);
+                    }
+                  })
+                else
+                  for (final (i, it) in items.indexed)
+                    _rise(
+                      i,
+                      it is SongItem
+                          ? YtmSongTile(it,
+                              onTap: () => YtmPlayer.i.playAll(liked!.items, start: i, from: 'Nhạc đã thích'))
+                          : YtmItemRow(it, art: 40),
+                    ),
                 if (!loading && st.libraryError.isEmpty && items.isEmpty && _tab != 0)
                   YtmError(switch (_tab) {
                     1 => 'Chưa thích bài nào.',
@@ -870,8 +938,21 @@ class _YtmCollectionViewState extends State<YtmCollectionView> {
           const SizedBox(height: 8),
           if (c == null && _error.isEmpty) const YtmSkeleton(),
           if (_error.isNotEmpty) YtmError(_error, onRetry: _load),
-          for (final (i, s) in _songs.indexed)
-            _rise(i, YtmSongTile(s, number: album ? i + 1 : null, onTap: () => _play(start: i))),
+          if (_songs.isNotEmpty)
+            ListenableBuilder(
+              listenable: YtmLook.i,
+              builder: (context, _) {
+                final cols = YtmLook.i.inCols;
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  _viewBar(context, inside: true, cols: cols, items: _songs),
+                  if (cols > 0)
+                    ..._cardRows(context, _songs, cols, (i) => _play(start: i))
+                  else
+                    for (final (i, s) in _songs.indexed)
+                      _rise(i, YtmSongTile(s, number: album ? i + 1 : null, onTap: () => _play(start: i))),
+                ]);
+              },
+            ),
           if (_more) _moreSpinner,
           if (c != null)
             for (final section in c.sections) YtmShelf(section),

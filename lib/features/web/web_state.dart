@@ -99,6 +99,13 @@ class BrowserTab {
   /// Ngôn ngữ trang khai báo (để hiện nút dịch).
   String lang = '';
 
+  /// Link thật người dùng vừa tự chạm vào (để không chặn nhầm thành quảng cáo).
+  String tapped = '';
+  DateTime tappedAt = DateTime(0);
+
+  /// Người dùng vừa bấm "Vẫn mở": cho qua mọi bước chuyển trang tới lúc này.
+  DateTime trustUntil = DateTime(0);
+
   /// Lỗi tải trang (rỗng nếu không lỗi) và host bị lỗi chứng chỉ (cho phép vẫn tiếp tục).
   String error = '';
   String sslHost = '';
@@ -158,6 +165,7 @@ class WebState extends ChangeNotifier {
 
   /// Tăng mỗi khi luật chặn hoặc chế độ máy tính đổi, để các tab áp dụng lại.
   int ruleVersion = 0;
+  Set<String>? _adSet;
 
   List<String> _extra = const [];
   List<String> _advHosts = const [];
@@ -232,6 +240,7 @@ class WebState extends ChangeNotifier {
       ]);
     }
     _rules = null;
+    _adSet = null;
     ruleVersion++;
     notifyListeners();
   }
@@ -274,15 +283,50 @@ class WebState extends ChangeNotifier {
     if (!adblock) return const [];
     return _rules ??= AdBlock.buildRules(
       hosts: [...AdBlock.builtinHosts, ..._extra, if (advancedLists) ..._advHosts],
-      cosmetic: cosmetic,
       exceptHosts: exceptHosts,
-      extraSelectors: advancedLists ? _advCss : const [],
     );
+  }
+
+  /// Luật cho tab lướt web: thêm dấu để bộ chặn không trả trang trắng cho trang chính.
+  List<ContentBlocker> get pageRules =>
+      adblock ? [...rules, AdBlock.mainFrameMarker] : const [];
+
+  /// Script ẩn khung quảng cáo (null khi không chặn hoặc không ẩn).
+  UserScript? get cosmeticUserScript {
+    if (!adblock || !cosmetic) return null;
+    return UserScript(
+      groupName: cosmeticGroup,
+      source: AdBlock.cosmeticScript([
+        ...AdBlock.cosmeticSelectors,
+        // Danh sách ẩn phần tử quá dài làm trang chậm: giới hạn số bộ chọn thêm.
+        if (advancedLists) ..._advCss.take(1200),
+      ], exceptHosts),
+      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+      forMainFrameOnly: true,
+    );
+  }
+
+  static const cosmeticGroup = 'cw_hide';
+
+  /// [host] nằm trong danh sách quảng cáo/theo dõi (tính cả tên miền con).
+  bool isAdHost(String host) {
+    final set = _adSet ??= {
+      ...AdBlock.builtinHosts,
+      ..._extra,
+      if (advancedLists) ..._advHosts,
+    };
+    var h = host.toLowerCase();
+    while (h.contains('.')) {
+      if (set.contains(h)) return true;
+      h = h.substring(h.indexOf('.') + 1);
+    }
+    return false;
   }
 
   /// Gọi sau khi đổi một cài đặt ảnh hưởng tới luật chặn.
   void changed() {
     _rules = null;
+    _adSet = null;
     ruleVersion++;
     notifyListeners();
     save();

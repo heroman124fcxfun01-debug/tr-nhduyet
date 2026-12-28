@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/text_utils.dart';
 import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
+import '../../../core/widgets/batch_cover.dart';
 import '../../../core/widgets/cat_route.dart';
 import '../../../core/widgets/cover_art.dart';
 import '../../../core/widgets/neo_controls.dart';
@@ -51,8 +52,11 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
   static bool _inColl = false;
   static int _libTab = 0;
   // Cách xem (0 danh sách, 1 bìa vuốt ngang, 2 lưới), số cột, sắp xếp (0 mới thêm, 1 tên).
+  // [_mode] cho danh sách các bộ, [_imode] cho video bên trong một bộ: chỉnh riêng.
   int _mode = 0;
   int _cols = 2;
+  int _imode = 0;
+  int _icols = 2;
   int _csort = 0;
   final PageController _cpage = PageController(viewportFraction: 0.74);
   bool _syncing = false;
@@ -95,6 +99,9 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
     setState(() {
       _mode = (p.getInt('yt_vmode') ?? 0).clamp(0, 2);
       _cols = (p.getInt('yt_cols') ?? 2).clamp(2, 5);
+      // Lần đầu sau khi tách: trong bộ giữ kiểu đang dùng.
+      _imode = (p.getInt('yt_imode') ?? _mode).clamp(0, 2);
+      _icols = (p.getInt('yt_icols') ?? _cols).clamp(2, 5);
       _csort = (p.getInt('yt_csort') ?? 0).clamp(0, 1);
     });
   }
@@ -103,6 +110,8 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
     final p = await SharedPreferences.getInstance();
     await p.setInt('yt_vmode', _mode);
     await p.setInt('yt_cols', _cols);
+    await p.setInt('yt_imode', _imode);
+    await p.setInt('yt_icols', _icols);
     await p.setInt('yt_csort', _csort);
   }
 
@@ -155,8 +164,20 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
   Color get _subc => PaneLook.youtube.dim;
   Color get _chip => _ytDark ? const Color(0x26FFFFFF) : const Color(0x12000000);
 
-  /// Ảnh bìa 16:9: ưu tiên bản lớn, không có thì dùng bản thường.
+  /// Ảnh của một video: bìa riêng nếu đã đổi, không thì ảnh YouTube.
   Widget _img(YtItem it, {bool hi = false}) {
+    if (CoverTemplate.isTemplate(it.cover)) {
+      return CoverTemplate(it.cover, original: _thumbImg(it, hi: hi));
+    }
+    if (it.cover.startsWith('f:')) {
+      return Image.file(File(it.cover.substring(2)),
+          fit: BoxFit.cover, cacheWidth: 720, errorBuilder: (_, __, ___) => _thumbImg(it, hi: hi));
+    }
+    return _thumbImg(it, hi: hi);
+  }
+
+  /// Ảnh bìa 16:9: ưu tiên bản lớn, không có thì dùng bản thường.
+  Widget _thumbImg(YtItem it, {bool hi = false}) {
     Widget ph() => ColoredBox(
         color: _chip, child: PhosphorIcon(PhosphorIconsDuotone.playCircle, color: _subc));
     Widget norm() => Image.network(it.thumb,
@@ -195,7 +216,8 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
         color: _chip, child: PhosphorIcon(PhosphorIconsDuotone.filmReel, color: _subc));
     if (CoverTemplate.isTemplate(c.cover)) {
       return CoverTemplate(c.cover,
-          original: c.items.isEmpty ? null : _img(c.items.first, hi: hi));
+          original: c.items.isEmpty ? null : _img(c.items.first, hi: hi),
+          images: c.cover.startsWith('c:') ? _collImages(c, hi) : const []);
     }
     if (c.cover.startsWith('f:')) {
       final f = File(c.cover.substring(2));
@@ -207,6 +229,10 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
     }
     return c.items.isEmpty ? empty() : _img(c.items.first, hi: hi);
   }
+
+  /// Ảnh của tối đa sáu video đầu bộ, để ghép bìa.
+  List<Widget> _collImages(YtColl c, [bool hi = false]) =>
+      [for (final it in c.items.take(6)) _img(it, hi: hi)];
 
   /// Ảnh bìa của một bộ: video đầu tiên, có nhãn số video.
   Widget _collCover(YtColl c, {bool hi = false}) {
@@ -559,6 +585,9 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
                 PhosphorIconsDuotone.arrowsClockwise, 'Đồng bộ với tài khoản', _syncing ? null : _sync),
           ),
           if (_libTab == 0) ...[
+            // Đang xem kiểu thẻ (vuốt ngang hoặc lưới): đổi bìa nhiều bộ một lượt.
+            if (_mode != 0 && lib.colls.length > 1)
+              _headIcon(PhosphorIconsDuotone.images, 'Đổi ảnh bìa hàng loạt', _batchColls),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _newColl,
@@ -619,6 +648,9 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
 
   /// Bảng cách xem và sắp xếp của Thư viện (giống nút sắp xếp bên Tủ phim).
   Future<void> _collSheet() async {
+    final inside = _inColl;
+    int mode() => inside ? _imode : _mode;
+    int cols() => inside ? _icols : _cols;
     Widget chip(StateSetter set, String label, bool on, VoidCallback f) =>
         GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -675,18 +707,18 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  group('Cách xem', [
+                  group(inside ? 'Cách xem trong bộ sưu tập' : 'Cách xem danh sách bộ sưu tập', [
                     for (final m in const [0, 1, 2])
                       chip(
                           set,
                           const ['Danh sách', 'Bìa vuốt ngang', 'Lưới bìa'][m],
-                          _mode == m,
-                          () => _mode = m),
+                          mode() == m,
+                          () => inside ? _imode = m : _mode = m),
                   ]),
-                  if (_mode == 2)
+                  if (mode() == 2)
                     group('Số cột', [
                       for (final c in const [2, 3, 4, 5])
-                        chip(set, '$c cột', _cols == c, () => _cols = c),
+                        chip(set, '$c cột', cols() == c, () => inside ? _icols = c : _cols = c),
                     ]),
                   group('Sắp xếp', [
                     chip(set, 'Mới thêm', _csort == 0, () => _csort = 0),
@@ -809,6 +841,8 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
               ),
             ),
           ),
+          if (_imode != 0 && cur.items.isNotEmpty)
+            _headIcon(PhosphorIconsDuotone.images, 'Đổi ảnh bìa hàng loạt', () => _batchItems(cur)),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: _collSheet,
@@ -827,23 +861,23 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
                         textAlign: TextAlign.center, style: TextStyle(color: _subc)),
                   ),
                 )
-              : _mode == 1
+              : _imode == 1
                   ? _carousel(cur, items)
-                  : _mode == 2
+                  : _imode == 2
                       ? GridView.builder(
-                          key: ValueKey('ygrid$_cols'),
+                          key: ValueKey('ygrid$_icols'),
                           // Mục đầu nằm sát đáy, mọc dần lên trên: dễ dùng một tay.
                           reverse: true,
                           padding: EdgeInsets.fromLTRB(12, 6, 12, widget.bottomPad),
                           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: _cols,
+                            crossAxisCount: _icols,
                             mainAxisSpacing: 10,
                             crossAxisSpacing: 10,
-                            childAspectRatio: const [0.57, 0.54, 0.5, 0.47][_cols - 2],
+                            childAspectRatio: const [0.57, 0.54, 0.5, 0.47][_icols - 2],
                           ),
                           itemCount: items.length,
                           itemBuilder: (_, i) =>
-                              _rise(i, _card(cur, items[i], small: true, dense: _cols >= 4)),
+                              _rise(i, _card(cur, items[i], small: true, dense: _icols >= 4)),
                         )
                       : ListView.builder(
                           reverse: true,
@@ -972,6 +1006,7 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
           () => openYtChannel(context, url: it.url)),
       NeoMenuItem('Xóa khỏi bộ sưu tập', PhosphorIconsDuotone.trash, () {
         coll.items.remove(it);
+        dropCoverImage(it.cover);
         lib.changed();
       }, color: Colors.redAccent),
     ]);
@@ -1041,7 +1076,10 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
 
   Future<void> _coverTemplates(YtColl c) async {
     final r = await showCoverPicker(context,
-        original: c.items.isEmpty ? null : _img(c.items.first), current: c.cover);
+        original: c.items.isEmpty ? null : _img(c.items.first),
+        images: _collImages(c),
+        aspect: 2 / 3,
+        current: c.cover);
     if (r == null || !mounted) return;
     if (r == 'import') {
       await _coverFromDevice(c);
@@ -1052,6 +1090,40 @@ class _YtLibraryPageState extends State<YtLibraryPage> {
     lib.changed();
     if (mounted) setState(() {});
   }
+
+  /// Đổi bìa nhiều bộ sưu tập một lượt (bộ "Xem sau" đầu tiên không đổi bìa).
+  Future<void> _batchColls() => showBatchCover(context, folder: 'yt_cov', targets: [
+        for (final i in _collOrder())
+          if (i != 0)
+            CoverTarget(
+              name: lib.colls[i].name,
+              preview: () => _collPic(lib.colls[i], false),
+              original: lib.colls[i].items.isEmpty ? null : () => _img(lib.colls[i].items.first),
+              images: () => _collImages(lib.colls[i]),
+              apply: _coverSetter(lib.colls[i]),
+            ),
+      ]);
+
+  Future<void> Function(String) _coverSetter(YtColl c) => (cover) async {
+        _dropCoverFile(c);
+        c.cover = cover;
+        lib.changed();
+      };
+
+  /// Đổi bìa nhiều video trong một bộ một lượt.
+  Future<void> _batchItems(YtColl c) => showBatchCover(context, folder: 'yt_cov', targets: [
+        for (final it in _collItems(c))
+          CoverTarget(
+            name: it.title.isEmpty ? it.id : it.title,
+            preview: () => _img(it),
+            original: () => _thumbImg(it),
+            apply: (cover) async {
+              dropCoverImage(it.cover);
+              it.cover = cover;
+              lib.changed();
+            },
+          ),
+      ]);
 
   void _coverMenu(YtColl c) {
     showNeoMenu(context, [

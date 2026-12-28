@@ -42,6 +42,7 @@ import 'adblock.dart';
 import 'signin_guard.dart';
 import 'start_page.dart';
 import 'web_sheets.dart';
+import 'web_touch.dart';
 import 'backup.dart';
 import '../../core/cookies.dart';
 import 'userscripts.dart';
@@ -362,7 +363,7 @@ class _WebScreenState extends State<WebScreen> {
             ? UserPreferredContentMode.DESKTOP
             : UserPreferredContentMode.MOBILE,
         textZoom: web.textZoom,
-        contentBlockers: web.rules,
+        contentBlockers: web.pageRules,
       );
 
   /// Cài đặt đổi (luật chặn, chế độ máy tính): áp lại cho mọi tab đang mở.
@@ -373,6 +374,10 @@ class _WebScreenState extends State<WebScreen> {
         final c = t.controller;
         if (c == null) continue;
         c.setSettings(settings: _settingsFor(t));
+        c.removeUserScriptsByGroupName(groupName: WebState.cosmeticGroup).then((_) {
+          final hide = web.cosmeticUserScript;
+          if (hide != null) c.addUserScript(userScript: hide);
+        });
       }
     }
     _syncNav();
@@ -1242,8 +1247,32 @@ class _WebScreenState extends State<WebScreen> {
     }
     const allowed = {'http', 'https', 'about', 'data', 'blob', 'javascript'};
     if (!allowed.contains(scheme)) {
-      // intent://, market://... thường là quảng cáo ép mở app khác.
+      // Chỉ xử lý khi người dùng tự bấm; trang tự bật ứng dụng khác thường là quảng cáo.
+      if (action.hasGesture == true) _openOutside(t, uri.toString());
       return NavigationActionPolicy.CANCEL;
+    }
+    // Đặt trước các bước tự tải lại bên dưới, vì link tải bằng loadUrl không qua đây nữa.
+    if (web.adblock && action.isForMainFrame && (scheme == 'http' || scheme == 'https')) {
+      final from = Uri.tryParse(t.url)?.host ?? '';
+      final to = uri.host;
+      if (from.isNotEmpty &&
+          to.isNotEmpty &&
+          _siteOf(from) != _siteOf(to) &&
+          !web.isExcepted(from) &&
+          DateTime.now().isAfter(t.trustUntil) &&
+          !_tappedTo(t, uri) &&
+          !_redirector(t.url, to) &&
+          !isSignInPage(uri.toString())) {
+        // Bộ chặn không còn trả trang trắng cho trang chính, nên chặn ở đây và báo rõ.
+        if (web.isAdHost(to) && !(action.isRedirect == true && _justTapped(t))) {
+          _blocked(t, uri.toString(), 'Đã chặn trang quảng cáo: $to');
+          return NavigationActionPolicy.CANCEL;
+        }
+        if (web.blockRedirects && action.hasGesture == false && action.isRedirect != true) {
+          _blocked(t, uri.toString(), 'Đã chặn trang tự chuyển sang $to');
+          return NavigationActionPolicy.CANCEL;
+        }
+      }
     }
     // Tự nâng http lên https; nếu trang không có https thì quay lại http (xem onReceivedError).
     if (scheme == 'http' && action.isForMainFrame && web.httpsUpgrade) {
@@ -1267,21 +1296,6 @@ class _WebScreenState extends State<WebScreen> {
         return NavigationActionPolicy.CANCEL;
       }
     }
-    if (web.adblock &&
-        web.blockRedirects &&
-        action.isForMainFrame &&
-        action.hasGesture == false &&
-        action.isRedirect != true) {
-      final from = Uri.tryParse(t.url)?.host ?? '';
-      final to = uri.host;
-      if (from.isNotEmpty &&
-          to.isNotEmpty &&
-          !web.isExcepted(from) &&
-          _siteOf(from) != _siteOf(to)) {
-        if (mounted) showToast(context, 'Đã chặn trang tự chuyển sang $to');
-        return NavigationActionPolicy.CANCEL;
-      }
-    }
     return NavigationActionPolicy.ALLOW;
   }
 
@@ -1296,6 +1310,8 @@ class _WebScreenState extends State<WebScreen> {
     final to = Uri.tryParse(link);
     if (!web.blockPopups || here.isEmpty || web.isExcepted(here)) return false;
     if (to == null || !to.scheme.startsWith('http') || to.host.isEmpty) return false;
+    // Người dùng tự chạm đúng link đó thì mở, trừ khi là tên miền quảng cáo.
+    if (_tappedTo(from, to) && !web.isAdHost(to.host)) return false;
     return _siteOf(here) != _siteOf(to.host) && !isSignInPage(link);
   }
 
@@ -1318,18 +1334,95 @@ class _WebScreenState extends State<WebScreen> {
     return true;
   }
 
-  /// Báo đã chặn, kèm nút mở nếu đó là link người dùng thật sự muốn.
-  void _adBlocked(String link) {
-    if (!mounted) return;
+  bool _justTapped(BrowserTab t) =>
+      DateTime.now().difference(t.tappedAt) < const Duration(seconds: 10);
+
+  /// Người dùng vừa tự chạm một link thật dẫn tới [to].
+  bool _tappedTo(BrowserTab t, Uri to) {
+    if (!_justTapped(t) || to.host.isEmpty) return false;
+    final link = Uri.tryParse(t.tapped);
+    if (link == null || link.host.isEmpty) return false;
+    return _siteOf(link.host) == _siteOf(to.host) || _redirector(t.tapped, to.host);
+  }
+
+  /// [via] là địa chỉ trung gian có ghi sẵn trang đích [host] (kiểu google.com/url?q=…).
+  bool _redirector(String via, String host) {
+    final u = Uri.tryParse(via);
+    if (u == null) return false;
+    if (u.host == 't.co') return true;
+    try {
+      return u.queryParameters.values.any((v) => Uri.tryParse(v)?.host == host);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _snack(String message, String label, VoidCallback onPressed) {
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text('Đã chặn tab quảng cáo: ${Uri.tryParse(link)?.host ?? ''}'),
+        content: Text(message),
         behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
+        duration: const Duration(seconds: 5),
         persist: false,
-        action: SnackBarAction(label: 'Vẫn mở', onPressed: () => _newTab(url: link)),
+        action: SnackBarAction(label: label, onPressed: onPressed),
       ));
+  }
+
+  static DateTime _trustFrom() => DateTime.now().add(const Duration(seconds: 10));
+
+  void _openTrusted(String link) {
+    _newTab(url: link);
+    _tabs.last.trustUntil = _trustFrom();
+  }
+
+  /// Báo đã chặn, kèm nút mở nếu đó là link người dùng thật sự muốn.
+  void _adBlocked(String link) {
+    if (!mounted) return;
+    _snack('Đã chặn tab quảng cáo: ${Uri.tryParse(link)?.host ?? ''}', 'Vẫn mở', () {
+      if (mounted) _openTrusted(link);
+    });
+  }
+
+  /// Báo rõ vừa chặn một lần chuyển trang, kèm nút vào thẳng trang đó.
+  void _blocked(BrowserTab t, String link, String message) {
+    if (!mounted) return;
+    _snack(message, 'Vẫn mở', () {
+      if (!mounted) return;
+      if (!_tabs.contains(t)) return _openTrusted(link);
+      t.trustUntil = _trustFrom();
+      t.controller?.loadUrl(urlRequest: URLRequest(url: WebUri(link)));
+    });
+  }
+
+  /// Link mở ứng dụng khác (intent://, market://, zalo://…) do người dùng bấm: có trang web
+  /// dự phòng thì vào luôn trang đó, không thì hỏi có mở ứng dụng không.
+  void _openOutside(BrowserTab t, String link) {
+    if (!mounted) return;
+    var target = link;
+    if (link.startsWith('intent:')) {
+      final back = RegExp(r'S\.browser_fallback_url=([^;]+)').firstMatch(link)?.group(1);
+      if (back != null) {
+        try {
+          final url = Uri.decodeComponent(back);
+          if (url.startsWith('http')) {
+            t.controller?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+            return;
+          }
+        } catch (_) {}
+      }
+      final scheme = RegExp(r';scheme=([^;]+)').firstMatch(link)?.group(1);
+      final end = link.indexOf('#Intent');
+      // intent://may-chu/duong#Intent;scheme=abc;… nghĩa là abc://may-chu/duong
+      if (scheme != null && end > 6) target = '$scheme${link.substring(6, end)}';
+    }
+    _snack('Trang muốn mở một ứng dụng khác', 'Mở', () async {
+      var ok = false;
+      try {
+        ok = await launchUrl(Uri.parse(target), mode: LaunchMode.externalApplication);
+      } catch (_) {}
+      if (!ok && mounted) showToast(context, 'Máy không có ứng dụng mở được link này.');
+    });
   }
 
   Widget _webView(BrowserTab t) {
@@ -1345,6 +1438,17 @@ class _WebScreenState extends State<WebScreen> {
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
         forMainFrameOnly: true,
       ),
+      UserScript(
+        source: linkTapJs,
+        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+        forMainFrameOnly: true,
+      ),
+      UserScript(
+        source: _outsideChallenge(pressJs),
+        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+        forMainFrameOnly: false,
+      ),
+      if (web.cosmeticUserScript case final hide?) hide,
       UserScript(
         source: _outsideChallenge(BgAudio.js),
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
@@ -1387,6 +1491,16 @@ class _WebScreenState extends State<WebScreen> {
       onWebViewCreated: (c) {
         if (stale()) return;
         t.controller = c;
+        c.addJavaScriptHandler(
+          handlerName: 'cubixTapLink',
+          callback: (args) {
+            if (args.isNotEmpty) {
+              t.tapped = '${args.first}';
+              t.tappedAt = DateTime.now();
+            }
+            return null;
+          },
+        );
         c.addJavaScriptHandler(
           handlerName: 'cubixCenterTap',
           callback: (_) {
@@ -1499,11 +1613,18 @@ class _WebScreenState extends State<WebScreen> {
       shouldOverrideUrlLoading: (c, action) async =>
           stale() ? NavigationActionPolicy.CANCEL : await _onNavigate(t, action),
       onCreateWindow: (c, action) async {
-        // Giới hạn số tab để trang không thể mở tràn tab làm treo máy.
-        if (!mounted || stale() || _tabs.length >= 40) return false;
+        if (!mounted || stale()) return false;
         final link = action.request.url?.toString() ?? '';
         if (_isAdWindow(t, link)) {
           _adBlocked(link);
+          return false;
+        }
+        // Giới hạn số tab để trang không mở tràn làm treo máy: đầy thì mở ngay tại tab này.
+        if (_tabs.length >= 40) {
+          if (action.hasGesture == true && link.startsWith('http')) {
+            showToast(context, 'Đã mở quá nhiều tab nên mở ngay tại tab này.');
+            c.loadUrl(urlRequest: URLRequest(url: WebUri(link)));
+          }
           return false;
         }
         setState(() {

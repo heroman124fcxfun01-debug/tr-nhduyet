@@ -17,6 +17,7 @@ import '../../macro/youtube/yt_account.dart';
 import '../../macro/youtube/yt_login_page.dart';
 import '../../macro/youtube/yt_tools.dart';
 import '../music_widgets.dart' show askText;
+import 'ytm_look.dart';
 import 'ytm_models.dart';
 import 'ytm_nav.dart';
 import 'ytm_player.dart';
@@ -285,7 +286,7 @@ class YtmSongTile extends StatelessWidget {
                             : Text('$number', style: TextStyle(fontSize: 14, color: soft))))
               else
                 Stack(children: [
-                  YtmArt(song.thumbnail, size: size),
+                  ytmCover(song, size: size),
                   if (on)
                     Positioned.fill(
                       child: DecoratedBox(
@@ -361,10 +362,13 @@ String _caption(YtmItem item) => switch (item) {
 
 /// Một ô vuông: ảnh, tên, dòng phụ.
 class YtmCard extends StatelessWidget {
-  const YtmCard(this.item, {super.key, this.size = 132});
+  const YtmCard(this.item, {super.key, this.size = 132, this.onTap});
 
   final YtmItem item;
   final double size;
+
+  /// Thay cho việc mở mục (vd phát từ vị trí này trong danh sách).
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -374,13 +378,13 @@ class YtmCard extends StatelessWidget {
       width: size,
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: () => openYtmItem(context, item),
+        onTap: onTap ?? () => openYtmItem(context, item),
         onLongPress: item is SongItem ? () => ytmSongMenu(context, item as SongItem) : null,
         child: Column(
           crossAxisAlignment: artist ? CrossAxisAlignment.center : CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            YtmArt(item.thumbnail, size: size, radius: 12, circle: artist),
+            ytmCover(item, size: size, radius: 12),
             const SizedBox(height: 7),
             Text(item.title,
                 maxLines: 2,

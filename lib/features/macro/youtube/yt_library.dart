@@ -16,9 +16,12 @@ class YtItem {
   String get thumb => 'https://i.ytimg.com/vi/$id/mqdefault.jpg';
   String get url => 'https://m.youtube.com/watch?v=$id';
 
-  Map<String, dynamic> toJson() => {'id': id, 'title': title};
+  /// Ảnh bìa riêng (chỉ trong app): rỗng = ảnh của YouTube; mẫu 't:' / 'o:' hoặc 'f:<đường dẫn>'.
+  String cover = '';
+
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, if (cover.isNotEmpty) 'cv': cover};
   factory YtItem.fromJson(Map<String, dynamic> j) =>
-      YtItem('${j['id'] ?? ''}', '${j['title'] ?? ''}');
+      YtItem('${j['id'] ?? ''}', '${j['title'] ?? ''}')..cover = '${j['cv'] ?? ''}';
 }
 
 /// Bộ sưu tập (danh sách) của thư viện YouTube riêng.
