@@ -4,10 +4,12 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/native_player.dart';
 import '../music_player.dart';
@@ -18,6 +20,38 @@ class YtmPlayer extends ChangeNotifier {
   YtmPlayer._() {
     NativePlayer.events.listen(_onEvent, onError: (_) {});
     NativePlayer.register(this, _giveUp);
+    unawaited(_loadLast());
+  }
+
+  /// Bài nghe gần nhất, để trang chủ có ô "Nghe tiếp" sau khi mở lại app.
+  SongItem? last;
+
+  Future<void> _loadLast() async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString('ytm_last_v1');
+      if (raw == null || last != null) return;
+      final m = jsonDecode(raw) as Map;
+      last = SongItem(
+          videoId: '${m['id']}',
+          title: '${m['title']}',
+          thumbnail: '${m['thumb']}',
+          artists: [for (final a in m['artists'] as List) YtmRef('$a', null)]);
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> _saveLast(SongItem s) async {
+    last = s;
+    try {
+      await (await SharedPreferences.getInstance()).setString(
+          'ytm_last_v1',
+          jsonEncode({
+            'id': s.videoId,
+            'title': s.title,
+            'thumb': s.thumbnail,
+            'artists': [for (final a in s.artists) a.name]
+          }));
+    } catch (_) {}
   }
 
   static final YtmPlayer i = YtmPlayer._();

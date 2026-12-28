@@ -15,6 +15,8 @@ import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lux_widgets.dart';
 import '../../../core/widgets/pane_look.dart';
 import '../../../core/widgets/rise_in.dart';
+import 'osu_style.dart';
+import 'ytm_now_playing.dart';
 import 'ytm_client.dart';
 import 'ytm_look.dart';
 import 'ytm_models.dart';
@@ -85,7 +87,20 @@ class _YtmHomeViewState extends State<YtmHomeView> {
     if (mounted && YtmStore.i.home == null && !_busy) _load();
   }
 
+  Future<void> _loadTrending() async {
+    if (YtmStore.i.trending != null) return;
+    try {
+      final songs = await YtmStore.i.client.trending();
+      if (!mounted) return;
+      YtmStore.i.trending = songs;
+      setState(() {});
+    } catch (_) {
+      // Không lấy được thì bỏ mục này, kéo xuống tải lại sẽ thử tiếp.
+    }
+  }
+
   Future<void> _load() async {
+    unawaited(_loadTrending());
     final seq = ++_seq;
     setState(() {
       _busy = true;
@@ -125,10 +140,14 @@ class _YtmHomeViewState extends State<YtmHomeView> {
   @override
   Widget build(BuildContext context) {
     final sections = YtmStore.i.home?.sections ?? const <YtmSection>[];
+    final trending = YtmStore.i.trending ?? const <SongItem>[];
+    // Đã có trang chủ (chuyển qua lại) mà chưa có bài thịnh hành thì tải.
+    if (YtmStore.i.home != null && YtmStore.i.trending == null && !_busy) unawaited(_loadTrending());
     return RefreshIndicator(
       edgeOffset: widget.pad.top,
       onRefresh: () async {
         YtmStore.i.home = null;
+        YtmStore.i.trending = null;
         await _load();
       },
       child: _NearEnd(
@@ -137,6 +156,8 @@ class _YtmHomeViewState extends State<YtmHomeView> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.only(top: widget.pad.top, bottom: widget.pad.bottom),
           children: [
+            if (Osu.on) const _Resume(),
+            if (trending.isNotEmpty) YtmShelf(YtmSection('Bài hát thịnh hành', trending)),
             if (sections.isEmpty && _busy) const Framed(padding: EdgeInsets.only(bottom: 8), child: YtmSkeleton()),
             if (sections.isEmpty && !_busy && _error.isNotEmpty) Framed(child: YtmError(_error, onRetry: _load)),
             for (var i = 0; i < sections.length; i++)
@@ -520,16 +541,70 @@ Widget _viewBar(BuildContext context, {required bool inside, required int cols, 
   return Padding(
     padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
     child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-      if (cols > 0 && items.isNotEmpty)
+      if (cols != 0 && items.isNotEmpty)
         pick(PhosphorIconsDuotone.images, 'Đổi ảnh bìa hàng loạt', true,
             () => showBatchCover(context,
                 folder: 'ytm_cov', aspect: 1, targets: [for (final it in items) YtmLook.i.target(it)])),
       const Spacer(),
       pick(PhosphorIconsDuotone.listBullets, 'Danh sách', cols == 0, () => set(0)),
+      pick(PhosphorIconsDuotone.slideshow, 'Lướt ngang', cols < 0, () => set(-1)),
       pick(PhosphorIconsDuotone.squaresFour, 'Thẻ 2 cột', cols == 2, () => set(2)),
       pick(PhosphorIconsDuotone.gridNine, 'Thẻ 3 cột', cols == 3, () => set(3)),
     ]),
   );
+}
+
+/// Xem lướt ngang: mỗi lần một bìa lớn ở giữa, hai bên ló ra bìa kế.
+class _SwipeCards extends StatefulWidget {
+  const _SwipeCards(this.items, this.onTap, {super.key});
+  final List<YtmItem> items;
+  final void Function(int) onTap;
+
+  @override
+  State<_SwipeCards> createState() => _SwipeCardsState();
+}
+
+class _SwipeCardsState extends State<_SwipeCards> {
+  final _page = PageController(viewportFraction: 0.72);
+  int _at = 0;
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.items.length;
+    if (n == 0) return const SizedBox.shrink();
+    return LayoutBuilder(builder: (context, box) {
+      final size = (box.maxWidth * 0.72 - 20).clamp(120.0, 340.0);
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        const SizedBox(height: 8),
+        SizedBox(
+          height: size + MediaQuery.textScalerOf(context).scale(70),
+          child: PageView.builder(
+            controller: _page,
+            itemCount: n,
+            onPageChanged: (i) => setState(() => _at = i),
+            itemBuilder: (_, i) => AnimatedScale(
+              scale: i == _at ? 1 : 0.86,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: Center(
+                heightFactor: 1,
+                child: YtmCard(widget.items[i], size: size, onTap: () => widget.onTap(i)),
+              ),
+            ),
+          ),
+        ),
+        Text('${(_at < n ? _at : n - 1) + 1} / $n', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+      ]);
+    });
+  }
 }
 
 /// Các mục xếp thành hàng thẻ [cols] cột.
@@ -650,7 +725,16 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
                 if (loading) const YtmSkeleton(),
                 if (_tab == 0 && !loading) _likedTile(context, liked),
                 if (_tab == 1 && items.isNotEmpty) _playButtons(liked!.items),
-                if (cols > 0)
+                if (cols < 0)
+                  _SwipeCards(items, key: ValueKey('swipe-$_tab'), (i) {
+                    final it = items[i];
+                    if (it is SongItem) {
+                      YtmPlayer.i.playAll(liked!.items, start: i, from: 'Nhạc đã thích');
+                    } else {
+                      openYtmItem(context, it);
+                    }
+                  })
+                else if (cols > 0)
                   ..._cardRows(context, items, cols, (i) {
                     final it = items[i];
                     if (it is SongItem) {
@@ -945,7 +1029,9 @@ class _YtmCollectionViewState extends State<YtmCollectionView> {
                 final cols = YtmLook.i.inCols;
                 return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   _viewBar(context, inside: true, cols: cols, items: _songs),
-                  if (cols > 0)
+                  if (cols < 0)
+                    _SwipeCards(_songs, (i) => _play(start: i))
+                  else if (cols > 0)
                     ..._cardRows(context, _songs, cols, (i) => _play(start: i))
                   else
                     for (final (i, s) in _songs.indexed)
@@ -1308,6 +1394,81 @@ class _YtmPageStackState extends State<YtmPageStack> with TickerProviderStateMix
           ),
         ),
       ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Ô "Nghe tiếp"
+
+/// Bài đang phát hoặc nghe gần nhất; chưa nghe bài nào thì không hiện.
+class _Resume extends StatelessWidget {
+  const _Resume();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = YtmPlayer.i;
+    return ListenableBuilder(
+      listenable: p,
+      builder: (context, _) {
+        final s = p.current ?? p.last;
+        if (s == null) return const SizedBox.shrink();
+        final here = p.current != null;
+        final soft = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 14),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => here ? showYtmNowPlaying(context) : p.playSong(s),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: osuCard(26, depth: 3.5),
+              child: Row(children: [
+                YtmArt(s.thumbnail, size: 92, radius: 18),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text('Nghe tiếp', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: soft)),
+                    Text(s.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 17, height: 1.2, fontWeight: FontWeight.w800)),
+                    Text(s.artistText,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: soft)),
+                    const SizedBox(height: 10),
+                    ValueListenableBuilder<Duration>(
+                      valueListenable: p.position,
+                      builder: (_, pos, __) {
+                        final total = p.duration.inMilliseconds;
+                        final at = here && total > 0 ? (pos.inMilliseconds / total).clamp(0.0, 1.0) : 0.0;
+                        return ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: SizedBox(
+                            height: 6,
+                            child: Stack(fit: StackFit.expand, children: [
+                              ColoredBox(color: soft.withValues(alpha: 0.18)),
+                              FractionallySizedBox(
+                                  alignment: Alignment.centerLeft,
+                                  widthFactor: at,
+                                  child: const DecoratedBox(decoration: BoxDecoration(gradient: Osu.strip))),
+                            ]),
+                          ),
+                        );
+                      },
+                    ),
+                  ]),
+                ),
+                const SizedBox(width: 10),
+                OsuRound(here && p.playing ? PhosphorIconsDuotone.pause : PhosphorIconsDuotone.play,
+                    solid: true,
+                    lit: true,
+                    size: 46,
+                    label: here && p.playing ? 'Tạm dừng' : 'Phát',
+                    onTap: () => here ? p.toggle() : p.playSong(s)),
+              ]),
+            ),
+          ),
+        );
+      },
     );
   }
 }

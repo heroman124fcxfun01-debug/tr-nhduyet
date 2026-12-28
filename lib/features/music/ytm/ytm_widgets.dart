@@ -36,10 +36,15 @@ String ytmTime(Duration d) {
 /// Ảnh bìa (hoặc ảnh tròn của nghệ sĩ), hiện mờ dần khi tải xong.
 /// Đầu trang mục Nhạc: nút về (nếu có), viên tìm kiếm dài mảnh, nút lọc / cài đặt.
 class YtmTopBar extends StatelessWidget {
-  const YtmTopBar({super.key, required this.field, required this.onMenu, this.onBack});
+  const YtmTopBar(
+      {super.key, required this.field, required this.onMenu, this.onBack, this.onLibrary, this.inLibrary = false});
   final Widget field;
   final VoidCallback onMenu;
   final VoidCallback? onBack;
+
+  /// Nút riêng mở bộ sưu tập nhạc ([inLibrary]: đang ở đó, bấm để về).
+  final VoidCallback? onLibrary;
+  final bool inLibrary;
 
   @override
   Widget build(BuildContext context) {
@@ -55,21 +60,17 @@ class YtmTopBar extends StatelessWidget {
           Expanded(
             child: Container(
               height: 40,
-              padding: const EdgeInsets.all(1.5),
-              decoration: const BoxDecoration(
-                borderRadius: BorderRadius.all(Radius.circular(99)),
-                gradient: LinearGradient(
-                    colors: [Osu.cyan, Color(0x40FFFFFF), Color(0x40FFFFFF), Osu.cyan], stops: [0, 0.25, 0.75, 1]),
-              ),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: const BoxDecoration(color: Color(0xF2201F2C), borderRadius: BorderRadius.all(Radius.circular(99))),
-                child: field,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: osuCard(20),
+              child: field,
             ),
           ),
-          const SizedBox(width: 10),
-          OsuRound(PhosphorIconsDuotone.slidersHorizontal, label: 'Lọc và cài đặt', size: 40, color: Osu.yellow, onTap: onMenu),
+          if (onLibrary != null) ...[
+            const SizedBox(width: 9),
+            OsuRound(PhosphorIconsDuotone.books, label: 'Bộ sưu tập nhạc', size: 40, lit: inLibrary, onTap: onLibrary),
+          ],
+          const SizedBox(width: 9),
+          OsuRound(PhosphorIconsDuotone.slidersHorizontal, label: 'Lọc và cài đặt', size: 40, onTap: onMenu),
         ]),
       );
     }
@@ -90,6 +91,14 @@ class YtmTopBar extends StatelessWidget {
               child: field,
             ),
           ),
+          if (onLibrary != null) ...[
+            const SizedBox(width: 8),
+            Tooltip(
+              message: 'Bộ sưu tập nhạc',
+              child: LuxRoundButton(PhosphorIconsDuotone.books,
+                  size: 31, iconSize: 15, black: inLibrary, onTap: onLibrary),
+            ),
+          ],
           const SizedBox(width: 8),
           Tooltip(
             message: 'Lọc và cài đặt',
@@ -289,13 +298,18 @@ class YtmSongTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final soft = cs.onSurface.withValues(alpha: 0.62);
-    final accent = Osu.on ? Osu.pink : Lux.accentText(Lux.isDark(context));
     final size = dense ? 46.0 : 50.0;
     return ListenableBuilder(
       listenable: YtmPlayer.i,
       builder: (context, _) {
         final on = YtmPlayer.i.current?.videoId == song.videoId;
+        final black = on && Osu.on; // thẻ đen: chữ vàng
+        final soft = black ? const Color(0xFFD8D0C0) : cs.onSurface.withValues(alpha: 0.62);
+        final accent = black
+            ? Lux.goldOnBlack
+            : Osu.on
+                ? Osu.pink
+                : Lux.accentText(Lux.isDark(context));
         final sub = [
           if (song.premiumOnly) 'Premium',
           if (song.artistText.isNotEmpty) song.artistText,
@@ -348,7 +362,7 @@ class YtmSongTile extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(left: 6),
                   child: Osu.on
-                      ? OsuChip(ytmTime(song.duration!))
+                      ? OsuChip(ytmTime(song.duration!), on: on)
                       : Text(ytmTime(song.duration!), style: TextStyle(fontSize: 12, color: soft)),
                 ),
               GestureDetector(
@@ -365,7 +379,7 @@ class YtmSongTile extends StatelessWidget {
         if (!Osu.on) return row;
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
-          child: OsuSlant(edge: on ? Osu.pink : Osu.cyan, child: row),
+          child: OsuSlant(on: on, child: row),
         );
       },
     );
@@ -487,7 +501,7 @@ class OsuBigCard extends StatelessWidget {
               onLongPress: item is SongItem ? () => ytmSongMenu(context, item as SongItem) : null,
               child: DecoratedBox(
                   decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white24, width: 1.2))),
+                      borderRadius: BorderRadius.circular(16), border: Border.all(color: Lux.thread, width: 1.4))),
             ),
           ),
         ]),

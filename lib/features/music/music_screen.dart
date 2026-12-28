@@ -134,6 +134,8 @@ class _MusicScreenState extends State<MusicScreen> {
     return YtmTopBar(
       onBack: section == 0 ? null : () => _show(0),
       onMenu: _moreMenu,
+      onLibrary: () => _show(section == 2 ? 0 : 2),
+      inLibrary: section == 2,
       field: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _openSearch,
@@ -204,8 +206,11 @@ class _MusicScreenState extends State<MusicScreen> {
                   fit: StackFit.expand,
                   children: [
                     if (look.clear) const GlassBackdrop(key: ValueKey('music-bg')),
-                    // osu! luôn nền tối: phủ lớp xanh đen lên ảnh nền để chữ trắng đọc được.
-                    if (look.clear && look.osu) const ColoredBox(key: ValueKey('music-osu-dim'), color: Color(0xD012111A)),
+                    if (look.osu)
+                      OsuBackdrop(
+                          key: const ValueKey('music-osu-bg'),
+                          dark: look.dark,
+                          image: AppSettings.instance.bgPath.isNotEmpty),
                     SafeArea(
                       key: const ValueKey('music-body'),
                       bottom: false,

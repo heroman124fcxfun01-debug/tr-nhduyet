@@ -53,6 +53,26 @@ class YtmClient {
 
   Future<YtmHome> homeMore(YtmNext next) => _continue('browse', next, parseHomePage);
 
+  // ---- Bài thịnh hành ----
+
+  /// Bảng xếp hạng của YouTube Music (theo quốc gia [gl]): bài trong danh sách thịnh hành / hàng đầu.
+  Future<List<SongItem>> trending() async {
+    final charts = await _call(
+        'browse',
+        {
+          'browseId': 'FEmusic_charts',
+          'formData': {
+            'selectedValues': [gl]
+          }
+        },
+        parseHomePage);
+    final lists = [for (final s in charts.sections) ...s.items.whereType<PlaylistItem>()];
+    if (lists.isEmpty) return const [];
+    final hot = RegExp('thịnh hành|trending', caseSensitive: false);
+    final pick = lists.where((p) => hot.hasMatch(p.title)).firstOrNull ?? lists.first;
+    return (await collection(pick.browseId)).songs.take(20).toList();
+  }
+
   // ---- Tìm kiếm ----
 
   Future<YtmPage<SongItem>> searchSongs(String query) => _search(query, _songsParam);

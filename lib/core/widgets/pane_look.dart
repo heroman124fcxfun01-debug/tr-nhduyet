@@ -23,30 +23,31 @@ class PaneLook {
   static PaneLook get youtube => PaneLook(AppSettings.instance.ytLook & 1 | 2);
   static PaneLook get music {
     final v = AppSettings.instance.ytmLook;
-    return PaneLook(v, osu: v & 4 == 0);
+    // Kiểu mới (bit 2 tắt): kính viền vàng, luôn lộ ảnh nền, chỉ chọn sáng / tối.
+    return v & 4 == 0 ? PaneLook(v & 1 | 2, osu: true) : PaneLook(v);
   }
 
-  bool get dark => osu || value & 1 != 0;
+  bool get dark => value & 1 != 0;
   bool get clear => value & 2 != 0;
 
   /// Nền trang khi để đặc.
-  Color get solid => osu ? const Color(0xFF12111A) : dark ? Colors.black : const Color(0xFFF6F5F3);
+  Color get solid => osu ? (dark ? const Color(0xFF12111A) : const Color(0xFFF5F1EA)) : dark ? Colors.black : const Color(0xFFF6F5F3);
 
   /// Nền trang đang dùng.
   Color get page => clear ? Colors.transparent : solid;
 
   /// Khung chứa chữ và video khi nền trong suốt.
-  Color get frame => osu ? const Color(0xD912111A) : dark ? const Color(0xE80E0E11) : const Color(0xEDFFFFFF);
+  Color get frame => dark ? const Color(0xE80E0E11) : const Color(0xEDFFFFFF);
 
   /// Tấm đặc (hộp thoại, bảng trượt).
-  Color get card => osu ? const Color(0xFF1B1A26) : dark ? const Color(0xFF17171A) : Colors.white;
+  Color get card => dark ? const Color(0xFF17171A) : Colors.white;
 
   /// Ô nhập, chip, ô giữ chỗ.
-  Color get field => osu ? const Color(0xFF262535) : dark ? const Color(0xFF1F1F23) : const Color(0xFFEFEDEA);
+  Color get field => dark ? const Color(0xFF1F1F23) : const Color(0xFFEFEDEA);
 
   Color get text => dark ? Colors.white : Lux.ink;
   Color get dim => dark ? const Color(0xFF9B9BA3) : const Color(0xFF5B5961);
-  Color get accent => osu ? const Color(0xFFFF66AB) : dark ? Lux.goldOnBlack : const Color(0xFF8C6D2F);
+  Color get accent => osu ? (dark ? const Color(0xFFFF66AB) : const Color(0xFFC9357A)) : dark ? Lux.goldOnBlack : const Color(0xFF8C6D2F);
 
   /// Biểu tượng trên thanh trạng thái của máy.
   SystemUiOverlayStyle get overlay => AppTheme.bars(!dark);
@@ -195,12 +196,12 @@ Future<void> showLookSheet(BuildContext context, {required bool youtube}) => sho
                           if (!youtube) ...[
                             label('Phong cách'),
                             Wrap(spacing: 9, runSpacing: 9, children: [
-                              LuxButton(label: 'osu!', icon: PhosphorIconsDuotone.circlesThree, black: look.osu, onTap: () => set(osu: true)),
+                              LuxButton(label: 'Mới', icon: PhosphorIconsDuotone.circlesThree, black: look.osu, onTap: () => set(osu: true)),
                               LuxButton(label: 'Như cũ', icon: PhosphorIconsDuotone.square, black: !look.osu, onTap: () => set(osu: false)),
                             ]),
                           ],
-                          if (!look.osu) label('Màu'),
-                          if (!look.osu) Wrap(spacing: 9, runSpacing: 9, children: [
+                          label('Màu'),
+                          Wrap(spacing: 9, runSpacing: 9, children: [
                             LuxButton(
                                 label: 'Sáng',
                                 icon: PhosphorIconsDuotone.sun,
@@ -212,8 +213,8 @@ Future<void> showLookSheet(BuildContext context, {required bool youtube}) => sho
                                 black: look.dark,
                                 onTap: () => set(dark: true)),
                           ]),
-                          if (!youtube) label('Nền'),
-                          if (!youtube) Wrap(spacing: 9, runSpacing: 9, children: [
+                          if (!youtube && !look.osu) label('Nền'),
+                          if (!youtube && !look.osu) Wrap(spacing: 9, runSpacing: 9, children: [
                             LuxButton(
                                 label: 'Trong suốt',
                                 icon: PhosphorIconsDuotone.drop,
@@ -225,8 +226,8 @@ Future<void> showLookSheet(BuildContext context, {required bool youtube}) => sho
                                 black: !look.clear,
                                 onTap: () => set(clear: false)),
                           ]),
-                          if (!youtube) const SizedBox(height: 12),
-                          if (!youtube) Text(
+                          if (!youtube && !look.osu) const SizedBox(height: 12),
+                          if (!youtube && !look.osu) Text(
                               'Trong suốt: thấy ảnh nền của app, chữ và video vẫn nằm trên khung trắng (Sáng) hoặc đen (Tối).',
                               style: TextStyle(fontSize: 12.5, height: 1.35, color: look.dim)),
                         ],

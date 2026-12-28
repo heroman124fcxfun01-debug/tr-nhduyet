@@ -28,6 +28,9 @@ class YtmStore extends ChangeNotifier {
   /// Trang chủ đã tải, giữ lại để chuyển qua lại không phải tải nữa.
   YtmHome? home;
 
+  /// Bài thịnh hành đã tải (rỗng = không lấy được thì trang chủ bỏ mục này).
+  List<SongItem>? trending;
+
   YtmPage<SongItem>? likedSongs;
   List<PlaylistItem> playlists = const [];
   List<AlbumItem> albums = const [];
@@ -53,6 +56,7 @@ class YtmStore extends ChangeNotifier {
       signedIn = now;
       _who = who;
       home = null; // trang chủ theo tài khoản khác đi
+      trending = null;
       _clearLibrary();
       notifyListeners();
     } finally {

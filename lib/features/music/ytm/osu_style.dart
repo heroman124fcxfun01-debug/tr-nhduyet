@@ -1,4 +1,5 @@
-/// Phong cách "osu!" của mục YouTube Music: nền tối, viền neon hồng / xanh, thẻ cắt vát, vòng nhạc quanh bìa.
+/// Phong cách của mục YouTube Music: thẻ kính viền vàng như cả app, giữ nét riêng là tam giác mờ ở nền,
+/// dải hồng tím xanh, bài đang phát lệch sang phải và vòng cột nhạc quanh bìa.
 /// Chỉ là phần trình bày; thanh dock và thanh phát nhỏ ở đáy vẫn theo giao diện chung của app.
 library;
 
@@ -7,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/theme/lux.dart';
 import '../../../core/widgets/pane_look.dart';
 
 class Osu {
@@ -17,162 +19,112 @@ class Osu {
   static const panel = Color(0xE61B1A26);
   static const tile = Color(0xD9262535);
 
-  /// Đang dùng phong cách osu! (mặc định; tắt trong bảng "Giao diện YouTube Music").
+  /// Đang dùng kiểu mới (mặc định; tắt trong bảng "Giao diện YouTube Music").
   static bool get on => PaneLook.music.osu;
+
+  static bool get dark => PaneLook.music.dark;
+
+  static const purple = Color(0xFF8F7CF0);
+  static const strip = LinearGradient(colors: [pink, purple, Color(0xFF3FC7E0)]);
 }
 
-/// Hình vát: cạnh phải nghiêng [skew] điểm, góc bo nhẹ.
-Path slantPath(Size s, {double skew = 8, double r = 12, bool left = false}) {
-  final l = left ? skew : 0.0;
-  return Path()
-    ..moveTo(l + r, 0)
-    ..lineTo(s.width - r, 0)
-    ..quadraticBezierTo(s.width, 0, s.width - skew * 0.15, r)
-    ..lineTo(s.width - skew, s.height - r)
-    ..quadraticBezierTo(s.width - skew - 1, s.height, s.width - skew - r, s.height)
-    ..lineTo(r, s.height)
-    ..quadraticBezierTo(0, s.height, left ? skew * 0.15 : 0, s.height - r)
-    ..lineTo(l, r)
-    ..quadraticBezierTo(l, 0, l + r, 0)
-    ..close();
-}
+/// Mặt thẻ: trắng (hoặc đen) viền mực, chỉ vàng, đế thấp. [on] = đen bóng.
+Decoration osuCard(double radius, {bool on = false, double depth = 3}) => LuxDecoration(
+    black: on,
+    dark: Osu.dark,
+    radius: radius,
+    depth: depth,
+    fill: on ? null : (Osu.dark ? const Color(0xF2201F27) : const Color(0xF5FFFFFF)));
 
-class _SlantPainter extends CustomPainter {
-  const _SlantPainter(this.fill, this.edge, this.skew, this.left);
-  final Color fill;
-  final Color edge;
-  final double skew;
-  final bool left;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = slantPath(size, skew: skew, left: left);
-    canvas.drawPath(path, Paint()..color = fill);
-    canvas.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.3
-          ..shader = LinearGradient(colors: [Colors.white24, edge.withValues(alpha: 0.85)])
-              .createShader(Offset.zero & size));
-  }
-
-  @override
-  bool shouldRepaint(_SlantPainter o) => o.fill != fill || o.edge != edge || o.skew != skew || o.left != left;
-}
-
-/// Thẻ cắt vát có viền phát sáng nhẹ.
+/// Dòng bài hát. [on]: đang phát, thẻ đen lệch sang phải kèm vạch xiên nhiều màu.
 class OsuSlant extends StatelessWidget {
-  const OsuSlant({super.key, required this.child, this.edge = Osu.cyan, this.fill = Osu.tile, this.skew = 8, this.left = false});
+  const OsuSlant({super.key, required this.child, this.on = false});
   final Widget child;
-  final Color edge;
-  final Color fill;
-  final double skew;
-  final bool left;
+  final bool on;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(painter: _SlantPainter(fill, edge, skew, left), child: child);
+  Widget build(BuildContext context) => Stack(children: [
+        AnimatedPadding(
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          padding: EdgeInsets.only(left: on ? 18 : 2, right: on ? 2 : 16),
+          child: DecoratedBox(decoration: osuCard(18, on: on), child: child),
+        ),
+        if (on)
+          Positioned(
+            left: 4,
+            top: 6,
+            bottom: 8,
+            width: 8,
+            child: Transform(
+              transform: Matrix4.skewX(-0.2),
+              alignment: Alignment.center,
+              child: const DecoratedBox(
+                  decoration: BoxDecoration(gradient: Osu.strip, borderRadius: BorderRadius.all(Radius.circular(3)))),
+            ),
+          ),
+      ]);
 }
 
-/// Khung lớn của một nhóm bài: viền xám, hai góc nhấn hồng / xanh.
-class _FramePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    const c = 16.0;
-    final w = size.width, h = size.height;
-    final path = Path()
-      ..moveTo(c, 0)
-      ..lineTo(w - 10, 0)
-      ..quadraticBezierTo(w, 0, w, 10)
-      ..lineTo(w, h - c)
-      ..lineTo(w - c, h)
-      ..lineTo(10, h)
-      ..quadraticBezierTo(0, h, 0, h - 10)
-      ..lineTo(0, c)
-      ..close();
-    canvas.drawPath(path, Paint()..color = Osu.panel);
-    Paint stroke(Color color, double width) => Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width
-      ..strokeCap = StrokeCap.round
-      ..color = color;
-    canvas.drawPath(path, stroke(Colors.white12, 1.2));
-    canvas.drawPath(
-        Path()
-          ..moveTo(0, c + 34)
-          ..lineTo(0, c)
-          ..lineTo(c, 0)
-          ..lineTo(c + 46, 0),
-        stroke(Osu.pink, 2.2));
-    canvas.drawPath(
-        Path()
-          ..moveTo(w, h - c - 34)
-          ..lineTo(w, h - c)
-          ..lineTo(w - c, h)
-          ..lineTo(w - c - 46, h),
-        stroke(Osu.pink, 2.2));
-    canvas.drawLine(Offset(c + 56, 0), Offset(c + 82, 0), stroke(Osu.cyan, 2.2));
-    canvas.drawLine(Offset(w - c - 82, h), Offset(w - c - 56, h), stroke(Osu.cyan, 2.2));
-  }
-
-  @override
-  bool shouldRepaint(_FramePainter o) => false;
-}
-
+/// Khung một nhóm bài.
 class OsuFrame extends StatelessWidget {
   const OsuFrame({super.key, required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-      painter: _FramePainter(), child: Padding(padding: const EdgeInsets.all(8), child: child));
+  Widget build(BuildContext context) => Container(
+      decoration: osuCard(24), padding: const EdgeInsets.symmetric(vertical: 8), child: child);
 }
 
-/// Vệt bình hành hồng cạnh đầu đề.
+/// Vạch xiên nhiều màu cạnh đầu đề.
 class OsuMark extends StatelessWidget {
   const OsuMark({super.key});
 
   @override
   Widget build(BuildContext context) => Transform(
-        transform: Matrix4.skewX(-0.45),
-        child: const Row(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(width: 13, height: 12, child: ColoredBox(color: Osu.pink)),
-          SizedBox(width: 2),
-          SizedBox(width: 4, height: 12, child: ColoredBox(color: Color(0x80FF66AB))),
-        ]),
+        transform: Matrix4.skewX(-0.5),
+        child: const SizedBox(
+          width: 34,
+          height: 5,
+          child: DecoratedBox(decoration: BoxDecoration(gradient: Osu.strip)),
+        ),
       );
 }
 
 /// Nhãn nhỏ dạng viên (thời lượng, số lượng).
 class OsuChip extends StatelessWidget {
-  const OsuChip(this.text, {super.key, this.color = Osu.yellow});
+  const OsuChip(this.text, {super.key, this.on = false});
   final String text;
-  final Color color;
+  final bool on;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-        decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(99)),
-        child: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: color)),
-      );
+  Widget build(BuildContext context) => Text(text,
+      style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: on || Osu.dark ? const Color(0xFFD8D0C0) : const Color(0xFF5B5961)));
 }
 
-/// Nút tròn viền neon.
+/// Nút tròn viền vàng. [solid] / [big] là nút đen bóng; [active] tắt thì mờ đi.
 class OsuRound extends StatelessWidget {
   const OsuRound(this.icon,
-      {super.key, required this.onTap, this.label, this.size = 40, this.color = Osu.cyan, this.active = true, this.big = false, this.solid = false});
+      {super.key, required this.onTap, this.label, this.size = 40, this.color, this.active = true, this.big = false, this.solid = false, this.lit = false});
   final bool solid;
   final PhosphorDuotoneIconData icon;
   final VoidCallback? onTap;
   final String? label;
   final double size;
-  final Color color;
+
+  /// Màu biểu tượng khi muốn nhấn (vd tim đã thích, trộn bài đang bật).
+  final Color? color;
   final bool active;
   final bool big;
+  final bool lit;
 
   @override
   Widget build(BuildContext context) {
-    final c = active ? color : Colors.white38;
+    final black = big || lit;
+    final ink = black ? Lux.goldOnBlack : color ?? (Osu.dark ? Colors.white : Lux.ink);
     return Semantics(
       button: true,
       label: label,
@@ -182,28 +134,29 @@ class OsuRound extends StatelessWidget {
         child: Container(
           width: size,
           height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: const Color(0xCC1B1A26),
-            border: Border.all(color: c, width: big ? 3 : 1.6),
-            boxShadow: active ? [BoxShadow(color: c.withValues(alpha: 0.45), blurRadius: big ? 18 : 9)] : null,
-          ),
-          child: Center(child: PhosphorIcon(icon,
-                  size: size * 0.42, color: big ? color : Colors.white, duotoneSecondaryOpacity: solid ? 1 : 0.2)),
+          decoration: osuCard(size / 2, on: black),
+          foregroundDecoration: big
+              ? BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Osu.pink, width: 2.4))
+              : null,
+          child: Center(
+              child: PhosphorIcon(icon,
+                  size: size * 0.42,
+                  color: active ? ink : ink.withValues(alpha: 0.4),
+                  duotoneSecondaryOpacity: solid ? 1 : 0.2)),
         ),
       ),
     );
   }
 }
 
-/// Đường tua: đã nghe màu hồng, chưa nghe màu xanh.
+/// Đường tua: đã nghe màu hồng, chưa nghe xám nhạt.
 SliderThemeData osuSlider(SliderThemeData base) => base.copyWith(
       activeTrackColor: Osu.pink,
-      inactiveTrackColor: Osu.cyan,
-      thumbColor: Osu.pink,
+      inactiveTrackColor: Osu.dark ? Colors.white24 : Colors.black12,
+      thumbColor: Osu.dark ? Lux.goldOnBlack : Lux.ink,
       overlayColor: const Color(0x33FF66AB),
-      trackHeight: 3.5,
-      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+      trackHeight: 6,
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
     );
 
 /// Ảnh bìa tròn với vòng cột nhạc. Cột chạy theo nhịp trang trí khi đang phát (không đo từ âm thanh thật).
@@ -272,29 +225,22 @@ class _BarsPainter extends CustomPainter {
     final room = size.width / 2 - radius - 6;
     const n = 96;
     final phase = t.value * math.pi * 2;
-    final pink = Paint()
-      ..color = Osu.pink
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    final cyan = Paint()
-      ..color = Osu.cyan
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
+    const tones = [Osu.pink, Color(0xFFB877D8), Osu.purple, Color(0xFF3FC7E0), Color(0xFFC6A15B)];
+    final paints = [
+      for (final c in tones)
+        Paint()
+          ..color = c
+          ..strokeWidth = 3.4
+          ..strokeCap = StrokeCap.round
+    ];
     for (var i = 0; i < n; i++) {
       final a = i / n * math.pi * 2;
       final k = 0.5 + 0.28 * math.sin(a * 5 + phase * 3) + 0.22 * math.sin(a * 11 - phase * 5);
       final d = Offset(math.cos(a), math.sin(a));
       final from = radius + 8;
       canvas.drawLine(center + d * from, center + d * (from + 3 + k.clamp(0.0, 1.0) * (room - 6)),
-          (i ~/ 12).isEven ? pink : cyan);
+          paints[i * tones.length ~/ n]);
     }
-    canvas.drawCircle(
-        center,
-        size.width / 2 - 1,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = const Color(0x40FF66AB));
   }
 
   @override
@@ -310,4 +256,55 @@ class OsuText extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DefaultTextStyle(
       style: theme.textTheme.bodyMedium!, child: IconTheme(data: theme.iconTheme, child: child));
+}
+
+/// Nền của mục Nhạc: hai vệt màu nhạt và tam giác mờ, vẽ một lần.
+class OsuBackdrop extends StatelessWidget {
+  const OsuBackdrop({super.key, required this.dark, required this.image});
+  final bool dark;
+
+  /// Có ảnh nền phía sau thì chỉ phủ một lớp mỏng để vẫn thấy ảnh.
+  final bool image;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+      child: RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _TrianglesPainter(dark, image))));
+}
+
+class _TrianglesPainter extends CustomPainter {
+  _TrianglesPainter(this.dark, this.image);
+  final bool dark;
+  final bool image;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final all = Offset.zero & size;
+    final base = dark ? const Color(0xFF12111A) : const Color(0xFFF5F1EA);
+    canvas.drawRect(all, Paint()..color = base.withValues(alpha: image ? (dark ? 0.82 : 0.6) : 1));
+    void glow(Alignment at, Color c) => canvas.drawRect(
+        all,
+        Paint()
+          ..shader = RadialGradient(center: at, radius: 1.1, colors: [c.withValues(alpha: dark ? 0.16 : 0.2), c.withValues(alpha: 0)])
+              .createShader(all));
+    glow(Alignment.topLeft, Osu.pink);
+    glow(Alignment.centerRight, const Color(0xFF3FC7E0));
+    final rnd = math.Random(7);
+    const tones = [Osu.pink, Color(0xFF3FC7E0), Color(0xFFC6A15B)];
+    for (var i = 0; i < 44; i++) {
+      final x = rnd.nextDouble() * size.width, y = rnd.nextDouble() * size.height, s = 14 + rnd.nextDouble() * 56;
+      canvas.drawPath(
+          Path()
+            ..moveTo(x, y - s * 0.58)
+            ..lineTo(x + s / 2, y + s * 0.29)
+            ..lineTo(x - s / 2, y + s * 0.29)
+            ..close(),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4
+            ..color = tones[rnd.nextInt(3)].withValues(alpha: 0.12 + rnd.nextDouble() * 0.18));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TrianglesPainter o) => o.dark != dark || o.image != image;
 }
