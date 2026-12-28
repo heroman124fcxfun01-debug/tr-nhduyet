@@ -96,6 +96,10 @@ jobs:
                   '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n'
                   '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n'
                   '    <application', 1)
+          if "APP_BROWSER" not in xml:
+              launcher = '<category android:name="android.intent.category.LAUNCHER"/>'
+              assert launcher in xml, "khong thay LAUNCHER trong manifest"
+              xml = xml.replace(launcher, launcher + '\n                <category android:name="android.intent.category.APP_BROWSER"/>', 1)
           if "BROWSABLE" not in xml:
               xml = xml.replace("</activity>",
                   '    <intent-filter>\n'
