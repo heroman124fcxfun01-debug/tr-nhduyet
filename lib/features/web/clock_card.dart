@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/lux.dart';
+import '../../core/widgets/lux_widgets.dart' show luxPanel;
 
 /// Khung đồng hồ đầu trang chủ: lời chào, giờ, thứ ngày và bức tranh sông núi đen trắng bên cạnh.
 class ClockCard extends StatefulWidget {
