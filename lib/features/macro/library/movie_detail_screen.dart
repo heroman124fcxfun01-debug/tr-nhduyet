@@ -56,6 +56,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   final _store = MacroStore.instance;
   MacroInfo? _ext;
   List<Episode> _episodes = [];
+
+  /// Movie, OVA, phần khác của bộ này, tìm theo tên trong cùng nguồn.
+  List<MovieItem> _related = const [];
+  bool _relatedAsked = false;
   bool _loading = true;
   String _error = '';
   bool _descOpen = false;
@@ -328,6 +332,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       Future<void>.delayed(const Duration(milliseconds: 250), () {
         if (mounted && !_stop) _loadOptions();
       });
+      Future<void>.delayed(const Duration(milliseconds: 700), () {
+        if (mounted && !_stop) _loadRelated(ext);
+      });
       // Đã có bìa và mô tả từ lần trước thì khỏi chạy lại nguồn.
       if (refresh || item.description.isEmpty || item.cover.isEmpty) {
         _store.detail(ext, item).then((_) {
@@ -342,6 +349,72 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       });
       await _store.markLink(item, lost: true);
     }
+  }
+
+  Future<void> _loadRelated(MacroInfo ext) async {
+    if (_relatedAsked) return;
+    _relatedAsked = true;
+    try {
+      final found = await _store.related(ext, item, stale: () => _stop || !mounted);
+      if (mounted && found.isNotEmpty) setState(() => _related = found);
+    } catch (_) {
+      // Tìm không được thì thôi, trang phim vẫn dùng bình thường.
+    }
+  }
+
+  /// Khung "Movie & phần khác": mỗi dòng một phim cùng tên, bấm là mở trang phim đó.
+  Widget _relatedBox() {
+    if (_related.isEmpty) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GlassBox(
+        blur: 0,
+        radius: 20,
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Movie & phần khác · ${_related.length}',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 132),
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                physics: const ClampingScrollPhysics(),
+                itemCount: _related.length,
+                itemBuilder: (_, i) {
+                  final it = _related[i];
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _openTwin(it),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        children: [
+                          CoverImage(it.cover, referer: _ext?.site ?? '', width: 28, height: 38, radius: 5),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(it.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11.5, height: 1.25, fontWeight: FontWeight.w800)),
+                          ),
+                          PhosphorIcon(PhosphorIconsDuotone.caretRight, size: 14, color: cs.onSurfaceVariant),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   int get _targetIndex => item.watching && _episodes.isNotEmpty
@@ -1856,6 +1929,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    _relatedBox(),
                     _twinBox(),
                     if (_error.isNotEmpty)
                       Padding(
@@ -1897,13 +1971,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                                 children: [
                                   _episodeHeader(),
                                   const SizedBox(height: 10),
-                                  SizedBox(
-                                    height: 88,
-                                    // Mỗi ô tập tự hiện lần lượt nên không làm mờ cả khối.
-                                    child: _episodes.isEmpty
-                                        ? null
-                                        : SingleChildScrollView(child: _episodeWrap()),
-                                  ),
+                                  _episodeArea(),
                                 ],
                               ),
                             ),
@@ -1922,6 +1990,16 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 
   /// Tiêu đề danh sách tập kèm một ô trắng gõ số tập và nút mũi tên bên cạnh.
+  /// Cao theo số ô đang hiện (tập cuối không bị khuất), tối đa 4 hàng rồi mới cuộn.
+  Widget _episodeArea() {
+    final row = MediaQuery.textScalerOf(context).scale(11) * 1.45 + 10;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: row * 2 + 8, maxHeight: row * 4 + 24),
+      // Mỗi ô tập tự hiện lần lượt nên không làm mờ cả khối.
+      child: _episodes.isEmpty ? const SizedBox.shrink() : SingleChildScrollView(child: _episodeWrap()),
+    );
+  }
+
   Widget _episodeHeader() {
     return Row(
       children: [
@@ -2149,7 +2227,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   /// Tùy chọn phát xếp ngang, lướt để chọn, nằm ngay trên khung tập.
   // Chừa sẵn chỗ: link 1080p, V2... đến sau chỉ mờ vào, không đẩy các khung khác.
   Widget _optionsRow() => SizedBox(
-        height: MediaQuery.textScalerOf(context).scale(14) + 44,
+        height: MediaQuery.textScalerOf(context).scale(10) * 1.4 + MediaQuery.textScalerOf(context).scale(10.5) * 1.45 + 34,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 260),
           child: KeyedSubtree(
@@ -2187,8 +2265,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           ),
           const SizedBox(height: 6),
           SizedBox(
-            height: 28,
+            height: MediaQuery.textScalerOf(context).scale(10.5) * 1.45 + 14,
             child: ListView(
+              padding: const EdgeInsets.only(bottom: 4),
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
               children: [

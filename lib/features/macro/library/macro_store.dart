@@ -638,6 +638,47 @@ class MacroStore extends ChangeNotifier {
     ];
   }
 
+  /// Tên gốc của bộ phim, bỏ đuôi "phần 2", "movie", "OVA", ngoặc... để tìm các phần khác.
+  static String baseTitle(String title) {
+    var s = title.replaceAll(RegExp(r'\(.*?\)|\[.*?\]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final lead = RegExp(r'^(phim )?(dien anh|the movie|movie|ova)\b[ :\-–]*').firstMatch(foldVietnamese(s));
+    if (lead != null && foldVietnamese(s).length == s.length) s = s.substring(lead.end).trim();
+    final folded = foldVietnamese(s);
+    if (folded.length != s.length) return s;
+    final cut = RegExp(r':| [-–—|] |\b(phan|season|mua|ss|tap) ?\d+\b|\b(the )?movie\b|\bova\b|\b(ban )?dien anh\b|'
+        r'\bngoai truyen\b|\bdac biet\b|\bthuyet minh\b|\bvietsub\b|\blong tieng\b|\bfull hd\b|\b4k\b');
+    for (final m in cut.allMatches(folded)) {
+      final head = s.substring(0, m.start).trim();
+      if (head.length >= 4) {
+        s = head;
+        break;
+      }
+    }
+    // "Tiên Nghịch 2" → "Tiên Nghịch"; tên một chữ thì giữ nguyên.
+    final num = RegExp(r' (\d{1,2}|II|III|IV)$').firstMatch(s);
+    if (num != null && s.substring(0, num.start).contains(' ')) s = s.substring(0, num.start);
+    return s;
+  }
+
+  static final _movieMark = RegExp(r'\b(movie|ova|dien anh)\b');
+
+  final Map<String, List<MovieItem>> _relatedCache = {};
+
+  /// Các phần khác của cùng bộ (movie, OVA, phần mới...) tìm theo tên ngay trong nguồn đó.
+  /// Movie xếp trước. Nguồn không có tìm kiếm thì trả về danh sách rỗng.
+  Future<List<MovieItem>> related(MacroInfo ext, MovieItem item, {bool Function()? stale}) async {
+    if (ext.scripts['search'] == null) return const [];
+    final base = baseTitle(item.title);
+    final k = titleKey(base);
+    if (k.length < 4) return const [];
+    final found = _relatedCache['${ext.id}|$k'] ??= _page(
+            ext, await _run(ext, _script(ext, 'search'), [base, ''], stale: stale, low: true))
+        .items;
+    final same = [for (final i in found) if (i.url != item.url && titleKey(i.title).contains(k)) i];
+    bool movie(MovieItem i) => _movieMark.hasMatch(foldVietnamese(i.title));
+    return [...same.where(movie), ...same.where((i) => !movie(i))].take(20).toList();
+  }
+
   /// Bỏ phim khỏi tủ, xóa luôn tiến độ.
   // ------------------------------------------------------------ sửa thông tin, gộp nguồn
 
