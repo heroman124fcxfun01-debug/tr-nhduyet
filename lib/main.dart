@@ -307,6 +307,7 @@ class _ShellState extends State<Shell>
                   AppTab.macro => _nav.hubTab != 2,
                   AppTab.music => MusicScreen.library?.call() ?? false,
                 },
+                light: (i) => AppTab.values[i] == AppTab.music,
                 children: _pages,
               ),
             ),

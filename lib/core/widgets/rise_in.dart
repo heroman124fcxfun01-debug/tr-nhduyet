@@ -38,6 +38,7 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
       CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
 
   int _stamp = -1; // -1 = chưa chạy lần nào
+  bool _light = false; // trang nhẹ: chỉ trượt lên, xem PageStamp.light
   Timer? _wait;
 
   @override
@@ -45,6 +46,7 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
     super.didChangeDependencies();
     final page = PageStamp.of(context);
     final stamp = page?.stamp ?? 0;
+    _light = page?.light ?? false;
     if (stamp == _stamp) return;
     final first = _stamp < 0;
     _stamp = stamp;
@@ -66,7 +68,11 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
     } else if (!widget.animate) {
       return;
     }
-    _play(now ? Duration.zero : Duration(milliseconds: widget.index.clamp(0, 6) * 100));
+    final step = widget.index.clamp(0, 6);
+    // Trang nhẹ: đợi trang cũ (có thể là trang web) gỡ khỏi màn xong rồi mới bắt đầu trượt.
+    _play(now
+        ? Duration.zero
+        : Duration(milliseconds: _light ? 110 + step * 50 : step * 100));
   }
 
   void _play(Duration delay) {
@@ -91,6 +97,13 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    if (_light) {
+      return AnimatedBuilder(
+        animation: _t,
+        child: RepaintBoundary(child: widget.child),
+        builder: (_, child) => Transform.translate(offset: Offset(0, (1 - _t.value) * 28), child: child),
+      );
+    }
     // Nội dung vẽ một lần vào RepaintBoundary rồi chỉ dịch/mờ như tấm ảnh: không vẽ lại thẻ phim mỗi khung hình.
     return FadeTransition(
       opacity: _t,

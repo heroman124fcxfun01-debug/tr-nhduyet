@@ -4,15 +4,19 @@ import 'package:flutter/material.dart';
 
 /// Số lần trang này được mở. Đổi số thì các khối [RiseIn] bên trong nổi lên lại lần lượt.
 class PageStamp extends InheritedWidget {
-  const PageStamp({super.key, required this.stamp, required super.child});
+  const PageStamp({super.key, required this.stamp, this.light = false, required super.child});
 
   final int stamp;
+
+  /// Trang nặng (nhiều ảnh bìa, có thanh kính): các khối chỉ trượt lên, không mờ dần / phóng to,
+  /// nên khỏi phải dựng thêm lớp vẽ riêng ở mỗi khung hình.
+  final bool light;
 
   static PageStamp? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PageStamp>();
 
   @override
-  bool updateShouldNotify(PageStamp old) => old.stamp != stamp;
+  bool updateShouldNotify(PageStamp old) => old.stamp != stamp || old.light != light;
 }
 
 /// Xếp nhiều trang chồng nhau và giữ nguyên trạng thái của tất cả (trang web không bị dựng lại).
@@ -25,6 +29,7 @@ class SlideStack extends StatefulWidget {
     required this.index,
     required this.children,
     this.cascade,
+    this.light,
   });
 
   final int index;
@@ -32,6 +37,9 @@ class SlideStack extends StatefulWidget {
 
   /// Trang [index] lúc này có hiện theo từng khối hay không.
   final bool Function(int index)? cascade;
+
+  /// Trang [index] dùng hiệu ứng nhẹ (xem [PageStamp.light]).
+  final bool Function(int index)? light;
 
   @override
   State<SlideStack> createState() => _SlideStackState();
@@ -102,6 +110,7 @@ class _SlideStackState extends State<SlideStack>
                     color: Theme.of(context).scaffoldBackgroundColor,
                     child: PageStamp(
                       stamp: _stamps[i],
+                      light: widget.light?.call(i) ?? false,
                       child: RepaintBoundary(child: widget.children[i]),
                     ),
                   ),
