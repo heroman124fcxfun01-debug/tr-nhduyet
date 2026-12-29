@@ -147,12 +147,10 @@ class _ShellState extends State<Shell>
   StreamSubscription<Uri>? _linkSub;
 
   /// Link http/https mở từ app khác (khi Catweb là trình duyệt mặc định).
-  Future<void> _listenLinks() async {
+  void _listenLinks() {
     try {
-      final links = AppLinks();
-      final first = await links.getInitialLink();
-      if (first != null) _onLink(first);
-      _linkSub = links.uriLinkStream.listen(_onLink);
+      // uriLinkStream đã phát cả link lúc mở app (app_links 6): gọi thêm getInitialLink là mở hai thẻ.
+      _linkSub = AppLinks().uriLinkStream.listen(_onLink);
     } catch (_) {}
   }
 
