@@ -3,7 +3,6 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -129,11 +128,11 @@ class _WebScreenState extends State<WebScreen> {
       return;
     }
     if (_freeze.hidden(t)) return; // đang ẩn thì chụp ra trắng: giữ ảnh cũ
-    await _shot(t).timeout(const Duration(milliseconds: 700), onTimeout: () => null);
+    await _grab(t).timeout(const Duration(milliseconds: 700), onTimeout: () => null);
   }
 
   /// Ảnh chụp phần đang thấy của [t]; cũng dùng làm hình thu nhỏ của tab.
-  Future<Uint8List?> _shot(BrowserTab t) async {
+  Future<Uint8List?> _grab(BrowserTab t) async {
     final c = t.controller;
     if (c == null) return null;
     try {
@@ -151,7 +150,7 @@ class _WebScreenState extends State<WebScreen> {
   final ValueNotifier<int> _freezeN = ValueNotifier<int>(0);
   late final FreezeCore _freeze = FreezeCore(
     capture: (who) async {
-      final b = await _shot(who as BrowserTab);
+      final b = await _grab(who as BrowserTab);
       // Giải mã trước để ảnh hiện đúng khung hình trang thật biến mất.
       if (b == null || !mounted) return null;
       await precacheImage(MemoryImage(b), context);
