@@ -424,7 +424,47 @@ class VideoCtl extends ChangeNotifier {
     } catch (e) {}
   }
 
+  // Ảnh chụp màn của app không lấy được hình video (đen thui): vẽ khung hình đang chiếu ra canvas
+  // đè đúng lên video một nhịp, chụp xong app gọi gỡ.
+  var snaps = [];
+  function unsnap() {
+    snaps.forEach(function (c) { c.remove(); });
+    snaps = [];
+  }
+  function snap() {
+    unsnap();
+    var vs = document.getElementsByTagName('video');
+    for (var i = 0; i < vs.length && snaps.length < 4; i++) {
+      var v = vs[i], r = v.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight;
+      if (v.readyState < 2 || !vw || !vh || r.width < 40 || r.height < 30 || !v.parentNode ||
+          r.bottom <= 0 || r.top >= window.innerHeight) continue;
+      try {
+        var c = document.createElement('canvas');
+        c.setAttribute('data-cwsnap', '');
+        c.width = Math.min(vw, Math.round(r.width * Math.min(window.devicePixelRatio || 1, 2)));
+        c.height = Math.max(1, Math.round(c.width * vh / vw));
+        c.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, c.width, c.height);
+        var st = getComputedStyle(v);
+        c.style.cssText = 'position:absolute;margin:0;padding:0;border:0;max-width:none;max-height:none;' +
+          'pointer-events:none;object-fit:' + (st.objectFit || 'contain') + ';';
+        if (st.zIndex !== 'auto') c.style.zIndex = st.zIndex;
+        v.parentNode.insertBefore(c, v.nextSibling);
+        c.style.left = '0px';
+        c.style.top = '0px';
+        var r0 = c.getBoundingClientRect();
+        c.style.width = r.width + 'px';
+        c.style.height = r.height + 'px';
+        c.style.left = (r.left - r0.left) + 'px';
+        c.style.top = (r.top - r0.top) + 'px';
+        snaps.push(c);
+      } catch (e) {}
+    }
+    if (snaps.length) setTimeout(unsnap, 1500); // phòng khi app không gọi gỡ
+  }
+
   function apply(m) {
+    if (m.op === 'snap') { snap(); return; }
+    if (m.op === 'unsnap') { unsnap(); return; }
     if (m.op === 'exit') { exitFake(); return; }
     if (m.op === 'page') { showPage(); return; }
     if (m.op === 'learn') { learning = !!m.v; return; }

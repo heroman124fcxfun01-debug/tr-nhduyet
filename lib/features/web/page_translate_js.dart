@@ -122,7 +122,7 @@ const String pageTranslateJs = r'''
     var list = document.querySelectorAll('img, canvas');
     for (var i = 0; i < list.length && out.length < 12; i++) {
       var el = list[i], r = el.getBoundingClientRect();
-      if (r.width < 150 || r.height < 100) continue;
+      if (r.width < 150 || r.height < 100 || el.hasAttribute('data-cwsnap')) continue;
       if (r.bottom <= v.y || r.top >= v.y + v.h || r.right <= v.x || r.left >= v.x + v.w) continue;
       var st = getComputedStyle(el);
       if (st.visibility === 'hidden' || st.opacity === '0') continue;
@@ -237,7 +237,7 @@ const String pageTranslateJs = r'''
       text = true;
       for (var j = 0; j < m.addedNodes.length; j++) {
         var n = m.addedNodes[j];
-        if (n.nodeName === 'CANVAS' || n.nodeName === 'IMG') idle(600);
+        if (n.nodeName === 'IMG' || (n.nodeName === 'CANVAS' && !n.hasAttribute('data-cwsnap'))) idle(600);
       }
     }
     if (text) later(350);

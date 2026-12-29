@@ -136,7 +136,13 @@ class _WebScreenState extends State<WebScreen> {
   Future<Uint8List?> _grab(BrowserTab t) async {
     final c = t.controller;
     if (c == null) return null;
+    final video = web.videoCtl;
     try {
+      if (video) {
+        // Cho trang vẽ khung hình video đang chiếu lên trên, không thì ảnh chụp ra ô đen.
+        await VideoCtl.send(c, 'snap');
+        await Future<void>.delayed(const Duration(milliseconds: 90));
+      }
       final b = await c.takeScreenshot(
           screenshotConfiguration:
               ScreenshotConfiguration(compressFormat: CompressFormat.JPEG, quality: 80));
@@ -144,6 +150,8 @@ class _WebScreenState extends State<WebScreen> {
       return b;
     } catch (_) {
       return null;
+    } finally {
+      if (video) unawaited(VideoCtl.send(c, 'unsnap'));
     }
   }
 
@@ -773,7 +781,7 @@ class _WebScreenState extends State<WebScreen> {
     if (_freezable) {
       _openingSearch = true;
       _searchHeld = true;
-      await _freeze.hold(_tab);
+      await _freeze.hold(_tab, wait: const Duration(milliseconds: 350));
       _openingSearch = false;
       if (!mounted) return;
     }
@@ -1203,7 +1211,7 @@ class _WebScreenState extends State<WebScreen> {
     final held = _freezable;
     if (held) {
       _openingMenu = true;
-      await _freeze.hold(_tab);
+      await _freeze.hold(_tab, wait: const Duration(milliseconds: 350));
       _openingMenu = false;
       if (!mounted) return;
     }
