@@ -456,15 +456,26 @@ class _WebScreenState extends State<WebScreen> {
     _tabs.last.fromSource = true;
   }
 
+  /// Bìa mà "Lưu vào Tủ phim" sẽ cập nhật: đúng phim đang mở, hoặc bìa của tab nếu trang đã đổi
+  /// tên miền. Đang ở phim khác trên cùng trang thì null (tạo bìa mới, không đè bìa cũ).
+  String? _shelfKeyFor(BrowserTab t) {
+    final store = MacroStore.instance;
+    final found = store.webFilm(t.title, t.url, preferKey: t.shelfKey);
+    if (found != null) return found.key;
+    final own = t.shelfKey == null ? null : store.shelf[t.shelfKey];
+    return own != null && siteOf(own.resumeUrl) != siteOf(t.url) ? own.key : null;
+  }
+
   /// Lưu trang phim đang xem vào Tủ phim (hoặc cập nhật link nếu đã lưu).
   Future<void> _saveToShelf(BrowserTab t) async {
     final c = t.controller;
     if (c == null) return;
     final meta = await WatchTracker.pageMeta(c, t.title);
     final store = MacroStore.instance;
-    final had = t.shelfKey != null && store.shelf.containsKey(t.shelfKey);
+    final key = _shelfKeyFor(t);
+    final had = key != null && store.shelf.containsKey(key);
     final item = await store.saveWebLink(
-        url: t.url, title: meta.title, cover: meta.cover, key: t.shelfKey);
+        url: t.url, title: meta.title, cover: meta.cover, key: key);
     item.pageTitle = t.title;
     await store.saveShelf();
     t.shelfKey = item.key;
@@ -1109,7 +1120,7 @@ class _WebScreenState extends State<WebScreen> {
         }, filled: marked),
       if (!t.isStart && t.url.startsWith('http'))
         NeoMenuItem(
-            t.shelfKey != null && MacroStore.instance.shelf.containsKey(t.shelfKey)
+            _shelfKeyFor(t) != null
                 ? 'Cập nhật link trong Tủ phim'
                 : 'Lưu vào Tủ phim',
             PhosphorIconsDuotone.filmReel,
