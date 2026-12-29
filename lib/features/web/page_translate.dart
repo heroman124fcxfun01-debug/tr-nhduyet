@@ -269,16 +269,6 @@ class PageTranslator extends ChangeNotifier {
     if (data == null) return;
     final rgba = data.buffer.asUint8List();
 
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/cw_dich_${identityHashCode(this)}.jpg');
-    await file.writeAsBytes(shot);
-    final List<TextBlock> blocks;
-    try {
-      blocks = await _recognize(file.path);
-    } finally {
-      unawaited(file.delete().then<void>((_) {}, onError: (Object _) {}));
-    }
-
     final vv = info['vv'] as Map<String, dynamic>;
     double n(Object? x) => (x as num).toDouble();
     final view =
@@ -287,6 +277,20 @@ class PageTranslator extends ChangeNotifier {
       for (final m in found)
         ImgRect(id: (m['id'] as num).toInt(), left: n(m['l']), top: n(m['t']), right: n(m['r']), bottom: n(m['b']))
     ];
+
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/cw_dich_${identityHashCode(this)}.jpg');
+    await file.writeAsBytes(shot);
+    final List<TextBlock> blocks;
+    try {
+      blocks = await _recognize(
+          file.path,
+          (b) => placeInImage(view, images, b.boundingBox.left, b.boundingBox.top, b.boundingBox.right,
+                  b.boundingBox.bottom, shotH: height.toDouble()) !=
+              null);
+    } finally {
+      unawaited(file.delete().then<void>((_) {}, onError: (Object _) {}));
+    }
 
     final boxes = <Map<String, Object>>[];
     for (final b in blocks) {
@@ -333,7 +337,8 @@ class PageTranslator extends ChangeNotifier {
     return (await r.processImage(InputImage.fromFilePath(path))).blocks;
   }
 
-  Future<List<TextBlock>> _recognize(String path) async {
+  /// [inImage]: chỉ chữ nằm trong ảnh mới tính khi đoán loại chữ, không tính chữ chung quanh của trang.
+  Future<List<TextBlock>> _recognize(String path, bool Function(TextBlock) inImage) async {
     final known = switch (source) {
       'ja' => TextRecognitionScript.japanese,
       'ko' => TextRecognitionScript.korean,
@@ -343,7 +348,8 @@ class PageTranslator extends ChangeNotifier {
     if (known != null) return _read(known, path);
     // Chưa biết chữ trong ảnh là loại nào: thử Latin trước, gần như không đọc được gì thì thử CJK.
     final latin = await _read(TextRecognitionScript.latin, path);
-    int count(List<TextBlock> l, RegExp re) => l.fold(0, (n, b) => n + re.allMatches(b.text).length);
+    int count(List<TextBlock> l, RegExp re) =>
+        l.fold(0, (n, b) => inImage(b) ? n + re.allMatches(b.text).length : n);
     if (count(latin, RegExp(r'[A-Za-z]')) >= 24) return latin;
     for (final (script, re) in [
       (TextRecognitionScript.japanese, RegExp(r'[぀-ヿ]')),
