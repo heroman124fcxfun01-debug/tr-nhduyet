@@ -253,10 +253,10 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  NeoSurfacePillButton(
-                      text: 'Hủy', height: 38, onTap: () => Navigator.of(ctx).pop()),
+                  Expanded(child: NeoSurfacePillButton(
+                      text: 'Hủy', height: 38, onTap: () => Navigator.of(ctx).pop())),
                   const SizedBox(width: 10),
-                  NeoPrimaryButton(
+                  Expanded(child: NeoPrimaryButton(
                     text: busy ? 'Đang tải...' : 'Thêm',
                     height: 38,
                     enabled: !busy,
@@ -277,7 +277,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                         });
                       }
                     },
-                  ),
+                  )),
                 ],
               ),
             ],
@@ -1524,10 +1524,10 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                 ),
               const SizedBox(height: 14),
               Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                NeoSurfacePillButton(
-                    text: 'Hủy', height: 38, onTap: () => Navigator.of(ctx).pop()),
+                Expanded(child: NeoSurfacePillButton(
+                    text: 'Hủy', height: 38, onTap: () => Navigator.of(ctx).pop())),
                 const SizedBox(width: 10),
-                NeoPrimaryButton(
+                Expanded(child: NeoPrimaryButton(
                   text: 'Thêm',
                   height: 38,
                   onTap: () async {
@@ -1542,7 +1542,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                     nav.pop();
                     if (mounted && !added) showToast(context, 'Trang này đã có rồi.');
                   },
-                ),
+                )),
               ]),
             ],
           ),
@@ -1567,16 +1567,16 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             TextField(controller: name, autofocus: true),
             const SizedBox(height: 14),
             Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              NeoSurfacePillButton(text: 'Hủy', height: 38, onTap: () => Navigator.of(ctx).pop()),
+              Expanded(child: NeoSurfacePillButton(text: 'Hủy', height: 38, onTap: () => Navigator.of(ctx).pop())),
               const SizedBox(width: 10),
-              NeoPrimaryButton(
+              Expanded(child: NeoPrimaryButton(
                 text: 'Lưu',
                 height: 38,
                 onTap: () {
                   _store.renameWebSource(w['url']!, name.text);
                   Navigator.of(ctx).pop();
                 },
-              ),
+              )),
             ]),
           ],
         ),
@@ -1825,8 +1825,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                         await _store.uninstall(e);
                       },
                     ),
-                    const Spacer(),
-                    NeoPrimaryButton(
+                    const SizedBox(width: 10),
+                    Expanded(child: NeoPrimaryButton(
                       text: 'Lưu',
                       height: 38,
                       onTap: () async {
@@ -1844,7 +1844,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                         Navigator.of(ctx).pop();
                         await _store.saveConfig(e);
                       },
-                    ),
+                    )),
                   ],
                 ),
               ],

@@ -245,10 +245,10 @@ Future<void> showEditInfoSheet(BuildContext context, MovieItem item,
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  NeoSurfacePillButton(
-                      text: 'Hủy', height: 38, onTap: () => Navigator.of(ctx).pop()),
+                  Expanded(child: NeoSurfacePillButton(
+                      text: 'Hủy', height: 38, onTap: () => Navigator.of(ctx).pop())),
                   const SizedBox(width: 10),
-                  NeoPrimaryButton(
+                  Expanded(child: NeoPrimaryButton(
                     text: 'Lưu',
                     height: 38,
                     onTap: () async {
@@ -259,7 +259,7 @@ Future<void> showEditInfoSheet(BuildContext context, MovieItem item,
                           clearCover: clear);
                       if (ctx.mounted) Navigator.of(ctx).pop();
                     },
-                  ),
+                  )),
                 ],
               ),
             ],
@@ -482,10 +482,10 @@ Future<bool> showMergeSheet(
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  NeoSurfacePillButton(
-                      text: 'Hủy', height: 38, onTap: () => Navigator.of(ctx).pop()),
+                  Expanded(child: NeoSurfacePillButton(
+                      text: 'Hủy', height: 38, onTap: () => Navigator.of(ctx).pop())),
                   const SizedBox(width: 10),
-                  NeoPrimaryButton(
+                  Expanded(child: NeoPrimaryButton(
                     text: manage ? 'Lưu' : 'Gộp',
                     height: 38,
                     onTap: () async {
@@ -498,7 +498,7 @@ Future<bool> showMergeSheet(
                       saved = true;
                       if (ctx.mounted) Navigator.of(ctx).pop();
                     },
-                  ),
+                  )),
                 ],
               ),
             ],

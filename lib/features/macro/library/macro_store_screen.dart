@@ -216,12 +216,12 @@ class _MacroStoreScreenState extends State<MacroStoreScreen> {
             if (have != null && !update)
               const Text('Đã cài', style: TextStyle(fontSize: 11.5))
             else
-              NeoPrimaryButton(
+              SizedBox(width: 96, child: NeoPrimaryButton(
                 text: busy ? '...' : (update ? 'Cập nhật' : 'Cài'),
                 height: 30,
                 enabled: !busy,
                 onTap: () => _install(info),
-              ),
+              )),
           ],
         ),
       ),
