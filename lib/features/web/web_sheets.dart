@@ -572,7 +572,7 @@ class _ShieldSheetState extends State<_ShieldSheet> {
                     NeoSwitchRow(
                       icon: PhosphorIconsDuotone.eyeSlash,
                       title: 'Ẩn khung quảng cáo',
-                      subtitle: 'Che chỗ trống quảng cáo để lại',
+                      subtitle: 'Ẩn cả banner và nút quảng cáo nổi trên trang',
                       value: web.cosmetic,
                       onChanged: (v) {
                         web.cosmetic = v;

@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/bg_audio.dart';
 import 'adblock.dart';
+import 'web_skin.dart';
 
 /// Công cụ tìm kiếm khi gõ chữ vào thanh địa chỉ.
 class SearchEngine {
@@ -160,6 +161,9 @@ class WebState extends ChangeNotifier {
   bool desktop = false;
   /// Chế độ tối cho trang web (đảo màu trang, giữ nguyên ảnh và video).
   bool darkWeb = false;
+
+  /// Nền trang web theo giao diện app (tắt được trong menu ba chấm).
+  bool pageSkin = true;
   bool pullRefresh = true;
 
   /// Vẽ trang web trực tiếp bằng lớp gốc của Android (cuộn mượt như trình duyệt thường).
@@ -221,6 +225,7 @@ class WebState extends ChangeNotifier {
         bgAudio = j['bgAudio'] != false;
         desktop = j['desktop'] == true;
         darkWeb = j['darkWeb'] == true;
+        pageSkin = j['pageSkin'] != false;
         pullRefresh = j['pullRefresh'] != false;
         directDraw = j['directDraw'] != false;
         httpsUpgrade = j['httpsUpgrade'] != false;
@@ -282,6 +287,7 @@ class WebState extends ChangeNotifier {
           'bgAudio': bgAudio,
           'desktop': desktop,
           'darkWeb': darkWeb,
+          'pageSkin': pageSkin,
           'pullRefresh': pullRefresh,
           'directDraw': directDraw,
           'httpsUpgrade': httpsUpgrade,
@@ -517,9 +523,33 @@ class WebState extends ChangeNotifier {
 
   void setDarkWeb(bool v) {
     darkWeb = v;
-    notifyListeners();
-    save();
+    changed();
   }
+
+  void setPageSkin(bool v) {
+    pageSkin = v;
+    changed();
+  }
+
+  static const skinGroup = 'cw_skin';
+
+  /// Script nền theo app và ẩn quảng cáo nổi, chạy khi trang tải xong khung.
+  List<UserScript> get skinUserScripts => [
+        if (pageSkin && !darkWeb)
+          UserScript(
+            groupName: skinGroup,
+            source: pageSkinOnJs,
+            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+            forMainFrameOnly: true,
+          ),
+        if (adblock && cosmetic)
+          UserScript(
+            groupName: skinGroup,
+            source: floatingAdScript(exceptHosts),
+            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+            forMainFrameOnly: true,
+          ),
+      ];
 
   void setDesktop(bool value) {
     desktop = value;

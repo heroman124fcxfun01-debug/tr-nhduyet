@@ -43,6 +43,7 @@ import 'adblock.dart';
 import 'signin_guard.dart';
 import 'start_page.dart';
 import 'web_sheets.dart';
+import 'web_skin.dart';
 import 'web_touch.dart';
 import 'backup.dart';
 import '../../core/cookies.dart';
@@ -417,6 +418,12 @@ class _WebScreenState extends State<WebScreen> {
           final hide = web.cosmeticUserScript;
           if (hide != null) c.addUserScript(userScript: hide);
         });
+        c.removeUserScriptsByGroupName(groupName: WebState.skinGroup).then((_) async {
+          for (final s in web.skinUserScripts) {
+            await c.addUserScript(userScript: s);
+          }
+        });
+        c.evaluateJavascript(source: web.pageSkin && !web.darkWeb ? pageSkinOnJs : pageSkinOffJs);
       }
     }
     _syncNav();
@@ -1145,6 +1152,8 @@ class _WebScreenState extends State<WebScreen> {
           tab.controller?.reload();
         }
       }),
+      NeoMenuItem(web.pageSkin ? 'Tắt nền theo giao diện app' : 'Bật nền theo giao diện app',
+          PhosphorIconsDuotone.swatches, () => web.setPageSkin(!web.pageSkin)),
       NeoMenuItem(
           web.darkWeb ? 'Tắt chế độ tối cho trang web' : 'Bật chế độ tối cho trang web',
           web.darkWeb ? PhosphorIconsDuotone.sun : PhosphorIconsDuotone.moon, () {
@@ -1630,6 +1639,7 @@ class _WebScreenState extends State<WebScreen> {
         forMainFrameOnly: false,
       ),
       if (web.cosmeticUserScript case final hide?) hide,
+      ...web.skinUserScripts,
       UserScript(
         source: _outsideChallenge(BgAudio.js),
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
@@ -1756,6 +1766,11 @@ class _WebScreenState extends State<WebScreen> {
       onLoadStop: (c, url) async {
         if (stale()) return;
         if (web.darkWeb) c.evaluateJavascript(source: darkWebOnJs);
+        // Cửa sổ do trang mở không nhận script gắn sẵn: chạy lại ở đây (chạy hai lần cũng không sao).
+        if (web.pageSkin && !web.darkWeb) c.evaluateJavascript(source: pageSkinOnJs);
+        if (web.adblock && web.cosmetic) {
+          c.evaluateJavascript(source: floatingAdScript(web.exceptHosts));
+        }
         _sampleChrome(t, const Duration(milliseconds: 80));
         final back = await c.canGoBack();
         final fwd = await c.canGoForward();
