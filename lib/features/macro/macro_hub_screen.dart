@@ -1307,7 +1307,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         padding: EdgeInsets.fromLTRB(12, 6, 12, _bottomPad(inset)),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: cols,
-          mainAxisSpacing: 10,
+          mainAxisSpacing: 12,
           crossAxisSpacing: 10,
           childAspectRatio: cols >= 4 ? 0.56 : 0.64,
         ),
@@ -1375,14 +1375,15 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       onTap: () => Navigator.of(context)
           .push(curtainRoute<void>((_) => MacroBrowseScreen(ext: e))),
       onLongPress: () => _mineMenu(e),
-      child: Column(
+      child: GridCard(
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
             child: Stack(
               fit: StackFit.expand,
               children: [
-                ClipRRect(borderRadius: BorderRadius.circular(12), child: _sourceCover(e)),
+                ClipRRect(borderRadius: BorderRadius.circular(10), child: _sourceCover(e)),
                 if (_store.pinned.contains(e.id))
                   const Positioned(
                       left: 4, top: 4, child: PhosphorIcon(PhosphorIconsDuotone.pushPin, size: 16, color: Colors.white)),
@@ -1403,16 +1404,23 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          Text(e.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: dense ? 10.5 : 12.5,
-                  fontWeight: FontWeight.w800,
-                  color: broken ? AppColors.coralRedText : null)),
+          // Chừa đúng hai dòng để mọi ảnh cao bằng nhau.
+          SizedBox(
+            height: MediaQuery.textScalerOf(context).scale(dense ? 10.5 : 12.5) * 1.2 * 2 + 2,
+            child: Center(
+              child: Text(e.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: dense ? 10.5 : 12.5,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                      color: broken ? AppColors.coralRedText : null)),
+            ),
+          ),
         ],
-      ),
+      )),
     );
   }
 

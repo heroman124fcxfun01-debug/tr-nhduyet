@@ -468,7 +468,6 @@ class MovieCard extends StatelessWidget {
   }
 }
 
-/// Ô áp phích trong lưới duyệt nguồn.
 /// Nền mờ đặt sau chữ dưới bìa: đổi hình nền nào chữ vẫn đọc được.
 class TextPlate extends StatelessWidget {
   const TextPlate({super.key, required this.child, this.radius = 10});
@@ -491,6 +490,24 @@ class TextPlate extends StatelessWidget {
   }
 }
 
+/// Một ô trong lưới cột ở Macro: ảnh và tên nằm chung một khối nổi bo góc. Mặt khối đặc (không
+/// theo độ trong suốt đã chỉnh) để chữ không chìm vào hình nền.
+class GridCard extends StatelessWidget {
+  const GridCard({super.key, required this.child, this.radius = 14, this.pad = 5});
+
+  final Widget child;
+  final double radius;
+  final double pad;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: LuxDecoration(dark: Lux.isDark(context), radius: radius),
+        padding: EdgeInsets.all(pad),
+        child: child,
+      );
+}
+
+/// Ô áp phích trong lưới duyệt nguồn.
 class PosterTile extends StatelessWidget {
   const PosterTile({
     super.key,
@@ -509,7 +526,9 @@ class PosterTile extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Column(
+      child: GridCard(
+        radius: 12,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
@@ -550,7 +569,8 @@ class PosterTile extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           // Chừa đúng hai dòng cho tên để mọi bìa cao bằng nhau.
-          TextPlate(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(3, 1, 3, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -573,7 +593,7 @@ class PosterTile extends StatelessWidget {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }
@@ -1430,13 +1450,8 @@ class ShelfPoster extends StatelessWidget {
       ? Padding(padding: const EdgeInsets.fromLTRB(4, 2, 4, 0), child: child)
       : TextPlate(child: child);
 
-  Widget _panel(BuildContext context, Widget child) => raised
-      ? Container(
-          decoration: luxPanel(context, radius: dense ? 9 : 12),
-          padding: EdgeInsets.all(dense ? 4 : 6),
-          child: child,
-        )
-      : child;
+  Widget _panel(BuildContext context, Widget child) =>
+      raised ? GridCard(radius: dense ? 9 : 12, pad: dense ? 4 : 6, child: child) : child;
 }
 
 
