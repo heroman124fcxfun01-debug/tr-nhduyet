@@ -360,9 +360,11 @@ class MovieCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final ep = item.episodeCount > 0
-        ? 'Tập ${item.episodeIndex + 1}/${item.episodeCount}'
-        : (item.watching ? 'Tập ${item.episodeIndex + 1}' : 'Chưa xem');
+    final ep = item.isWeb
+        ? (item.info.isNotEmpty ? item.info : (item.watching ? 'Đang xem' : 'Chưa xem'))
+        : item.episodeCount > 0
+            ? 'Tập ${item.episodeIndex + 1}/${item.episodeCount}'
+            : (item.watching ? 'Tập ${item.episodeIndex + 1}' : 'Chưa xem');
     final time = item.positionMs > 0 && item.durationMs > 0
         ? ' · ${_clock(item.positionMs)} / ${_clock(item.durationMs)}'
         : '';
@@ -1339,9 +1341,11 @@ class ShelfPoster extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final r = big ? 10.0 : (dense ? 5.0 : 7.0);
-    final ep = item.episodeCount > 0
-        ? '${item.watching || item.done.isNotEmpty ? item.episodeIndex + 1 : 0}/${item.episodeCount}'
-        : (item.watching ? 'Tập ${item.episodeIndex + 1}' : '');
+    final ep = item.isWeb
+        ? item.info
+        : item.episodeCount > 0
+            ? '${item.watching || item.done.isNotEmpty ? item.episodeIndex + 1 : 0}/${item.episodeCount}'
+            : (item.watching ? 'Tập ${item.episodeIndex + 1}' : '');
     final titleSize = big ? 13.5 : (dense ? 10.0 : 11.5);
     return ListenableBuilder(
       listenable: AppSettings.instance,

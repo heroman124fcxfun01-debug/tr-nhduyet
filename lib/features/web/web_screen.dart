@@ -50,6 +50,8 @@ import '../../core/yt_jar.dart';
 import 'userscripts.dart';
 import 'web_tools.dart';
 import 'package:http/http.dart' as http;
+import '../../core/film_key.dart';
+import 'watch_tracker.dart';
 import 'web_state.dart';
 
 /// Mục Web: trình duyệt nhiều tab có chặn quảng cáo.
@@ -274,6 +276,7 @@ class _WebScreenState extends State<WebScreen> {
     web.addListener(_onSettings);
     web.backHandler = _onBack;
     web.openFromShelf = _openFromShelf;
+    web.openSource = _openSource;
     web.openExternal = (url) => _newTab(url: url);
     final nav = widget.nav;
     nav.onBack = () {
@@ -341,6 +344,7 @@ class _WebScreenState extends State<WebScreen> {
     web.removeListener(_onSettings);
     if (web.backHandler == _onBack) web.backHandler = null;
     if (web.openFromShelf == _openFromShelf) web.openFromShelf = null;
+    if (web.openSource == _openSource) web.openSource = null;
     web.openExternal = null;
     widget.nav.onBack = null;
     widget.nav.onForward = null;
@@ -446,50 +450,38 @@ class _WebScreenState extends State<WebScreen> {
     _tabs.last.shelfKey = key;
   }
 
-  static const _metaJs = r'''
-(function () {
-  function m(p) {
-    var e = document.querySelector('meta[property="' + p + '"],meta[name="' + p + '"]');
-    return e ? (e.content || '') : '';
+  /// Mở một trang nguồn: tab này xem phim nào thì tự lưu tập và phút đang xem.
+  void _openSource(String url) {
+    _newTab(url: url);
+    _tabs.last.fromSource = true;
   }
-  var img = m('og:image') || m('twitter:image');
-  if (!img) { var v = document.querySelector('video[poster]'); if (v) img = v.poster; }
-  if (!img) {
-    var best = null, area = 0;
-    document.querySelectorAll('img').forEach(function (i) {
-      var a = (i.naturalWidth || 0) * (i.naturalHeight || 0);
-      if (a > area) { area = a; best = i; }
-    });
-    if (best) img = best.currentSrc || best.src;
-  }
-  try { if (img) img = new URL(img, location.href).href; } catch (e) {}
-  return JSON.stringify({ title: m('og:title') || document.title || '', cover: img || '' });
-})()
-''';
 
   /// Lưu trang phim đang xem vào Tủ phim (hoặc cập nhật link nếu đã lưu).
   Future<void> _saveToShelf(BrowserTab t) async {
     final c = t.controller;
     if (c == null) return;
-    var title = t.title, cover = '';
-    try {
-      final raw = await c.evaluateJavascript(source: _metaJs);
-      if (raw is String) {
-        final j = jsonDecode(raw) as Map<String, dynamic>;
-        final jt = '${j['title'] ?? ''}'.trim();
-        if (jt.isNotEmpty) title = jt;
-        cover = '${j['cover'] ?? ''}';
-      }
-    } catch (_) {}
+    final meta = await WatchTracker.pageMeta(c, t.title);
     final store = MacroStore.instance;
     final had = t.shelfKey != null && store.shelf.containsKey(t.shelfKey);
     final item = await store.saveWebLink(
-        url: t.url, title: title, cover: cover, key: t.shelfKey);
+        url: t.url, title: meta.title, cover: meta.cover, key: t.shelfKey);
+    item.pageTitle = t.title;
+    await store.saveShelf();
     t.shelfKey = item.key;
     if (mounted) {
       showToast(context, had
           ? 'Đã cập nhật link trong Tủ phim.'
           : 'Đã lưu vào Tủ phim. Mở lại từ bìa là vào thẳng link này.');
+    }
+  }
+
+  Future<void> _addSource(BrowserTab t) async {
+    final added = await MacroStore.instance.addWebSource(siteOf(t.url), t.url);
+    t.fromSource = true;
+    if (mounted) {
+      showToast(context, added
+          ? 'Đã thêm vào Nguồn phim (Tủ phim > biểu tượng mảnh ghép).'
+          : 'Trang này đã có trong Nguồn phim.');
     }
   }
 
@@ -644,6 +636,8 @@ class _WebScreenState extends State<WebScreen> {
       t.sslHost = '';
       t.upgradedHost = '';
       t.shelfKey = null;
+      t.fromSource = false;
+      t.watchUrl = '';
       t.chrome = null;
       t.lang = '';
     });
@@ -843,6 +837,8 @@ class _WebScreenState extends State<WebScreen> {
   void _go(String input) {
     final url = web.resolve(input);
     if (url.isEmpty) return;
+    // Tự gõ địa chỉ khác: thôi coi là đang xem trong trang nguồn.
+    _tab.fromSource = false;
     _addressFocus.unfocus();
     widget.nav.setAddressOpen(false);
     if (_sugg.isNotEmpty) setState(() => _sugg = []);
@@ -1118,6 +1114,9 @@ class _WebScreenState extends State<WebScreen> {
                 : 'Lưu vào Tủ phim',
             PhosphorIconsDuotone.filmReel,
             () => _saveToShelf(t)),
+      if (!t.isStart && t.url.startsWith('http'))
+        NeoMenuItem('Thêm trang này vào Nguồn phim', PhosphorIconsDuotone.globeSimple,
+            () => _addSource(t)),
       if (_closedTabs.isNotEmpty)
         NeoMenuItem('Mở lại tab vừa đóng (${_closedTabs.length})', PhosphorIconsDuotone.clockCounterClockwise, () {
           final u = _closedTabs.removeLast();
@@ -1764,9 +1763,10 @@ class _WebScreenState extends State<WebScreen> {
             c.evaluateJavascript(source: s.wrapped);
           }
         }
-        // Tab mở từ bìa trong Tủ phim: sang tập khác cùng trang web thì lưu link mới.
+        // Tắt điều khiển video thì không biết đang xem gì: sang tập khác cùng trang web thì lưu link mới.
+        // (Đang bật thì WatchTracker lo, để xem phim khác không đè lên bìa cũ.)
         final sk = t.shelfKey;
-        if (sk != null) {
+        if (sk != null && !web.videoCtl) {
           final it = MacroStore.instance.shelf[sk];
           if (it != null) {
             String h(String u) {
@@ -1811,7 +1811,9 @@ class _WebScreenState extends State<WebScreen> {
               windowId: action.windowId,
               incognito: t.incognito)
             // Link chưa rõ (about:blank): đợi trang đầu tiên rồi mới biết có phải quảng cáo.
-            ..opener = link.startsWith('http') ? null : t);
+            ..opener = link.startsWith('http') ? null : t
+            ..fromSource = t.fromSource
+            ..shelfKey = t.shelfKey);
           _current = _tabs.length - 1;
         });
         return true;
@@ -1886,6 +1888,11 @@ class _WebScreenState extends State<WebScreen> {
       },
       onLongPressHitTestResult: (c, hit) => _onLongPress(t, c, hit),
       onConsoleMessage: (c, m) {
+        if (!stale()) {
+          unawaited(WatchTracker.onConsole(t, c, m.message, toast: (s) {
+            if (mounted) showToast(context, s);
+          }));
+        }
         final mini = _miniTab;
         if (mini != null && !identical(t, mini)) {
           // Đang có video thu nhỏ: tab khác không được tự phóng to đè lên.

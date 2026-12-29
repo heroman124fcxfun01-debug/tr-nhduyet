@@ -213,6 +213,7 @@ class MovieItem {
     this.customTitle = '',
     this.coverStyle = -1,
     this.resumeUrl = '',
+    this.pageTitle = '',
     this.genre = '',
     this.coverLock = false,
     this.mergedInto = '',
@@ -237,6 +238,9 @@ class MovieItem {
 
   /// Bìa lưu từ trình duyệt web: link đang xem dở (tự cập nhật khi sang tập khác).
   String resumeUrl;
+
+  /// Bìa web: tiêu đề trang lúc xem gần nhất, để nhận ra cùng một phim khi sang tập khác.
+  String pageTitle;
 
   /// Thể loại do người dùng chọn (tiên hiệp, anime...); rỗng là chưa chọn.
   String genre;
@@ -298,6 +302,8 @@ class MovieItem {
 
   /// Tiến độ cả phim, 0 đến 1.
   double get progress {
+    // Bìa web không biết tổng số tập: thanh theo phút đang xem của tập này.
+    if (isWeb) return durationMs > 0 ? (positionMs / durationMs).clamp(0.0, 1.0).toDouble() : 0;
     if (episodeCount <= 0) return 0;
     final part = durationMs > 0 ? (positionMs / durationMs).clamp(0.0, 1.0) : 0.0;
     final whole = done.length + (done.contains(episodeIndex) ? 0 : part);
@@ -323,6 +329,7 @@ class MovieItem {
         'customTitle': customTitle,
         'coverStyle': coverStyle,
         'resumeUrl': resumeUrl,
+        'pageTitle': pageTitle,
         'genre': genre,
         'coverLock': coverLock,
         'mergedInto': mergedInto,
@@ -351,6 +358,7 @@ class MovieItem {
         customTitle: '${j['customTitle'] ?? ''}',
         coverStyle: (j['coverStyle'] as num?)?.toInt() ?? -1,
         resumeUrl: '${j['resumeUrl'] ?? ''}',
+        pageTitle: '${j['pageTitle'] ?? ''}',
         genre: '${j['genre'] ?? ''}',
         coverLock: j['coverLock'] == true,
         mergedInto: '${j['mergedInto'] ?? ''}',

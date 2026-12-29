@@ -371,6 +371,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       NeoMenuItem('Kho tiện ích', PhosphorIconsDuotone.package, _openStore),
       NeoMenuItem('Kiểm tra nguồn', PhosphorIconsDuotone.shieldPlus, _checkSources),
       NeoMenuItem('Nhập macro (.zip)', PhosphorIconsDuotone.fileArrowUp, _importZip),
+      NeoMenuItem('Thêm trang web làm nguồn', PhosphorIconsDuotone.globeSimple, _addWebSource),
       NeoMenuItem('Thêm nguồn từ link', PhosphorIconsDuotone.linkSimple, _addRepoDialog),
       NeoMenuItem('Quản lý nguồn của tôi', PhosphorIconsDuotone.folderOpen, _manageRepos),
       NeoMenuItem(
@@ -1331,16 +1332,18 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         .where((e) => _store.showAdult || !e.nsfw)
         .where((e) => q.isEmpty || foldVietnamese(e.name).contains(q))
         .toList();
-    if (list.isEmpty) {
-      return const EmptyHint(
-          'Chưa cài nguồn nào.\nVào "Kho tiện ích" để cài, hoặc bánh răng > "Nhập macro".',
-          icon: PhosphorIconsDuotone.puzzlePiece);
-    }
+    final webs = _store.webSources
+        .where((w) => q.isEmpty || foldVietnamese('${w['name']} ${w['url']}').contains(q))
+        .toList();
     final bad = list.where((e) => _store.broken.containsKey(e.id)).toList();
     final good = list.where((e) => !_store.broken.containsKey(e.id)).toList();
     if (_store.mineView == 1) {
       final cols = _store.mineCols.clamp(2, 5);
-      final all = [...good, ...bad];
+      final all = <Widget Function(bool)>[
+        _addWebTile,
+        for (final w in webs) (dense) => _webTile(w, dense),
+        for (final e in [...good, ...bad]) (dense) => _mineTile(e, dense),
+      ];
       return GridView.builder(
         key: ValueKey('mine-grid$cols'),
         reverse: true,
@@ -1352,12 +1355,14 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           childAspectRatio: cols >= 4 ? 0.56 : 0.64,
         ),
         itemCount: all.length,
-        itemBuilder: (_, i) => _RiseIn(index: i ~/ cols, child: _mineTile(all[i], cols >= 4)),
+        itemBuilder: (_, i) => _RiseIn(index: i ~/ cols, child: all[i](cols >= 4)),
       );
     }
     // Danh sách mọc từ dưới lên: nguồn tốt trước, rồi nguồn hết hạn, tiêu đề
     // của nhóm hết hạn nằm sau cùng (tức là ở phía trên các dòng của nó).
     final rows = <Widget>[
+      _addWebRow(),
+      for (final w in webs) _webRow(w),
       for (final e in good) _mineRow(e),
       for (final e in bad) _mineRow(e),
       if (bad.isNotEmpty)
@@ -1375,6 +1380,207 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       padding: EdgeInsets.fromLTRB(12, 6, 12, _bottomPad(inset)),
       itemCount: rows.length,
       itemBuilder: (_, i) => _RiseIn(index: i, child: rows[i]),
+    );
+  }
+
+  // ------------------------------------------- trang web tự thêm làm nguồn
+
+  void _openWebSource(String url) {
+    WebState.instance.openSource?.call(url);
+    widget.nav.select(AppTab.web);
+  }
+
+  Widget _webBadge(String name, double size) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: LuxDecoration(
+            black: true, dark: Lux.isDark(context), radius: size * 0.28, depth: 2),
+        child: Text(name.isEmpty ? '?' : String.fromCharCode(name.runes.first).toUpperCase(),
+            style: TextStyle(
+                fontSize: size * 0.42, fontWeight: FontWeight.w900, color: Lux.goldOnBlack)),
+      );
+
+  Widget _addWebRow() => _tile(
+        onTap: _addWebSource,
+        const Row(children: [
+          SizedBox(
+              width: 40,
+              height: 40,
+              child: Center(child: PhosphorIcon(PhosphorIconsDuotone.plusCircle, size: 24))),
+          SizedBox(width: 10),
+          Expanded(
+              child: Text('Thêm trang web làm nguồn',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800))),
+        ]),
+      );
+
+  Widget _webRow(Map<String, String> w) => _tile(
+        onTap: () => _openWebSource(w['url']!),
+        Row(children: [
+          _webBadge(w['name']!, 40),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(w['name']!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+              Text(w['url']!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11)),
+            ]),
+          ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _webMenu(w),
+            child: const Padding(
+              padding: EdgeInsets.all(6),
+              child: PhosphorIcon(PhosphorIconsDuotone.dotsThreeVertical, size: 18),
+            ),
+          ),
+        ]),
+      );
+
+  Widget _webCard(
+          {required Widget art, required String label, required bool dense,
+          required VoidCallback onTap, VoidCallback? onLongPress}) =>
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: GridCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: Center(child: art)),
+            const SizedBox(height: 4),
+            SizedBox(
+              height: MediaQuery.textScalerOf(context).scale(dense ? 10.5 : 12.5) * 1.2 * 2 + 2,
+              child: Center(
+                child: Text(label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: dense ? 10.5 : 12.5, height: 1.2, fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ]),
+        ),
+      );
+
+  Widget _addWebTile(bool dense) => _webCard(
+      art: PhosphorIcon(PhosphorIconsDuotone.plusCircle, size: dense ? 28 : 40),
+      label: 'Thêm trang web',
+      dense: dense,
+      onTap: _addWebSource);
+
+  Widget _webTile(Map<String, String> w, bool dense) => _webCard(
+      art: _webBadge(w['name']!, dense ? 44 : 60),
+      label: w['name']!,
+      dense: dense,
+      onTap: () => _openWebSource(w['url']!),
+      onLongPress: () => _webMenu(w));
+
+  void _webMenu(Map<String, String> w) {
+    showNeoMenu(context, [
+      NeoMenuItem('Đổi tên', PhosphorIconsDuotone.pencilSimple, () => _renameWebSource(w)),
+      NeoMenuItem('Xóa khỏi nguồn', PhosphorIconsDuotone.trash,
+          () => _store.removeWebSource(w['url']!)),
+    ]);
+  }
+
+  Future<void> _addWebSource() async {
+    final link = TextEditingController();
+    final name = TextEditingController();
+    var error = '';
+    await showNeoFloatingDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Thêm trang web làm nguồn',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: link,
+                autofocus: true,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(hintText: 'Địa chỉ trang web'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: name,
+                decoration: const InputDecoration(hintText: 'Tên gợi nhớ (không bắt buộc)'),
+              ),
+              if (error.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(error, style: const TextStyle(color: AppColors.coralRedText)),
+                ),
+              const SizedBox(height: 14),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                NeoSurfacePillButton(
+                    text: 'Hủy', height: 38, onTap: () => Navigator.of(ctx).pop()),
+                const SizedBox(width: 10),
+                NeoPrimaryButton(
+                  text: 'Thêm',
+                  height: 38,
+                  onTap: () async {
+                    final input = link.text.trim();
+                    if (!input.contains('.') || input.contains(' ')) {
+                      setD(() => error = 'Nhập địa chỉ trang web, ví dụ: tenmien.com');
+                      return;
+                    }
+                    final nav = Navigator.of(ctx);
+                    final added = await _store.addWebSource(
+                        name.text, WebState.instance.resolve(input));
+                    nav.pop();
+                    if (mounted && !added) showToast(context, 'Trang này đã có rồi.');
+                  },
+                ),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _renameWebSource(Map<String, String> w) async {
+    final name = TextEditingController(text: w['name']);
+    await showNeoFloatingDialog<void>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Đổi tên nguồn',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            TextField(controller: name, autofocus: true),
+            const SizedBox(height: 14),
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              NeoSurfacePillButton(text: 'Hủy', height: 38, onTap: () => Navigator.of(ctx).pop()),
+              const SizedBox(width: 10),
+              NeoPrimaryButton(
+                text: 'Lưu',
+                height: 38,
+                onTap: () {
+                  _store.renameWebSource(w['url']!, name.text);
+                  Navigator.of(ctx).pop();
+                },
+              ),
+            ]),
+          ],
+        ),
+      ),
     );
   }
 

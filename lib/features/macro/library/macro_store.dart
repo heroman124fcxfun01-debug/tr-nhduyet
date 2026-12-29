@@ -10,6 +10,7 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/film_key.dart';
 import '../../../core/text_utils.dart';
 import 'macro_health.dart';
 import '../../../core/widgets/cover_art.dart';
@@ -112,6 +113,10 @@ class MacroStore extends ChangeNotifier {
         mineCols = ((j['mineCols'] as num?)?.toInt() ?? 3).clamp(2, 5);
         pinned.addAll([for (final id in j['pinned'] as List? ?? []) '$id']);
         broken.addAll(Map<String, String>.from(j['broken'] as Map? ?? const {}));
+        webSources.addAll([
+          for (final s in j['webSources'] as List? ?? const [])
+            if (s is Map) {'name': '${s['name']}', 'url': '${s['url']}'}
+        ]);
         for (final raw in j['items'] as List? ?? const []) {
           final item = MovieItem.fromJson(raw as Map<String, dynamic>);
           shelf[item.key] = item;
@@ -470,6 +475,7 @@ class MacroStore extends ChangeNotifier {
       'mineView': mineView,
       'mineCols': mineCols,
       'pinned': pinned.toList(),
+      'webSources': webSources,
       'broken': broken,
       'items': [
         for (final i in shelf.values)
@@ -574,6 +580,69 @@ class MacroStore extends ChangeNotifier {
     await saveShelf();
     notifyListeners();
     return item;
+  }
+
+  // ------------------------------------------- trang nguồn tự thêm, tiến độ web
+
+  /// Trang web người dùng tự thêm làm nguồn tìm phim: {name, url}.
+  final List<Map<String, String>> webSources = [];
+
+  /// Thêm nguồn; trả false nếu link này đã có.
+  Future<bool> addWebSource(String name, String url) async {
+    await load();
+    if (webSources.any((s) => s['url'] == url)) return false;
+    webSources.add({'name': name.trim().isEmpty ? siteOf(url) : name.trim(), 'url': url});
+    await saveShelf();
+    return true;
+  }
+
+  Future<void> renameWebSource(String url, String name) async {
+    for (final s in webSources) {
+      if (s['url'] == url && name.trim().isNotEmpty) s['name'] = name.trim();
+    }
+    await saveShelf();
+  }
+
+  Future<void> removeWebSource(String url) async {
+    webSources.removeWhere((s) => s['url'] == url);
+    await saveShelf();
+  }
+
+  /// Bìa web của đúng phim đang mở: ưu tiên bìa [preferKey] mà tab đang gắn.
+  MovieItem? webFilm(String title, String url, {String? preferKey}) {
+    bool ok(MovieItem i) =>
+        i.isWeb &&
+        sameFilm(
+            titleA: i.pageTitle.isNotEmpty ? i.pageTitle : i.title,
+            urlA: i.resumeUrl.isNotEmpty ? i.resumeUrl : i.url,
+            titleB: title,
+            urlB: url);
+    final preferred = preferKey == null ? null : shelf[preferKey];
+    if (preferred != null && ok(preferred)) return preferred;
+    for (final i in shelf.values) {
+      if (i.inShelf && ok(i)) return i;
+    }
+    return null;
+  }
+
+  /// Ghi tập và phút đang xem trên tab Web.
+  Future<void> saveWebProgress(MovieItem item,
+      {required String url,
+      required String pageTitle,
+      required int positionMs,
+      required int durationMs}) async {
+    final ep = episodeOf(pageTitle, url);
+    item
+      ..resumeUrl = url
+      ..pageTitle = pageTitle
+      ..info = ep == null ? '' : 'Tập $ep'
+      ..positionMs = positionMs
+      ..durationMs = durationMs
+      ..watching = true
+      ..openedAt = DateTime.now().millisecondsSinceEpoch;
+    if (item.addedAt == 0) item.addedAt = item.openedAt;
+    shelf[item.key] = item;
+    await saveShelf();
   }
 
   /// Tab đang mở từ bìa web sang tập/trang khác: lưu link mới theo.

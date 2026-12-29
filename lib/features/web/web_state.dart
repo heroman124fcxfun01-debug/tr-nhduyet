@@ -72,6 +72,18 @@ class BrowserTab {
   bool canForward = false;
   final bool incognito;
 
+  /// Mở từ một trang nguồn: xem phim trong tab này thì tự lưu vào Tủ phim.
+  bool fromSource = false;
+
+  /// Trạng thái ghi tiến độ: trang đang theo dõi, phút cần tua tới (giây), số lần đã tua,
+  /// lúc tua và lúc lưu gần nhất (mili giây), đang lưu dở.
+  String watchUrl = '';
+  double resumeAt = 0;
+  int resumeTries = 0;
+  int resumeSentAt = 0;
+  int savedAt = 0;
+  bool watchBusy = false;
+
   /// Tab đã ghim: không đóng nhầm được, phải bỏ ghim trước.
   bool pinned = false;
 
@@ -185,6 +197,9 @@ class WebState extends ChangeNotifier {
 
   /// Màn Web đăng ký: mở [url] trong một tab, gắn với bìa [shelfKey] của Tủ phim.
   void Function(String url, String shelfKey)? openFromShelf;
+
+  /// Mở một trang nguồn trong tab mới (tab Web đăng ký).
+  void Function(String url)? openSource;
 
   int get hostCount =>
       AdBlock.builtinHosts.length + _extra.length + (advancedLists ? _advHosts.length : 0);
