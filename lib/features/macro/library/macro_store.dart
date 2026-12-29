@@ -115,7 +115,8 @@ class MacroStore extends ChangeNotifier {
         broken.addAll(Map<String, String>.from(j['broken'] as Map? ?? const {}));
         webSources.addAll([
           for (final s in j['webSources'] as List? ?? const [])
-            if (s is Map) {'name': '${s['name']}', 'url': '${s['url']}'}
+            if (s is Map)
+              {'name': '${s['name']}', 'url': '${s['url']}', if (s['cover'] != null) 'cover': '${s['cover']}'}
         ]);
         for (final raw in j['items'] as List? ?? const []) {
           final item = MovieItem.fromJson(raw as Map<String, dynamic>);
@@ -603,8 +604,27 @@ class MacroStore extends ChangeNotifier {
     await saveShelf();
   }
 
+  /// Đổi ảnh bìa một trang nguồn; '' là về mặc định.
+  Future<void> setWebCover(String url, String cover) async {
+    for (final s in webSources) {
+      if (s['url'] != url || (s['cover'] ?? '') == cover) continue;
+      dropCoverImage(s['cover'] ?? '');
+      if (cover.isEmpty) {
+        s.remove('cover');
+      } else {
+        s['cover'] = cover;
+      }
+    }
+    notifyListeners();
+    await saveShelf();
+  }
+
   Future<void> removeWebSource(String url) async {
+    for (final s in webSources) {
+      if (s['url'] == url) dropCoverImage(s['cover'] ?? '');
+    }
     webSources.removeWhere((s) => s['url'] == url);
+    notifyListeners();
     await saveShelf();
   }
 

@@ -1337,10 +1337,18 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         .toList();
     final bad = list.where((e) => _store.broken.containsKey(e.id)).toList();
     final good = list.where((e) => !_store.broken.containsKey(e.id)).toList();
+    if (q.isEmpty && list.isEmpty && webs.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Text('Chưa có nguồn nào. Bấm nút cài đặt phía trên để thêm.',
+              textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800)),
+        ),
+      );
+    }
     if (_store.mineView == 1) {
       final cols = _store.mineCols.clamp(2, 5);
       final all = <Widget Function(bool)>[
-        _addWebTile,
         for (final w in webs) (dense) => _webTile(w, dense),
         for (final e in [...good, ...bad]) (dense) => _mineTile(e, dense),
       ];
@@ -1361,7 +1369,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     // Danh sách mọc từ dưới lên: nguồn tốt trước, rồi nguồn hết hạn, tiêu đề
     // của nhóm hết hạn nằm sau cùng (tức là ở phía trên các dòng của nó).
     final rows = <Widget>[
-      _addWebRow(),
       for (final w in webs) _webRow(w),
       for (final e in good) _mineRow(e),
       for (final e in bad) _mineRow(e),
@@ -1401,24 +1408,17 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                 fontSize: size * 0.42, fontWeight: FontWeight.w900, color: Lux.goldOnBlack)),
       );
 
-  Widget _addWebRow() => _tile(
-        onTap: _addWebSource,
-        const Row(children: [
-          SizedBox(
-              width: 40,
-              height: 40,
-              child: Center(child: PhosphorIcon(PhosphorIconsDuotone.plusCircle, size: 24))),
-          SizedBox(width: 10),
-          Expanded(
-              child: Text('Thêm trang web làm nguồn',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800))),
-        ]),
-      );
-
   Widget _webRow(Map<String, String> w) => _tile(
         onTap: () => _openWebSource(w['url']!),
         Row(children: [
-          _webBadge(w['name']!, 40),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _webCoverPicker(w),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(width: 40, height: 40, child: _webCover(w)),
+            ),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1443,47 +1443,37 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         ]),
       );
 
-  Widget _webCard(
-          {required Widget art, required String label, required bool dense,
-          required VoidCallback onTap, VoidCallback? onLongPress}) =>
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: GridCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(child: Center(child: art)),
-            const SizedBox(height: 4),
-            SizedBox(
-              height: MediaQuery.textScalerOf(context).scale(dense ? 10.5 : 12.5) * 1.2 * 2 + 2,
-              child: Center(
-                child: Text(label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: dense ? 10.5 : 12.5, height: 1.2, fontWeight: FontWeight.w800)),
-              ),
+  /// Mặc định: chữ cái đầu trên nền nhạt, giống nguồn chưa đổi bìa.
+  Widget _webPlain(Map<String, String> w) => ColoredBox(
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+        child: Center(
+          child: FractionallySizedBox(
+            widthFactor: 0.62,
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: LayoutBuilder(builder: (_, box) => _webBadge(w['name']!, box.maxWidth)),
             ),
-          ]),
+          ),
         ),
       );
 
-  Widget _addWebTile(bool dense) => _webCard(
-      art: PhosphorIcon(PhosphorIconsDuotone.plusCircle, size: dense ? 28 : 40),
-      label: 'Thêm trang web',
-      dense: dense,
-      onTap: _addWebSource);
+  Widget _webCover(Map<String, String> w) => _coverArt(w['cover'] ?? '', () => _webPlain(w), _webPlain(w));
 
-  Widget _webTile(Map<String, String> w, bool dense) => _webCard(
-      art: _webBadge(w['name']!, dense ? 44 : 60),
-      label: w['name']!,
+  Widget _webTile(Map<String, String> w, bool dense) => _sourceTile(
       dense: dense,
+      art: _webCover(w),
+      name: w['name']!,
       onTap: () => _openWebSource(w['url']!),
-      onLongPress: () => _webMenu(w));
+      onMenu: () => _webMenu(w));
+
+  Future<void> _webCoverPicker(Map<String, String> w) => _pickSourceCover(
+      original: _webPlain(w),
+      current: w['cover'] ?? '',
+      apply: (cover) => _store.setWebCover(w['url']!, cover));
 
   void _webMenu(Map<String, String> w) {
     showNeoMenu(context, [
+      NeoMenuItem('Đổi ảnh bìa', PhosphorIconsDuotone.image, () => _webCoverPicker(w)),
       NeoMenuItem('Đổi tên', PhosphorIconsDuotone.pencilSimple, () => _renameWebSource(w)),
       NeoMenuItem('Xóa khỏi nguồn', PhosphorIconsDuotone.trash,
           () => _store.removeWebSource(w['url']!)),
@@ -1601,26 +1591,45 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         ),
       ),
     );
+    return _coverArt(cover, () => plain, _iconFill(e));
+  }
+
+  Widget _coverArt(String cover, Widget Function() plain, Widget original) {
     if (CoverTemplate.isTemplate(cover)) {
-      return CoverTemplate(cover, original: _iconFill(e));
+      return CoverTemplate(cover, original: original);
     }
     if (cover.startsWith('f:')) {
       return Image.file(File(cover.substring(2)),
-          fit: BoxFit.cover, cacheWidth: 720, errorBuilder: (_, __, ___) => plain);
+          fit: BoxFit.cover, cacheWidth: 720, errorBuilder: (_, __, ___) => plain());
     }
-    return plain;
+    return plain();
   }
 
   Widget _iconFill(MacroInfo e) => LayoutBuilder(
       builder: (_, box) => CoverImage(e.icon, width: box.maxWidth, height: box.maxHeight, radius: 0));
 
-  Widget _mineTile(MacroInfo e, bool dense) {
-    final broken = _store.broken[e.id] != null;
+  Widget _mineTile(MacroInfo e, bool dense) => _sourceTile(
+      dense: dense,
+      art: _sourceCover(e),
+      name: e.name,
+      pinned: _store.pinned.contains(e.id),
+      broken: _store.broken[e.id] != null,
+      onTap: () => Navigator.of(context).push(curtainRoute<void>((_) => MacroBrowseScreen(ext: e))),
+      onMenu: () => _mineMenu(e));
+
+  Widget _sourceTile({
+    required bool dense,
+    required Widget art,
+    required String name,
+    required VoidCallback onTap,
+    required VoidCallback onMenu,
+    bool pinned = false,
+    bool broken = false,
+  }) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => Navigator.of(context)
-          .push(curtainRoute<void>((_) => MacroBrowseScreen(ext: e))),
-      onLongPress: () => _mineMenu(e),
+      onTap: onTap,
+      onLongPress: onMenu,
       child: GridCard(
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1629,8 +1638,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                ClipRRect(borderRadius: BorderRadius.circular(10), child: _sourceCover(e)),
-                if (_store.pinned.contains(e.id))
+                ClipRRect(borderRadius: BorderRadius.circular(10), child: art),
+                if (pinned)
                   const Positioned(
                       left: 4, top: 4, child: PhosphorIcon(PhosphorIconsDuotone.pushPin, size: 16, color: Colors.white)),
                 Positioned(
@@ -1638,7 +1647,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                   top: 2,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => _mineMenu(e),
+                    onTap: onMenu,
                     child: Container(
                       padding: const EdgeInsets.all(3),
                       decoration: const BoxDecoration(color: Colors.black45, shape: BoxShape.circle),
@@ -1654,7 +1663,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           SizedBox(
             height: MediaQuery.textScalerOf(context).scale(dense ? 10.5 : 12.5) * 1.2 * 2 + 2,
             child: Center(
-              child: Text(e.name,
+              child: Text(name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
@@ -1680,23 +1689,35 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     ]);
   }
 
-  Future<void> _sourceCoverPicker(MacroInfo e) async {
-    final r = await showCoverPicker(context,
-        original: _iconFill(e), current: e.userConfig['_cover'] ?? '', aspect: 3 / 4);
+  Future<void> _sourceCoverPicker(MacroInfo e) => _pickSourceCover(
+      original: _iconFill(e),
+      current: e.userConfig['_cover'] ?? '',
+      apply: (cover) => _store.setCover(e, cover));
+
+  Future<void> _pickSourceCover(
+      {required Widget original, required String current, required Future<void> Function(String) apply}) async {
+    final r = await showCoverPicker(context, original: original, current: current, aspect: 3 / 4);
     if (r == null || !mounted) return;
     if (r != 'import') {
-      await _store.setCover(e, r);
+      await apply(r);
       return;
     }
     try {
       final f = await importCoverImage('src_cov');
-      if (f != null) await _store.setCover(e, f);
+      if (f != null) await apply(f);
     } catch (_) {
       if (mounted) showToast(context, 'Không đặt được ảnh bìa này.');
     }
   }
 
   Future<void> _batchSources() => showBatchCover(context, folder: 'src_cov', aspect: 3 / 4, targets: [
+        for (final w in _store.webSources)
+          CoverTarget(
+            name: w['name']!,
+            preview: () => _webCover(w),
+            original: () => _webPlain(w),
+            apply: (cover) => _store.setWebCover(w['url']!, cover),
+          ),
         for (final e in _store.ordered.where((e) => _store.showAdult || !e.nsfw))
           CoverTarget(
             name: e.name,
