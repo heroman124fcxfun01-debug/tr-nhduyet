@@ -94,7 +94,6 @@ class MainActivity : FlutterActivity() {
             YtPlayer.release() // [KOTLIN-IOS-9]
             // Đóng app (Back / thoát): bỏ luôn dịch vụ nền, không để chạy ngầm khi app đã tắt.
             BgAudio.shutdown(applicationContext) // [KOTLIN-IOS-3]
-            SyncBg.shutdown(applicationContext) // [KOTLIN-IOS-5]
         }
         super.onDestroy()
     }
@@ -109,7 +108,6 @@ class MainActivity : FlutterActivity() {
         YtExtract.register(flutterEngine.dartExecutor.binaryMessenger) // [KOTLIN-IOS-8]
         YtPlayer.register(this, flutterEngine) // [KOTLIN-IOS-9]
         BgAudio.register(this, flutterEngine.dartExecutor.binaryMessenger) // [KOTLIN-IOS-3]
-        SyncBg.register(this, flutterEngine.dartExecutor.binaryMessenger) // [KOTLIN-IOS-5]
         //region [KOTLIN-IOS-6] Hình trong hình (PiP)
         // Thu cả cửa sổ app thành khung nhỏ nổi (Android 8+). iOS: WKWebView bật allowsPictureInPictureMediaPlayback;
         // trình phát YouTube riêng dùng AVPictureInPictureController.

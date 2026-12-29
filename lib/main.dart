@@ -23,6 +23,7 @@ import 'features/macro/youtube/yt_player.dart';
 import 'features/macro/library/macro_store.dart';
 import 'features/music/music_screen.dart';
 import 'features/music/ytm/ytm_player.dart';
+import 'features/music/ytm/ytm_sync.dart';
 import 'features/web/web_screen.dart';
 import 'core/yt_jar.dart';
 import 'features/web/web_state.dart';
@@ -37,6 +38,7 @@ Future<void> main() async {
   await AppSettings.instance.load();
   BgAudio.instance.init();
   YtBg.i.init();
+  YtmSync.i.init();
   await YtLast.load();
   await DownloadCenter.loadThreads();
   await VideoCtl.loadProfiles();

@@ -1,20 +1,18 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/online.dart';
 import 'yt_account.dart';
 import 'yt_library.dart';
 import 'yt_sync.dart';
 
-/// Đồng bộ YouTube chạy nền: khi thoát app (xuống nền) thì đồng bộ ngay một lần và chỉ giữ chạy ngầm
-/// 30 giây, sau đó tắt hẳn; vuốt tắt app thì dừng ngay; mở lại có mạng thì tự đồng bộ.
-// [KOTLIN-IOS-5] dịch vụ nền nằm ở android_native/SyncBg.kt
+/// Tự đồng bộ YouTube: chỉ chạy khi app đang mở trên màn hình và có mạng. Rời app là ngừng
+/// (không có dịch vụ chạy nền); mở lại app thì tự đồng bộ.
 class YtBg with WidgetsBindingObserver {
   YtBg._();
   static final YtBg i = YtBg._();
-  static const _ch = MethodChannel('cubix/syncbg');
 
   /// Công tắc đồng bộ tự động (mặc định bật; chỉ có tác dụng khi đã đăng nhập Google).
   static bool auto = true;
@@ -24,8 +22,6 @@ class YtBg with WidgetsBindingObserver {
   static final ValueNotifier<int> tick = ValueNotifier(0);
 
   bool _bg = false;
-  bool _on = false;
-  Timer? _loop;
   Timer? _retry;
   Timer? _debounce;
   bool _started = false;
@@ -50,10 +46,10 @@ class YtBg with WidgetsBindingObserver {
     final p = await SharedPreferences.getInstance();
     await p.setBool('yt_auto', v);
     tick.value++;
-    if (!v) {
-      i._stopService();
-    } else if (i._bg) {
-      i._startService();
+    if (v) {
+      i._soon(const Duration(seconds: 2));
+    } else {
+      i._cancelTimers();
     }
   }
 
@@ -88,8 +84,14 @@ class YtBg with WidgetsBindingObserver {
     if (loggedIn) _soon(const Duration(seconds: 4));
   }
 
+  void _cancelTimers() {
+    _debounce?.cancel();
+    _retry?.cancel();
+  }
+
   void _soon(Duration after) {
     _debounce?.cancel();
+    if (_bg) return;
     _debounce = Timer(after, () {
       if (auto && !_bg) unawaited(runOnce());
     });
@@ -102,6 +104,10 @@ class YtBg with WidgetsBindingObserver {
     try {
       if (!await YtAccount.i.hasSession()) {
         msg = 'Chưa đăng nhập Google. Đăng nhập ở mục YouTube rồi đồng bộ.';
+      } else if (!await hasNetwork()) {
+        // Chưa có mạng: khi app còn đang mở thì lát nữa thử lại.
+        if (auto && !i._bg) i._scheduleRetry(const Duration(seconds: 20));
+        return 'Chưa có mạng. Có mạng app sẽ tự đồng bộ.';
       } else {
         await YtLibrary.instance.load();
         msg = await YtAccount.i.withPage((c) async {
@@ -123,67 +129,37 @@ class YtBg with WidgetsBindingObserver {
     }
     if (msg.contains('Chưa đăng nhập')) {
       await _setLogged(false);
+    } else if (msg == YtSync.stopped) {
+      // Dừng giữa chừng vì rời app: lần mở sau làm tiếp.
+      i._dirty = true;
     } else if (!msg.contains('lỗi') && !msg.contains('chưa sẵn sàng') && !msg.contains('Đang đồng bộ')) {
       await _setLogged(true);
       i._dirty = false;
       i._lastOk = DateTime.now();
     }
-    // Lỗi (thường do mất mạng): thử lại sau 1 phút, có mạng là tự đồng bộ.
-    if (msg.contains('lỗi') && auto && !i._bg) i._scheduleRetry();
+    // Lỗi (thường do mất mạng): thử lại sau 1 phút, chỉ khi app đang mở.
+    if (msg.contains('lỗi') && auto && !i._bg) i._scheduleRetry(const Duration(minutes: 1));
     return msg;
   }
 
-  void _scheduleRetry() {
+  void _scheduleRetry(Duration after) {
     _retry?.cancel();
-    _retry = Timer(const Duration(minutes: 1), () async {
+    _retry = Timer(after, () async {
       if (!auto || _bg) return;
       await runOnce();
     });
-  }
-
-  Future<void> _startService() async {
-    if (_on || !auto || !loggedIn || !_due) return;
-    _on = true;
-    try {
-      await const MethodChannel('cubix/bgaudio').invokeMethod('requestNotif');
-    } catch (_) {}
-    try {
-      await _ch.invokeMethod('show', {'text': 'Thư viện YouTube, đang đồng bộ (tối đa 30 giây)'});
-    } catch (_) {}
-    // Chỉ chạy nền đúng 30 giây sau khi thoát app: đồng bộ ngay một lần, hết 30 giây thì tắt hẳn
-    // (dịch vụ nền, hẹn giờ, thử lại), không còn gì chạy ẩn.
-    _loop?.cancel();
-    _loop = Timer(const Duration(seconds: 30), () {
-      _retry?.cancel();
-      _retry = null;
-      _stopService();
-    });
-    final m = await runOnce();
-    if (_on) {
-      try {
-        await _ch.invokeMethod('show', {'text': m.length > 80 ? m.substring(0, 80) : m});
-      } catch (_) {}
-    }
-  }
-
-  void _stopService() {
-    _loop?.cancel();
-    _loop = null;
-    if (_on) {
-      _on = false;
-      unawaited(_ch.invokeMethod('stop').catchError((_) => null));
-    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _bg = true;
-      _startService();
+      YtSync.stop = true;
+      _cancelTimers();
     } else if (state == AppLifecycleState.resumed) {
       final was = _bg;
       _bg = false;
-      _stopService();
+      YtSync.stop = false;
       // Quay lại app: đồng bộ ngay một lần (có mạng lại thì cập nhật luôn).
       if (was && auto && loggedIn && _due) _soon(const Duration(seconds: 2));
     }

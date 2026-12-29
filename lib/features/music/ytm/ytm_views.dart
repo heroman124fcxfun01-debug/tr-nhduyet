@@ -25,6 +25,7 @@ import 'ytm_models.dart';
 import 'ytm_nav.dart';
 import 'ytm_player.dart';
 import 'ytm_store.dart';
+import 'ytm_sync.dart';
 import 'ytm_widgets.dart';
 
 /// Chừa đầu trang cho thanh phát và cuối trang cho dock.
@@ -711,7 +712,7 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
   @override
   void initState() {
     super.initState();
-    unawaited(YtmStore.i.loadLibrary());
+    if (YtmSync.auto) unawaited(YtmStore.i.loadLibrary());
   }
 
   Future<void> _moreLiked() async {
@@ -736,7 +737,7 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return ListenableBuilder(
-      listenable: Listenable.merge([YtmStore.i, YtmLook.i]),
+      listenable: Listenable.merge([YtmStore.i, YtmLook.i, YtmSync.tick]),
       builder: (context, _) {
         final st = YtmStore.i;
         if (st.signedIn != true) return _signedOut(cs, st.signedIn == null);
@@ -788,6 +789,20 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
                 if (st.libraryError.isNotEmpty)
                   YtmError(st.libraryError, onRetry: () => st.loadLibrary(force: true)),
                 if (loading) const YtmSkeleton(),
+                // Tắt tự đồng bộ và chưa tải lần nào: chỉ tải khi bạn bấm.
+                if (!YtmSync.auto && liked == null && !loading)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                    child: Column(children: [
+                      Text('Đã tắt tự đồng bộ YouTube Music.', style: TextStyle(fontSize: 13, color: cs.onSurface)),
+                      const SizedBox(height: 8),
+                      LuxButton(
+                          icon: PhosphorIconsDuotone.arrowsClockwise,
+                          label: 'Đồng bộ ngay',
+                          black: true,
+                          onTap: () => st.loadLibrary(force: true)),
+                    ]),
+                  ),
                 if (_tab == 0 && !loading) _likedTile(context, liked),
                 if (_tab == 1 && items.isNotEmpty) _playButtons(liked!.items),
                 if (cols < 0)
@@ -817,7 +832,7 @@ class _YtmLibraryViewState extends State<YtmLibraryView> {
                               onTap: () => YtmPlayer.i.playAll(liked!.items, start: i, from: 'Nhạc đã thích'))
                           : YtmItemRow(it, art: 40),
                     ),
-                if (!loading && st.libraryError.isEmpty && items.isEmpty && _tab != 0)
+                if (!loading && st.libraryError.isEmpty && items.isEmpty && _tab != 0 && (YtmSync.auto || liked != null))
                   YtmError(switch (_tab) {
                     1 => 'Chưa thích bài nào.',
                     2 => 'Chưa lưu album nào.',

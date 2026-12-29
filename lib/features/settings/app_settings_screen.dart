@@ -11,6 +11,7 @@ import '../macro/library/film_export.dart';
 import '../macro/library/macro_store.dart';
 import '../macro/youtube/yt_bg.dart';
 import '../music/ytm/ytm_account_card.dart';
+import '../music/ytm/ytm_sync.dart';
 import 'accounts_card.dart';
 import '../../core/toast.dart';
 import '../../core/widgets/glass.dart';
@@ -68,6 +69,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     RiseIn(index: n++, child: _zoomCard()),
                     const SizedBox(height: 12),
                     RiseIn(index: n++, child: _play()),
+                    const SizedBox(height: 12),
                     RiseIn(index: n++, child: _ytSync()),
                     const SizedBox(height: 12),
                     RiseIn(index: n++, child: _exportFilms()),
@@ -445,24 +447,21 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   }
 
   Widget _ytSync() {
-    return _card(PhosphorIconsDuotone.arrowsClockwise, 'Đồng bộ YouTube', [
-      ValueListenableBuilder<int>(
-        valueListenable: YtBg.tick,
-        builder: (_, __, ___) => Row(
-          children: [
-            const Expanded(
-              child: Text('Đồng bộ tự động và chạy nền',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-            ),
-            Switch(value: YtBg.auto, onChanged: (v) => YtBg.setAuto(v)),
-          ],
-        ),
+    Widget row(String label, bool value, ValueChanged<bool> onChanged) => Row(children: [
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
+          Switch(value: value, onChanged: onChanged),
+        ]);
+    return _card(PhosphorIconsDuotone.arrowsClockwise, 'Đồng bộ tự động', [
+      ListenableBuilder(
+        listenable: Listenable.merge([YtBg.tick, YtmSync.tick]),
+        builder: (_, __) => Column(mainAxisSize: MainAxisSize.min, children: [
+          row('YouTube', YtBg.auto, YtBg.setAuto),
+          row('YouTube Music', YtmSync.auto, YtmSync.setAuto),
+        ]),
       ),
       Text(
-          'Bật: khi đã đăng nhập Google trong mục YouTube, thư viện tự khớp với danh sách phát của bạn. Thoát ra màn hình chính (chưa tắt hẳn app) thì app vẫn đồng bộ nền, có thông báo. Vuốt tắt app thì dừng; mở lại có mạng là tự đồng bộ.',
-          style: TextStyle(
-              fontSize: 11.5,
-              color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          'Bật: khi đã đăng nhập Google, thư viện tự đồng bộ lúc bạn đang mở app và có mạng. Rời app là ngừng, không chạy nền; mở lại app thì tự đồng bộ.',
+          style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
     ]);
   }
 

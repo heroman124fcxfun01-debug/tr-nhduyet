@@ -8,6 +8,10 @@ import 'yt_library.dart';
 class YtSync {
   static bool busy = false;
 
+  /// Rời app thì bật cờ này: lượt đang chạy dừng ở ranh giới giữa hai danh sách (không bỏ dở một danh sách).
+  static bool stop = false;
+  static const stopped = 'Đã tạm dừng đồng bộ vì bạn rời app.';
+
   // Chạy trong trang youtube.com đã đăng nhập: ký yêu cầu bằng cookie đăng nhập của trang rồi gọi lệnh.
   static const _body = r'''
 try {
@@ -199,6 +203,10 @@ try {
       var renamed = 0, created = 0, pulled = 0, pushed = 0, removedL = 0, removedR = 0, madeRemote = 0;
 
       for (final r in remote) {
+        if (stop) {
+          lib.changed(); // giữ phần đã làm xong
+          return stopped;
+        }
         YtColl? coll;
         for (final x in lib.colls) {
           if (x.plId == r.id) coll = x;
@@ -282,6 +290,10 @@ try {
       // Bộ sưu tập chỉ có ở app: tạo danh sách phát riêng tư tương ứng trên YouTube.
       for (final coll in lib.colls.toList()) {
         if (coll.plId.isNotEmpty || coll.items.isEmpty) continue;
+        if (stop) {
+          lib.changed();
+          return stopped;
+        }
         final ids = [for (final x in coll.items) x.id];
         final cr = await _js(c, 'create', {'title': coll.name, 'ids': ids});
         coll.plId = '${cr['id']}';
