@@ -96,9 +96,14 @@ function cards(bag) {
     });
 }
 
-// Các trang danh mục tự dựng phim bằng JavaScript nên nhờ app mở rồi đọc.
+// Trang bộ sưu tập có sẵn danh sách nên tải thẳng (nhanh). Các trang danh mục
+// khác tự dựng phim bằng JavaScript nên nhờ app mở rồi đọc.
 function execute(url, page, html) {
     var u = url + (url.indexOf("?") < 0 ? "?" : "&") + "lang=" + LANG;
+    if (!html && url.indexOf("/collection/") >= 0) {
+        var res = fetch(u);
+        if (res.ok) html = res.text();
+    }
     if (!html) return Response.browse(u, 'a[href*="/album/"]');
     var bag = {map: {}, order: []};
     collect(Html.parse(html, u), bag);

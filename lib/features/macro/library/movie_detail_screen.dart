@@ -1555,7 +1555,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       onLoadStart: (c, url) {
         if (url?.toString() != 'about:blank' && mounted) setState(() => _pageBusy = true);
         // Trang vừa nạp lại (đổi tập, đổi server): che bằng màn đen tới khi trình phát tự phóng to.
-        if (!_theater || !WebState.instance.videoCtl) return;
+        // Trang chính chủ thì để nguyên cho người dùng thấy và bấm.
+        if (!_theater || _official || !WebState.instance.videoCtl) return;
         if (url?.toString() == 'about:blank') return;
         VideoCtl.instance.reset();
         _everPlayed = false;

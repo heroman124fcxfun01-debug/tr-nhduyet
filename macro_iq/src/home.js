@@ -1,5 +1,6 @@
 function execute() {
     return Response.success([
+        {title: "Nên xem", input: DOMAIN + "/collection/must-watch-dramas-2dgq8xvm9ri", script: "list.js"},
         {title: "Đề cử", input: DOMAIN + "/", script: "list.js"},
         {title: "Phim bộ", input: DOMAIN + "/film-library?chnid=2", script: "list.js"},
         {title: "Phim lẻ", input: DOMAIN + "/film-library?chnid=1", script: "list.js"},

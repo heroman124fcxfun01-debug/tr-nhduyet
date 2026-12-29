@@ -33,6 +33,14 @@ Future<String> loadRendered(String url, String selector,
       saveFormData: false,
       blockNetworkImage: true,
       useShouldOverrideUrlLoading: true,
+      // Trang ẩn chỉ để đọc danh sách: bỏ phông chữ và video xem thử cho nhẹ máy.
+      contentBlockers: [
+        ContentBlocker(
+          trigger: ContentBlockerTrigger(
+              urlFilter: r'.*\.(woff2?|ttf|otf|mp4|m4s|webm|m3u8)(\?.*)?$'),
+          action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
+        ),
+      ],
     ),
     onWebViewCreated: (c) => controller = c,
     shouldOverrideUrlLoading: (c, action) async {
@@ -69,7 +77,8 @@ Future<String> loadRendered(String url, String selector,
       await Future<void>.delayed(const Duration(milliseconds: 700));
       final n = await controller
           ?.evaluateJavascript(
-              source: 'window.scrollBy(0, 1200);'
+              // Chỉ cuộn khi phim đã hiện, tránh bắt trang làm thêm lúc đang dựng.
+              source: '${bestCount > 0 ? 'window.scrollBy(0, 1200);' : ''}'
                   'document.querySelectorAll(${jsonEncode(selector)}).length')
           .timeout(const Duration(seconds: 8), onTimeout: () => null);
       // Trang nặng có thể đứng hình sau khi đã hiện phim: dùng bản đã chụp.
