@@ -107,6 +107,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   // WebView được giữ sống (keepAlive) để chuyển thành trình phát nổi khi thoát ra.
   InAppWebViewKeepAlive _keep = InAppWebViewKeepAlive();
   bool _handed = false;
+
+  /// Nguồn chính chủ có bản quyền (script "chap" trả type "official"): chỉ mở
+  /// đúng trang xem và trình phát của trang. Không dò link video, không phát nền,
+  /// không can thiệp giao diện hay quảng cáo của trang.
+  bool _official = false;
   Timer? _vcWaitT;
   bool _landscape = false;
   bool _ready = false;
@@ -291,7 +296,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               _seekWait = false;
             }
             final seeking = _seekWait;
-            final show = _theater && _ready && !_learn && !_hand && (!_everPlayed || stalled || seeking);
+            final show = _theater && _ready && !_official && !_learn && !_hand && (!_everPlayed || stalled || seeking);
             if (!show) return const SizedBox.shrink();
             return const Center(child: LumiaDots(dot: 5, width: 64));
           },
@@ -522,6 +527,14 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           if (mounted && !_busy) _store.warmStream(ext, _episodes[idx + 1]);
         });
       }
+      if (info.hint == 'official') {
+        // Không mở trang ẩn trước: trang chính chủ chỉ tải khi người dùng bấm phát.
+        setState(() {
+          _official = true;
+          _optionsLoading = false;
+        });
+        return;
+      }
       if (first.isNotEmpty &&
           streamKindOf(first, info.hint) == StreamKind.embed) {
         setState(() {
@@ -574,7 +587,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   InAppWebViewSettings _webSettings(bool needGesture) => InAppWebViewSettings(
         useHybridComposition: false,
         javaScriptEnabled: true,
-        allowBackgroundAudioPlaying: true,
+        allowBackgroundAudioPlaying: !_official,
         javaScriptCanOpenWindowsAutomatically: false,
         supportMultipleWindows: false,
         // Cứng hóa: trang phim không đọc được tệp trong máy, bật cảnh báo trang độc hại.
@@ -587,7 +600,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         useShouldOverrideUrlLoading: true,
         mediaPlaybackRequiresUserGesture: needGesture,
         allowsInlineMediaPlayback: true,
-        contentBlockers: WebState.instance.rules,
+        contentBlockers: _official ? const [] : WebState.instance.rules,
       );
 
   /// Bấm phát: trang nhúng thì hiện web ẩn lên và xoay ngang; còn lại mở trình
@@ -598,9 +611,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _busy = true;
     try {
       var url = _embedEp == index ? _embedUrl : '';
+      var official = url.isNotEmpty && _official;
       if (url.isEmpty) {
         final info = await _store.stream(ext, _episodes[index]);
         if (!mounted) return;
+        official = info.hint == 'official';
         final first = info.sources.isEmpty ? '' : info.sources.first.url;
         if (first.isNotEmpty &&
             streamKindOf(first, info.hint) == StreamKind.embed) {
@@ -608,7 +623,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         }
       }
       if (url.isNotEmpty) {
-        if (AppSettings.instance.nativePlayer) {
+        _useOfficial(official);
+        if (!official && AppSettings.instance.nativePlayer) {
           // Thử lấy link video thật và phát bằng trình phát riêng; không được thì
           // trình phát trả về 'web' và mới mở trang web như trước.
           final r = await _playDirect(index, from);
@@ -623,6 +639,20 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       if (mounted) showToast(context, '$e');
     } finally {
       _busy = false;
+    }
+  }
+
+  /// Đổi giữa trang chính chủ và trang thường thì dựng web mới, vì hai kiểu
+  /// được cài khác nhau.
+  void _useOfficial(bool value) {
+    if (_official == value) return;
+    _official = value;
+    // Đã trao web cho trình phát nổi thì _startTheater tự dựng web mới.
+    if (_wc != null && !_handed) {
+      InAppWebViewController.disposeKeepAlive(_keep).catchError((_) {});
+      _wc = null;
+      _keep = InAppWebViewKeepAlive();
+      _embedUrl = '';
     }
   }
 
@@ -706,12 +736,21 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _hand = false;
     setState(() {
       _theater = true;
-      _vcWait = true;
-      _ready = false;
+      _vcWait = !_official;
+      _ready = _official;
       _controls = true;
       _embedEp = index;
       _embedUrl = url;
     });
+    // Trang chính chủ để dọc như trình duyệt; bấm phóng to của trang thì mới xoay.
+    if (_official) {
+      _vcWaitT?.cancel();
+      _playTimer?.cancel();
+      if (changed) {
+        await _wc?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+      }
+      return;
+    }
     if (AppSettings.instance.autoRotate) await _setLandscape(true);
     final c = _wc;
     if (changed && c != null) {
@@ -906,13 +945,20 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _hand = false;
     _vcWait = false;
     VideoCtl.instance.reset();
-    final c = _wc;
+    final c = _official ? null : _wc;
     final url = _embedUrl;
     _playerMode = false;
     _noDirect = true;
     setState(() {
       _theater = false;
       _ready = false;
+      // Trang chính chủ: bỏ hẳn web khi thoát (dừng tiếng, không chạy ẩn).
+      if (_official) {
+        InAppWebViewController.disposeKeepAlive(_keep).catchError((_) {});
+        _wc = null;
+        _keep = InAppWebViewKeepAlive();
+        _embedUrl = '';
+      }
     });
     await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -1268,6 +1314,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       }
       final info = await _store.stream(ext, _episodes[next]);
       if (!mounted || info.sources.isEmpty) return;
+      _useOfficial(info.hint == 'official');
       await _startTheater(next, info.sources.first.url);
     } catch (e) {
       if (mounted) showToast(context, '$e');
@@ -1444,8 +1491,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       key: ValueKey(_keep),
       keepAlive: _keep,
       initialUrlRequest: URLRequest(url: WebUri(_embedUrl)),
-      initialSettings: _webSettings(true),
-      initialUserScripts: UnmodifiableListView<UserScript>([
+      initialSettings: _webSettings(!_official),
+      initialUserScripts: UnmodifiableListView<UserScript>(_official ? const [] : [
         UserScript(
           source: EmbedResolver.frameHook,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
@@ -1521,7 +1568,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       onLoadStop: (c, url) async {
         if (mounted && _pageBusy) setState(() => _pageBusy = false);
         if (url == null || url.toString() == 'about:blank') return;
-        if (_playerMode) return; // trang phát mở thẳng: không ghim/ẩn gì thêm
+        // Trang phát mở thẳng hoặc trang chính chủ: không ghim/ẩn gì thêm.
+        if (_playerMode || _official) return;
         try {
           await c.evaluateJavascript(source: EmbedResolver.embedScript(_pick));
         } catch (_) {}
@@ -1533,6 +1581,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           if (u?.toString() == 'about:blank') return NavigationActionPolicy.ALLOW;
           return NavigationActionPolicy.CANCEL;
         }
+        // Trang chính chủ: đăng nhập / mua gói chuyển trang như trình duyệt.
+        if (_official) return NavigationActionPolicy.ALLOW;
         // Đang để người dùng chạm vào trang: lớp quảng cáo không được kéo đi trang khác.
         if (_hand && action.isForMainFrame) {
           final here = (await c.getUrl())?.host ?? '';
@@ -1552,8 +1602,18 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         if (_theater) _setLandscape(true);
       },
       onExitFullscreen: (c) {},
-      onPermissionRequest: (c, r) async => PermissionResponse(
-          resources: r.resources, action: PermissionResponseAction.DENY),
+      onPermissionRequest: (c, r) async {
+        // Trang chính chủ được dùng mã bản quyền (Widevine) như trong trình duyệt,
+        // ngoài ra không cấp quyền gì.
+        final drm = _official &&
+            r.resources
+                .every((x) => x == PermissionResourceType.PROTECTED_MEDIA_ID);
+        return PermissionResponse(
+            resources: r.resources,
+            action: drm
+                ? PermissionResponseAction.GRANT
+                : PermissionResponseAction.DENY);
+      },
     ));
   }
 
@@ -1602,8 +1662,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       children: [
                         _theaterBtn(PhosphorIconsDuotone.x, _exitTheater),
                         const SizedBox(width: 8),
-                        _theaterBtn(PhosphorIconsDuotone.cursorClick, _startLearn),
-                        const SizedBox(width: 8),
+                        if (!_official) ...[
+                          _theaterBtn(
+                              PhosphorIconsDuotone.cursorClick, _startLearn),
+                          const SizedBox(width: 8),
+                        ],
                         _theaterBtn(
                             _landscape
                                 ? PhosphorIconsDuotone.deviceMobile
@@ -1639,13 +1702,15 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                             ],
                           )),
                         ),
-                        const SizedBox(width: 8),
-                        // [KOTLIN-IOS-2] tốc độ mạng
-                        _pillBox(const NetSpeedText(
-                            style: TextStyle(
-                                color: Lux.goldOnBlack,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800))),
+                        if (!_official) ...[
+                          const SizedBox(width: 8),
+                          // [KOTLIN-IOS-2] tốc độ mạng
+                          _pillBox(const NetSpeedText(
+                              style: TextStyle(
+                                  color: Lux.goldOnBlack,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800))),
+                        ],
                       ],
                     ),
                   );
@@ -1751,7 +1816,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             ),
           // Đã vào được trang mà đang tải lại / đổi tập: vẫn thấy chấm chạy và tốc độ mạng.
           _bufferDots(),
-          if (_ready && (_pageBusy || !_controls)) _loadChip(),
+          if (_ready && !_official && (_pageBusy || !_controls)) _loadChip(),
           Positioned(
             top: 0,
             left: 0,
@@ -1797,7 +1862,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             // Mọi lớp của Stack có khóa cố định: chèn/bỏ lớp web ẩn không làm dựng lại
             // lớp giao diện (nếu không, hiệu ứng vào màn chạy lại lần hai).
             if (_embedUrl.isNotEmpty && !_leaving && !_handed)
-              Positioned.fill(key: const ValueKey('hidden-web'), child: _webView()),
+              Positioned.fill(
+                  key: const ValueKey('hidden-web'),
+                  // Trang chính chủ chừa một dải trên cho nút của app, không che trang.
+                  top: _official && _theater
+                      ? MediaQuery.paddingOf(context).top + 56
+                      : 0,
+                  child: _webView()),
             Positioned.fill(
               key: const ValueKey('content'),
               child: IgnorePointer(

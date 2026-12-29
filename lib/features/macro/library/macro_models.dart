@@ -400,7 +400,9 @@ enum StreamKind { hls, file, embed }
 
 StreamKind streamKindOf(String url, [String hint = '']) {
   final h = hint.toLowerCase();
-  if (h == 'embed' || h == 'iframe' || h == 'webview') return StreamKind.embed;
+  if (h == 'embed' || h == 'iframe' || h == 'webview' || h == 'official') {
+    return StreamKind.embed;
+  }
   if (h == 'hls' || h == 'm3u8') return StreamKind.hls;
   if (h == 'mp4' || h == 'file' || h == 'video') return StreamKind.file;
   final path = (Uri.tryParse(url)?.path ?? url).toLowerCase();

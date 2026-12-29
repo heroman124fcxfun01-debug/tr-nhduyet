@@ -1,0 +1,32 @@
+{
+  "metadata": {
+    "name": "iQIYI",
+    "author": "Catweb",
+    "version": 1,
+    "source": "https://www.iq.com",
+    "type": "movie",
+    "locale": "vi_VN",
+    "description": "Phim bản quyền trên iQIYI (iq.com). Bấm xem sẽ mở đúng trang phim và trình phát của iQIYI. Tập VIP cần bạn đăng nhập và mua gói trên trang."
+  },
+  "script": {
+    "home": "home.js",
+    "genre": "genre.js",
+    "list": "list.js",
+    "search": "search.js",
+    "detail": "detail.js",
+    "toc": "toc.js",
+    "chap": "chap.js"
+  },
+  "config": {
+    "DOMAIN": {
+      "type": "string",
+      "default": "https://www.iq.com",
+      "label": "Tên miền của trang"
+    },
+    "LANG": {
+      "type": "string",
+      "default": "vi_vn",
+      "label": "Ngôn ngữ trang (vi_vn hoặc en_us)"
+    }
+  }
+}
