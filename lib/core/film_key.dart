@@ -40,6 +40,21 @@ String filmTitleKey(String title) => _plain(title)
     .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
     .trim();
 
+final _episodeShown =
+    RegExp(r'\b(?:tập|tap|episode|ep)\b[\s.:#\-]*\d{1,4}\b', caseSensitive: false, unicode: true);
+final _edges = RegExp(r'^[\s\-–—:|,]+|[\s\-–—:|,]+$');
+
+/// Tên để đặt cho bìa: bỏ tên trang sau dấu "|" và phần số tập. Không bao giờ trả chuỗi rỗng.
+String cleanTitle(String title) {
+  var t = title.split(' | ').first.trim();
+  final m = _episodeShown.firstMatch(t);
+  if (m != null) {
+    final before = t.substring(0, m.start).replaceAll(_edges, '');
+    t = before.length >= 2 ? before : t.substring(m.end).replaceAll(_edges, '');
+  }
+  return t.isEmpty ? title.trim() : t;
+}
+
 /// Phần đường dẫn chung của mọi tập (/phim-a/tap-3 ra /phim-a).
 /// Rỗng nếu link không ghi số tập, hoặc phần còn lại quá chung chung.
 String seriesPath(String url) {

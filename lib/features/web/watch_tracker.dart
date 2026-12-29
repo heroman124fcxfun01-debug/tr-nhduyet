@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../../core/film_key.dart';
 import '../../core/text_utils.dart';
 import '../../core/video_ctl.dart';
 import '../macro/library/macro_models.dart';
@@ -129,7 +130,7 @@ class WatchTracker {
             MovieItem(
                 extId: 'web',
                 url: url,
-                title: meta.title.isEmpty ? Uri.parse(url).host : meta.title,
+                title: meta.title.isEmpty ? Uri.parse(url).host : cleanTitle(meta.title),
                 cover: meta.cover);
       }
       t.shelfKey = item.key;
