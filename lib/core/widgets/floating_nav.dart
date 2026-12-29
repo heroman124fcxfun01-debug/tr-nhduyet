@@ -37,11 +37,11 @@ enum DockId {
 }
 
 /// Kích thước dock dưới cùng (dùng chung để đặt thanh nằm ngay phía trên).
-/// Cao 52 (hiện lên khoảng 60 do app phóng 1,15), ngang tầm thanh dưới của YouTube; giọt nước khoảng 92×44.
-const double kDockHeight = 39.5;
+/// Cao 45 (hiện lên khoảng 52 do app phóng 1,15); người dùng muốn to thêm 1/7 so với mức 39,5.
+const double kDockHeight = 45;
 
-/// Cỡ chuẩn của nút, nút tròn và ô tìm: cao bằng ô đang chọn trong dock.
-const double kTopButton = kDockHeight - 9.5;
+/// Cỡ chuẩn của nút, nút tròn và ô tìm phía trên. Giữ riêng, không to theo dock.
+const double kTopButton = 30;
 const double kDockGap = 8;
 const double kDockBottom = 10;
 /// Thanh nhỏ của mục (tủ phim: tìm kiếm, cài đặt, sắp xếp) nổi ngay phía trên dock chính.
@@ -631,7 +631,7 @@ class _CatDockState extends State<CatDock> {
                               : music
                                   ? PhosphorIconsDuotone.musicNotes
                                   : PhosphorIconsDuotone.youtubeLogo,
-                          size: 20,
+                          size: 22,
                           color: Lux.icon(cs.brightness == Brightness.dark)),
                     ),
                   ),
@@ -686,7 +686,7 @@ class _CatDockState extends State<CatDock> {
           scale: on ? 1.12 : 1.0,
           duration: const Duration(milliseconds: 320),
           curve: Curves.easeOutCubic,
-          child: PhosphorIcon(d.icon, size: 17, color: Lux.icon(cs.brightness == Brightness.dark)),
+          child: PhosphorIcon(d.icon, size: 19.5, color: Lux.icon(cs.brightness == Brightness.dark)),
         ),
       ),
     );
@@ -755,21 +755,21 @@ class _CatDockState extends State<CatDock> {
         );
     final marked = nav.bookmarked.value;
     return [
-            item(PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 18, color: c(nav.canBack.value)),
+            item(PhosphorIcon(PhosphorIconsDuotone.arrowLeft, size: 20.5, color: c(nav.canBack.value)),
                 nav.canBack.value ? nav.onBack : null),
-            item(PhosphorIcon(PhosphorIconsDuotone.arrowRight, size: 18, color: c(nav.canForward.value)),
+            item(PhosphorIcon(PhosphorIconsDuotone.arrowRight, size: 20.5, color: c(nav.canForward.value)),
                 nav.canForward.value ? nav.onForward : null),
             item(
                 PhosphorIcon(PhosphorIconsDuotone.star,
-                    size: 18,
+                    size: 20.5,
                     color: marked ? Lux.thread : cs.onSurface,
                     duotoneSecondaryOpacity: marked ? 1 : 0.2),
                 nav.onBookmark),
-            item(PhosphorIcon(PhosphorIconsDuotone.house, size: 18, color: cs.onSurface), nav.onHome),
+            item(PhosphorIcon(PhosphorIconsDuotone.house, size: 20.5, color: cs.onSurface), nav.onHome),
             item(
                 Container(
-                  width: 19,
-                  height: 19,
+                  width: 21.5,
+                  height: 21.5,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(6),
@@ -777,12 +777,12 @@ class _CatDockState extends State<CatDock> {
                   ),
                   child: Text('${nav.tabCount.value}',
                       style: TextStyle(
-                          fontSize: 10, fontWeight: FontWeight.w900, color: cs.onSurface)),
+                          fontSize: 11, fontWeight: FontWeight.w900, color: cs.onSurface)),
                 ),
                 nav.onTabs),
-            item(PhosphorIcon(PhosphorIconsDuotone.translate, size: 18, color: cs.onSurface), nav.onTranslate),
+            item(PhosphorIcon(PhosphorIconsDuotone.translate, size: 20.5, color: cs.onSurface), nav.onTranslate),
             // Menu đầy đủ của trình duyệt: tab mới, tải xuống, tìm trong trang, chia sẻ, chế độ đọc...
-            item(PhosphorIcon(PhosphorIconsDuotone.dotsThreeCircle, size: 19, color: cs.onSurface), nav.onMenu),
+            item(PhosphorIcon(PhosphorIconsDuotone.dotsThreeCircle, size: 21.5, color: cs.onSurface), nav.onMenu),
     ];
   }
 }

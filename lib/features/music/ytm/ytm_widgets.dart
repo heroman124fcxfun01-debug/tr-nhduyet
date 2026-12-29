@@ -162,13 +162,13 @@ class MiniCapsule extends StatelessWidget {
           children: [
             const SizedBox(width: 2),
             SizedBox(
-              width: 32,
-              height: 32,
+              width: 36,
+              height: 36,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
                   Positioned.fill(child: RepaintBoundary(child: ring)),
-                  ClipOval(child: SizedBox(width: 26, height: 26, child: art)),
+                  ClipOval(child: SizedBox(width: 30, height: 30, child: art)),
                 ],
               ),
             ),
@@ -181,12 +181,12 @@ class MiniCapsule extends StatelessWidget {
                   Text(title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12.5, height: 1.25, fontWeight: FontWeight.w800)),
+                      style: const TextStyle(fontSize: 13.5, height: 1.25, fontWeight: FontWeight.w800)),
                   Text(sub,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           height: 1.3,
                           color: alert ? cs.error : cs.onSurface.withValues(alpha: 0.62))),
                 ],
@@ -195,13 +195,13 @@ class MiniCapsule extends StatelessWidget {
             const SizedBox(width: 4),
             _skip('Bài trước', PhosphorIconsDuotone.skipBack, onPrev, cs.onSurface),
             SizedBox(
-              width: 31,
-              height: 31,
+              width: 33,
+              height: 33,
               child: Center(
                 child: busy
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2))
                     : LuxRoundButton(playing ? PhosphorIconsDuotone.pause : PhosphorIconsDuotone.play,
-                        black: true, size: 29, iconSize: 13, onTap: onToggle),
+                        black: true, size: 30, iconSize: 15, onTap: onToggle),
               ),
             ),
             _skip('Bài sau', PhosphorIconsDuotone.skipForward, onNext, cs.onSurface),
@@ -217,7 +217,7 @@ class MiniCapsule extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: SizedBox(width: 27, height: 40, child: Center(child: PhosphorIcon(icon, size: 17, color: color))),
+          child: SizedBox(width: 30, height: 45, child: Center(child: PhosphorIcon(icon, size: 19, color: color))),
         ),
       );
 }

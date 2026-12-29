@@ -284,7 +284,7 @@ class YtNativeBar extends StatelessWidget {
                 on: account,
                 child: photo.isEmpty
                     ? null
-                    : CircleAvatar(radius: 11, backgroundColor: _card, backgroundImage: NetworkImage(photo)),
+                    : CircleAvatar(radius: 12.5, backgroundColor: _card, backgroundImage: NetworkImage(photo)),
               ),
               () {
                 yt.view.value = 3;

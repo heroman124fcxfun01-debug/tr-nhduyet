@@ -4,7 +4,6 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import 'yt_account.dart';
 import 'yt_fast.dart';
-import '../../../core/widgets/floating_nav.dart' show kDockHeight;
 import '../../../core/widgets/lux_widgets.dart';
 import '../../../core/widgets/unzoomed.dart';
 import '../../../core/yt_jar.dart';
@@ -91,7 +90,7 @@ class _YtLoginPageState extends State<YtLoginPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          toolbarHeight: kDockHeight + 4,
+          toolbarHeight: 44,
           leadingWidth: 46,
           titleSpacing: 6,
           leading: Center(child: LuxRoundButton(PhosphorIconsDuotone.x, onTap: _finish)),

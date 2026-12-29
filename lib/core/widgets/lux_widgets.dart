@@ -218,14 +218,14 @@ class LuxDockSlot extends StatelessWidget {
     final dark = Lux.isDark(context);
     final ink = Theme.of(context).colorScheme.onSurface;
     return SizedBox(
-      width: 36,
-      height: 29,
+      width: 41,
+      height: 33,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          if (on) LiquidLens(size: const Size(36, 29), dark: dark, rim: true, magnify: 1),
+          if (on) LiquidLens(size: const Size(41, 33), dark: dark, rim: true, magnify: 1),
           child ??
-              PhosphorIcon(icon, size: on ? 17 : 16, color: on ? Lux.icon(dark) : ink.withValues(alpha: 0.75)),
+              PhosphorIcon(icon, size: on ? 19.5 : 18.5, color: on ? Lux.icon(dark) : ink.withValues(alpha: 0.75)),
         ],
       ),
     );
