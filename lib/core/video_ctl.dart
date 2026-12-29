@@ -466,6 +466,8 @@ class VideoCtl extends ChangeNotifier {
       }
       return;
     }
+    // m.w: bề rộng trang khi app tự phát; khung con nhỏ (quảng cáo) thì không chạm vào.
+    if (m.w && !isTop && (window.innerWidth < 0.8 * m.w || window.innerHeight < 150)) return;
     var v = mainVideo();
     // Trình phát chưa bấm "bắt đầu" thì video chưa có thời lượng nên chưa là video chính:
     // lệnh phát vẫn phải chạy được, dùng video lớn nhất trong khung này.

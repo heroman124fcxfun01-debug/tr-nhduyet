@@ -40,6 +40,7 @@ import '../music/ytm/ytm_session.dart';
 import '../macro/library/macro_store.dart';
 import '../settings/app_settings_screen.dart';
 import 'adblock.dart';
+import 'auto_watch.dart';
 import 'signin_guard.dart';
 import 'start_page.dart';
 import 'web_sheets.dart';
@@ -446,15 +447,27 @@ class _WebScreenState extends State<WebScreen> {
 
   /// Mở link của một bìa trong Tủ phim: tab đó nhớ bìa, đổi tập thì cập nhật link bìa.
   void _openFromShelf(String url, String key) {
+    // Đang có video thu nhỏ của phim khác: đóng lại, kẻo phim vừa chọn không phóng to được.
+    final mini = _miniTab;
+    if (mini != null && mini.shelfKey != key) _miniClose();
     final i = _tabs.indexWhere((t) => t.shelfKey == key);
     if (i >= 0) {
+      if (identical(_tabs[i], _miniTab)) {
+        _miniExpand();
+        return;
+      }
       setState(() => _current = i);
       _syncAddress();
       widget.nav.setVisible(true);
-      return;
+    } else {
+      _newTab(url: url);
+      _tabs.last.shelfKey = key;
     }
-    _newTab(url: url);
-    _tabs.last.shelfKey = key;
+    final t = _tab;
+    if (web.videoCtl) {
+      AutoWatch.start(t,
+          isCurrent: () => mounted && identical(t, _tab) && widget.nav.tab == AppTab.web);
+    }
   }
 
   /// Mở một trang nguồn: tab này xem phim nào thì tự lưu tập và phút đang xem.
@@ -596,6 +609,7 @@ class _WebScreenState extends State<WebScreen> {
       _miniT?.cancel();
       _miniTab = null;
     }
+    AutoWatch.stop(ct);
     BgAudio.instance.release(ct.controller);
     setState(() {
       _tabs.removeAt(index);
@@ -638,6 +652,7 @@ class _WebScreenState extends State<WebScreen> {
     if (identical(t, _miniTab)) _miniClose();
     _addressFocus.unfocus();
     t.chromeT?.cancel();
+    AutoWatch.stop(t);
     BgAudio.instance.release(t.controller);
     setState(() {
       t.gen++; // khung web đang mở thành khung cũ
@@ -1918,6 +1933,7 @@ class _WebScreenState extends State<WebScreen> {
           unawaited(WatchTracker.onConsole(t, c, m.message, toast: (s) {
             if (mounted) showToast(context, s);
           }));
+          AutoWatch.onConsole(t, c, m.message);
         }
         final mini = _miniTab;
         if (mini != null && !identical(t, mini)) {

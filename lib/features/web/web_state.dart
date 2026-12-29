@@ -85,6 +85,11 @@ class BrowserTab {
   int savedAt = 0;
   bool watchBusy = false;
 
+  /// Đang tự bấm xem phim sau khi người dùng bấm bìa (xem AutoWatch).
+  Timer? autoTimer;
+  DateTime? autoUntil;
+  final Set<String> autoClicked = {};
+
   /// Tab đã ghim: không đóng nhầm được, phải bỏ ghim trước.
   bool pinned = false;
 
