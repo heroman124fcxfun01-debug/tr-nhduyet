@@ -31,7 +31,7 @@ Future<void> showMacroInfoDialog(BuildContext context) {
             const Text(
               '• Bánh răng > "Thêm nguồn từ link": dán link GitHub của kho '
               '(hoặc link tệp plugin.json). Kho hiện ở thẻ Kho tiện ích.\n'
-              '• Bánh răng > "Nhập macro": chọn tệp .zip có sẵn trên máy.',
+              '• Bánh răng > "Nhập macro": chọn một hay nhiều tệp .zip có sẵn trên máy (giữ lâu để chọn thêm).',
               style: TextStyle(height: 1.45),
             ),
             const SizedBox(height: 12),

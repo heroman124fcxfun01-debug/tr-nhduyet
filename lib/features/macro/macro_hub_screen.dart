@@ -19,7 +19,6 @@ import '../../core/widgets/glass.dart';
 import '../../core/widgets/neo_components.dart';
 import '../../core/widgets/neo_controls.dart';
 import '../../core/widgets/pane_look.dart';
-import '../settings/app_settings_screen.dart';
 import '../web/web_state.dart';
 import 'library/macro_browse_screen.dart';
 import 'library/macro_info_dialog.dart';
@@ -148,26 +147,70 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
 
   // ---------------------------------------------------------------- hành động
 
+  /// Chọn được nhiều tệp .zip một lần; tệp nào hỏng thì báo riêng, các tệp còn lại vẫn nhập.
   Future<void> _importZip() async {
-    final res = await FilePicker.platform
-        .pickFiles(type: FileType.custom, allowedExtensions: ['zip'], withData: true);
-    final bytes = res?.files.single.bytes;
-    if (bytes == null) return;
-    try {
-      final r = await _store.importLocalAll(bytes);
-      if (mounted) {
-        final names = r.ok.map((e) => e.name).join(', ');
-        showToast(
-            context,
-            r.errors.isEmpty
-                ? (r.ok.length == 1
-                    ? 'Đã nhập nguồn "$names".'
-                    : 'Đã nhập ${r.ok.length} nguồn: $names.')
-                : 'Nhập ${r.ok.length} nguồn${names.isEmpty ? '' : ' ($names)'}, lỗi: ${r.errors.join('; ')}');
+    final res = await FilePicker.platform.pickFiles(
+        type: FileType.custom, allowedExtensions: ['zip'], allowMultiple: true, withData: true);
+    final files = res?.files ?? const <PlatformFile>[];
+    if (files.isEmpty) return;
+    final many = files.length > 1;
+    if (many && mounted) showToast(context, 'Đang nhập ${files.length} tệp…');
+    final ok = <String, String>{}; // mã nguồn -> tên (hai tệp trùng nguồn chỉ tính một)
+    final errors = <String>[];
+    for (final f in files) {
+      final label = many ? '${f.name}: ' : '';
+      try {
+        final bytes = f.bytes;
+        if (bytes == null) throw const MacroError('Không đọc được tệp.');
+        final r = await _store.importLocalAll(bytes);
+        for (final e in r.ok) {
+          ok[e.id] = e.name;
+        }
+        errors.addAll(r.errors.map((e) => '$label$e'));
+      } catch (e) {
+        errors.add('$label$e');
       }
-    } catch (e) {
-      if (mounted) showToast(context, '$e');
     }
+    if (!mounted) return;
+    final shown = ok.values.take(6).join(', ');
+    final names = ok.length > 6 ? '$shown và ${ok.length - 6} nguồn khác' : shown;
+    final done = ok.isEmpty
+        ? 'Chưa nhập được nguồn nào.'
+        : (ok.length == 1 ? 'Đã nhập nguồn "$names".' : 'Đã nhập ${ok.length} nguồn: $names.');
+    if (errors.isEmpty) {
+      showToast(context, done);
+      return;
+    }
+    // Có lỗi: hiện hộp thoại để đọc kịp tệp nào không nhập được.
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+    await showNeoFloatingDialog<void>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(done, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            const Text('Không nhập được:',
+                style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.coralRedText)),
+            const SizedBox(height: 4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 260),
+              child: SingleChildScrollView(
+                child: Text(errors.join('\n'), style: const TextStyle(fontSize: 12.5, height: 1.4)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: NeoPrimaryButton(text: 'Đóng', height: 38, onTap: () => Navigator.of(ctx).pop()),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _addRepoDialog() async {
@@ -326,9 +369,6 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       NeoMenuItem('Thông tin về Macro', PhosphorIconsDuotone.info,
           () => showMacroInfoDialog(context)),
       NeoMenuItem('Kho tiện ích', PhosphorIconsDuotone.package, _openStore),
-      NeoMenuItem('Cài đặt giao diện chung', PhosphorIconsDuotone.slidersHorizontal, () {
-        Navigator.of(context).push(lumiaRoute<void>((_) => const AppSettingsScreen()));
-      }),
       NeoMenuItem('Kiểm tra nguồn', PhosphorIconsDuotone.shieldPlus, _checkSources),
       NeoMenuItem('Nhập macro (.zip)', PhosphorIconsDuotone.fileArrowUp, _importZip),
       NeoMenuItem('Thêm nguồn từ link', PhosphorIconsDuotone.linkSimple, _addRepoDialog),
