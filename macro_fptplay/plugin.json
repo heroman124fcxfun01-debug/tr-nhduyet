@@ -6,12 +6,11 @@
     "source": "https://fptplay.vn",
     "type": "movie",
     "locale": "vi_VN",
-    "description": "Phim bản quyền trên FPT Play. Bấm xem sẽ mở đúng trang phim và trình phát của FPT Play; chọn tập ngay trên trang. Phim cần gói thì bạn đăng nhập và mua gói trên trang. Danh sách phim chưa được thử ngoài Việt Nam."
+    "description": "Phim bản quyền trên FPT Play. Bấm xem sẽ mở đúng trang phim và trình phát của FPT Play; chọn tập ngay trên trang. Phim cần gói thì bạn đăng nhập và mua gói trên trang. Chưa có tìm kiếm; các mục ngoài Đề cử chỉ chạy được khi ở Việt Nam."
   },
   "script": {
     "home": "home.js",
     "list": "list.js",
-    "search": "search.js",
     "detail": "detail.js",
     "toc": "toc.js",
     "chap": "chap.js"

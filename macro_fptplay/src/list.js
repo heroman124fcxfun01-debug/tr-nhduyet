@@ -48,7 +48,7 @@ function collect(doc, bag) {
             bag.order.push(id);
         }
         if (!e.name) {
-            var texts = [a.attr("title"), a.select("img").attr("alt"), a.ownText()];
+            var texts = [a.attr("title"), a.select("h3").text(), a.select("img").attr("alt"), a.ownText()];
             a.select("*").forEach(function (x) { texts.push(x.ownText()); });
             for (var i = 0; i < texts.length && !e.name; i++) {
                 var t = String(texts[i] || "").replace(/\s+/g, " ").trim();

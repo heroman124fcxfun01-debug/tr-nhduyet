@@ -48,10 +48,22 @@ Future<String> loadRendered(String url, String selector,
     onPermissionRequest: (c, r) async => PermissionResponse(
         resources: r.resources, action: PermissionResponseAction.DENY),
   );
+  // Chụp HTML của trang (bỏ mã, hình vẽ, khung quảng cáo cho gọn).
+  Future<String> grab() async {
+    final html = await controller
+        ?.evaluateJavascript(
+            source: '(function(){var d=document.documentElement.cloneNode(true);'
+                "d.querySelectorAll('script,style,svg,link,noscript,iframe')"
+                '.forEach(function(e){e.remove()});return d.outerHTML})()')
+        .timeout(const Duration(seconds: 15), onTimeout: () => null);
+    return html is String ? html : '';
+  }
+
   try {
     await web.run();
     final started = DateTime.now();
-    var last = 0;
+    var best = '';
+    var bestCount = 0;
     var same = 0;
     while (!gone && DateTime.now().difference(started) < timeout && same < 3) {
       await Future<void>.delayed(const Duration(milliseconds: 700));
@@ -59,21 +71,27 @@ Future<String> loadRendered(String url, String selector,
           ?.evaluateJavascript(
               source: 'window.scrollBy(0, 1200);'
                   'document.querySelectorAll(${jsonEncode(selector)}).length')
-          .timeout(const Duration(seconds: 8), onTimeout: () => 0);
+          .timeout(const Duration(seconds: 8), onTimeout: () => null);
+      // Trang nặng có thể đứng hình sau khi đã hiện phim: dùng bản đã chụp.
+      if (n == null && bestCount > 0) break;
       final count = n is num ? n.toInt() : 0;
-      same = count > 0 && count == last ? same + 1 : 0;
-      last = count;
+      if (count > 0 && count >= bestCount) {
+        // Chụp ngay khi có phim, chụp lại vài lần để kịp ảnh bìa tải trễ.
+        same = count == bestCount ? same + 1 : 0;
+        final snap = await grab();
+        if (snap.isNotEmpty) {
+          best = snap;
+          bestCount = count;
+        }
+      } else if (bestCount > 0) {
+        same++;
+      }
     }
-    final html = await controller
-        ?.evaluateJavascript(
-            source: '(function(){var d=document.documentElement.cloneNode(true);'
-                "d.querySelectorAll('script,style,svg,link').forEach(function(e){e.remove()});"
-                'return d.outerHTML})()')
-        .timeout(const Duration(seconds: 20), onTimeout: () => null);
-    if (gone || html is! String || html.isEmpty) {
+    if (best.isEmpty && !gone) best = await grab();
+    if (best.isEmpty) {
       throw const MacroError('Trang không tải xong. Kiểm tra mạng rồi thử lại.');
     }
-    return html;
+    return best;
   } on MacroError {
     rethrow;
   } catch (_) {
