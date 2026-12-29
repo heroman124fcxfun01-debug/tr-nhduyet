@@ -148,7 +148,10 @@ const String floatingAdJs = r'''
     // Lớp trong suốt phủ cả màn: bấm đâu cũng ra quảng cáo.
     var kids = document.body.children;
     for (var j = 0; j < kids.length; j++) {
-      var k = kids[j], s = getComputedStyle(k);
+      var k = kids[j];
+      // Chính trình phát / hình vẽ phóng cả màn thì không phải lớp phủ quảng cáo.
+      if (/^(IFRAME|VIDEO|CANVAS|IMG|SVG|DIALOG)$/i.test(k.tagName)) continue;
+      var s = getComputedStyle(k);
       if (s.position !== 'fixed' || !(+s.zIndex >= 999)) continue;
       var r = k.getBoundingClientRect();
       if (r.width < innerWidth * 0.9 || r.height < innerHeight * 0.9) continue;
