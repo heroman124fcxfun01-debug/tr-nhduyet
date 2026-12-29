@@ -21,6 +21,9 @@ dependencies:
   flutter_tts: ^4.2.0
   # Dịch phụ đề sang tiếng Việt ngay trên máy (bộ dịch chính thức của Google).
   google_mlkit_translation: ^1.0.3
+  # Dịch đè lên trang web: đọc chữ trong ảnh và đoán thứ tiếng, cũng chạy trên máy.
+  google_mlkit_text_recognition: ^1.0.3
+  google_mlkit_language_id: ^1.0.3
   html: ^0.15.4
   path_provider: ^2.1.4
   shared_preferences: ^2.3.2

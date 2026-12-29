@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/bg_audio.dart';
 import 'adblock.dart';
 import 'web_skin.dart';
+import 'page_translate.dart';
 
 /// Công cụ tìm kiếm khi gõ chữ vào thanh địa chỉ.
 class SearchEngine {
@@ -84,6 +85,9 @@ class BrowserTab {
   int resumeSentAt = 0;
   int savedAt = 0;
   bool watchBusy = false;
+
+  /// Dịch đè lên trang (chỉ tạo khi người dùng bật lần đầu trong tab này).
+  PageTranslator? translator;
 
   /// Đang tự bấm xem phim sau khi người dùng bấm bìa (xem AutoWatch).
   Timer? autoTimer;

@@ -171,6 +171,16 @@ jobs:
                         '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")\n'
                         "}\n")
                   open(gp, "w", encoding="utf-8").write(g)
+          # Bộ đọc chữ Nhật / Trung / Hàn trong ảnh (dịch đè lên truyện). Chữ Latin đã có sẵn trong plugin.
+          for gp in ("android/app/build.gradle.kts", "android/app/build.gradle"):
+              if not os.path.isfile(gp):
+                  continue
+              g = open(gp, encoding="utf-8").read()
+              if "text-recognition-japanese" not in g:
+                  g += ("\ndependencies {\n" + "".join(
+                      '    implementation("com.google.mlkit:text-recognition-%s:16.0.1")\n' % x
+                      for x in ("japanese", "chinese", "korean")) + "}\n")
+                  open(gp, "w", encoding="utf-8").write(g)
           for rp, kts in (("android/build.gradle.kts", True), ("android/build.gradle", False)):
               if not os.path.isfile(rp):
                   continue

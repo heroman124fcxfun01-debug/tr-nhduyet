@@ -42,6 +42,7 @@ import '../settings/app_settings_screen.dart';
 import 'adblock.dart';
 import 'auto_watch.dart';
 import 'freeze_core.dart';
+import 'page_translate.dart';
 import 'signin_guard.dart';
 import 'start_page.dart';
 import 'web_sheets.dart';
@@ -415,6 +416,9 @@ class _WebScreenState extends State<WebScreen> {
     widget.nav.onTabs = null;
     _freeze.dispose();
     _freezeN.dispose();
+    for (final t in _tabs) {
+      t.translator?.dispose();
+    }
     widget.nav.onTranslate = null;
     _suggT?.cancel();
     _address.removeListener(_onTyping);
@@ -606,46 +610,53 @@ class _WebScreenState extends State<WebScreen> {
     }
   }
 
-  /// Trang đang xem bản dịch (*.translate.goog) thì trả địa chỉ gốc, không thì null.
-  static String? _untranslated(String url) {
-    final u = Uri.tryParse(url);
-    const suffix = '.translate.goog';
-    if (u == null || !u.host.endsWith(suffix)) return null;
-    // translate.goog ghi "." thành "-" và "-" thành "--".
-    final host = u.host
-        .substring(0, u.host.length - suffix.length)
-        .replaceAll('--', '\u0000')
-        .replaceAll('-', '.')
-        .replaceAll('\u0000', '-');
-    final q = Map<String, List<String>>.from(u.queryParametersAll);
-    final scheme = q['_x_tr_sch']?.first == 'http' ? 'http' : 'https';
-    q.removeWhere((k, _) => k.startsWith('_x_tr_'));
-    return Uri(
-            scheme: scheme,
-            host: host,
-            path: u.path,
-            queryParameters: q.isEmpty ? null : q,
-            fragment: u.hasFragment ? u.fragment : null)
-        .toString();
+  /// Bật / tắt dịch đè lên trang đang xem (chạy trên máy, xem page_translate.dart).
+  void _translate() {
+    final t = _tab;
+    if (t.controller == null || t.isStart || !t.url.startsWith('http')) return;
+    final tr = t.translator ??= PageTranslator(
+      controller: () => t.controller,
+      say: (m) {
+        if (mounted) showToast(context, m);
+      },
+      canShoot: () =>
+          mounted &&
+          identical(t, _tab) &&
+          !_freeze.hidden(t) &&
+          !widget.nav.immersive.value &&
+          widget.nav.tab == AppTab.web,
+    );
+    setState(() {
+      if (tr.on) {
+        tr.stop();
+      } else {
+        tr.start();
+      }
+    });
+    if (tr.on) showToast(context, 'Đang dịch ngay trên máy. Chữ trong ảnh hiện sau khi dừng cuộn.');
   }
 
-  void _translate() {
-    final u = _tab.url;
-    if (!u.startsWith('http')) return;
-    final original = _untranslated(u);
-    if (original != null) {
-      _tab.controller?.loadUrl(urlRequest: URLRequest(url: WebUri(original)));
-      return;
+  /// Bấm vào nhãn "Google dịch": chọn lại thứ tiếng của trang hoặc tắt dịch.
+  Future<void> _translateMenu(BrowserTab t) async {
+    final tr = t.translator;
+    if (tr == null || _openingMenu) return;
+    final held = _freezable;
+    if (held) {
+      _openingMenu = true;
+      await _freeze.hold(_tab);
+      _openingMenu = false;
+      if (!mounted) return;
     }
-    // Trang đăng nhập mà xem qua máy chủ dịch thì mật khẩu đi qua bên thứ ba: không dịch.
-    if (isSignInPage(u)) {
-      showToast(context, 'Không dịch trang đăng nhập để bảo vệ mật khẩu.');
-      return;
-    }
-    _tab.controller?.loadUrl(
-        urlRequest: URLRequest(
-            url: WebUri(
-                'https://translate.google.com/translate?sl=auto&tl=vi&u=${Uri.encodeQueryComponent(u)}')));
+    NeoMenuItem pick(String? code, String name) => NeoMenuItem(
+        name,
+        tr.chosen == code ? PhosphorIconsDuotone.checkCircle : PhosphorIconsDuotone.circle,
+        () => tr.choose(code));
+    await showNeoMenu(context, [
+      NeoMenuItem('Tắt dịch, xem bản gốc', PhosphorIconsDuotone.x, () => setState(tr.stop)),
+      pick(null, 'Trang viết bằng: tự nhận'),
+      for (final e in trSources.entries) pick(e.key, 'Trang viết bằng tiếng ${e.value}'),
+    ], origin: Alignment.topCenter);
+    _unholdWeb(held);
   }
 
   Future<void> _pip() async {
@@ -669,6 +680,8 @@ class _WebScreenState extends State<WebScreen> {
       _miniTab = null;
     }
     AutoWatch.stop(ct);
+    ct.translator?.dispose();
+    ct.translator = null;
     BgAudio.instance.release(ct.controller);
     setState(() {
       _tabs.removeAt(index);
@@ -712,6 +725,8 @@ class _WebScreenState extends State<WebScreen> {
     _addressFocus.unfocus();
     t.chromeT?.cancel();
     AutoWatch.stop(t);
+    t.translator?.dispose();
+    t.translator = null;
     BgAudio.instance.release(t.controller);
     setState(() {
       t.gen++; // khung web đang mở thành khung cũ
@@ -1198,7 +1213,7 @@ class _WebScreenState extends State<WebScreen> {
     await showNeoMenu(context, [
       if (page) ...[
         NeoMenuItem(
-            _untranslated(t.url) != null ? 'Xem bản gốc (chưa dịch)' : 'Dịch trang sang tiếng Việt',
+            (t.translator?.on ?? false) ? 'Xem bản gốc (tắt dịch)' : 'Dịch trang sang tiếng Việt',
             PhosphorIconsDuotone.translate,
             _translate),
         NeoMenuItem('Tìm trong trang', PhosphorIconsDuotone.fileMagnifyingGlass, _openFind),
@@ -1795,6 +1810,10 @@ class _WebScreenState extends State<WebScreen> {
           },
         );
         c.addJavaScriptHandler(
+          handlerName: 'cwTr',
+          callback: (args) => t.translator?.handle(args),
+        );
+        c.addJavaScriptHandler(
           handlerName: 'cubixCenterTap',
           callback: (_) {
             if (identical(t, _tab)) {
@@ -1830,6 +1849,7 @@ class _WebScreenState extends State<WebScreen> {
         if (!mounted || stale()) return;
         if (_closeAdWindow(t, url?.toString() ?? '')) return;
         BgAudio.instance.pageGone(c);
+        t.translator?.pageStarted();
         setState(() {
           t.loading = true;
           t.progress = 0;
@@ -1873,6 +1893,7 @@ class _WebScreenState extends State<WebScreen> {
         if (web.adblock && web.cosmetic) {
           c.evaluateJavascript(source: floatingAdScript(web.exceptHosts));
         }
+        t.translator?.pageLoaded();
         _sampleChrome(t, const Duration(milliseconds: 80));
         final back = await c.canGoBack();
         final fwd = await c.canGoForward();
@@ -2485,6 +2506,43 @@ class _WebScreenState extends State<WebScreen> {
                           children: [
                             for (final tab in order) _slot(tab, box.biggest, mini),
                             if (mini != null) _miniLayer(box.biggest),
+                            // Đang dịch đè: nhãn nhỏ cho biết thứ tiếng, bấm để đổi hoặc tắt.
+                            if (!immersive && !t.isStart && t.translator != null)
+                              Positioned(
+                                key: const ValueKey('translate-chip'),
+                                top: 8,
+                                left: 0,
+                                right: 0,
+                                child: ListenableBuilder(
+                                  listenable: t.translator!,
+                                  builder: (context, _) {
+                                    final tr = t.translator;
+                                    if (tr == null || !tr.on) return const SizedBox.shrink();
+                                    return Center(
+                                      child: GestureDetector(
+                                        onTap: () => _translateMenu(t),
+                                        child: GlassBox(
+                                          shrink: true,
+                                          height: 30,
+                                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const PhosphorIcon(PhosphorIconsDuotone.translate, size: 15),
+                                              const SizedBox(width: 6),
+                                              Text(tr.label,
+                                                  style: const TextStyle(
+                                                      fontSize: 12, fontWeight: FontWeight.w600)),
+                                              const SizedBox(width: 4),
+                                              const PhosphorIcon(PhosphorIconsDuotone.caretDown, size: 13),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
                             // Đang tải trang: bốn chấm chạy kiểu Lumia, đè lên mép trên (không chừa dải trống).
                             if (!immersive && t.loading)
                               Positioned(
