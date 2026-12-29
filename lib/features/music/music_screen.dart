@@ -137,7 +137,6 @@ class _MusicScreenState extends State<MusicScreen> {
       onLibrary: () => _show(section == 2 ? 0 : 2),
       inLibrary: section == 2,
       onDark: _toggleDark,
-      onDarkHold: () => showLookSheet(context, youtube: false),
       dark: PaneLook.music.dark,
       onLocal: () => _show(section == _secLocal ? 0 : _secLocal),
       inLocal: section == _secLocal,
@@ -310,10 +309,6 @@ class _MusicScreenState extends State<MusicScreen> {
       if (_sec != 0) NeoMenuItem('Trang chủ', PhosphorIconsDuotone.houseSimple, () => _show(0)),
       if (_sec != 2) NeoMenuItem('Thư viện', PhosphorIconsDuotone.books, () => _show(2)),
       if (_sec == _secLocal) NeoMenuItem('Thêm nhạc', PhosphorIconsDuotone.plusCircle, _addMenu),
-      NeoMenuItem('Tải lại trang chủ', PhosphorIconsDuotone.arrowClockwise, () {
-        _show(0);
-        YtmStore.i.refreshHome();
-      }),
       if (signed)
         NeoMenuItem('Đồng bộ thư viện', PhosphorIconsDuotone.arrowsClockwise, () async {
           _show(2);
@@ -323,8 +318,6 @@ class _MusicScreenState extends State<MusicScreen> {
       else
         NeoMenuItem('Đăng nhập Google', PhosphorIconsDuotone.signIn, () => ytmSignIn(context)),
       NeoMenuItem('Tài khoản và đăng xuất', PhosphorIconsDuotone.userCircle, () => widget.nav.onSettings?.call()),
-      if (YtmPlayer.i.current != null)
-        NeoMenuItem('Tắt nhạc', PhosphorIconsDuotone.stopCircle, () => YtmPlayer.i.stop()),
     ]);
   }
 

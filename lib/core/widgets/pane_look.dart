@@ -13,7 +13,7 @@ import 'lux_widgets.dart';
 class PaneLook {
   const PaneLook(this.value, {this.osu = false});
 
-  /// Phong cách osu! (chỉ mục YouTube Music): luôn tối, viền neon. Bit 2 của [value] bật = giao diện cũ.
+  /// Phong cách của mục YouTube Music: kính viền vàng, khung tự vẽ.
   final bool osu;
 
   /// Bit 0: tối. Bit 1: trong suốt.
@@ -21,11 +21,8 @@ class PaneLook {
 
   /// YouTube: kính lỏng, luôn để lộ ảnh nền; chỉ còn chọn sáng / tối.
   static PaneLook get youtube => PaneLook(AppSettings.instance.ytLook & 1 | 2);
-  static PaneLook get music {
-    final v = AppSettings.instance.ytmLook;
-    // Kiểu mới (bit 2 tắt): kính viền vàng, luôn lộ ảnh nền, chỉ chọn sáng / tối.
-    return v & 4 == 0 ? PaneLook(v & 1 | 2, osu: true) : PaneLook(v);
-  }
+  /// YouTube Music: kính viền vàng, luôn lộ ảnh nền, chỉ chọn sáng / tối (nút mặt trăng).
+  static PaneLook get music => PaneLook(AppSettings.instance.ytmLook & 1 | 2, osu: true);
 
   bool get dark => value & 1 != 0;
   bool get clear => value & 2 != 0;
@@ -150,8 +147,8 @@ class FramedPage extends StatelessWidget {
   }
 }
 
-/// Bảng chọn giao diện của mục YouTube ([youtube] = true) hoặc YouTube Music.
-Future<void> showLookSheet(BuildContext context, {required bool youtube}) => showModalBottomSheet<void>(
+/// Bảng chọn sáng / tối của mục YouTube.
+Future<void> showLookSheet(BuildContext context) => showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
@@ -160,21 +157,8 @@ Future<void> showLookSheet(BuildContext context, {required bool youtube}) => sho
         listenable: AppSettings.instance,
         builder: (context, _) {
           final st = AppSettings.instance;
-          final look = youtube ? PaneLook.youtube : PaneLook.music;
-          void set({bool? dark, bool? clear, bool? osu}) => st.update(() {
-                final old = youtube ? st.ytLook : st.ytmLook;
-                final classic = osu == null ? old & 4 : (osu ? 0 : 4);
-                final v = ((dark ?? (old & 1 != 0)) ? 1 : 0) | ((clear ?? look.clear) ? 2 : 0) | (youtube ? 0 : classic);
-                if (youtube) {
-                  st.ytLook = v;
-                } else {
-                  st.ytmLook = v;
-                }
-              });
-          Widget label(String text) => Padding(
-                padding: const EdgeInsets.only(top: 14, bottom: 8),
-                child: Text(text, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: look.dim)),
-              );
+          final look = PaneLook.youtube;
+          void set(bool dark) => st.update(() => st.ytLook = (dark ? 1 : 0) | 2);
           return Theme(
             data: look.theme(),
             child: SafeArea(
@@ -194,45 +178,25 @@ Future<void> showLookSheet(BuildContext context, {required bool youtube}) => sho
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(youtube ? 'Giao diện YouTube' : 'Giao diện YouTube Music',
+                          Text('Giao diện YouTube',
                               style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: look.text)),
-                          if (!youtube) ...[
-                            label('Phong cách'),
-                            Wrap(spacing: 9, runSpacing: 9, children: [
-                              LuxButton(label: 'Mới', icon: PhosphorIconsDuotone.circlesThree, black: look.osu, onTap: () => set(osu: true)),
-                              LuxButton(label: 'Như cũ', icon: PhosphorIconsDuotone.square, black: !look.osu, onTap: () => set(osu: false)),
-                            ]),
-                          ],
-                          label('Màu'),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 14, bottom: 8),
+                            child: Text('Màu',
+                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: look.dim)),
+                          ),
                           Wrap(spacing: 9, runSpacing: 9, children: [
                             LuxButton(
                                 label: 'Sáng',
                                 icon: PhosphorIconsDuotone.sun,
                                 black: !look.dark,
-                                onTap: () => set(dark: false)),
+                                onTap: () => set(false)),
                             LuxButton(
                                 label: 'Tối',
                                 icon: PhosphorIconsDuotone.moon,
                                 black: look.dark,
-                                onTap: () => set(dark: true)),
+                                onTap: () => set(true)),
                           ]),
-                          if (!youtube && !look.osu) label('Nền'),
-                          if (!youtube && !look.osu) Wrap(spacing: 9, runSpacing: 9, children: [
-                            LuxButton(
-                                label: 'Trong suốt',
-                                icon: PhosphorIconsDuotone.drop,
-                                black: look.clear,
-                                onTap: () => set(clear: true)),
-                            LuxButton(
-                                label: 'Đặc',
-                                icon: PhosphorIconsDuotone.square,
-                                black: !look.clear,
-                                onTap: () => set(clear: false)),
-                          ]),
-                          if (!youtube && !look.osu) const SizedBox(height: 12),
-                          if (!youtube && !look.osu) Text(
-                              'Trong suốt: thấy ảnh nền của app, chữ và video vẫn nằm trên khung trắng (Sáng) hoặc đen (Tối).',
-                              style: TextStyle(fontSize: 12.5, height: 1.35, color: look.dim)),
                         ],
                       ),
                     ),

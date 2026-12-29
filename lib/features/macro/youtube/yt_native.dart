@@ -545,7 +545,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
             Tooltip(
               message: 'Giao diện YouTube',
               child: LuxRoundButton(PhosphorIconsDuotone.gearSix,
-                  size: 33, onTap: () => showLookSheet(context, youtube: true)),
+                  size: 33, onTap: () => showLookSheet(context)),
             ),
           ],
         ),

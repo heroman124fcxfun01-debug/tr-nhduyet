@@ -10,7 +10,6 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../../core/theme/lux.dart';
 import '../../../core/toast.dart';
 import '../../../core/widgets/floating_nav.dart' show kTopButton;
-import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lux_widgets.dart';
 import '../../../core/widgets/pane_look.dart';
 import '../../../core/widgets/neo_controls.dart';
@@ -45,7 +44,6 @@ class YtmTopBar extends StatelessWidget {
       this.onLibrary,
       this.inLibrary = false,
       this.onDark,
-      this.onDarkHold,
       this.dark = false,
       this.onLocal,
       this.inLocal = false});
@@ -57,10 +55,9 @@ class YtmTopBar extends StatelessWidget {
   final VoidCallback? onLibrary;
   final bool inLibrary;
 
-  /// Nút mặt trăng đổi sáng / tối (giữ lâu: bảng phong cách) và nút nhạc trên máy.
+  /// Nút mặt trăng đổi sáng / tối và nút nhạc trên máy.
   /// Trang nào không truyền thì không hiện.
   final VoidCallback? onDark;
-  final VoidCallback? onDarkHold;
   final bool dark;
   final VoidCallback? onLocal;
   final bool inLocal;
@@ -68,89 +65,36 @@ class YtmTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Theme.of(context);
-    if (Osu.on) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-        child: Row(children: [
-          if (onBack != null) ...[
-            OsuRound(PhosphorIconsDuotone.arrowLeft, label: 'Về', size: kTopButton, onTap: onBack),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: Container(
-              height: kTopButton,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: osuCard(kTopButton / 2),
-              child: field,
-            ),
-          ),
-          if (onDark != null) ...[
-            const SizedBox(width: 7),
-            GestureDetector(
-              onLongPress: onDarkHold,
-              child: OsuRound(PhosphorIconsDuotone.moon, label: 'Sáng / tối', size: kTopButton, lit: dark, onTap: onDark),
-            ),
-          ],
-          if (onLocal != null) ...[
-            const SizedBox(width: 7),
-            OsuRound(PhosphorIconsDuotone.fileAudio, label: 'Nhạc trên máy', size: kTopButton, lit: inLocal, onTap: onLocal),
-          ],
-          if (onLibrary != null) ...[
-            const SizedBox(width: 7),
-            OsuRound(PhosphorIconsDuotone.books, label: 'Bộ sưu tập nhạc', size: kTopButton, lit: inLibrary, onTap: onLibrary),
-          ],
-          const SizedBox(width: 7),
-          OsuRound(PhosphorIconsDuotone.slidersHorizontal, label: 'Lọc và cài đặt', size: kTopButton, onTap: onMenu),
-        ]),
-      );
-    }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: Row(
-        children: [
-          if (onBack != null) ...[
-            LuxRoundButton(PhosphorIconsDuotone.arrowLeft, size: 31, iconSize: 15, onTap: onBack),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: GlassBox(
-              height: 34,
-              radius: 99,
-              blur: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: field,
-            ),
-          ),
-          if (onDark != null) ...[
-            const SizedBox(width: 7),
-            GestureDetector(
-              onLongPress: onDarkHold,
-              child: LuxRoundButton(PhosphorIconsDuotone.moon, size: 31, iconSize: 15, black: dark, onTap: onDark),
-            ),
-          ],
-          if (onLocal != null) ...[
-            const SizedBox(width: 7),
-            Tooltip(
-              message: 'Nhạc trên máy',
-              child: LuxRoundButton(PhosphorIconsDuotone.fileAudio,
-                  size: 31, iconSize: 15, black: inLocal, onTap: onLocal),
-            ),
-          ],
-          if (onLibrary != null) ...[
-            const SizedBox(width: 7),
-            Tooltip(
-              message: 'Bộ sưu tập nhạc',
-              child: LuxRoundButton(PhosphorIconsDuotone.books,
-                  size: 31, iconSize: 15, black: inLibrary, onTap: onLibrary),
-            ),
-          ],
-          const SizedBox(width: 7),
-          Tooltip(
-            message: 'Lọc và cài đặt',
-            child: LuxRoundButton(PhosphorIconsDuotone.slidersHorizontal, size: 31, iconSize: 15, onTap: onMenu),
-          ),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+      child: Row(children: [
+        if (onBack != null) ...[
+          OsuRound(PhosphorIconsDuotone.arrowLeft, label: 'Về', size: kTopButton, onTap: onBack),
+          const SizedBox(width: 8),
         ],
-      ),
+        Expanded(
+          child: Container(
+            height: kTopButton,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: osuCard(kTopButton / 2),
+            child: field,
+          ),
+        ),
+        if (onDark != null) ...[
+          const SizedBox(width: 7),
+          OsuRound(PhosphorIconsDuotone.moon, label: 'Sáng / tối', size: kTopButton, lit: dark, onTap: onDark),
+        ],
+        if (onLocal != null) ...[
+          const SizedBox(width: 7),
+          OsuRound(PhosphorIconsDuotone.fileAudio, label: 'Nhạc trên máy', size: kTopButton, lit: inLocal, onTap: onLocal),
+        ],
+        if (onLibrary != null) ...[
+          const SizedBox(width: 7),
+          OsuRound(PhosphorIconsDuotone.books, label: 'Bộ sưu tập nhạc', size: kTopButton, lit: inLibrary, onTap: onLibrary),
+        ],
+        const SizedBox(width: 7),
+        OsuRound(PhosphorIconsDuotone.slidersHorizontal, label: 'Lọc và cài đặt', size: kTopButton, onTap: onMenu),
+      ]),
     );
   }
 }

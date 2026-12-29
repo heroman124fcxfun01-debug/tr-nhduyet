@@ -19,7 +19,7 @@ class Osu {
   static const panel = Color(0xE61B1A26);
   static const tile = Color(0xD9262535);
 
-  /// Đang dùng kiểu mới (mặc định; tắt trong bảng "Giao diện YouTube Music").
+  /// Kiểu giao diện của YouTube Music (nay là kiểu duy nhất).
   static bool get on => PaneLook.music.osu;
 
   static bool get dark => PaneLook.music.dark;
