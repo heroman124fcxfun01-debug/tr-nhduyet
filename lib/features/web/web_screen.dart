@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -41,6 +42,7 @@ import '../macro/library/macro_store.dart';
 import '../settings/app_settings_screen.dart';
 import 'adblock.dart';
 import 'auto_watch.dart';
+import 'freeze_core.dart';
 import 'signin_guard.dart';
 import 'start_page.dart';
 import 'web_sheets.dart';
@@ -122,20 +124,70 @@ class _WebScreenState extends State<WebScreen> {
   Future<void> _snapTab() async {
     if (_tabs.isEmpty) return;
     final t = _tab;
-    final c = t.controller;
     if (t.isStart) {
       t.thumb = null;
       return;
     }
-    if (c == null) return;
+    if (_freeze.hidden(t)) return; // đang ẩn thì chụp ra trắng: giữ ảnh cũ
+    await _shot(t).timeout(const Duration(milliseconds: 700), onTimeout: () => null);
+  }
+
+  /// Ảnh chụp phần đang thấy của [t]; cũng dùng làm hình thu nhỏ của tab.
+  Future<Uint8List?> _shot(BrowserTab t) async {
+    final c = t.controller;
+    if (c == null) return null;
     try {
-      final b = await c
-          .takeScreenshot(
-              screenshotConfiguration:
-                  ScreenshotConfiguration(compressFormat: CompressFormat.JPEG, quality: 55))
-          .timeout(const Duration(milliseconds: 700));
+      final b = await c.takeScreenshot(
+          screenshotConfiguration:
+              ScreenshotConfiguration(compressFormat: CompressFormat.JPEG, quality: 80));
       if (b != null) t.thumb = b;
-    } catch (_) {}
+      return b;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Mở bảng đè lên trang web thì "đứng hình" trang (xem freeze_core.dart).
+  final ValueNotifier<int> _freezeN = ValueNotifier<int>(0);
+  late final FreezeCore _freeze = FreezeCore(
+    capture: (who) async {
+      final b = await _shot(who as BrowserTab);
+      // Giải mã trước để ảnh hiện đúng khung hình trang thật biến mất.
+      if (b == null || !mounted) return null;
+      await precacheImage(MemoryImage(b), context);
+      return b;
+    },
+    changed: () => _freezeN.value++,
+  );
+
+  /// Chỉ cần đứng hình khi trang ghép lai đang hiện; video toàn màn hình thì không đụng tới.
+  bool get _freezable {
+    if (_tabs.isEmpty) return false;
+    final t = _tab;
+    return web.directDraw &&
+        !t.isStart &&
+        t.error.isEmpty &&
+        t.controller != null &&
+        !widget.nav.immersive.value;
+  }
+
+  void _unholdWeb(bool held) {
+    if (!held) return;
+    _freeze.release();
+    _thawWeb();
+  }
+
+  /// Hiện lại trang thật, trừ khi vẫn còn bảng khác (vd. bảng mở ra từ menu) đang đè lên.
+  void _thawWeb() {
+    if (!mounted) return;
+    if (ModalRoute.of(context)?.isCurrent ?? true) _freeze.thaw();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Đăng ký theo dõi màn: bảng cuối cùng đóng lại thì bỏ băng.
+    if (ModalRoute.of(context)?.isCurrent ?? true) _freeze.thaw();
   }
 
   bool _openingTabs = false;
@@ -143,7 +195,12 @@ class _WebScreenState extends State<WebScreen> {
   Future<void> _openTabs() async {
     if (_openingTabs) return;
     _openingTabs = true;
-    await _snapTab();
+    final held = _freezable;
+    if (held) {
+      await _freeze.hold(_tab, wait: const Duration(milliseconds: 500));
+    } else {
+      await _snapTab();
+    }
     _openingTabs = false;
     if (!mounted) return;
     await showTabSwitcher(
@@ -156,6 +213,7 @@ class _WebScreenState extends State<WebScreen> {
       onNewPrivate: () => _newTab(incognito: true),
       onPin: _pinTab,
     );
+    _unholdWeb(held);
   }
 
   /// Vị trí cửa sổ nổi, luôn nằm gọn trong khung hiện tại (kể cả sau khi xoay màn hình).
@@ -356,6 +414,8 @@ class _WebScreenState extends State<WebScreen> {
     widget.nav.onMenu = null;
     widget.nav.webBar = null;
     widget.nav.onTabs = null;
+    _freeze.dispose();
+    _freezeN.dispose();
     widget.nav.onTranslate = null;
     _suggT?.cancel();
     _address.removeListener(_onTyping);
@@ -690,12 +750,29 @@ class _WebScreenState extends State<WebScreen> {
     showToast(context, was ? 'Đã bỏ đánh dấu trang.' : 'Đã đánh dấu trang.');
   }
 
-  void _openSearch() {
-    if (!mounted || _searchOpen) return;
+  bool _openingSearch = false;
+  bool _searchHeld = false;
+
+  Future<void> _openSearch() async {
+    if (!mounted || _searchOpen || _openingSearch) return;
     widget.nav.setVisible(true);
+    if (_freezable) {
+      _openingSearch = true;
+      _searchHeld = true;
+      await _freeze.hold(_tab);
+      _openingSearch = false;
+      if (!mounted) return;
+    }
     _address.selection =
         TextSelection(baseOffset: 0, extentOffset: _address.text.length);
     setState(() => _searchOpen = true);
+  }
+
+  void _closeSearch() {
+    if (!mounted) return;
+    setState(() => _searchOpen = false);
+    _unholdWeb(_searchHeld);
+    _searchHeld = false;
   }
 
   Future<void> _voice() async {
@@ -733,7 +810,7 @@ class _WebScreenState extends State<WebScreen> {
         if (r.finalResult && r.recognizedWords.trim().isNotEmpty) {
           if (mounted) setState(() => _listening = false);
           _go(r.recognizedWords);
-          if (mounted) setState(() => _searchOpen = false);
+          _closeSearch();
         }
       },
     );
@@ -1105,11 +1182,21 @@ class _WebScreenState extends State<WebScreen> {
     });
   }
 
-  void _menu() {
+  bool _openingMenu = false;
+
+  Future<void> _menu() async {
+    if (_openingMenu) return;
+    final held = _freezable;
+    if (held) {
+      _openingMenu = true;
+      await _freeze.hold(_tab);
+      _openingMenu = false;
+      if (!mounted) return;
+    }
     final t = _tab;
     final marked = web.isBookmarked(t.url);
     final page = !t.isStart && t.url.startsWith('http');
-    showNeoMenu(context, [
+    await showNeoMenu(context, [
       if (page) ...[
         NeoMenuItem(
             _untranslated(t.url) != null ? 'Xem bản gốc (chưa dịch)' : 'Dịch trang sang tiếng Việt',
@@ -1274,6 +1361,7 @@ class _WebScreenState extends State<WebScreen> {
           _clearData,
           color: AppColors.coralRed),
     ]);
+    _unholdWeb(held);
   }
 
   void _shield() => showShieldSheet(context, host: _tab.host);
@@ -2144,7 +2232,33 @@ class _WebScreenState extends State<WebScreen> {
   Widget _slot(BrowserTab tab, Size box, BrowserTab? mini) {
     final isMini = identical(tab, mini);
     final visible = isMini || identical(tab, _tab);
-    final body = Offstage(offstage: !visible, child: _body(tab));
+    final body = Offstage(
+      offstage: !visible,
+      child: ValueListenableBuilder<int>(
+        valueListenable: _freezeN,
+        child: _body(tab),
+        builder: (context, _, child) {
+          final off = widget.nav.immersive.value;
+          // Cấu trúc luôn giữ nguyên (chỉ thêm / bỏ ảnh đè) để trang web không bị dựng lại.
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Visibility(
+                visible: off || !_freeze.hidden(tab),
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: child!,
+              ),
+              if (!off && _freeze.isFrozen(tab))
+                IgnorePointer(
+                  child: Image.memory(_freeze.image!, fit: BoxFit.fill, gaplessPlayback: true),
+                ),
+            ],
+          );
+        },
+      ),
+    );
     return ListenableBuilder(
       key: ObjectKey(tab),
       listenable: _dragN,
@@ -2439,9 +2553,7 @@ class _WebScreenState extends State<WebScreen> {
                 onVoice: _voice,
                 listening: _listening,
                 onSubmit: _go,
-                onClose: () {
-                  if (mounted) setState(() => _searchOpen = false);
-                },
+                onClose: _closeSearch,
               ),
             if (!immersive && _searchOpen && _addrFocused && _sugg.isNotEmpty)
               _suggestions(context),
