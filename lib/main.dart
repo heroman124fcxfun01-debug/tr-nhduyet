@@ -296,6 +296,9 @@ class _ShellState extends State<Shell>
           child: Scaffold(
         resizeToAvoidBottomInset: false,
         body: Stack(
+          // Bắt buộc phủ kín: lúc xem toàn màn hình, CatDock trả về một ô rỗng không định vị,
+          // nếu để mặc định thì cả khung co về đúng ô đó (0x0) và màn hình chỉ còn nền trắng.
+          fit: StackFit.expand,
           children: [
             Positioned.fill(
               child: SlideStack(
