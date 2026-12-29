@@ -136,6 +136,11 @@ class _MusicScreenState extends State<MusicScreen> {
       onMenu: _moreMenu,
       onLibrary: () => _show(section == 2 ? 0 : 2),
       inLibrary: section == 2,
+      onDark: _toggleDark,
+      onDarkHold: () => showLookSheet(context, youtube: false),
+      dark: PaneLook.music.dark,
+      onLocal: () => _show(section == _secLocal ? 0 : _secLocal),
+      inLocal: section == _secLocal,
       field: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _openSearch,
@@ -143,11 +148,42 @@ class _MusicScreenState extends State<MusicScreen> {
           PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 15, color: dim),
           const SizedBox(width: 8),
           Expanded(
-              child: Text('Tìm bài hát, nghệ sĩ…',
+              child: Text('Tìm bài hát…',
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: dim))),
         ]),
       ),
     );
+  }
+
+  /// Sáng / tối của riêng mục Music (bit 0 của lựa chọn giao diện).
+  void _toggleDark() {
+    final st = AppSettings.instance;
+    final dark = PaneLook.music.dark;
+    st.update(() => st.ytmLook = dark ? st.ytmLook & ~1 : st.ytmLook | 1);
+  }
+
+  bool _importing = false;
+
+  /// Chọn tệp nhạc trong điện thoại và chép vào thư viện của app.
+  Future<void> _importLocal() async {
+    if (_importing) return;
+    _importing = true;
+    try {
+      final r = await MusicStore.instance.addLocalFiles();
+      if (r == null || !mounted) return;
+      if (r.added > 0) {
+        setState(() {
+          _tab = 0;
+          _open = null;
+        });
+      }
+      final bad = r.failed > 0 ? ' ${r.failed} tệp không nhập được.' : '';
+      showToast(context, r.added > 0 ? 'Đã nhập ${r.added} bài.$bad' : 'Chưa nhập được bài nào.$bad');
+    } catch (e) {
+      if (mounted) showToast(context, 'Không nhập được nhạc: $e');
+    } finally {
+      _importing = false;
+    }
   }
 
   void _show(int i) {
@@ -273,12 +309,7 @@ class _MusicScreenState extends State<MusicScreen> {
     showNeoMenu(context, [
       if (_sec != 0) NeoMenuItem('Trang chủ', PhosphorIconsDuotone.houseSimple, () => _show(0)),
       if (_sec != 2) NeoMenuItem('Thư viện', PhosphorIconsDuotone.books, () => _show(2)),
-      if (_sec != _secLocal)
-        NeoMenuItem('Nhạc trên máy', PhosphorIconsDuotone.folderSimple, () => _show(_secLocal))
-      else
-        NeoMenuItem('Thêm nhạc', PhosphorIconsDuotone.plusCircle, _addMenu),
-      NeoMenuItem('Giao diện sáng / tối / trong suốt', PhosphorIconsDuotone.paintBrush,
-          () => showLookSheet(context, youtube: false)),
+      if (_sec == _secLocal) NeoMenuItem('Thêm nhạc', PhosphorIconsDuotone.plusCircle, _addMenu),
       NeoMenuItem('Tải lại trang chủ', PhosphorIconsDuotone.arrowClockwise, () {
         _show(0);
         YtmStore.i.refreshHome();
@@ -344,6 +375,23 @@ class _MusicScreenState extends State<MusicScreen> {
 
         return Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 2, 14, 6),
+              child: Row(children: [
+                Expanded(
+                  child: Text('Nhạc trên máy',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: cs.onSurface)),
+                ),
+                LuxButton(
+                    icon: PhosphorIconsDuotone.downloadSimple,
+                    label: 'Nhập nhạc',
+                    black: true,
+                    height: 32,
+                    onTap: _importLocal),
+              ]),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 12, 8),
               child: SingleChildScrollView(
@@ -412,7 +460,7 @@ class _MusicScreenState extends State<MusicScreen> {
       ..sort((a, b) => b.addedAt.compareTo(a.addedAt));
     if (list.isEmpty) {
       return _empty(
-          'Nhạc trên máy đang trống.\n\nBấm ba chấm để thêm nhạc từ máy, hoặc vào tab "Tìm kiếm" ở trên rồi bấm biểu tượng lưu cạnh bài.');
+          'Chưa có bài nào.\n\nBấm "Nhập nhạc" để chọn tệp nhạc trong điện thoại (giữ lâu để chọn nhiều tệp).');
     }
     return Column(
       children: [
@@ -583,10 +631,7 @@ class _MusicScreenState extends State<MusicScreen> {
   void _addMenu() {
     final st = MusicStore.instance;
     showNeoMenu(context, [
-      NeoMenuItem('Thêm nhạc từ máy', PhosphorIconsDuotone.folderOpen, () async {
-        final n = await st.addLocalFiles();
-        if (mounted && n > 0) showToast(context, 'Đã thêm $n bài vào thư viện riêng.');
-      }),
+      NeoMenuItem('Thêm nhạc từ máy', PhosphorIconsDuotone.folderOpen, _importLocal),
       NeoMenuItem('Dán link âm thanh', PhosphorIconsDuotone.link, () async {
         final u = await askText(context, 'Link mp3 / m4a / m3u8', '', hint: 'https://...');
         if (u == null || !u.trim().startsWith('http')) return;

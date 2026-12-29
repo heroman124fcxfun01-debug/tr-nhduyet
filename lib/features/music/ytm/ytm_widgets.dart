@@ -38,7 +38,17 @@ String ytmTime(Duration d) {
 /// Đầu trang mục Nhạc: nút về (nếu có), viên tìm kiếm dài mảnh, nút lọc / cài đặt.
 class YtmTopBar extends StatelessWidget {
   const YtmTopBar(
-      {super.key, required this.field, required this.onMenu, this.onBack, this.onLibrary, this.inLibrary = false});
+      {super.key,
+      required this.field,
+      required this.onMenu,
+      this.onBack,
+      this.onLibrary,
+      this.inLibrary = false,
+      this.onDark,
+      this.onDarkHold,
+      this.dark = false,
+      this.onLocal,
+      this.inLocal = false});
   final Widget field;
   final VoidCallback onMenu;
   final VoidCallback? onBack;
@@ -46,6 +56,14 @@ class YtmTopBar extends StatelessWidget {
   /// Nút riêng mở bộ sưu tập nhạc ([inLibrary]: đang ở đó, bấm để về).
   final VoidCallback? onLibrary;
   final bool inLibrary;
+
+  /// Nút mặt trăng đổi sáng / tối (giữ lâu: bảng phong cách) và nút nhạc trên máy.
+  /// Trang nào không truyền thì không hiện.
+  final VoidCallback? onDark;
+  final VoidCallback? onDarkHold;
+  final bool dark;
+  final VoidCallback? onLocal;
+  final bool inLocal;
 
   @override
   Widget build(BuildContext context) {
@@ -66,11 +84,22 @@ class YtmTopBar extends StatelessWidget {
               child: field,
             ),
           ),
+          if (onDark != null) ...[
+            const SizedBox(width: 7),
+            GestureDetector(
+              onLongPress: onDarkHold,
+              child: OsuRound(PhosphorIconsDuotone.moon, label: 'Sáng / tối', size: kTopButton, lit: dark, onTap: onDark),
+            ),
+          ],
+          if (onLocal != null) ...[
+            const SizedBox(width: 7),
+            OsuRound(PhosphorIconsDuotone.fileAudio, label: 'Nhạc trên máy', size: kTopButton, lit: inLocal, onTap: onLocal),
+          ],
           if (onLibrary != null) ...[
-            const SizedBox(width: 9),
+            const SizedBox(width: 7),
             OsuRound(PhosphorIconsDuotone.books, label: 'Bộ sưu tập nhạc', size: kTopButton, lit: inLibrary, onTap: onLibrary),
           ],
-          const SizedBox(width: 9),
+          const SizedBox(width: 7),
           OsuRound(PhosphorIconsDuotone.slidersHorizontal, label: 'Lọc và cài đặt', size: kTopButton, onTap: onMenu),
         ]),
       );
@@ -92,15 +121,30 @@ class YtmTopBar extends StatelessWidget {
               child: field,
             ),
           ),
+          if (onDark != null) ...[
+            const SizedBox(width: 7),
+            GestureDetector(
+              onLongPress: onDarkHold,
+              child: LuxRoundButton(PhosphorIconsDuotone.moon, size: 31, iconSize: 15, black: dark, onTap: onDark),
+            ),
+          ],
+          if (onLocal != null) ...[
+            const SizedBox(width: 7),
+            Tooltip(
+              message: 'Nhạc trên máy',
+              child: LuxRoundButton(PhosphorIconsDuotone.fileAudio,
+                  size: 31, iconSize: 15, black: inLocal, onTap: onLocal),
+            ),
+          ],
           if (onLibrary != null) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: 7),
             Tooltip(
               message: 'Bộ sưu tập nhạc',
               child: LuxRoundButton(PhosphorIconsDuotone.books,
                   size: 31, iconSize: 15, black: inLibrary, onTap: onLibrary),
             ),
           ],
-          const SizedBox(width: 8),
+          const SizedBox(width: 7),
           Tooltip(
             message: 'Lọc và cài đặt',
             child: LuxRoundButton(PhosphorIconsDuotone.slidersHorizontal, size: 31, iconSize: 15, onTap: onMenu),

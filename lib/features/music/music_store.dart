@@ -238,15 +238,20 @@ class MusicStore extends ChangeNotifier {
 
   static const _audioExt = {'mp3', 'm4a', 'aac', 'flac', 'ogg', 'opus', 'wav', 'wma', 'amr'};
 
-  /// Chọn tệp nhạc trong máy, chép vào thư mục Music của app và lưu vào thư viện. Trả số bài thêm.
-  Future<int> addLocalFiles() async {
+  /// Chọn tệp nhạc trong máy, chép vào thư mục Music của app và lưu vào thư viện.
+  /// Trả số bài thêm và số tệp không nhập được; null nếu không chọn gì.
+  Future<({int added, int failed})?> addLocalFiles() async {
     final res = await FilePicker.platform.pickFiles(type: FileType.audio, allowMultiple: true);
-    if (res == null) return 0;
+    if (res == null) return null;
     final dir = await musicDir();
     var n = 0;
+    var failed = 0;
     for (final pf in res.files) {
       final p = pf.path;
-      if (p == null) continue;
+      if (p == null) {
+        failed++;
+        continue;
+      }
       try {
         final name = p.split('/').last;
         var dst = File('${dir.path}/$name');
@@ -260,8 +265,17 @@ class MusicStore extends ChangeNotifier {
         }
         final dot = name.lastIndexOf('.');
         final ext = dot > 0 ? name.substring(dot + 1).toLowerCase() : '';
-        if (ext.isNotEmpty && !_audioExt.contains(ext)) continue;
+        if (ext.isNotEmpty && !_audioExt.contains(ext)) {
+          failed++;
+          continue;
+        }
         await File(p).copy(dst.path);
+        // Trình chọn tệp đã chép một bản tạm vào bộ nhớ đệm: bỏ đi cho khỏi tốn gấp đôi chỗ.
+        if (p.contains('/cache/file_picker/')) {
+          try {
+            await File(p).delete();
+          } catch (_) {}
+        }
         var stem = dot > 0 ? name.substring(0, dot) : name;
         var artist = '';
         final cut = stem.indexOf(' - ');
@@ -277,10 +291,12 @@ class MusicStore extends ChangeNotifier {
             localPath: dst.path);
         saved.add(upsert(t).key);
         n++;
-      } catch (_) {}
+      } catch (_) {
+        failed++;
+      }
     }
     touch();
-    return n;
+    return (added: n, failed: failed);
   }
 
   /// Thêm một link âm thanh trực tiếp (mp3, m4a, m3u8...).
