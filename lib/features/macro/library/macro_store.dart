@@ -15,6 +15,7 @@ import '../../../core/text_utils.dart';
 import 'macro_health.dart';
 import '../../../core/widgets/cover_art.dart';
 import 'macro_models.dart';
+import 'page_loader.dart';
 
 /// Đổi HTML (mô tả phim) thành chữ thường, giữ xuống dòng giữa các đoạn.
 String plainText(String html) {
@@ -992,21 +993,32 @@ class MacroStore extends ChangeNotifier {
                 '${ext.userConfig[e.key] ?? (e.value as Map)['default'] ?? ''}',
       };
       _runtime ??= await rootBundle.loadString('assets/ext_runtime.js');
-      final String? raw;
-      try {
-        raw = await _channel.invokeMethod<String>('run', {
-          'extId': ext.id,
-          'source': config['DOMAIN']?.isNotEmpty == true
-              ? config['DOMAIN']
-              : ext.source,
-          'runtime': _runtime,
-          'script':
-              '__run(${jsonEncode(code)},${jsonEncode(args)},${jsonEncode(config)})',
-        });
-      } on PlatformException catch (e) {
-        throw MacroError(e.message ?? 'Nguồn chạy lỗi.');
+      Future<Map<String, dynamic>> once(List<String> args) async {
+        final String? raw;
+        try {
+          raw = await _channel.invokeMethod<String>('run', {
+            'extId': ext.id,
+            'source': config['DOMAIN']?.isNotEmpty == true
+                ? config['DOMAIN']
+                : ext.source,
+            'runtime': _runtime,
+            'script':
+                '__run(${jsonEncode(code)},${jsonEncode(args)},${jsonEncode(config)})',
+          });
+        } on PlatformException catch (e) {
+          throw MacroError(e.message ?? 'Nguồn chạy lỗi.');
+        }
+        return jsonDecode(raw ?? '{}') as Map<String, dynamic>;
       }
-      final result = jsonDecode(raw ?? '{}') as Map<String, dynamic>;
+
+      var result = await once(args);
+      // Nguồn cần trang đã dựng xong: tải bằng WebView ẩn rồi chạy lại kèm HTML.
+      if (result['code'] == 2) {
+        final page = await loadRendered(
+            '${result['data']}', '${result['data2'] ?? 'a'}');
+        if (stale?.call() == true) throw const MacroError('Đã bỏ qua.');
+        result = await once([...args, page]);
+      }
       if (result['code'] != 0) {
         throw MacroError('${result['data'] ?? 'Nguồn báo lỗi.'}');
       }

@@ -96,19 +96,12 @@ function cards(bag) {
     });
 }
 
-// Trang danh mục tự nạp thêm khi cuộn nên phải mở bằng trình duyệt ẩn.
-function execute(url) {
+// Các trang danh mục tự dựng phim bằng JavaScript nên nhờ app mở rồi đọc.
+function execute(url, page, html) {
     var u = url + (url.indexOf("?") < 0 ? "?" : "&") + "lang=" + LANG;
+    if (!html) return Response.browse(u, 'a[href*="/album/"]');
     var bag = {map: {}, order: []};
-    var b = Engine.newBrowser();
-    try {
-        collect(b.launch(u, 15000), bag);
-        for (var i = 1; i <= 4 && bag.order.length < 40; i++) {
-            collect(b.callJs("window.scrollTo(0, " + i + " * 1800)", 900), bag);
-        }
-    } finally {
-        b.close();
-    }
-    if (!bag.order.length) return null;
+    collect(Html.parse(html, u), bag);
+    if (!bag.order.length) return Response.error("iQIYI chưa trả về danh sách phim, bạn thử lại sau.");
     return Response.success(cards(bag));
 }

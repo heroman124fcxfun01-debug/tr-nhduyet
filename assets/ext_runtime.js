@@ -300,7 +300,10 @@
   window.Engine = { newBrowser: newBrowser };
   window.Response = {
     success: function (data, data2) { return { code: 0, data: data, data2: data2 }; },
-    error: function (message) { return { code: 1, data: String(message) }; }
+    error: function (message) { return { code: 1, data: String(message) }; },
+    // Nhờ app mở trang bằng WebView ẩn, đợi [selector] hiện ra rồi chạy lại
+    // script này, thêm HTML của trang vào tham số cuối.
+    browse: function (url, selector) { return { code: 2, data: String(url), data2: String(selector || 'a') }; }
   };
   var agent = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36';
   window.UserAgent = {

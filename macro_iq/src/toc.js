@@ -1,56 +1,86 @@
-// Danh sách tập lấy từ các link /play/ trên trang phim. Phim dài chia tab
-// "1-24", "25-40"...: bấm từng tab bằng trình duyệt ẩn. Bỏ các đoạn xem trước.
-function execute(url) {
+// Trang iq.com để sẵn dữ liệu trong thẻ __NEXT_DATA__ nên đọc thẳng được.
+function state(url) {
     var res = fetch(url);
     if (!res.ok) return null;
-    var doc = res.html();
-    var album = (url.match(/\/album\/([a-z0-9-]+)/i) || [])[1] || "";
-    var stem = album.replace(/-[a-z0-9]{8,}$/i, "").replace(/-(19|20)\d\d$/, "");
-    var numbered = {}, others = [], seen = {};
+    var raw = res.html().select("script#__NEXT_DATA__").wholeText();
+    if (!raw) return null;
+    return JSON.parse(raw).props.initialState;
+}
+function https(u) {
+    u = String(u || "");
+    if (u.indexOf("//") === 0) return "https:" + u;
+    return u.replace(/^http:/, "https:");
+}
+// Ảnh bìa dọc: iQIYI đặt cỡ ảnh ở đuôi tên tệp.
+function portrait(u) {
+    return u ? https(u).replace(/\.(jpg|jpeg|png|webp)$/i, "_260_360.$1") : "";
+}
+function albumLink(u) {
+    var m = String(u || "").match(/\/album\/([a-z0-9-]+)/i);
+    return m ? DOMAIN + "/album/" + m[1] + "?lang=" + LANG : "";
+}
+function searchUrl(key) {
+    return DOMAIN + "/search?query=" + encodeURIComponent(key) + "&lang=" + LANG;
+}
+function plain(t) {
+    return String(t || "").replace(/<[^>]*>/g, "").trim();
+}
 
-    function collect(d) {
-        d.select('a[href*="/play/"]').forEach(function (a) {
-            var h = a.attr("href");
-            var m = h.match(/\/play\/([a-z0-9-]+)/i);
-            if (!m || m[1] === "best-episode" || m[1].indexOf(stem) !== 0) return;
-            var full = DOMAIN + "/play/" + m[1] + "?lang=" + LANG;
-            var n = m[1].match(/-episode-(\d+)-[a-z0-9]+$/i);
-            if (n) {
-                numbered[+n[1]] = full;
-            } else if (!seen[full]) {
-                seen[full] = true;
-                others.push({name: a.text().trim(), url: full});
-            }
-        });
+// Trang phim chỉ dựng sẵn một tab tập (ví dụ 1-24). Thiếu thì lấy đủ danh sách
+// ở trang tìm kiếm của chính iQIYI. Đoạn xem trước bị bỏ.
+function play(suffix) {
+    var s = String(suffix || "");
+    if (s.indexOf("/play/") >= 0) s = s.split("/play/")[1];
+    return s ? DOMAIN + "/play/" + s : "";
+}
+
+function execute(url) {
+    var st = state(url);
+    var a = st && st.album;
+    var v = a && a.videoAlbumInfo;
+    if (!v) return null;
+    var eps = {}, names = {}, full = {};
+
+    function put(e, name) {
+        var link = play(e.playLocSuffix || e.albumPlayUrl || e.url);
+        var n = Number(e.order);
+        if (!link || !(n >= 0)) return;
+        // Cùng số tập có cả bản xem trước: ưu tiên link ghi rõ "tap-N"/"episode-N".
+        var exact = new RegExp("-(tap|episode)-" + n + "-").test(link);
+        if (eps[n] && (full[n] || !exact)) return;
+        eps[n] = link;
+        full[n] = exact;
+        names[n] = name || "";
     }
 
-    collect(doc);
-    var tabs = [];
-    doc.select("li, span, div, a, button").forEach(function (e) {
-        var t = e.ownText();
-        if (/^\d{1,4}-\d{1,4}$/.test(t) && tabs.indexOf(t) < 0) tabs.push(t);
+    var cache = a.cacheAlbumList || {};
+    Object.keys(cache).forEach(function (k) {
+        (cache[k] || []).forEach(function (e) {
+            if (e.contentType === 1) put(e, e.subTitle);
+        });
     });
-    if (tabs.length > 1) {
-        var b = Engine.newBrowser();
-        try {
-            b.launch(url, 12000);
-            tabs.slice(1, 8).forEach(function (t) {
-                collect(b.callJs("Array.from(document.querySelectorAll('li,span,div,a,button'))"
-                    + ".forEach(function(e){if(!e.children.length&&e.textContent.trim()==='" + t
-                    + "')e.click();})", 1200));
+
+    var total = Number(v.maxOrder) || 0;
+    if (total > 1 && Object.keys(eps).length < total) {
+        var more = state(searchUrl(v.name));
+        var videos = (more && more.search && more.search.result && more.search.result.videos) || [];
+        videos.forEach(function (s) {
+            if (String(s.albumId) !== String(v.albumId)) return;
+            (s.episodeList || []).forEach(function (e) {
+                if (!e.episodeType && Number(e.order) <= total) put(e, "");
             });
-        } finally {
-            b.close();
-        }
+        });
     }
 
-    var data = Object.keys(numbered).map(Number).sort(function (x, y) { return x - y; })
-        .map(function (n) { return {name: "Tập " + n, url: numbered[n], host: DOMAIN}; });
+    var orders = Object.keys(eps).map(Number).sort(function (x, y) { return x - y; });
+    var series = v.chnId === 2 || v.chnId === 4;
+    var data = orders.map(function (n) {
+        var name = orders.length === 1 ? "Xem phim" : (series || !names[n] ? "Tập " + n : names[n]);
+        return {name: name, url: eps[n], host: DOMAIN};
+    });
     if (!data.length) {
-        data = others.map(function (o, i) {
-            var name = others.length === 1 ? "Xem phim" : (o.name || "Phần " + (i + 1));
-            return {name: name, url: o.url, host: DOMAIN};
-        });
+        var only = play(v.playLocSuffix || v.playUrl);
+        if (only) data.push({name: "Xem phim", url: only, host: DOMAIN});
     }
     if (!data.length) return null;
     return Response.success(data);
