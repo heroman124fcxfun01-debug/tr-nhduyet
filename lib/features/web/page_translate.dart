@@ -6,6 +6,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -283,46 +284,59 @@ class PageTranslator extends ChangeNotifier {
     await file.writeAsBytes(shot);
     final List<TextBlock> blocks;
     try {
-      blocks = await _recognize(
-          file.path,
-          (b) => placeInImage(view, images, b.boundingBox.left, b.boundingBox.top, b.boundingBox.right,
-                  b.boundingBox.bottom, shotH: height.toDouble()) !=
-              null);
+      blocks = await _recognize(file.path, (b) {
+        final r = b.boundingBox;
+        return imageAt(view, images, r.left, r.top, r.right, r.bottom) != null;
+      });
     } finally {
       unawaited(file.delete().then<void>((_) {}, onError: (Object _) {}));
     }
 
-    final boxes = <Map<String, Object>>[];
-    for (final b in blocks) {
-      final box = b.boundingBox;
-      final cjk = scriptLang(b.text);
-      final text = tidyOcr([for (final l in b.lines) l.text], cjk: cjk == 'ja' || cjk == 'zh');
-      if (!worthTranslating(text) || looksVietnamese(text) || box.height / view.scale < 9) continue;
-      final at = placeInImage(view, images, box.left, box.top, box.right, box.bottom, shotH: height.toDouble());
-      if (at == null) continue;
-      var from = chosen ?? scriptLang(text);
-      if (from == null) {
-        final page = _detected;
-        from = page == null || const {'ja', 'ko', 'zh', 'th'}.contains(page) ? 'en' : page;
+    // Gom dòng theo từng ảnh rồi theo từng bong bóng, để mỗi câu được dịch trọn.
+    final inImages = <int, List<OcrLine>>{};
+    for (final block in blocks) {
+      for (final l in block.lines) {
+        final r = l.boundingBox;
+        final id = imageAt(view, images, r.left, r.top, r.right, r.bottom);
+        if (id != null) (inImages[id] ??= []).add(OcrLine(l.text, r.left, r.top, r.right, r.bottom));
       }
-      final vi = await _translate(from, text);
-      if (gen != _gen) return;
-      if (vi == null || vi.toLowerCase() == text.toLowerCase()) continue;
-      final bg = sampleBackground(
-          rgba, width, height, box.left.round(), box.top.round(), box.right.round(), box.bottom.round());
-      // Nới ô ra một chút cho phủ hết chữ gốc.
-      final img = images.firstWhere((i) => i.id == at.id);
-      final px = 3 / (img.right - img.left), py = 2 / (img.bottom - img.top);
-      boxes.add({
-        'id': at.id,
-        'x': at.x - px,
-        'y': at.y - py,
-        'w': at.w + px * 2,
-        'h': at.h + py * 2,
-        'text': vi,
-        'bg': '#${(bg & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}',
-        'fg': isDark(bg) ? '#f5f5f5' : '#151515',
-      });
+    }
+
+    final boxes = <Map<String, Object>>[];
+    for (final lines in inImages.values) {
+      for (final para in groupLines(lines)) {
+        final texts = para.texts;
+        final cjk = scriptLang(texts.join());
+        final text = tidyOcr(texts, cjk: cjk == 'ja' || cjk == 'zh');
+        if (!worthTranslating(text) || looksVietnamese(text) || para.size / view.scale < 8) continue;
+        final at = placeInImage(view, images, para.left, para.top, para.right, para.bottom, shotH: height.toDouble());
+        if (at == null) continue;
+        var from = chosen ?? scriptLang(text);
+        if (from == null) {
+          final page = _detected;
+          from = page == null || const {'ja', 'ko', 'zh', 'th'}.contains(page) ? 'en' : page;
+        }
+        final vi = await _translate(from, text);
+        if (gen != _gen) return;
+        if (vi == null || vi.toLowerCase() == text.toLowerCase()) continue;
+        final bg = sampleBackground(
+            rgba, width, height, para.left.round(), para.top.round(), para.right.round(), para.bottom.round());
+        // Nới ô ra theo cỡ chữ cho phủ hết chữ gốc (dấu, nét thò ra ngoài khung nhận diện).
+        final img = images.firstWhere((i) => i.id == at.id);
+        final line = para.size / view.scale;
+        final px = math.max(3.0, line * 0.35) / (img.right - img.left);
+        final py = math.max(2.0, line * 0.18) / (img.bottom - img.top);
+        boxes.add({
+          'id': at.id,
+          'x': at.x - px,
+          'y': at.y - py,
+          'w': at.w + px * 2,
+          'h': at.h + py * 2,
+          'text': vi,
+          'bg': '#${(bg & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}',
+          'fg': isDark(bg) ? '#f5f5f5' : '#151515',
+        });
+      }
     }
     if (gen != _gen || !_on || _warned) return;
     final done = [

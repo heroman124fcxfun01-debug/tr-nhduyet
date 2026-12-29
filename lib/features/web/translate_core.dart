@@ -142,13 +142,7 @@ class Placed {
   final double x, y, w, h;
 }
 
-/// Đặt khung chữ (điểm ảnh trên ảnh chụp) vào ảnh chứa nó. Khung bị mép màn hình cắt ngang thì bỏ,
-/// để lúc cuộn tới sẽ nhận diện lại cho đủ chữ.
-Placed? placeInImage(ViewMap v, List<ImgRect> images, double left, double top, double right, double bottom,
-    {required double shotH}) {
-  final s = v.scale;
-  final cl = left / s + v.vvX, ct = top / s + v.vvY, cr = right / s + v.vvX, cb = bottom / s + v.vvY;
-  final cx = (cl + cr) / 2, cy = (ct + cb) / 2;
+ImgRect? _imageUnder(List<ImgRect> images, double cx, double cy) {
   ImgRect? best;
   for (final i in images) {
     if (cx < i.left || cx > i.right || cy < i.top || cy > i.bottom) continue;
@@ -158,6 +152,20 @@ Placed? placeInImage(ViewMap v, List<ImgRect> images, double left, double top, d
       best = i;
     }
   }
+  return best;
+}
+
+/// Khung chữ (điểm ảnh trên ảnh chụp) nằm trong ảnh nào; null = chữ của trang, không thuộc ảnh.
+int? imageAt(ViewMap v, List<ImgRect> images, double left, double top, double right, double bottom) =>
+    _imageUnder(images, (left + right) / 2 / v.scale + v.vvX, (top + bottom) / 2 / v.scale + v.vvY)?.id;
+
+/// Đặt khung chữ (điểm ảnh trên ảnh chụp) vào ảnh chứa nó. Khung bị mép màn hình cắt ngang thì bỏ,
+/// để lúc cuộn tới sẽ nhận diện lại cho đủ chữ.
+Placed? placeInImage(ViewMap v, List<ImgRect> images, double left, double top, double right, double bottom,
+    {required double shotH}) {
+  final s = v.scale;
+  final cl = left / s + v.vvX, ct = top / s + v.vvY, cr = right / s + v.vvX, cb = bottom / s + v.vvY;
+  final best = _imageUnder(images, (cl + cr) / 2, (ct + cb) / 2);
   if (best == null) return null;
   final edge = 6.0;
   // Chữ chạm mép màn mà ảnh còn kéo dài ra ngoài màn: chữ đang bị cắt.
@@ -166,4 +174,73 @@ Placed? placeInImage(ViewMap v, List<ImgRect> images, double left, double top, d
   final w = best.right - best.left, h = best.bottom - best.top;
   if (w <= 0 || h <= 0) return null;
   return Placed(best.id, (cl - best.left) / w, (ct - best.top) / h, (cr - cl) / w, (cb - ct) / h);
+}
+
+/// Một dòng chữ nhận diện được (điểm ảnh trên ảnh chụp).
+class OcrLine {
+  const OcrLine(this.text, this.left, this.top, this.right, this.bottom);
+  final String text;
+  final double left, top, right, bottom;
+
+  double get width => right - left;
+  double get height => bottom - top;
+
+  /// Cột chữ dọc (truyện Nhật, Trung).
+  bool get vertical => height > width * 1.6 && text.trim().runes.length >= 2;
+
+  /// Cỡ chữ.
+  double get size => vertical ? width : height;
+}
+
+/// Các dòng của cùng một bong bóng thoại, đã xếp theo thứ tự đọc.
+class OcrPara {
+  OcrPara._(this._lines);
+  final List<OcrLine> _lines;
+
+  double get left => _lines.map((l) => l.left).reduce(math.min);
+  double get top => _lines.map((l) => l.top).reduce(math.min);
+  double get right => _lines.map((l) => l.right).reduce(math.max);
+  double get bottom => _lines.map((l) => l.bottom).reduce(math.max);
+  double get size => _lines.map((l) => l.size).reduce((a, b) => a + b) / _lines.length;
+
+  List<String> get texts {
+    final sorted = [..._lines];
+    if (sorted.where((l) => l.vertical).length * 2 > sorted.length) {
+      sorted.sort((a, b) => b.right.compareTo(a.right)); // cột dọc đọc từ phải sang
+    } else {
+      sorted.sort((a, b) {
+        final sameRow = math.min(a.bottom, b.bottom) - math.max(a.top, b.top) > math.min(a.height, b.height) * 0.5;
+        return sameRow ? a.left.compareTo(b.left) : a.top.compareTo(b.top);
+      });
+    }
+    return [for (final l in sorted) l.text];
+  }
+
+  bool _near(OcrPara o) {
+    final s = math.min(size, o.size);
+    if (math.max(size, o.size) > s * 1.8) return false; // tiêu đề to với chữ nhỏ
+    final ox = math.min(right, o.right) - math.max(left, o.left);
+    final oy = math.min(bottom, o.bottom) - math.max(top, o.top);
+    if (ox >= math.min(right - left, o.right - o.left) * 0.3) return -oy <= s * 0.8; // trên dưới
+    if (oy >= math.min(bottom - top, o.bottom - o.top) * 0.5) return -ox <= s * 1.2; // cùng hàng
+    return false;
+  }
+}
+
+/// ML Kit hay cắt một câu thoại thành nhiều khối: gộp các dòng sát nhau lại để dịch trọn câu.
+List<OcrPara> groupLines(List<OcrLine> lines) {
+  final out = [for (final l in lines) OcrPara._([l])];
+  var merged = true;
+  while (merged) {
+    merged = false;
+    for (var i = 0; i < out.length; i++) {
+      for (var j = out.length - 1; j > i; j--) {
+        if (!out[i]._near(out[j])) continue;
+        out[i]._lines.addAll(out[j]._lines);
+        out.removeAt(j);
+        merged = true;
+      }
+    }
+  }
+  return out;
 }

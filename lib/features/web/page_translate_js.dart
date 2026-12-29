@@ -165,11 +165,15 @@ const String pageTranslateJs = r'''
     (data.boxes || []).forEach(function (o) {
       var el = els[o.id];
       if (!el || !el.isConnected) return;
-      var cx = o.x + o.w / 2, cy = o.y + o.h / 2;
-      var dup = boxes.some(function (b) {
-        return b.el === el && cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h;
-      });
-      if (dup) return;
+      // Ô đè lên nhau là cùng một câu: giữ ô đủ chữ hơn (lần trước có thể chỉ thấy nửa câu ở mép màn).
+      function inside(p, q) {
+        var cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+        return cx >= q.x && cx <= q.x + q.w && cy >= q.y && cy <= q.y + q.h;
+      }
+      var same = boxes.filter(function (b) { return b.el === el && (inside(o, b) || inside(b, o)); });
+      if (same.some(function (b) { return b.w * b.h >= o.w * o.h * 0.75; })) return;
+      same.forEach(function (b) { b.d.remove(); });
+      boxes = boxes.filter(function (b) { return same.indexOf(b) < 0; });
       var parent = el.parentElement;
       if (parent && parent.nodeName === 'PICTURE') parent = parent.parentElement;
       if (!parent) return;
