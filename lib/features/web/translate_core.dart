@@ -244,3 +244,40 @@ List<OcrPara> groupLines(List<OcrLine> lines) {
   }
   return out;
 }
+
+/// Khung nhận diện đôi khi hụt chữ ở mép (nhất là chữ "I"): nới trái / phải qua những nét mực còn sát đó.
+/// Chỉ nới khi sau đó là khoảng trống rõ; nền rối thì giữ nguyên. Trả về (trái, phải) mới.
+(double, double) growOverInk(Uint8List rgba, int width, int height, double left, double top, double right,
+    double bottom, int bg, double size) {
+  final br = (bg >> 16) & 255, bgG = (bg >> 8) & 255, bb = bg & 255;
+  final t = top.round().clamp(0, height - 1), b = bottom.round().clamp(0, height);
+  final gap = math.max(3, (size * 0.6).round()), limit = math.max(gap, (size * 1.5).round());
+
+  bool inked(int x) {
+    var n = 0;
+    for (var y = t; y < b; y++) {
+      final i = (y * width + x) * 4;
+      final d = (rgba[i] - br).abs() + (rgba[i + 1] - bgG).abs() + (rgba[i + 2] - bb).abs();
+      if (d > 150 && ++n >= 2) return true;
+    }
+    return false;
+  }
+
+  double side(int edge, int dir) {
+    var last = 0, empty = 0;
+    for (var step = 1; step <= limit + gap; step++) {
+      final x = edge + dir * step - (dir > 0 ? 1 : 0);
+      if (x < 0 || x >= width) break;
+      if (inked(x)) {
+        last = step;
+        empty = 0;
+        if (last > limit) break;
+      } else if (++empty >= gap) {
+        return (edge + dir * last).toDouble();
+      }
+    }
+    return edge.toDouble(); // không thấy chỗ trống: là hình vẽ, không phải chữ
+  }
+
+  return (side(left.round(), -1), side(right.round(), 1));
+}

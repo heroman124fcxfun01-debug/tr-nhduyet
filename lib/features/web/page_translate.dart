@@ -309,7 +309,11 @@ class PageTranslator extends ChangeNotifier {
         final cjk = scriptLang(texts.join());
         final text = tidyOcr(texts, cjk: cjk == 'ja' || cjk == 'zh');
         if (!worthTranslating(text) || looksVietnamese(text) || para.size / view.scale < 8) continue;
-        final at = placeInImage(view, images, para.left, para.top, para.right, para.bottom, shotH: height.toDouble());
+        final bg = sampleBackground(
+            rgba, width, height, para.left.round(), para.top.round(), para.right.round(), para.bottom.round());
+        final (left, right) =
+            growOverInk(rgba, width, height, para.left, para.top, para.right, para.bottom, bg, para.size);
+        final at = placeInImage(view, images, left, para.top, right, para.bottom, shotH: height.toDouble());
         if (at == null) continue;
         var from = chosen ?? scriptLang(text);
         if (from == null) {
@@ -319,8 +323,6 @@ class PageTranslator extends ChangeNotifier {
         final vi = await _translate(from, text);
         if (gen != _gen) return;
         if (vi == null || vi.toLowerCase() == text.toLowerCase()) continue;
-        final bg = sampleBackground(
-            rgba, width, height, para.left.round(), para.top.round(), para.right.round(), para.bottom.round());
         // Nới ô ra theo cỡ chữ cho phủ hết chữ gốc (dấu, nét thò ra ngoài khung nhận diện).
         final img = images.firstWhere((i) => i.id == at.id);
         final line = para.size / view.scale;
