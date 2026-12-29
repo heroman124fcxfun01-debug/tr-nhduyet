@@ -77,6 +77,12 @@ class BrowserTab {
   /// Mở từ một trang nguồn: xem phim trong tab này thì tự lưu vào Tủ phim.
   bool fromSource = false;
 
+  /// Mở từ mục Phim (trang nguồn, bìa phim): quay ra là đóng luôn, khỏi chất đống tab.
+  bool temporary = false;
+
+  /// Mở lúc đang ở mục Macro: lùi ở trang đầu thì trả về đó.
+  bool backToHub = false;
+
   /// Trạng thái ghi tiến độ: trang đang theo dõi, phút cần tua tới (giây), số lần đã tua,
   /// lúc tua và lúc lưu gần nhất (mili giây), đang lưu dở.
   String watchUrl = '';

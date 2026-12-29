@@ -250,13 +250,20 @@ class _WebScreenState extends State<WebScreen> {
       _miniTab = t;
       _miniDisc = false;
       _miniCtl = true;
-      _tabs.add(BrowserTab(id: _nextId++));
-      _current = _tabs.length - 1;
+      _current = _blankTab();
     });
     _applyFullscreen(false);
     _syncAddress();
     widget.nav.setVisible(true);
     _miniArm();
+  }
+
+  /// Chỉ số một tab trang chủ để duyệt tiếp; chưa có thì thêm (không đẻ thêm mỗi lần).
+  int _blankTab() {
+    final i = _tabs.lastIndexWhere((t) => t.isStart && !t.incognito && !t.temporary);
+    if (i >= 0) return i;
+    _tabs.add(BrowserTab(id: _nextId++));
+    return _tabs.length - 1;
   }
 
   void _miniExpand() {
@@ -360,6 +367,8 @@ class _WebScreenState extends State<WebScreen> {
     nav.webBar = (ctx) => _addressBar(ctx);
     nav.onTabs = _openTabs;
     nav.onTranslate = _translate;
+    _lastAppTab = nav.tab;
+    nav.addListener(_onAppTab);
     VideoCtl.instance.addListener(_fsWatch);
     _addressFocus.addListener(() {
       _syncAddress();
@@ -414,6 +423,7 @@ class _WebScreenState extends State<WebScreen> {
     if (web.openFromShelf == _openFromShelf) web.openFromShelf = null;
     if (web.openSource == _openSource) web.openSource = null;
     web.openExternal = null;
+    widget.nav.removeListener(_onAppTab);
     widget.nav.onBack = null;
     widget.nav.onForward = null;
     widget.nav.onHome = null;
@@ -533,6 +543,7 @@ class _WebScreenState extends State<WebScreen> {
     } else {
       _newTab(url: url);
       _tabs.last.shelfKey = key;
+      _markTemporary(_tabs.last);
     }
     final t = _tab;
     if (web.videoCtl) {
@@ -545,6 +556,27 @@ class _WebScreenState extends State<WebScreen> {
   void _openSource(String url) {
     _newTab(url: url);
     _tabs.last.fromSource = true;
+    _markTemporary(_tabs.last);
+  }
+
+  // Gọi trước khi app chuyển sang mục Web, nên nav.tab vẫn là mục người dùng đang đứng.
+  void _markTemporary(BrowserTab t) => t
+    ..temporary = true
+    ..backToHub = widget.nav.tab == AppTab.macro;
+
+  /// Tab tạm được phép đóng: không ghim, không đang phát trong cửa sổ thu nhỏ.
+  bool _droppable(BrowserTab t) => t.temporary && !t.pinned && !identical(t, _miniTab);
+
+  AppTab _lastAppTab = AppTab.web;
+
+  /// Rời mục Web là coi như thoát hẳn các tab mở từ mục Phim.
+  void _onAppTab() {
+    final now = widget.nav.tab, was = _lastAppTab;
+    _lastAppTab = now;
+    if (was != AppTab.web || now == AppTab.web) return;
+    for (var i = _tabs.length - 1; i >= 0; i--) {
+      if (_droppable(_tabs[i])) _closeTab(i);
+    }
   }
 
   /// Bìa mà "Lưu vào Tủ phim" sẽ cập nhật: đúng phim đang mở, hoặc bìa của tab nếu trang đã đổi
@@ -730,6 +762,14 @@ class _WebScreenState extends State<WebScreen> {
     if (t.isStart) return;
     if (_finding) _closeFind();
     if (identical(t, _miniTab)) _miniClose();
+    if (_droppable(t)) {
+      _addressFocus.unfocus();
+      _closeTab(_current);
+      setState(() => _current = _blankTab());
+      _syncAddress();
+      widget.nav.setVisible(true);
+      return;
+    }
     _addressFocus.unfocus();
     t.chromeT?.cancel();
     AutoWatch.stop(t);
@@ -1009,7 +1049,9 @@ class _WebScreenState extends State<WebScreen> {
       return true;
     }
     if (_tabs.length > 1 || !t.isStart) {
+      final toHub = t.backToHub;
       _closeTab(_current);
+      if (toHub) widget.nav.select(AppTab.macro);
       return true;
     }
     return false;
@@ -1970,6 +2012,8 @@ class _WebScreenState extends State<WebScreen> {
             // Link chưa rõ (about:blank): đợi trang đầu tiên rồi mới biết có phải quảng cáo.
             ..opener = link.startsWith('http') ? null : t
             ..fromSource = t.fromSource
+            ..temporary = t.temporary
+            ..backToHub = t.backToHub
             ..shelfKey = t.shelfKey);
           _current = _tabs.length - 1;
         });
