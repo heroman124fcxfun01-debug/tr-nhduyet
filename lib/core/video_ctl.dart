@@ -466,9 +466,6 @@ class VideoCtl extends ChangeNotifier {
       }
       return;
     }
-    // m.w: bề rộng trang khi app tự phát; khung con nhỏ (quảng cáo) thì không chạm vào.
-    if (m.w && !isTop && (window.innerWidth < 0.8 * m.w || window.innerHeight < 150)) return;
-    if (m.noyt && !isTop && /(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)) return; // trailer
     var v = mainVideo();
     // Trình phát chưa bấm "bắt đầu" thì video chưa có thời lượng nên chưa là video chính:
     // lệnh phát vẫn phải chạy được, dùng video lớn nhất trong khung này.
@@ -515,6 +512,7 @@ class VideoCtl extends ChangeNotifier {
     } catch (e) {}
   }
   window.__cwBroadcast = function (m) { m.__cwvc = 1; bc(window, m, 0); };
+  window.__cwSendTo = function (win, m) { m.__cwvc = 1; bc(win, m, 0); }; // chỉ một khung và các khung con của nó
 
   // Dự phòng: nếu trang vẫn vào được toàn màn hình gốc của hệ thống (khung không chạy được mã của app),
   // màn hình sẽ trắng xóa dù có tiếng. App gọi hàm này để thoát toàn màn hình gốc và chuyển sang giả.

@@ -76,21 +76,27 @@ const String _watchButtonBody = r'''
   }
   if (window.__cwAW.touched) return 'user';
   if (document.readyState === 'loading') return 'wait';
-  // Đã có trình phát: chỉ bảo nó chạy (kèm bề rộng trang để khung quảng cáo nhỏ không bị bấm nhầm).
-  function play(kind, noyt) {
-    if (window.__cwBroadcast) window.__cwBroadcast({ op: 'play', w: innerWidth, noyt: noyt ? 1 : 0 });
+  // Đã có trình phát: chỉ bảo đúng nó chạy, khung khác trên trang (quảng cáo) không bị chạm tới.
+  function play(kind, frame) {
+    if (!frame) window.postMessage({ __cwvc: 1, op: 'play' }, '*');
+    else if (window.__cwSendTo) window.__cwSendTo(frame.contentWindow, { op: 'play' });
     return kind;
   }
   var vids = document.querySelectorAll('video');
-  for (var i = 0; i < vids.length; i++) if (vids[i].getBoundingClientRect().width > innerWidth * 0.5) return play('video', true);
+  for (var i = 0; i < vids.length; i++) if (vids[i].getBoundingClientRect().width > innerWidth * 0.5) return play('video');
+  // Trình phát nhúng: khung đủ rộng cho phóng to, không thì khung nằm ngang (quảng cáo thường gần vuông).
   // Khung YouTube trên trang giới thiệu thường chỉ là trailer: còn nút "Xem phim" thì bấm nút trước.
-  var frs = document.querySelectorAll('iframe'), trailer = false;
+  var frs = document.querySelectorAll('iframe'), trailer = null, player = null, score = 0;
   for (var f = 0; f < frs.length; f++) {
-    var fr = frs[f].getBoundingClientRect();
-    if (fr.width < innerWidth * 0.8 || fr.height < 150) continue;
-    if (/youtube(-nocookie)?\.com\/|youtu\.be\//i.test(frs[f].src)) trailer = true;
-    else return play('frame', true);
+    var el0 = frs[f], fr = el0.getBoundingClientRect();
+    if (fr.height < 150 || fr.width < innerWidth * 0.6) continue;
+    var full = el0.hasAttribute('allowfullscreen') || /fullscreen/.test(el0.getAttribute('allow') || '');
+    if (!full && (fr.width < innerWidth * 0.8 || fr.width < fr.height * 1.3)) continue;
+    if (/youtube(-nocookie)?\.com\/|youtu\.be\//i.test(el0.src)) { trailer = el0; continue; }
+    var area0 = fr.width * fr.height + (full ? 1e9 : 0);
+    if (area0 > score) { score = area0; player = el0; }
   }
+  if (player) return play('frame', player);
   if (!CLICK) return trailer ? 'trailer' : 'wait';
 
   function site(x) {
@@ -139,7 +145,7 @@ const String _watchButtonBody = r'''
     }
   }
   // Không có nút nào: khung YouTube chính là trình phát.
-  if (!best) return trailer ? play('frame') : 'none';
+  if (!best) return trailer ? play('frame', trailer) : 'none';
   best.click();
   return 'clicked:' + label;
 ''';
