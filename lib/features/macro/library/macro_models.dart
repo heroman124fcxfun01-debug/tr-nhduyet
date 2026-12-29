@@ -294,6 +294,8 @@ class MovieItem {
 
   /// Tiến độ theo tập: đang ở tập 4/5 thì 0.8 (thanh gần đầy).
   double get epProgress {
+    // Bìa web không có danh sách tập: thanh theo phút đang xem.
+    if (isWeb) return progress;
     if (episodeCount <= 0) return 0;
     if (finished) return 1;
     if (!watching && done.isEmpty) return 0;

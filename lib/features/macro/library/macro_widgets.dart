@@ -1393,6 +1393,18 @@ class ShelfPoster extends StatelessWidget {
                           size: dense ? 13 : 17, color: Lux.thread, duotoneSecondaryOpacity: 1),
                     ),
                   ),
+                // Lưới: bìa web ghi số tập đang xem (bìa macro không cần).
+                if (!big && item.isWeb && item.info.isNotEmpty)
+                  Positioned(
+                    left: dense ? 4 : 8,
+                    bottom: dense ? 9 : 13,
+                    child: GlassBox(
+                      blur: 0,
+                      padding: EdgeInsets.symmetric(horizontal: dense ? 4 : 8, vertical: dense ? 1 : 2),
+                      child: Text(item.info,
+                          style: TextStyle(fontSize: dense ? 8.5 : 10.5, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
                 // Lưới: vệt sáng tiến độ nằm sát đáy bìa.
                 if (!big)
                   Positioned(
@@ -1437,7 +1449,10 @@ class ShelfPoster extends StatelessWidget {
                           height: 1.2)),
                 ),
                 if (big && item.watching)
-                  Text('Đang xem tập ${item.episodeIndex + 1}',
+                  Text(
+                      item.isWeb
+                          ? (item.info.isEmpty ? 'Đang xem' : 'Đang xem ${item.info.toLowerCase()}')
+                          : 'Đang xem tập ${item.episodeIndex + 1}',
                       style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
