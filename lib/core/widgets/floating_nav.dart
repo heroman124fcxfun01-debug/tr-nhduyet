@@ -10,6 +10,7 @@ import '../theme/lux.dart';
 import 'glass.dart';
 import 'liquid_glass.dart';
 import 'lux_widgets.dart';
+import 'neo_controls.dart' show NeoPressEffect;
 
 /// Ba mục của ứng dụng.
 enum AppTab {
@@ -614,16 +615,25 @@ class _CatDockState extends State<CatDock> {
                   key: const ValueKey('button'),
                   right: 0,
                   bottom: 0,
-                  child: LuxRoundButton(
-                    web
-                        ? PhosphorIconsDuotone.house
-                        : music
-                            ? PhosphorIconsDuotone.musicNotes
-                            : PhosphorIconsDuotone.youtubeLogo,
-                    size: kDockHeight,
-                    iconSize: 17,
-                    black: true,
+                  // Cùng mặt kính, viền và cỡ với thanh dock (không dùng nút tròn đen vì nút đó bị ép nhỏ).
+                  child: NeoPressEffect(
                     onTap: () => nav.setYtDock(!nav.ytDockOpen),
+                    child: GlassBox(
+                      width: kDockHeight,
+                      height: kDockHeight,
+                      liquid: true,
+                      blur: _glassBlur,
+                      base: true,
+                      padding: EdgeInsets.zero,
+                      child: PhosphorIcon(
+                          web
+                              ? PhosphorIconsDuotone.house
+                              : music
+                                  ? PhosphorIconsDuotone.musicNotes
+                                  : PhosphorIconsDuotone.youtubeLogo,
+                          size: 20,
+                          color: Lux.icon(cs.brightness == Brightness.dark)),
+                    ),
                   ),
                 ),
             ],
