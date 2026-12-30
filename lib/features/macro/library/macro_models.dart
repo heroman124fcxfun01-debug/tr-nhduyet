@@ -302,6 +302,14 @@ class MovieItem {
     return ((episodeIndex + 1) / episodeCount).clamp(0.0, 1.0).toDouble();
   }
 
+  /// Phim đã xem tới đâu (0 đến 100), để lọc trong thư viện: phim bộ tính theo tập đang xem
+  /// (đang ở tập 40/80 là 50), phim lẻ và bìa web tính theo phút.
+  int reachedPercent({required bool completed}) {
+    if (completed) return 100;
+    final v = !isWeb && episodeCount > 1 ? epProgress : progress;
+    return (v * 100).round();
+  }
+
   /// Tiến độ cả phim, 0 đến 1.
   double get progress {
     // Bìa web không biết tổng số tập: thanh theo phút đang xem của tập này.

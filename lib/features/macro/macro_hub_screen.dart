@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -36,23 +37,19 @@ import 'youtube/yt_native.dart';
 
 enum _HubTab { shelf, mine, youtube }
 
+/// Mục "Hiển thị": lọc theo tình trạng xem.
 enum _ShelfFilter {
   all('Tất cả'),
   watching('Đang xem'),
-  favorite('Yêu thích'),
-  anime('Anime', 'Anime'),
-  cartoon('Hoạt hình', 'Hoạt hình'),
-  western('Âu Mỹ', 'Âu Mỹ'),
-  china('Trung Quốc', 'Trung Quốc'),
-  korea('Hàn Quốc', 'Hàn Quốc'),
-  other('Khác', 'Khác');
+  finished('Đã xong'),
+  progress('Tiến độ');
 
-  const _ShelfFilter(this.label, [this.tag]);
+  const _ShelfFilter(this.label);
   final String label;
-
-  /// Mục phân loại cần lọc (rỗng với ba mục đầu).
-  final String? tag;
 }
+
+/// Mục "Yêu thích" trong "Bộ sưu tập" (các mục còn lại là [kFilmTags]).
+const String _kFavorite = 'Yêu thích';
 
 enum _ShelfSort { recent, name, added }
 
@@ -75,6 +72,13 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   bool _sortOpen = false;
   _HubTab _tab = _HubTab.shelf;
   _ShelfFilter _filter = _ShelfFilter.all;
+
+  /// Bộ sưu tập đang chọn; rỗng là không lọc theo bộ sưu tập.
+  String _collection = '';
+
+  /// Ô % của mục "Tiến độ": chỉ hiện phim đã xem tới dưới hoặc bằng số này.
+  final _percent = TextEditingController();
+  final _percentFocus = FocusNode();
   _ShelfSort _sort = _ShelfSort.recent;
   String _source = '';
   String _genre = '';
@@ -111,6 +115,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     _enterT?.cancel();
     _focus.dispose();
     _search.dispose();
+    _percentFocus.dispose();
+    _percent.dispose();
     super.dispose();
   }
 
@@ -122,6 +128,10 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   @override
   void setState(VoidCallback fn) {
     super.setState(fn);
+    // Bảng lọc đóng (hoặc bỏ mục Tiến độ) thì ô % nhả bàn phím.
+    if ((!_sortOpen || _filter != _ShelfFilter.progress) && _percentFocus.hasFocus) {
+      _percentFocus.unfocus();
+    }
     widget.nav.bump();
   }
 
@@ -991,11 +1001,14 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         if (i.inShelf) i.extId
     }.toList();
     final open = _sortOpen;
+    // Đang gõ ô % thì bảng nằm ngay trên bàn phím, không bị che.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final screen = MediaQuery.sizeOf(context).height;
     return Positioned(
       key: const ValueKey('sort-sheet'),
       left: 12,
       right: 12,
-      bottom: dockStackTop(inset) + 16,
+      bottom: keyboard > 0 ? keyboard + 8 : dockStackTop(inset) + 16,
       child: IgnorePointer(
         ignoring: !open,
         child: AnimatedSlide(
@@ -1011,7 +1024,10 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+                    maxHeight: math.max(
+                        120,
+                        math.min(screen * 0.5,
+                            screen - keyboard - MediaQuery.paddingOf(context).top - 40))),
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
                   child: Column(
@@ -1053,11 +1069,26 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                       _chip(
                         f.label,
                         _filter == f,
-                        () => setState(() => _filter = f),
+                        () => setState(() {
+                          _filter = f;
+                          // "Tất cả" là bỏ luôn bộ sưu tập đang chọn.
+                          if (f == _ShelfFilter.all) _collection = '';
+                        }),
+                      ),
+                    if (_filter == _ShelfFilter.progress) _percentBox(),
+                  ]),
+                  const SizedBox(height: 10),
+                  _sheetGroup(1, open, 'Bộ sưu tập', [
+                    for (final c in [...kFilmTags, _kFavorite])
+                      _chip(
+                        c,
+                        _collection == c,
+                        // Bấm lại mục đang chọn để bỏ chọn.
+                        () => setState(() => _collection = _collection == c ? '' : c),
                       ),
                   ]),
                   const SizedBox(height: 10),
-                  _sheetGroup(1, open, 'Sắp xếp', [
+                  _sheetGroup(2, open, 'Sắp xếp', [
                     for (final o in _ShelfSort.values)
                       _chip(
                         switch (o) {
@@ -1113,9 +1144,56 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                   fontWeight: FontWeight.w800,
                   color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 6),
-          Wrap(spacing: 6, runSpacing: 6, children: chips),
+          Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: chips),
         ],
       ),
+    );
+  }
+
+  /// Ô vuông điền số phần trăm của mục "Tiến độ".
+  Widget _percentBox() {
+    final cs = Theme.of(context).colorScheme;
+    final style = TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurface);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('≤ ', style: style),
+        Container(
+          width: 46,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: cs.onSurface.withValues(alpha: 0.45), width: 1.2),
+          ),
+          child: TextField(
+            controller: _percent,
+            focusNode: _percentFocus,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            textAlign: TextAlign.center,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(3),
+            ],
+            style: style,
+            decoration: const InputDecoration(
+              isCollapsed: true,
+              filled: false,
+              hintText: '0-100',
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+            ),
+            // Chạm vào là bôi đen số cũ, gõ số mới đè lên luôn.
+            onTap: () => _percent.selection =
+                TextSelection(baseOffset: 0, extentOffset: _percent.text.length),
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        Text(' %', style: style),
+      ],
     );
   }
 
@@ -1189,13 +1267,26 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       if (!i.inShelf) return false;
       if (i.mergedInto.isNotEmpty) return false;
       if (_genre.isNotEmpty && i.genre != _genre) return false;
-      if (_filter == _ShelfFilter.watching && !(i.watching && !i.finished)) {
-        return false;
+      // Bìa gộp: xem hay tích ở nguồn nào cũng tính.
+      final group = [i, for (final k in i.merged) if (_store.shelf[k] != null) _store.shelf[k]!];
+      switch (_filter) {
+        case _ShelfFilter.all:
+          break;
+        case _ShelfFilter.watching:
+          if (!group.any((m) => m.watching) || group.any(_completed)) return false;
+        case _ShelfFilter.finished:
+          if (!group.any(_completed)) return false;
+        case _ShelfFilter.progress:
+          // Ô trống thì chưa lọc.
+          final limit = int.tryParse(_percent.text);
+          if (limit != null &&
+              group.map((m) => m.reachedPercent(completed: _completed(m))).reduce(math.max) > limit) {
+            return false;
+          }
       }
-      if (_filter == _ShelfFilter.favorite && !i.favorite) return false;
-      final tag = _filter.tag;
-      // Bìa gộp: tích ở nguồn nào cũng tính.
-      if (tag != null && !i.hasTag(tag) && !i.merged.any((k) => _store.shelf[k]?.hasTag(tag) ?? false)) {
+      if (_collection == _kFavorite) {
+        if (!group.any((m) => m.favorite)) return false;
+      } else if (_collection.isNotEmpty && !group.any((m) => m.hasTag(_collection))) {
         return false;
       }
       if (_source.isNotEmpty && i.extId != _source) return false;
@@ -1212,6 +1303,13 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         list.sort((a, b) => b.addedAt.compareTo(a.addedAt));
     }
     return list;
+  }
+
+  /// Đã xem xong: movie chỉ cần xong một lần, phim bộ phải xong hết các tập. Bìa web không có
+  /// danh sách tập nên chỉ phim lẻ xem tới gần hết mới tính là xong.
+  bool _completed(MovieItem m) {
+    if (m.isWeb) return m.info.isEmpty && m.progress >= 0.92;
+    return MacroStore.isMovieTitle(m.title) ? m.done.isNotEmpty : m.finished;
   }
 
   List<Widget> _mineViewSheet(bool open) => [
@@ -1237,8 +1335,10 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   Widget _shelf(double inset) {
     final items = _shelfItems();
     if (items.isEmpty) {
-      return const EmptyHint(
-          'Tủ phim trống.\nVào "Nguồn trang", mở một nguồn rồi bấm vào phim để xem.');
+      // Tủ có phim mà bị lọc hết thì nói đúng là do bộ lọc.
+      return EmptyHint(_store.shelf.values.any((i) => i.inShelf)
+          ? 'Không có phim nào khớp bộ lọc.'
+          : 'Tủ phim trống.\nVào "Nguồn trang", mở một nguồn rồi bấm vào phim để xem.');
     }
     switch (_store.viewMode) {
       case 1:
