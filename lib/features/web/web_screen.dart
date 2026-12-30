@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:share_plus/share_plus.dart';
@@ -42,6 +43,8 @@ import '../settings/app_settings_screen.dart';
 import 'adblock.dart';
 import 'auto_watch.dart';
 import 'freeze_core.dart';
+import 'page_slide.dart';
+import 'page_slide_core.dart';
 import 'page_translate.dart';
 import 'signin_guard.dart';
 import 'start_page.dart';
@@ -128,7 +131,7 @@ class _WebScreenState extends State<WebScreen> {
       t.thumb = null;
       return;
     }
-    if (_freeze.hidden(t)) return; // đang ẩn thì chụp ra trắng: giữ ảnh cũ
+    if (_freeze.hidden(t) || _slide.hides(t)) return; // đang ẩn thì chụp ra trắng: giữ ảnh cũ
     await _grab(t).timeout(const Duration(milliseconds: 700), onTimeout: () => null);
   }
 
@@ -159,6 +162,13 @@ class _WebScreenState extends State<WebScreen> {
   final ValueNotifier<int> _freezeN = ValueNotifier<int>(0);
   late final FreezeCore _freeze = FreezeCore(
     capture: (who) async {
+      // Bảng mở lúc đang trượt: hiện lại trang thật (chờ một khung hình) rồi mới chụp.
+      if (_slide.phase == SlidePhase.slide) {
+        _slide.cancel();
+        await WidgetsBinding.instance.endOfFrame;
+      } else {
+        _slide.cancel();
+      }
       final b = await _grab(who as BrowserTab);
       // Giải mã trước để ảnh hiện đúng khung hình trang thật biến mất.
       if (b == null || !mounted) return null;
@@ -167,6 +177,104 @@ class _WebScreenState extends State<WebScreen> {
     },
     changed: () => _freezeN.value++,
   );
+
+  // Chuyển trang thì trang trượt sang (xem page_slide_core.dart).
+  final ValueNotifier<int> _slideN = ValueNotifier<int>(0);
+  final GlobalKey _shellKey = GlobalKey(); // nền + khung trang, để chụp trang chủ
+  final GlobalKey _areaKey = GlobalKey(); // khung trang web
+  ScreenShotPiece? _startPiece;
+  late final PageSlideCore _slide = PageSlideCore(
+    shoot: (who) => _slideShot(who as BrowserTab),
+    changed: () {
+      if (_slide.phase == SlidePhase.idle) _dropStartPiece();
+      _slideN.value++;
+      _freezeN.value++; // ẩn / hiện trang thật cũng nghe ở đây
+    },
+  );
+
+  void _dropStartPiece() {
+    final old = _startPiece;
+    if (old == null) return;
+    _startPiece = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.image.dispose());
+  }
+
+  /// Chỉ trượt khi đang nhìn thẳng vào trang của [t].
+  bool _slidable(BrowserTab t) =>
+      mounted &&
+      widget.nav.tab == AppTab.web &&
+      _tabs.isNotEmpty &&
+      identical(t, _tab) &&
+      !identical(t, _miniTab) &&
+      !widget.nav.immersive.value &&
+      !_freeze.hidden(t);
+
+  Future<Object?> _slideShot(BrowserTab t) async {
+    if (!_slidable(t) || t.isStart || t.error.isNotEmpty) return null;
+    try {
+      final b = await _grab(t)
+          .then<Uint8List?>((v) => v)
+          .timeout(const Duration(milliseconds: 500), onTimeout: () => null);
+      if (b == null || !mounted) return null;
+      await precacheImage(MemoryImage(b), context);
+      return b;
+    } catch (_) {
+      return null; // không có ảnh thì chuyển trang như thường
+    }
+  }
+
+  /// Ảnh trang chủ đang hiện (chụp ngay, không phải chờ).
+  ScreenShotPiece? _shotStart() {
+    if (widget.nav.tab != AppTab.web || widget.nav.immersive.value) return null;
+    final shell = _shellKey.currentContext?.findRenderObject();
+    final area = _areaKey.currentContext?.findRenderObject();
+    if (shell is! RenderRepaintBoundary || area is! RenderBox || !area.attached) return null;
+    try {
+      final at = area.localToGlobal(Offset.zero, ancestor: shell);
+      final image = shell.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(context));
+      return ScreenShotPiece(image, (-at) & shell.size);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Chụp sẵn trang đang xem, để lúc nó chuyển đi thì có ảnh mà trượt.
+  Future<void> _armSlide(BrowserTab t, {bool back = false, bool history = false}) async {
+    final shot = await _slideShot(t);
+    if (shot != null) _slide.arm(t, shot, back: back, history: history);
+  }
+
+  Future<void> _goBack(BrowserTab t) async {
+    await _armSlide(t, back: true, history: true);
+    if (mounted) await t.controller?.goBack();
+  }
+
+  Future<void> _goForward(BrowserTab t) async {
+    await _armSlide(t, history: true);
+    if (mounted) await t.controller?.goForward();
+  }
+
+  bool _leaving = false;
+
+  /// Làm [act] (về trang chủ, đóng tab để lùi) rồi đẩy ảnh trang vừa rời sang phải.
+  Future<void> _leaveSliding(VoidCallback act) async {
+    if (_leaving) return; // bấm dồn lúc đang chụp: chỉ làm một lần
+    _leaving = true;
+    try {
+      final from = _tab;
+      final shot = await _slideShot(from);
+      if (!mounted) return;
+      act();
+      if (shot == null || _tabs.isEmpty) return;
+      if (_tab.isStart) {
+        _slide.leave(_tab, shot);
+      } else if (!identical(_tab, from)) {
+        _slide.returnTo(_tab, shot);
+      }
+    } finally {
+      _leaving = false;
+    }
+  }
 
   /// Chỉ cần đứng hình khi trang ghép lai đang hiện; video toàn màn hình thì không đụng tới.
   bool get _freezable {
@@ -355,10 +463,10 @@ class _WebScreenState extends State<WebScreen> {
     web.openExternal = (url) => _newTab(url: url);
     final nav = widget.nav;
     nav.onBack = () {
-      if (_tab.canBack) _tab.controller?.goBack();
+      if (_tab.canBack) _goBack(_tab);
     };
     nav.onForward = () {
-      if (_tab.canForward) _tab.controller?.goForward();
+      if (_tab.canForward) _goForward(_tab);
     };
     nav.onHome = _goHome;
     nav.onBookmark = _toggleBookmark;
@@ -432,6 +540,9 @@ class _WebScreenState extends State<WebScreen> {
     widget.nav.onMenu = null;
     widget.nav.webBar = null;
     widget.nav.onTabs = null;
+    _slide.dispose();
+    _slideN.dispose();
+    _startPiece?.image.dispose();
     _freeze.dispose();
     _freezeN.dispose();
     for (final t in _tabs) {
@@ -516,6 +627,7 @@ class _WebScreenState extends State<WebScreen> {
 
   void _newTab({bool incognito = false, String url = ''}) {
     _snapTab();
+    _slide.cancel();
     setState(() {
       _tabs.add(BrowserTab(id: _nextId++, url: url, incognito: incognito));
       _current = _tabs.length - 1;
@@ -574,6 +686,7 @@ class _WebScreenState extends State<WebScreen> {
     final now = widget.nav.tab, was = _lastAppTab;
     _lastAppTab = now;
     if (was != AppTab.web || now == AppTab.web) return;
+    _slide.cancel();
     for (var i = _tabs.length - 1; i >= 0; i--) {
       if (_droppable(_tabs[i])) _closeTab(i);
     }
@@ -710,6 +823,7 @@ class _WebScreenState extends State<WebScreen> {
 
   void _closeTab(int index) {
     final ct = _tabs[index];
+    if (identical(ct, _slide.owner) || index == _current) _slide.cancel();
     if (!ct.incognito && ct.url.startsWith('http')) {
       _closedTabs.add(ct.url);
       if (_closedTabs.length > 12) _closedTabs.removeAt(0);
@@ -738,6 +852,7 @@ class _WebScreenState extends State<WebScreen> {
   }
 
   void _select(int index) {
+    _slide.cancel();
     setState(() => _current = index);
     _syncAddress();
     widget.nav.setVisible(true);
@@ -757,6 +872,11 @@ class _WebScreenState extends State<WebScreen> {
 
   /// Về trang chủ gốc (nút ngôi nhà ở thanh công cụ, hoặc bấm lại ngôi nhà ở dock).
   void _goHome() {
+    if (_tabs.isEmpty || _tab.isStart) return;
+    unawaited(_leaveSliding(_goHomeNow));
+  }
+
+  void _goHomeNow() {
     if (_tabs.isEmpty) return;
     final t = _tab;
     if (t.isStart) return;
@@ -1020,12 +1140,19 @@ class _WebScreenState extends State<WebScreen> {
   void _openInCurrent(String url) {
     final t = _tab;
     if (t.isStart || t.controller == null) {
+      final piece = t.isStart ? _shotStart() : null;
+      if (piece != null) {
+        _slide.cancel();
+        _startPiece = piece;
+        _slide.enter(t, piece);
+      }
       setState(() {
         t.url = url;
         t.title = '';
       });
     } else {
-      t.controller!.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+      unawaited(_armSlide(t).whenComplete(
+          () => t.controller?.loadUrl(urlRequest: URLRequest(url: WebUri(url)))));
     }
     _syncAddress();
   }
@@ -1045,13 +1172,17 @@ class _WebScreenState extends State<WebScreen> {
     }
     final t = _tab;
     if (t.canBack && t.controller != null) {
-      t.controller!.goBack();
+      unawaited(_goBack(t));
       return true;
     }
     if (_tabs.length > 1 || !t.isStart) {
       final toHub = t.backToHub;
-      _closeTab(_current);
-      if (toHub) widget.nav.select(AppTab.macro);
+      if (toHub) {
+        _closeTab(_current);
+        widget.nav.select(AppTab.macro);
+      } else {
+        unawaited(_leaveSliding(() => _closeTab(_current)));
+      }
       return true;
     }
     return false;
@@ -1276,7 +1407,7 @@ class _WebScreenState extends State<WebScreen> {
           _openTabs),
       if (t.canForward)
         NeoMenuItem('Trang sau', PhosphorIconsDuotone.arrowRight,
-            () => t.controller?.goForward()),
+            () => _goForward(t)),
       NeoMenuItem('Tab mới', PhosphorIconsDuotone.plusSquare, _newTab),
       if (YtJar.separate)
         NeoMenuItem(
@@ -1898,6 +2029,7 @@ class _WebScreenState extends State<WebScreen> {
       onLoadStart: (c, url) {
         if (!mounted || stale()) return;
         if (_closeAdWindow(t, url?.toString() ?? '')) return;
+        _slide.begin(t);
         BgAudio.instance.pageGone(c);
         t.translator?.pageStarted();
         setState(() {
@@ -1917,8 +2049,12 @@ class _WebScreenState extends State<WebScreen> {
         if (identical(t, _tab)) _syncAddress();
         _offerShare(t, url);
       },
+      onPageCommitVisible: (c, url) {
+        if (!stale()) _slide.arrived(t);
+      },
       onUpdateVisitedHistory: (c, url, isReload) {
         if (!mounted || url == null || stale()) return;
+        if (!t.loading) _slide.moved(t);
         t.url = url.toString();
         if (identical(t, _tab)) _syncAddress();
         _sampleChrome(t, const Duration(milliseconds: 700));
@@ -1937,6 +2073,7 @@ class _WebScreenState extends State<WebScreen> {
       },
       onLoadStop: (c, url) async {
         if (stale()) return;
+        _slide.arrived(t, done: true);
         if (web.darkWeb) c.evaluateJavascript(source: darkWebOnJs);
         // Cửa sổ do trang mở không nhận script gắn sẵn: chạy lại ở đây (chạy hai lần cũng không sao).
         if (web.pageSkin && !web.darkWeb) c.evaluateJavascript(source: pageSkinOnJs);
@@ -1981,8 +2118,17 @@ class _WebScreenState extends State<WebScreen> {
           _syncAddress();
         }
       },
-      shouldOverrideUrlLoading: (c, action) async =>
-          stale() ? NavigationActionPolicy.CANCEL : await _onNavigate(t, action),
+      shouldOverrideUrlLoading: (c, action) async {
+        if (stale()) return NavigationActionPolicy.CANCEL;
+        // Người dùng tự bấm link: chụp trang đang xem trước khi nó chuyển đi.
+        if (action.isForMainFrame &&
+            action.hasGesture == true &&
+            action.isRedirect != true &&
+            (action.request.url?.scheme.startsWith('http') ?? false)) {
+          await _armSlide(t);
+        }
+        return _onNavigate(t, action);
+      },
       onCreateWindow: (c, action) async {
         if (!mounted || stale()) return false;
         final link = action.request.url?.toString() ?? '';
@@ -2004,6 +2150,9 @@ class _WebScreenState extends State<WebScreen> {
           }
           return false;
         }
+        // Link mở sang tab mới: cũng trượt, từ trang đang xem sang tab đó.
+        final shot = action.hasGesture == true && link.startsWith('http') ? await _slideShot(t) : null;
+        if (!mounted || stale()) return false;
         setState(() {
           _tabs.add(BrowserTab(
               id: _nextId++,
@@ -2017,6 +2166,7 @@ class _WebScreenState extends State<WebScreen> {
             ..shelfKey = t.shelfKey);
           _current = _tabs.length - 1;
         });
+        if (shot != null) _slide.enter(_tab, shot);
         return true;
       },
       onCloseWindow: (c) {
@@ -2026,6 +2176,7 @@ class _WebScreenState extends State<WebScreen> {
       onDownloadStartRequest: (c, req) async {
         // Chống tải ngầm: hỏi trước, và bỏ qua yêu cầu lặp liên tiếp.
         final now = DateTime.now();
+        _slide.cancel(); // link tải về: trang không chuyển
         if (stale() || _dlAsking || now.difference(_dlLast).inSeconds < 3) return;
         _dlAsking = true;
         final ok = await confirmDownload(
@@ -2046,6 +2197,7 @@ class _WebScreenState extends State<WebScreen> {
         if (request.isForMainFrame != true || stale()) return;
         final raw = '${error.description}';
         if (raw.toUpperCase().contains('ERR_ABORTED')) return;
+        _slide.cancel();
         final failHost = request.url.host;
         if (t.upgradedHost.isNotEmpty && failHost == t.upgradedHost) {
           // Trang không có https: hỏi trước khi quay lại http cho host này.
@@ -2316,7 +2468,7 @@ class _WebScreenState extends State<WebScreen> {
             fit: StackFit.expand,
             children: [
               Visibility(
-                visible: off || !_freeze.hidden(tab),
+                visible: off || (!_freeze.hidden(tab) && !_slide.hides(tab)),
                 maintainSize: true,
                 maintainAnimation: true,
                 maintainState: true,
@@ -2531,6 +2683,11 @@ class _WebScreenState extends State<WebScreen> {
         resizeToAvoidBottomInset: !_addrFocused,
         body: Stack(
           children: [
+            Positioned.fill(
+              key: const ValueKey('shell'),
+              child: RepaintBoundary(
+                key: _shellKey,
+                child: Stack(children: [
             // Trang chủ: hình nền phủ kín cả màn, kể cả phần trên cùng.
             if (t.isStart && !immersive)
               const Positioned.fill(key: ValueKey('start-bg'), child: GlassBackdrop()),
@@ -2555,8 +2712,19 @@ class _WebScreenState extends State<WebScreen> {
                           if (mini != null) mini,
                         ];
                         return Stack(
+                          key: _areaKey,
                           children: [
-                            for (final tab in order) _slot(tab, box.biggest, mini),
+                            for (final tab in order)
+                              if (!identical(tab, mini)) _slot(tab, box.biggest, mini),
+                            Positioned.fill(
+                              key: const ValueKey('page-slide'),
+                              child: PageSlideLayer(
+                                core: _slide,
+                                tick: _slideN,
+                                plain: web.darkWeb ? Colors.black : Colors.white,
+                              ),
+                            ),
+                            if (mini != null) _slot(mini, box.biggest, mini),
                             if (mini != null) _miniLayer(box.biggest),
                             // Đang dịch đè: nhãn nhỏ cho biết thứ tiếng, bấm để đổi hoặc tắt.
                             if (!immersive && !t.isStart && t.translator != null)
@@ -2619,6 +2787,9 @@ class _WebScreenState extends State<WebScreen> {
                     ),
                   ],
                 ),
+              ),
+            ),
+                ]),
               ),
             ),
             if (immersive && web.videoCtl)
