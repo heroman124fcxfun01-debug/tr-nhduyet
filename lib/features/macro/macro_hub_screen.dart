@@ -51,7 +51,7 @@ enum _ShelfFilter {
 /// Mục "Yêu thích" trong "Bộ sưu tập" (các mục còn lại là [kFilmTags]).
 const String _kFavorite = 'Yêu thích';
 
-enum _ShelfSort { recent, name, added }
+enum _ShelfSort { recent, name, added, progressUp, progressDown }
 
 /// Màn Macro: Tủ phim / Kho tiện ích / Nguồn của tôi.
 class MacroHubScreen extends StatefulWidget {
@@ -1096,6 +1096,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
                           _ShelfSort.recent => 'Mới xem',
                           _ShelfSort.name => 'Tên A-Z',
                           _ShelfSort.added => 'Mới thêm',
+                          _ShelfSort.progressUp => 'Tiến độ thấp → cao',
+                          _ShelfSort.progressDown => 'Tiến độ cao → thấp',
                         },
                         _sort == o,
                         () => setState(() => _sort = o),
@@ -1274,7 +1276,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
       if (i.mergedInto.isNotEmpty) return false;
       if (_genre.isNotEmpty && i.genre != _genre) return false;
       // Bìa gộp: xem hay tích ở nguồn nào cũng tính.
-      final group = [i, for (final k in i.merged) if (_store.shelf[k] != null) _store.shelf[k]!];
+      final group = _group(i);
       switch (_filter) {
         case _ShelfFilter.all:
           break;
@@ -1286,7 +1288,7 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
           // Ô trống thì chưa lọc.
           final limit = int.tryParse(_percent.text);
           if (limit != null) {
-            final reached = group.map((m) => m.reachedPercent(completed: _completed(m))).reduce(math.max);
+            final reached = _reached(i);
             if (_percentAtLeast ? reached < limit : reached > limit) return false;
           }
       }
@@ -1307,6 +1309,15 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
             foldVietnamese(a.title).compareTo(foldVietnamese(b.title)));
       case _ShelfSort.added:
         list.sort((a, b) => b.addedAt.compareTo(a.addedAt));
+      case _ShelfSort.progressUp:
+      case _ShelfSort.progressDown:
+        // Cùng phần trăm thì phim mới xem đứng trước.
+        final reached = {for (final i in list) i.key: _reached(i)};
+        final dir = _sort == _ShelfSort.progressUp ? 1 : -1;
+        list.sort((a, b) {
+          final c = reached[a.key]!.compareTo(reached[b.key]!) * dir;
+          return c != 0 ? c : b.openedAt.compareTo(a.openedAt);
+        });
     }
     return list;
   }
@@ -1317,6 +1328,14 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     if (m.isWeb) return m.info.isEmpty && m.progress >= 0.92;
     return MacroStore.isMovieTitle(m.title) ? m.done.isNotEmpty : m.finished;
   }
+
+  /// Bìa đang xét cùng các bìa đã gộp vào nó.
+  List<MovieItem> _group(MovieItem i) =>
+      [i, for (final k in i.merged) if (_store.shelf[k] != null) _store.shelf[k]!];
+
+  /// Đã xem tới bao nhiêu phần trăm (bìa gộp lấy nguồn xem được xa nhất).
+  int _reached(MovieItem i) =>
+      _group(i).map((m) => m.reachedPercent(completed: _completed(m))).reduce(math.max);
 
   List<Widget> _mineViewSheet(bool open) => [
         _sheetGroup(0, open, 'Cách xem', [
