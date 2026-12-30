@@ -76,7 +76,8 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
   /// Bộ sưu tập đang chọn; rỗng là không lọc theo bộ sưu tập.
   String _collection = '';
 
-  /// Ô % của mục "Tiến độ": chỉ hiện phim đã xem tới dưới hoặc bằng số này.
+  /// Ô % của mục "Tiến độ": lọc phim đã xem tới dưới hoặc bằng số này, hoặc từ số này trở lên.
+  bool _percentAtLeast = false;
   final _percent = TextEditingController();
   final _percentFocus = FocusNode();
   _ShelfSort _sort = _ShelfSort.recent;
@@ -1150,49 +1151,54 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
     );
   }
 
-  /// Ô vuông điền số phần trăm của mục "Tiến độ".
+  /// Chọn chiều lọc (≤ hoặc ≥) và ô vuông điền số phần trăm của mục "Tiến độ".
   Widget _percentBox() {
     final cs = Theme.of(context).colorScheme;
     final style = TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurface);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text('≤ ', style: style),
-        Container(
-          width: 46,
-          height: 30,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: cs.onSurface.withValues(alpha: 0.45), width: 1.2),
-          ),
-          child: TextField(
-            controller: _percent,
-            focusNode: _percentFocus,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            textAlign: TextAlign.center,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(3),
-            ],
-            style: style,
-            decoration: const InputDecoration(
-              isCollapsed: true,
-              filled: false,
-              hintText: '0-100',
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              contentPadding: EdgeInsets.zero,
+        _chip('≤ Dưới', !_percentAtLeast, () => setState(() => _percentAtLeast = false)),
+        _chip('≥ Trên', _percentAtLeast, () => setState(() => _percentAtLeast = true)),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 46,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: cs.onSurface.withValues(alpha: 0.45), width: 1.2),
             ),
-            // Chạm vào là bôi đen số cũ, gõ số mới đè lên luôn.
-            onTap: () => _percent.selection =
-                TextSelection(baseOffset: 0, extentOffset: _percent.text.length),
-            onChanged: (_) => setState(() {}),
+            child: TextField(
+              controller: _percent,
+              focusNode: _percentFocus,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              textAlign: TextAlign.center,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(3),
+              ],
+              style: style,
+              decoration: const InputDecoration(
+                isCollapsed: true,
+                filled: false,
+                hintText: '0-100',
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+              ),
+              // Chạm vào là bôi đen số cũ, gõ số mới đè lên luôn.
+              onTap: () => _percent.selection =
+                  TextSelection(baseOffset: 0, extentOffset: _percent.text.length),
+              onChanged: (_) => setState(() {}),
+            ),
           ),
-        ),
-        Text(' %', style: style),
+          Text(' %', style: style),
+        ]),
       ],
     );
   }
@@ -1279,9 +1285,9 @@ class _MacroHubScreenState extends State<MacroHubScreen> {
         case _ShelfFilter.progress:
           // Ô trống thì chưa lọc.
           final limit = int.tryParse(_percent.text);
-          if (limit != null &&
-              group.map((m) => m.reachedPercent(completed: _completed(m))).reduce(math.max) > limit) {
-            return false;
+          if (limit != null) {
+            final reached = group.map((m) => m.reachedPercent(completed: _completed(m))).reduce(math.max);
+            if (_percentAtLeast ? reached < limit : reached > limit) return false;
           }
       }
       if (_collection == _kFavorite) {
