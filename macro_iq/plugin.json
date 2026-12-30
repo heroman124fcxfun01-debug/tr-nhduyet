@@ -6,11 +6,10 @@
     "source": "https://www.iq.com",
     "type": "movie",
     "locale": "vi_VN",
-    "description": "Phim bản quyền trên iQIYI (iq.com). Bấm xem sẽ mở đúng trang phim và trình phát của iQIYI. Tập VIP cần bạn đăng nhập và mua gói trên trang."
+    "description": "Phim bản quyền trên iQIYI (iq.com). Bấm xem sẽ mở đúng trang phim và trình phát của iQIYI. Tập VIP cần bạn đăng nhập và mua gói trên trang. Có hai mục bộ sưu tập và ô tìm kiếm."
   },
   "script": {
     "home": "home.js",
-    "genre": "genre.js",
     "list": "list.js",
     "search": "search.js",
     "detail": "detail.js",

@@ -66,7 +66,8 @@ function namesOf(a) {
 function collect(doc, bag) {
     doc.select('a[href*="/album/"]').forEach(function (a) {
         var key = albumKey(a.attr("href"));
-        if (!key) return;
+        // Ô "Tìm kiếm hot" nằm sẵn trên mọi trang (cả trang lỗi), không phải phim của mục.
+        if (!key || /hotSearch/i.test(a.attr("class"))) return;
         var e = bag.map[key];
         if (!e) {
             e = bag.map[key] = {key: key, text: "", alt: "", cover: "", info: ""};
