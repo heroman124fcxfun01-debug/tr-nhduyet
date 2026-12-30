@@ -52,6 +52,7 @@ class PageSlideCore {
   Object? _owner, _from, _to;
   bool _back = false, _live = false, _shooting = false;
   bool _started = false; // trang đã thật sự bắt đầu chuyển
+  bool _seen = false; // trang mới đã vẽ ra màn hình
   bool _history = false; // lùi / tiến: trang kiểu app có thể đổi mà không tải lại
   Timer? _t;
   int _gen = 0;
@@ -72,11 +73,13 @@ class PageSlideCore {
   /// Trang thật của [who] đang được tạm ẩn.
   bool hides(Object who) => _phase == SlidePhase.slide && !_live && identical(_owner, who);
 
-  bool _covering(Object who) => _phase == SlidePhase.cover && identical(_owner, who);
+  /// Đang đè ảnh cho trang của [who].
+  bool covering(Object who) => _phase == SlidePhase.cover && identical(_owner, who);
 
   /// Sắp chuyển trang: đè ảnh trang hiện tại lên ngay, chờ trang bắt đầu tải ([begin]).
   void hold(Object who, Object shot, {bool back = false, bool history = false}) {
-    if (_covering(who) && !_started) return; // bấm dồn: giữ ảnh đầu
+    // Đang đè rồi (bấm dồn, hay cửa sổ mới vừa mở đã tự chuyển trang): giữ ảnh đầu.
+    if (covering(who)) return;
     _cover(who, shot, back);
     _history = history;
     _t = Timer(startFor, cancel);
@@ -84,7 +87,7 @@ class PageSlideCore {
 
   /// Trang của [who] bắt đầu tải. Không có ảnh đè sẵn (trang tự chuyển) thì không làm gì.
   void begin(Object who) {
-    if (!_covering(who) || _started) return;
+    if (!covering(who) || _started) return;
     _started = true;
     _t?.cancel();
     _t = Timer(giveUp, cancel);
@@ -92,7 +95,7 @@ class PageSlideCore {
 
   /// Lùi / tiến trong trang kiểu app: chỉ đổi địa chỉ, không tải lại.
   void moved(Object who) {
-    if (!_covering(who) || !_history || _started) return;
+    if (!covering(who) || !_history || _started) return;
     _started = true;
     arrived(who);
   }
@@ -129,17 +132,20 @@ class PageSlideCore {
     _live = false;
     _shooting = false;
     _started = false;
+    _seen = false;
     _history = false;
     _phase = SlidePhase.cover;
     changed();
   }
 
-  /// Trang mới của [who] đã hiện ([done]: tải xong hẳn).
+  /// Trang mới của [who] đã vẽ ra ([done]: báo tải xong; có khi báo trước lúc vẽ, khi đó chờ thêm).
   void arrived(Object who, {bool done = false}) {
-    if (!_covering(who) || !_started || _shooting) return;
+    if (!covering(who) || !_started || _shooting) return;
     final gen = _gen;
+    if (!done) _seen = true;
+    final wait = !done ? paint : (_seen ? const Duration(milliseconds: 60) : paint * 3);
     _t?.cancel();
-    _t = Timer(done ? const Duration(milliseconds: 60) : paint, () async {
+    _t = Timer(wait, () async {
       if (gen != _gen) return;
       _shooting = true;
       Object? shot;
@@ -147,7 +153,7 @@ class PageSlideCore {
         // then<Object?>: hàm chụp trả Future hẹp hơn thì onTimeout trả null vẫn hợp kiểu.
         shot = await shoot(who)
             .then<Object?>((v) => v)
-            .timeout(const Duration(milliseconds: 700), onTimeout: () => null);
+            .timeout(const Duration(milliseconds: 1200), onTimeout: () => null);
       } catch (_) {}
       if (gen != _gen || _phase != SlidePhase.cover) return;
       // Không chụp được (vừa đổi tab, mở bảng, trang lỗi): thôi trượt, hiện trang thật.

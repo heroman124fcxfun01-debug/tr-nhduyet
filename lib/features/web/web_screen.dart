@@ -136,10 +136,11 @@ class _WebScreenState extends State<WebScreen> {
   }
 
   /// Ảnh chụp phần đang thấy của [t]; cũng dùng làm hình thu nhỏ của tab.
-  Future<Uint8List?> _grab(BrowserTab t) async {
+  /// [frame]: cho ảnh có cả khung hình video (chậm hơn vì phải hỏi trang).
+  Future<Uint8List?> _grab(BrowserTab t, {bool frame = true}) async {
     final c = t.controller;
     if (c == null) return null;
-    final video = web.videoCtl;
+    final video = frame && web.videoCtl;
     try {
       if (video) {
         // Cho trang vẽ khung hình video đang chiếu lên trên, không thì ảnh chụp ra ô đen.
@@ -212,9 +213,10 @@ class _WebScreenState extends State<WebScreen> {
   Future<Object?> _slideShot(BrowserTab t) async {
     if (!_slidable(t) || t.isStart || t.error.isNotEmpty) return null;
     try {
-      final b = await _grab(t)
+      // Chụp nhanh, không hỏi trang: người dùng đang chờ trang chuyển.
+      final b = await _grab(t, frame: false)
           .then<Uint8List?>((v) => v)
-          .timeout(const Duration(milliseconds: 500), onTimeout: () => null);
+          .timeout(const Duration(milliseconds: 900), onTimeout: () => null);
       if (b == null || !mounted) return null;
       await precacheImage(MemoryImage(b), context);
       return b;
@@ -240,6 +242,7 @@ class _WebScreenState extends State<WebScreen> {
 
   /// Đè ảnh trang đang xem lên rồi mới cho nó chuyển đi, để có cái mà trượt.
   Future<void> _holdSlide(BrowserTab t, {bool back = false, bool history = false}) async {
+    if (_slide.covering(t)) return; // đang đè sẵn
     final shot = await _slideShot(t);
     if (shot == null) return;
     _slide.hold(t, shot, back: back, history: history);
@@ -1148,7 +1151,7 @@ class _WebScreenState extends State<WebScreen> {
       if (piece != null) {
         _slide.cancel();
         _startPiece = piece;
-        _slide.enter(t, piece);
+        _slide.enter(t, piece, wait: const Duration(milliseconds: 1500));
       }
       setState(() {
         t.url = url;
