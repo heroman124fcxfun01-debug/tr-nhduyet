@@ -157,6 +157,13 @@ class _YtmHomeViewState extends State<YtmHomeView> {
       _tried = true;
       unawaited(_loadTrending());
     }
+    // "Nhạc để nghe lâu" (mục YouTube Music tự đưa vào) để dưới cùng: chỉ hiện khi đã tải hết
+    // các mục, kẻo mục tải thêm chen lên trên nó làm trang bị giật.
+    final long = RegExp('nghe lâu|long listen', caseSensitive: false);
+    final shelves = [
+      ...sections.where((s) => !long.hasMatch(s.title)),
+      if (YtmStore.i.home?.next == null) ...sections.where((s) => long.hasMatch(s.title)),
+    ];
     return RefreshIndicator(
       edgeOffset: widget.pad.top,
       onRefresh: () async {
@@ -181,8 +188,8 @@ class _YtmHomeViewState extends State<YtmHomeView> {
               const Framed(padding: EdgeInsets.only(bottom: 10), child: YtmSkeleton(rows: 4)),
             if (sections.isEmpty && _busy) const Framed(padding: EdgeInsets.only(bottom: 8), child: YtmSkeleton()),
             if (sections.isEmpty && !_busy && _error.isNotEmpty) Framed(child: YtmError(_error, onRetry: _load)),
-            for (var i = 0; i < sections.length; i++)
-              _rise(i + 2, YtmShelf(sections[i], key: ValueKey('${sections[i].title}-$i'))),
+            for (var i = 0; i < shelves.length; i++)
+              _rise(i + 2, YtmShelf(shelves[i], key: ValueKey('${shelves[i].title}-$i'))),
             if (_more) _moreSpinner,
           ],
         ),
