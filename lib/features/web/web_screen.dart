@@ -185,7 +185,7 @@ class _WebScreenState extends State<WebScreen> {
   final GlobalKey _areaKey = GlobalKey(); // khung trang web
   ScreenShotPiece? _startPiece;
   late final PageSlideCore _slide = PageSlideCore(
-    shoot: (who) => _slideShot(who as BrowserTab),
+    shoot: (who) => _slideShot(who as BrowserTab, wait: const Duration(milliseconds: 1500)),
     changed: () {
       if (_slide.phase == SlidePhase.idle) _dropStartPiece();
       _slideN.value++;
@@ -210,13 +210,14 @@ class _WebScreenState extends State<WebScreen> {
       !widget.nav.immersive.value &&
       !_freeze.hidden(t);
 
-  Future<Object?> _slideShot(BrowserTab t) async {
+  /// [wait]: trước lúc chuyển trang thì người dùng đang chờ nên chờ ngắn; trang mới thì chờ được lâu hơn.
+  Future<Object?> _slideShot(BrowserTab t, {Duration wait = const Duration(milliseconds: 900)}) async {
     if (!_slidable(t) || t.isStart || t.error.isNotEmpty) return null;
     try {
-      // Chụp nhanh, không hỏi trang: người dùng đang chờ trang chuyển.
+      // Chụp nhanh, không hỏi trang (không lấy khung hình video).
       final b = await _grab(t, frame: false)
           .then<Uint8List?>((v) => v)
-          .timeout(const Duration(milliseconds: 900), onTimeout: () => null);
+          .timeout(wait, onTimeout: () => null);
       if (b == null || !mounted) return null;
       await precacheImage(MemoryImage(b), context);
       return b;

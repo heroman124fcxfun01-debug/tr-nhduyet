@@ -153,7 +153,7 @@ class PageSlideCore {
         // then<Object?>: hàm chụp trả Future hẹp hơn thì onTimeout trả null vẫn hợp kiểu.
         shot = await shoot(who)
             .then<Object?>((v) => v)
-            .timeout(const Duration(milliseconds: 1200), onTimeout: () => null);
+            .timeout(const Duration(milliseconds: 1800), onTimeout: () => null);
       } catch (_) {}
       if (gen != _gen || _phase != SlidePhase.cover) return;
       // Không chụp được (vừa đổi tab, mở bảng, trang lỗi): thôi trượt, hiện trang thật.
