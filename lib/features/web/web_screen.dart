@@ -238,19 +238,23 @@ class _WebScreenState extends State<WebScreen> {
     }
   }
 
-  /// Chụp sẵn trang đang xem, để lúc nó chuyển đi thì có ảnh mà trượt.
-  Future<void> _armSlide(BrowserTab t, {bool back = false, bool history = false}) async {
+  /// Đè ảnh trang đang xem lên rồi mới cho nó chuyển đi, để có cái mà trượt.
+  Future<void> _holdSlide(BrowserTab t, {bool back = false, bool history = false}) async {
     final shot = await _slideShot(t);
-    if (shot != null) _slide.arm(t, shot, back: back, history: history);
+    if (shot == null) return;
+    _slide.hold(t, shot, back: back, history: history);
+    // Chờ ảnh đè lên màn hình đã (đè muộn thì trang mới lộ ra trước khi trượt).
+    await WidgetsBinding.instance.endOfFrame
+        .timeout(const Duration(milliseconds: 200), onTimeout: () {});
   }
 
   Future<void> _goBack(BrowserTab t) async {
-    await _armSlide(t, back: true, history: true);
+    await _holdSlide(t, back: true, history: true);
     if (mounted) await t.controller?.goBack();
   }
 
   Future<void> _goForward(BrowserTab t) async {
-    await _armSlide(t, history: true);
+    await _holdSlide(t, history: true);
     if (mounted) await t.controller?.goForward();
   }
 
@@ -1151,7 +1155,7 @@ class _WebScreenState extends State<WebScreen> {
         t.title = '';
       });
     } else {
-      unawaited(_armSlide(t).whenComplete(
+      unawaited(_holdSlide(t).whenComplete(
           () => t.controller?.loadUrl(urlRequest: URLRequest(url: WebUri(url)))));
     }
     _syncAddress();
@@ -2050,7 +2054,7 @@ class _WebScreenState extends State<WebScreen> {
         _offerShare(t, url);
       },
       onPageCommitVisible: (c, url) {
-        if (!stale()) _slide.arrived(t);
+        if (!stale() && url?.toString() != 'about:blank') _slide.arrived(t);
       },
       onUpdateVisitedHistory: (c, url, isReload) {
         if (!mounted || url == null || stale()) return;
@@ -2073,7 +2077,7 @@ class _WebScreenState extends State<WebScreen> {
       },
       onLoadStop: (c, url) async {
         if (stale()) return;
-        _slide.arrived(t, done: true);
+        if (url?.toString() != 'about:blank') _slide.arrived(t, done: true);
         if (web.darkWeb) c.evaluateJavascript(source: darkWebOnJs);
         // Cửa sổ do trang mở không nhận script gắn sẵn: chạy lại ở đây (chạy hai lần cũng không sao).
         if (web.pageSkin && !web.darkWeb) c.evaluateJavascript(source: pageSkinOnJs);
@@ -2120,12 +2124,12 @@ class _WebScreenState extends State<WebScreen> {
       },
       shouldOverrideUrlLoading: (c, action) async {
         if (stale()) return NavigationActionPolicy.CANCEL;
-        // Người dùng tự bấm link: chụp trang đang xem trước khi nó chuyển đi.
+        // Người dùng tự bấm link: đè ảnh trang đang xem trước khi cho nó chuyển đi.
         if (action.isForMainFrame &&
             action.hasGesture == true &&
             action.isRedirect != true &&
             (action.request.url?.scheme.startsWith('http') ?? false)) {
-          await _armSlide(t);
+          await _holdSlide(t);
         }
         return _onNavigate(t, action);
       },
@@ -2166,7 +2170,8 @@ class _WebScreenState extends State<WebScreen> {
             ..shelfKey = t.shelfKey);
           _current = _tabs.length - 1;
         });
-        if (shot != null) _slide.enter(_tab, shot);
+        // Cửa sổ mới đi qua trang trống trước: chờ trang thật lâu hơn chút.
+        if (shot != null) _slide.enter(_tab, shot, wait: const Duration(milliseconds: 1500));
         return true;
       },
       onCloseWindow: (c) {
