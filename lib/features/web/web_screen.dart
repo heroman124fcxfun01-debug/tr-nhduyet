@@ -2175,7 +2175,7 @@ class _WebScreenState extends State<WebScreen> {
           _current = _tabs.length - 1;
         });
         // Cửa sổ mới đi qua trang trống trước: chờ trang thật lâu hơn chút.
-        if (shot != null) _slide.enter(_tab, shot, wait: const Duration(milliseconds: 1500));
+        if (shot != null) _slide.enter(_tab, shot, wait: const Duration(milliseconds: 3000));
         return true;
       },
       onCloseWindow: (c) {
