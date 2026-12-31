@@ -379,7 +379,7 @@ class _YtmSearchViewState extends State<YtmSearchView> {
               playlistId: e.id,
               title: e.title,
               thumbnail: e.thumb,
-              subtitle: [e.uploader, e.count].where((s) => s.isNotEmpty).join(' · '))
+              subtitle: [e.uploader, e.count.replaceAll('bài học', 'video')].where((s) => s.isNotEmpty).join(' · '))
         else if (!lists && !e.playlist && !e.channel)
           SongItem(
               videoId: e.id,

@@ -779,7 +779,7 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: _text)),
-                  Text([e.uploader, e.count, e.meta].where((s) => s.isNotEmpty).join(' · '),
+                  Text([e.uploader, e.count.replaceAll('bài học', 'video'), e.meta].where((s) => s.isNotEmpty).join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 11.5, color: _dim)),
