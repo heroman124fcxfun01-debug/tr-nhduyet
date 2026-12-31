@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<body style="margin:0;background:#2b3350;min-height:100vh;display:flex;flex-direction:column;justify-content:center">
+<div id="p" style="position:relative;width:100%;height:56.25vw;background:#000">
+  <video id="v" src="v.mp4" preload="auto" playsinline style="width:100%;height:100%"></video>
+  <div id="b" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:90px;height:90px;border-radius:45px;background:#e33;color:#fff;font:44px/90px sans-serif;text-align:center">&#9654;</div>
+</div>
+<div id="t" style="color:#fff;font:18px sans-serif;padding:12px;text-align:center">Trang phim thử</div>
+<script>
+// Tập 1: nút riêng, chỉ nhận ngón tay thật (app phải mở trang cho bấm). Tập 2: nút kiểu JW (app tự bấm được).
+var e = new URLSearchParams(location.search).get('e'), v = document.getElementById('v'), b = document.getElementById('b'), ok = false;
+b.className = e === '2' ? 'jw-icon-display' : 'batdau';
+v.addEventListener('play', function () { if (!ok) v.pause(); });
+b.addEventListener('click', function (ev) {
+  if (e !== '2' && !ev.isTrusted) return;
+  ok = true; b.style.display = 'none'; v.play();
+  document.getElementById('t').textContent = 'Tập ' + e + ': đã bấm nút của trang';
+});
+</script>

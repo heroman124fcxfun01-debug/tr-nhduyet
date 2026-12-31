@@ -53,6 +53,10 @@ Future<String> loadRendered(String url, String selector,
     // văng cả ứng dụng.
     onRenderProcessGone: (c, detail) => gone = true,
     onCreateWindow: (c, a) async => false,
+    onLoadStop: (c, u) => print('CW loader stop $u'),
+    onReceivedError: (c, r, e) {
+      if (r.isForMainFrame == true) print('CW loader err ${e.description}');
+    },
     onPermissionRequest: (c, r) async => PermissionResponse(
         resources: r.resources, action: PermissionResponseAction.DENY),
   );
@@ -68,7 +72,9 @@ Future<String> loadRendered(String url, String selector,
   }
 
   try {
+    print('CW loader run $url');
     await web.run();
+    print('CW loader started');
     final started = DateTime.now();
     var best = '';
     var bestCount = 0;
@@ -84,6 +90,7 @@ Future<String> loadRendered(String url, String selector,
       // Trang nặng có thể đứng hình sau khi đã hiện phim: dùng bản đã chụp.
       if (n == null && bestCount > 0) break;
       final count = n is num ? n.toInt() : 0;
+      print('CW loader n=$n gone=$gone t=${DateTime.now().difference(started).inSeconds}');
       if (count > 0 && count >= bestCount) {
         // Chụp ngay khi có phim, chụp lại vài lần để kịp ảnh bìa tải trễ.
         same = count == bestCount ? same + 1 : 0;
@@ -97,6 +104,7 @@ Future<String> loadRendered(String url, String selector,
       }
     }
     if (best.isEmpty && !gone) best = await grab();
+    print('CW loader best=${best.length} count=$bestCount gone=$gone');
     if (best.isEmpty) {
       throw const MacroError('Trang không tải xong. Kiểm tra mạng rồi thử lại.');
     }

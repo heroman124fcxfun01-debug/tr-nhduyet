@@ -73,6 +73,9 @@ function read(url, html) {
     if (!html) return Response.browse(url, 'a[href*="/xem-video/"]');
     var bag = {map: {}, order: []};
     collect(Html.parse(html, url), bag);
+    var els = Html.parse(html, url).select('a[href*="/xem-video/"]');
+    console.log("CW fpt a=" + els.size() + " cards=" + bag.order.length + " " + JSON.stringify(cards(bag).slice(0, 3)));
+    [1, 7].forEach(function (i) { if (els.size() > i) console.log("CW fpt box" + i + "=" + String(els.get(i).parent().outerHtml()).replace(/\s+/g, " ").slice(0, 1400)); });
     if (!bag.order.length) {
         return Response.error("FPT Play không trả về danh sách phim. Trang này chỉ phục vụ trong Việt Nam, "
             + "bạn thử lại hoặc mở fptplay.vn bằng mục Web.");

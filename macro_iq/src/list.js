@@ -108,6 +108,9 @@ function execute(url, page, html) {
     if (!html) return Response.browse(u, 'a[href*="/album/"]');
     var bag = {map: {}, order: []};
     collect(Html.parse(html, u), bag);
+    var els = Html.parse(html, u).select('a[href*="/album/"]');
+    console.log("CW iq a=" + els.size() + " cards=" + bag.order.length + " " + JSON.stringify(cards(bag).slice(0, 3)));
+    [1, 7].forEach(function (i) { if (els.size() > i) console.log("CW iq box" + i + "=" + String(els.get(i).parent().outerHtml()).replace(/\s+/g, " ").slice(0, 1400)); });
     if (!bag.order.length) return Response.error("iQIYI chưa trả về danh sách phim, bạn thử lại sau.");
     return Response.success(cards(bag));
 }

@@ -74,6 +74,16 @@ function execute(url) {
 
     var orders = Object.keys(eps).map(Number).sort(function (x, y) { return x - y; });
     var series = v.chnId === 2 || v.chnId === 4;
+    var miss = []; for (var i = 1; i <= total; i++) if (!eps[i]) miss.push(i);
+    console.log("CW toc total=" + total + " have=" + orders.length + " miss=" + miss.join(",") + " cache=" + Object.keys(cache).join(","));
+    if (miss.length) {
+        var mm = state(searchUrl(v.name));
+        ((mm && mm.search && mm.search.result && mm.search.result.videos) || []).slice(0, 3).forEach(function (s) {
+            var l = s.episodeList || [];
+            console.log("CW toc video album=" + s.albumId + "/" + v.albumId + " eps=" + l.length);
+            l.forEach(function (e) { if (String(s.albumId) === String(v.albumId) && miss.indexOf(Number(e.order)) >= 0) console.log("CW toc entry " + JSON.stringify(e).slice(0, 500)); });
+        });
+    }
     var data = orders.map(function (n) {
         var name = orders.length === 1 ? "Xem phim" : (series || !names[n] ? "Tập " + n : names[n]);
         return {name: name, url: eps[n], host: DOMAIN};
