@@ -1,0 +1,364 @@
+23:12-31 14:15:04.804  1287  2201 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+64:12-31 14:15:04.846  1287  2201 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+260:12-31 14:15:05.234  3266  3266 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+306:12-31 14:15:05.251  3266  3266 I AndroidRuntime: Using default boot image
+307:12-31 14:15:05.252  3266  3266 I AndroidRuntime: Leaving lock profiling enabled
+463:12-31 14:15:05.464  1287  2567 W GLSUser : [AppCertManager] Exception while requesting key: 
+464:12-31 14:15:05.464  1287  2567 W GLSUser : java.util.concurrent.ExecutionException: bpcw: Parse Proto Exception with response code 400
+484:12-31 14:15:05.464  1287  2567 W GLSUser : Caused by: bpcw: Parse Proto Exception with response code 400
+514:12-31 14:15:05.544  1164  3248 W BaseSearchIndex: Error initializing controller in fragment: com.android.settings.deviceinfo.aboutphone.MyDeviceInfoFragment$1@fb114d0, e: java.lang.IllegalStateException: Cannot invoke setValue on a background thread
+549:12-31 14:15:05.612  1164  3248 E HardwareInfoFeatureProviderImpl: java.lang.NumberFormatException: For input string: "E"
+613:12-31 14:15:05.663  1287  2325 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+739:12-31 14:15:05.794  1164  1190 W BaseSearchIndex: Error initializing controller in fragment: com.android.settings.deviceinfo.aboutphone.MyDeviceInfoFragment$1@fb114d0, e: java.lang.IllegalStateException: Cannot invoke setValue on a background thread
+767:12-31 14:15:05.822  3266  3266 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+772:12-31 14:15:05.824  1287  2130 W NetworkScheduler: java.lang.IllegalArgumentException: Only the following extra parameter types are supported: Integer, Long, Double, String, Boolean, and nested Bundles with the same restrictions.
+837:12-31 14:15:05.857  1164  1190 E HardwareInfoFeatureProviderImpl: java.lang.NumberFormatException: For input string: "E"
+926:12-31 14:15:05.963  1287  2325 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+1096:12-31 14:15:06.110  3266  3266 I AndroidRuntime: VM exiting with result code 0.
+1242:12-31 14:15:06.395  1164  1190 W BaseSearchIndex: Error initializing controller in fragment: com.android.settings.network.NetworkDashboardFragment$1@5d53c0f, e: java.lang.IllegalArgumentException: Lifecycle must be set
+1321:12-31 14:15:06.491  1164  3248 W BaseSearchIndex: Error initializing controller in fragment: com.android.settings.network.NetworkDashboardFragment$1@5d53c0f, e: java.lang.IllegalArgumentException: Lifecycle must be set
+1454:12-31 14:15:06.761  1164  1835 W BaseSearchIndex: Error initializing controller in fragment: com.android.settings.deviceinfo.aboutphone.MyDeviceInfoFragment$1@fb114d0, e: java.lang.IllegalStateException: Cannot invoke setValue on a background thread
+1905:12-31 14:15:07.258  1164  1835 E HardwareInfoFeatureProviderImpl: java.lang.NumberFormatException: For input string: "E"
+2210:12-31 14:15:07.587  1505  2010 W AiAiAutofill: java.lang.SecurityException: caller is not user's Augmented Autofill Service
+2505:12-31 14:15:08.113  1274  1315 W PackageManager: android.content.res.Resources$NotFoundException: String resource ID #0x7f130786
+2563:12-31 14:15:08.216  1274  1315 W PackageManager: android.content.res.Resources$NotFoundException: String resource ID #0x7f130786
+2618:12-31 14:15:08.694  1274  1315 W PackageManager: android.content.res.Resources$NotFoundException: String resource ID #0x7f130786
+2666:12-31 14:15:08.790  1164  1835 W BaseSearchIndex: Error initializing controller in fragment: com.android.settings.network.NetworkDashboardFragment$1@5d53c0f, e: java.lang.IllegalArgumentException: Lifecycle must be set
+2721:12-31 14:15:08.838  1274  1315 W PackageManager: android.content.res.Resources$NotFoundException: String resource ID #0x7f130786
+2782:12-31 14:15:08.964  1274  1315 W PackageManager: android.content.res.Resources$NotFoundException: String resource ID #0x7f130786
+2930:12-31 14:15:09.171  1164  1835 E SystemServiceRegistry: android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+3027:12-31 14:15:09.249  1164  1835 E Settings: android.content.pm.PackageManager$NameNotFoundException: com.google.android.apps.accessibility.magnifier
+3048:12-31 14:15:09.258  1164  1835 E Settings: android.content.pm.PackageManager$NameNotFoundException: com.google.android.apps.tips
+3573:12-31 14:15:10.969  3301  3301 I flutter : [IMPORTANT:flutter/shell/common/shell.cc(521)] [Action Required]: Impeller opt-out deprecated.
+3574:12-31 14:15:10.969  3301  3301 I flutter :     The application opted out of Impeller by either using the
+3575:12-31 14:15:10.969  3301  3301 I flutter :     `--no-enable-impeller` flag or the
+3576:12-31 14:15:10.969  3301  3301 I flutter :     `io.flutter.embedding.android.EnableImpeller` `AndroidManifest.xml` entry.
+3577:12-31 14:15:10.969  3301  3301 I flutter :     These options are going to go away in an upcoming Flutter release. Remove
+3578:12-31 14:15:10.969  3301  3301 I flutter :     the explicit opt-out. If you need to opt-out, please report a bug describing
+3579:12-31 14:15:10.969  3301  3301 I flutter :     the issue.
+3580:12-31 14:15:10.969  3301  3301 I flutter : 
+3581:12-31 14:15:10.969  3301  3301 I flutter :     https://github.com/flutter/flutter/issues/new?template=02_bug.yml
+3582:12-31 14:15:10.969  3301  3301 I flutter : 
+3628:12-31 14:15:11.142  3301  3457 I flutter : The Dart VM service is listening on http://127.0.0.1:36475/g2Nk7ptNO0M=/
+3641:12-31 14:15:11.206  3373  3373 W GnpSdk  : java.lang.NullPointerException: Attempt to invoke interface method 'java.lang.Object eeaz.b()' on a null object reference
+3746:12-31 14:15:11.701  3377  3411 W Safetyhub.EmergencySearchIndexablesProvider: java.util.concurrent.ExecutionException: java.lang.IllegalStateException: No account, cannot provide search indexables
+3759:12-31 14:15:11.701  3377  3411 W Safetyhub.EmergencySearchIndexablesProvider: Caused by: java.lang.IllegalStateException: No account, cannot provide search indexables
+3793:12-31 14:15:11.748  3377  3413 W Safetyhub.EmergencySearchIndexablesProvider: java.util.concurrent.ExecutionException: java.lang.IllegalStateException: No account, cannot provide search indexables
+3806:12-31 14:15:11.748  3377  3413 W Safetyhub.EmergencySearchIndexablesProvider: Caused by: java.lang.IllegalStateException: No account, cannot provide search indexables
+3846:12-31 14:15:11.913  3301  3301 D ffmpeg-kit-flutter: FFmpegKitFlutterPlugin created com.antonkarpenko.ffmpegkit.FFmpegKitFlutterPlugin@4dc169b.
+3876:12-31 14:15:11.961  1647  2019 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+3890:12-31 14:15:12.003  1647  2019 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+3891:12-31 14:15:12.020  3301  3301 D ffmpeg-kit-flutter: FFmpegKitFlutterPlugin com.antonkarpenko.ffmpegkit.FFmpegKitFlutterPlugin@4dc169b initialised with context android.app.Application@cbf0d6d.
+3892:12-31 14:15:12.020  3301  3301 D ffmpeg-kit-flutter: FFmpegKitFlutterPlugin com.antonkarpenko.ffmpegkit.FFmpegKitFlutterPlugin@4dc169b attached to activity com.cubix.cubix.MainActivity@bd09a11.
+3973:12-31 14:15:12.276  3373  3477 E BlockableFutures: java.lang.IllegalStateException: Cannot block on non-blocking thread: BG Thread #3
+4030:12-31 14:15:12.410  3373  3521 I BugleRcs: android.content.pm.PackageManager$NameNotFoundException: com.google.android.ims
+10004:12-31 14:15:16.314  1287  2230 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+10014:12-31 14:15:16.438  3632  3651 W cr_AWNetworkFetcherTask: IOException during downloadToFile.
+10015:12-31 14:15:16.438  3632  3651 W cr_AWNetworkFetcherTask: java.io.IOException: Cleartext HTTP traffic to edgedl.me.gvt1.com not permitted
+10131:12-31 14:15:17.231   578   900 W FileUtils: android.system.ErrnoException: chmod failed: ENOENT (No such file or directory)
+10152:12-31 14:15:17.250  1287  1954 W AsyncOperation: OperationException[Status{statusCode=Empty (package not registered?) or malformed snapshot token for null: , resolution=null}]
+10262:12-31 14:15:17.904  1164  3248 W SliceDataConverter: java.lang.IllegalStateException: Invalid preference controller: com.android.settings.applications.appinfo.ManageAppLocalePreferenceController
+10283:12-31 14:15:17.904  1164  3248 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.applications.appinfo.ManageAppLocalePreferenceController
+10289:12-31 14:15:17.904  1164  3248 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.applications.appinfo.ManageAppLocalePreferenceController
+10297:12-31 14:15:17.938  1164  3248 W SliceDataConverter: java.lang.IllegalStateException: Invalid preference controller: com.android.settings.applications.credentials.CredentialManagerPreferenceController
+10318:12-31 14:15:17.938  1164  3248 W SliceDataConverter: Caused by: java.lang.reflect.InvocationTargetException
+10323:12-31 14:15:17.938  1164  3248 W SliceDataConverter: Caused by: java.lang.RuntimeException: Can't create handler inside thread Thread[binder:1164_5,5,main] that has not called Looper.prepare()
+10338:12-31 14:15:18.033  1164  3248 W SliceDataConverter: java.lang.IllegalStateException: Invalid preference controller: com.android.settings.accessibility.VibrationMainSwitchPreferenceController
+10359:12-31 14:15:18.033  1164  3248 W SliceDataConverter: Caused by: java.lang.reflect.InvocationTargetException
+10364:12-31 14:15:18.033  1164  3248 W SliceDataConverter: Caused by: java.lang.RuntimeException: Can't create handler inside thread Thread[binder:1164_5,5,main] that has not called Looper.prepare()
+10374:12-31 14:15:18.042  1164  3248 E HardwareInfoFeatureProviderImpl: java.lang.NumberFormatException: For input string: "E"
+10420:12-31 14:15:18.063  1287  1954 W AsyncOperation: OperationException[Status{statusCode=Stale snapshot for com.google.android.partnersetup#com.google.android.partnersetup(change count changed - expected 1  but was 0), resolution=null}]
+10435:12-31 14:15:18.079  1164  3248 W SliceDataConverter: java.lang.IllegalStateException: Invalid preference controller: com.android.settings.accessibility.VibrationMainSwitchPreferenceController
+10456:12-31 14:15:18.079  1164  3248 W SliceDataConverter: Caused by: java.lang.reflect.InvocationTargetException
+10461:12-31 14:15:18.079  1164  3248 W SliceDataConverter: Caused by: java.lang.RuntimeException: Can't create handler inside thread Thread[binder:1164_5,5,main] that has not called Looper.prepare()
+10468:12-31 14:15:18.089  1164  3248 W SliceDataConverter: java.lang.IllegalStateException: Invalid preference controller: com.android.settings.development.DevelopmentMemtagFooterPreferenceController
+10489:12-31 14:15:18.089  1164  3248 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.development.DevelopmentMemtagFooterPreferenceController
+10495:12-31 14:15:18.089  1164  3248 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.development.DevelopmentMemtagFooterPreferenceController
+10533:12-31 14:15:18.440  1164  3248 W SliceDataConverter: java.lang.IllegalStateException: Invalid preference controller: com.android.settings.fuelgauge.batteryusage.BatteryChartPreferenceController
+10554:12-31 14:15:18.440  1164  3248 W SliceDataConverter: Caused by: java.lang.NoSuchMethodException: com.android.settings.fuelgauge.batteryusage.BatteryChartPreferenceController.<init> [class android.content.Context, class java.lang.String]
+10563:12-31 14:15:18.471  1164  3248 W SliceDataConverter: java.lang.IllegalStateException: Invalid preference controller: com.google.android.settings.accessibility.AdaptiveVibrationTogglePreferenceController
+10584:12-31 14:15:18.471  1164  3248 W SliceDataConverter: Caused by: java.lang.reflect.InvocationTargetException
+10589:12-31 14:15:18.471  1164  3248 W SliceDataConverter: Caused by: java.lang.RuntimeException: Can't create handler inside thread Thread[binder:1164_5,5,main] that has not called Looper.prepare()
+10665:12-31 14:15:18.711  1647  3123 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+10679:12-31 14:15:18.775  1647  3123 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+10821:12-31 14:15:19.185  1287  1829 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+10894:12-31 14:15:19.363  1560  1753 W A       : (REDACTED) Exception while fetching versionCode for package[%s].
+10895:12-31 14:15:19.363  1560  1753 W A       : android.content.pm.PackageManager$NameNotFoundException: com.google.android.apps.tv.dreamx
+10917:12-31 14:15:19.374  3373  3489 W RcsClientLib: java.lang.IllegalStateException: JibeService Not Initialized
+10918:12-31 14:15:19.374  3373  3489 W RcsClientLib: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3250)
+10919:12-31 14:15:19.374  3373  3489 W RcsClientLib: 	at android.os.Parcel.createException(Parcel.java:3226)
+10920:12-31 14:15:19.374  3373  3489 W RcsClientLib: 	at android.os.Parcel.readException(Parcel.java:3209)
+10921:12-31 14:15:19.374  3373  3489 W RcsClientLib: 	at android.os.Parcel.readException(Parcel.java:3151)
+10922:12-31 14:15:19.374  3373  3489 W RcsClientLib: 	at com.google.android.aidl.BaseProxy.transactAndReadExceptionReturnVoid(PG:11)
+10938:12-31 14:15:19.376  1560  1753 W A       : (REDACTED) Exception while fetching versionCode for package[%s].
+10939:12-31 14:15:19.376  1560  1753 W A       : android.content.pm.PackageManager$NameNotFoundException: com.google.android.apps.tv.launcherx
+11635:12-31 14:15:19.963  3711  3711 E BugleRcsEngine: java.lang.IllegalArgumentException: Receiver not registered: com.google.android.ims.receiver.sip.DebugOptionsReceiver@b9d6cc9
+11841:12-31 14:15:20.658  1287  2440 W NetworkScheduler: java.lang.IllegalArgumentException: Only the following extra parameter types are supported: Integer, Long, Double, String, Boolean, and nested Bundles with the same restrictions.
+12059:12-31 14:15:22.231   578  1736 E RecoverySnapshotStorage: java.io.FileNotFoundException: /data/system/recoverablekeystore/snapshots/10143.xml: open failed: ENOENT (No such file or directory)
+12069:12-31 14:15:22.231   578  1736 E RecoverySnapshotStorage: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12118:12-31 14:15:22.398  1287  2165 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12237:12-31 14:15:24.151  1647  3586 E PhenotypeFlagCommitter: java.util.concurrent.TimeoutException: Timed out waiting for Task
+12334:12-31 14:15:24.646  1647  2279 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+12340:12-31 14:15:24.681  1647  2279 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+12360:12-31 14:15:24.722  1287  1954 W AsyncOperation: OperationException[Status{statusCode=unknown status code: 29503, resolution=null}]
+12421:12-31 14:15:24.891   578  1326 E RecoverySnapshotStorage: java.io.FileNotFoundException: /data/system/recoverablekeystore/snapshots/10143.xml: open failed: ENOENT (No such file or directory)
+12431:12-31 14:15:24.891   578  1326 E RecoverySnapshotStorage: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12454:12-31 14:15:25.012  1560  1911 E DeviceChannelFetcher: java.util.NoSuchElementException: No value present
+12501:12-31 14:15:25.175  1287  1299 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12762:12-31 14:15:26.092  1647  2006 W PeoplePU: android.content.pm.PackageManager$NameNotFoundException: ComponentInfo{com.google.android.gms/com.google.android.gms.people.sync.focus.ContactsSyncAdapterService}
+12796:12-31 14:15:26.146  1502  2013 W ModernMediaScanner: android.database.sqlite.SQLiteConstraintException: UNIQUE constraint failed: files._data (code 2067 SQLITE_CONSTRAINT_UNIQUE)
+13071:12-31 14:15:26.869  3373  3526 D StrictMode: 	at android.os.Parcel.readExceptionCode(Parcel.java:3187)
+13072:12-31 14:15:26.869  3373  3526 D StrictMode: 	at android.database.DatabaseUtils.readExceptionFromParcel(DatabaseUtils.java:152)
+13617:12-31 14:15:27.437  1287  3712 W SemanticLocation: [MDD] ModelBundleMetadata: File not found: java.io.FileNotFoundException: /data/user/0/com.google.android.gms/files/model_bundle_metadata.pb: open failed: ENOENT (No such file or directory) [CONTEXT service_id=173 ]
+13618:12-31 14:15:27.437  1287  3712 W SemanticLocation: java.io.FileNotFoundException: /data/user/0/com.google.android.gms/files/model_bundle_metadata.pb: open failed: ENOENT (No such file or directory)
+13643:12-31 14:15:27.437  1287  3712 W SemanticLocation: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+13687:12-31 14:15:27.490  1287  3712 W SemanticLocation: [MDD] ModelBundleMetadata: File not found: java.io.FileNotFoundException: /data/user/0/com.google.android.gms/files/model_bundle_metadata.pb: open failed: ENOENT (No such file or directory) [CONTEXT service_id=173 ]
+13688:12-31 14:15:27.490  1287  3712 W SemanticLocation: java.io.FileNotFoundException: /data/user/0/com.google.android.gms/files/model_bundle_metadata.pb: open failed: ENOENT (No such file or directory)
+13704:12-31 14:15:27.490  1287  3712 W SemanticLocation: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+13762:12-31 14:15:27.636  1274  2227 E OneSearchSuggestProvider: io.grpc.StatusRuntimeException: CANCELLED
+13826:12-31 14:15:27.798  1287  1855 W GLSUser : [AppCertManager] Exception while requesting key: 
+13827:12-31 14:15:27.798  1287  1855 W GLSUser : java.util.concurrent.ExecutionException: bpcw: Parse Proto Exception with response code 400
+13840:12-31 14:15:27.798  1287  1855 W GLSUser : Caused by: bpcw: Parse Proto Exception with response code 400
+13970:12-31 14:15:27.894  1524  1524 E VS.BluetoothShim: java.lang.NoSuchMethodException: android.bluetooth.BluetoothHeadset.startScoUsingVirtualVoiceCall [class android.bluetooth.BluetoothDevice]
+14028:12-31 14:15:28.027  1647  3848 E PhenotypeFlagCommitter: java.util.concurrent.TimeoutException: Timed out waiting for Task
+14064:12-31 14:15:28.055  1647  2279 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+14072:12-31 14:15:28.087  1647  2279 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+14082:12-31 14:15:28.191  1287  1855 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+14251:12-31 14:15:28.690   578  1085 E AppOps  : java.lang.SecurityException: Specified package "android" under uid 10207 but it is not
+14291:12-31 14:15:28.690   578  1085 E AppOps  : java.lang.SecurityException: Specified package "android" under uid 10207 but it is not
+14330:12-31 14:15:28.691   578  1085 E AppOps  : java.lang.SecurityException: Specified package "android" under uid 10207 but it is not
+14369:12-31 14:15:28.691   578  1085 E AppOps  : java.lang.SecurityException: Specified package "android" under uid 10207 but it is not
+14505:12-31 14:15:28.949  1287  2030 W AsyncOperation: OperationException[Status{statusCode=Empty (package not registered?) or malformed snapshot token for null: , resolution=null}]
+14715:12-31 14:15:29.621  1274  1315 W PackageManager: android.content.res.Resources$NotFoundException: String resource ID #0x7f130786
+15314:12-31 14:15:31.434  1287  2293 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+15349:12-31 14:15:31.706  1502  1511 W ModernMediaScanner: Failed to visit /data/data/com.android.providers.downloads/cache/08202014-metadata.txt: java.nio.file.NoSuchFileException: /data/data/com.android.providers.downloads/cache/08202014-metadata.txt
+15404:12-31 14:15:32.001  1502  1511 W ModernMediaScanner: Failed to visit /data/data/com.android.providers.downloads/cache/08202014-pins.txt: java.nio.file.NoSuchFileException: /data/data/com.android.providers.downloads/cache/08202014-pins.txt
+15488:12-31 14:15:32.236   578   676 E AppOps  : java.lang.SecurityException: Specified package "android" under uid 10207 but it is not
+15528:12-31 14:15:32.236   578   676 E AppOps  : java.lang.SecurityException: Specified package "android" under uid 10207 but it is not
+15567:12-31 14:15:32.237   578   676 E AppOps  : java.lang.SecurityException: Specified package "android" under uid 10207 but it is not
+15606:12-31 14:15:32.237   578   676 E AppOps  : java.lang.SecurityException: Specified package "android" under uid 10207 but it is not
+15671:12-31 14:15:32.324  1560  1789 E A       : java.lang.IllegalStateException: No account found.
+15697:12-31 14:15:32.511  1502  1511 W ModernMediaScanner: Failed to visit /data/data/com.android.providers.downloads/cache/11042026-sms-denylist-metadata.txt: java.nio.file.NoSuchFileException: /data/data/com.android.providers.downloads/cache/11042026-sms-denylist-metadata.txt
+15703:12-31 14:15:32.528  1502  1511 W ModernMediaScanner: Failed to visit /data/data/com.android.providers.downloads/cache/11042026-sms-denylist.txt: java.nio.file.NoSuchFileException: /data/data/com.android.providers.downloads/cache/11042026-sms-denylist.txt
+15915:12-31 14:15:33.432  1502  1622 W MediaProvider: java.io.IOException: Failed to update quota type for /storage/emulated/0/Android
+15929:12-31 14:15:33.435  1502  1622 W MediaProvider: java.io.IOException: Failed to update quota type for /storage/emulated/0/Android/media
+16013:12-31 14:15:33.818   578  1747 E AppOps  : java.lang.SecurityException: Specified package "android" under uid 10207 but it is not
+16053:12-31 14:15:33.819   578  1747 E AppOps  : java.lang.SecurityException: Specified package "android" under uid 10207 but it is not
+16092:12-31 14:15:33.819   578  1747 E AppOps  : java.lang.SecurityException: Specified package "android" under uid 10207 but it is not
+16131:12-31 14:15:33.819   578  1747 E AppOps  : java.lang.SecurityException: Specified package "android" under uid 10207 but it is not
+16375:12-31 14:15:34.197  1287  1855 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+16979:12-31 14:15:34.381  1505  1771 E AmbientMusicServiceMana: xrv: java.lang.reflect.InvocationTargetException
+17004:12-31 14:15:34.381  1505  1771 E AmbientMusicServiceMana: Caused by: java.lang.reflect.InvocationTargetException
+17008:12-31 14:15:34.381  1505  1771 E AmbientMusicServiceMana: Caused by: java.lang.IllegalStateException: No underlying SoundTriggerModule available
+17981:12-31 14:15:36.658  1104  1141 E SystemServiceRegistry: android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+18069:12-31 14:15:36.842  1647  4086 W PeoplePU: android.content.pm.PackageManager$NameNotFoundException: ComponentInfo{com.google.android.gms/com.google.android.gms.people.sync.focus.ContactsSyncAdapterService}
+18086:12-31 14:15:36.855  1647  4086 W PeoplePU: java.lang.IllegalArgumentException: Unknown component: ComponentInfo{com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ContactsSyncAdapterService}
+18087:12-31 14:15:36.855  1647  4086 W PeoplePU: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3246)
+18088:12-31 14:15:36.855  1647  4086 W PeoplePU: 	at android.os.Parcel.createException(Parcel.java:3226)
+18089:12-31 14:15:36.855  1647  4086 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3209)
+18090:12-31 14:15:36.855  1647  4086 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3151)
+18104:12-31 14:15:36.855  1647  4086 W PeoplePU: Caused by: android.os.RemoteException: Remote stack trace:
+18131:12-31 14:15:37.038  1647  4086 W PeoplePU: java.lang.IllegalArgumentException: Unknown component: ComponentInfo{com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ContactsSyncAdapterService}
+18132:12-31 14:15:37.038  1647  4086 W PeoplePU: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3246)
+18133:12-31 14:15:37.038  1647  4086 W PeoplePU: 	at android.os.Parcel.createException(Parcel.java:3226)
+18134:12-31 14:15:37.038  1647  4086 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3209)
+18135:12-31 14:15:37.038  1647  4086 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3151)
+18155:12-31 14:15:37.077  1647  4086 W PeoplePU: java.lang.IllegalArgumentException: Unknown component: ComponentInfo{com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ProxyGalProvider}
+18156:12-31 14:15:37.077  1647  4086 W PeoplePU: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3246)
+18157:12-31 14:15:37.077  1647  4086 W PeoplePU: 	at android.os.Parcel.createException(Parcel.java:3226)
+18158:12-31 14:15:37.077  1647  4086 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3209)
+18159:12-31 14:15:37.077  1647  4086 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3151)
+18174:12-31 14:15:37.095  4156  4156 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+18178:12-31 14:15:37.118  4156  4156 I AndroidRuntime: Using default boot image
+18179:12-31 14:15:37.118  4156  4156 I AndroidRuntime: Leaving lock profiling enabled
+18211:12-31 14:15:37.406  1287  1300 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+18357:12-31 14:15:38.072  4156  4156 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+18537:12-31 14:15:38.489  4156  4156 I AndroidRuntime: VM exiting with result code 0.
+18895:12-31 14:15:40.335  1287  1829 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+19210:12-31 14:15:41.822  1274  1315 W PackageManager: android.content.res.Resources$NotFoundException: String resource ID #0x7f130786
+20053:12-31 14:15:44.526  1502  1511 W ModernMediaScanner: Failed to visit /data/data/com.android.providers.downloads/cache/model.smfb.metadata: java.nio.file.NoSuchFileException: /data/data/com.android.providers.downloads/cache/model.smfb.metadata
+20091:12-31 14:15:44.690  1502  1511 W ModernMediaScanner: Failed to visit /data/data/com.android.providers.downloads/cache/model.smfb: java.nio.file.NoSuchFileException: /data/data/com.android.providers.downloads/cache/model.smfb
+20158:12-31 14:15:44.962  1274  1315 W PackageManager: android.content.res.Resources$NotFoundException: String resource ID #0x7f130786
+20612:12-31 14:15:47.063  1502  1511 W ModernMediaScanner: Failed to visit /data/data/com.android.providers.downloads/cache/en.model.metadata: java.nio.file.NoSuchFileException: /data/data/com.android.providers.downloads/cache/en.model.metadata
+20615:12-31 14:15:47.072  1502  1511 W ModernMediaScanner: Failed to visit /data/data/com.android.providers.downloads/cache/en.model: java.nio.file.NoSuchFileException: /data/data/com.android.providers.downloads/cache/en.model
+20812:12-31 14:15:48.279  1647  4250 W PeoplePU: java.lang.IllegalArgumentException: Unknown component: ComponentInfo{com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ContactsSyncAdapterService}
+20813:12-31 14:15:48.279  1647  4250 W PeoplePU: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3246)
+20814:12-31 14:15:48.279  1647  4250 W PeoplePU: 	at android.os.Parcel.createException(Parcel.java:3226)
+20815:12-31 14:15:48.279  1647  4250 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3209)
+20816:12-31 14:15:48.279  1647  4250 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3151)
+20830:12-31 14:15:48.279  1647  4250 W PeoplePU: Caused by: android.os.RemoteException: Remote stack trace:
+20840:12-31 14:15:48.295  1647  4250 W PeoplePU: java.lang.IllegalArgumentException: Unknown component: ComponentInfo{com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ContactsSyncAdapterService}
+20841:12-31 14:15:48.295  1647  4250 W PeoplePU: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3246)
+20842:12-31 14:15:48.295  1647  4250 W PeoplePU: 	at android.os.Parcel.createException(Parcel.java:3226)
+20843:12-31 14:15:48.295  1647  4250 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3209)
+20844:12-31 14:15:48.295  1647  4250 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3151)
+20862:12-31 14:15:48.316  1647  4250 W PeoplePU: java.lang.IllegalArgumentException: Unknown component: ComponentInfo{com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ProxyGalProvider}
+20863:12-31 14:15:48.316  1647  4250 W PeoplePU: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3246)
+20864:12-31 14:15:48.316  1647  4250 W PeoplePU: 	at android.os.Parcel.createException(Parcel.java:3226)
+20865:12-31 14:15:48.316  1647  4250 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3209)
+20866:12-31 14:15:48.316  1647  4250 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3151)
+21497:12-31 14:15:50.783  1502  1511 W ModernMediaScanner: Failed to visit /data/data/com.android.providers.downloads/cache/en.fb.metadata: java.nio.file.NoSuchFileException: /data/data/com.android.providers.downloads/cache/en.fb.metadata
+21500:12-31 14:15:50.802  1502  1511 W ModernMediaScanner: Failed to visit /data/data/com.android.providers.downloads/cache/en.fb: java.nio.file.NoSuchFileException: /data/data/com.android.providers.downloads/cache/en.fb
+21807:12-31 14:15:52.458  1287  2327 W NetworkScheduler: java.lang.IllegalArgumentException: Only the following extra parameter types are supported: Integer, Long, Double, String, Boolean, and nested Bundles with the same restrictions.
+22178:12-31 14:15:53.873  1287  1889 W AsyncOperation: OperationException[Status{statusCode=Stale snapshot for com.google.android.gms.playlog.uploader(change count changed - expected 6  but was 5), resolution=null}]
+22191:12-31 14:15:53.878  1287  2567 W PhenotypeFlagCommitter: java.util.concurrent.ExecutionException: alqy: 29501: Stale snapshot for com.google.android.gms.playlog.uploader(change count changed - expected 6  but was 5)
+22435:12-31 14:15:55.056  1647  4250 W PeoplePU: java.lang.IllegalArgumentException: Unknown component: ComponentInfo{com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ContactsSyncAdapterService}
+22436:12-31 14:15:55.056  1647  4250 W PeoplePU: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3246)
+22437:12-31 14:15:55.056  1647  4250 W PeoplePU: 	at android.os.Parcel.createException(Parcel.java:3226)
+22438:12-31 14:15:55.056  1647  4250 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3209)
+22439:12-31 14:15:55.056  1647  4250 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3151)
+22453:12-31 14:15:55.056  1647  4250 W PeoplePU: Caused by: android.os.RemoteException: Remote stack trace:
+22467:12-31 14:15:55.059  1647  4250 W PeoplePU: java.lang.IllegalArgumentException: Unknown component: ComponentInfo{com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ContactsSyncAdapterService}
+22468:12-31 14:15:55.059  1647  4250 W PeoplePU: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3246)
+22469:12-31 14:15:55.059  1647  4250 W PeoplePU: 	at android.os.Parcel.createException(Parcel.java:3226)
+22470:12-31 14:15:55.059  1647  4250 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3209)
+22471:12-31 14:15:55.059  1647  4250 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3151)
+22488:12-31 14:15:55.063  1647  4250 W PeoplePU: java.lang.IllegalArgumentException: Unknown component: ComponentInfo{com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ProxyGalProvider}
+22489:12-31 14:15:55.063  1647  4250 W PeoplePU: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3246)
+22490:12-31 14:15:55.063  1647  4250 W PeoplePU: 	at android.os.Parcel.createException(Parcel.java:3226)
+22491:12-31 14:15:55.063  1647  4250 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3209)
+22492:12-31 14:15:55.063  1647  4250 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3151)
+23130:12-31 14:15:57.412  1287  2440 W TapAndPay: java.lang.NullPointerException: NfcAdapter is null
+23752:12-31 14:16:00.371  1647  4131 W PeoplePU: java.lang.IllegalArgumentException: Unknown component: ComponentInfo{com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ContactsSyncAdapterService}
+23753:12-31 14:16:00.371  1647  4131 W PeoplePU: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3246)
+23754:12-31 14:16:00.371  1647  4131 W PeoplePU: 	at android.os.Parcel.createException(Parcel.java:3226)
+23755:12-31 14:16:00.371  1647  4131 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3209)
+23756:12-31 14:16:00.371  1647  4131 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3151)
+23771:12-31 14:16:00.371  1647  4131 W PeoplePU: Caused by: android.os.RemoteException: Remote stack trace:
+23781:12-31 14:16:00.379  1647  4131 W PeoplePU: java.lang.IllegalArgumentException: Unknown component: ComponentInfo{com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ContactsSyncAdapterService}
+23782:12-31 14:16:00.379  1647  4131 W PeoplePU: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3246)
+23783:12-31 14:16:00.379  1647  4131 W PeoplePU: 	at android.os.Parcel.createException(Parcel.java:3226)
+23784:12-31 14:16:00.379  1647  4131 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3209)
+23785:12-31 14:16:00.379  1647  4131 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3151)
+23801:12-31 14:16:00.380  1647  4131 W PeoplePU: java.lang.IllegalArgumentException: Unknown component: ComponentInfo{com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ProxyGalProvider}
+23802:12-31 14:16:00.380  1647  4131 W PeoplePU: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3246)
+23803:12-31 14:16:00.380  1647  4131 W PeoplePU: 	at android.os.Parcel.createException(Parcel.java:3226)
+23804:12-31 14:16:00.380  1647  4131 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3209)
+23805:12-31 14:16:00.380  1647  4131 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3151)
+23837:12-31 14:16:00.442  1287  3920 W AsyncOperation: OperationException[Status{statusCode=Stale snapshot for com.google.android.gms.backup(change count changed - expected 7  but was 6), resolution=null}]
+23852:12-31 14:16:00.442  1287  4312 W PhenotypeFlagCommitter: java.util.concurrent.ExecutionException: alqy: 29501: Stale snapshot for com.google.android.gms.backup(change count changed - expected 7  but was 6)
+23883:12-31 14:16:00.442  1287  4312 W PhenotypeCommitHelper: java.util.concurrent.ExecutionException: alqy: 29501: Stale snapshot for com.google.android.gms.backup(change count changed - expected 7  but was 6)
+24218:12-31 14:16:01.433  1287  3917 W SemanticLocation: [MDD] ModelBundleMetadata: File not found: java.io.FileNotFoundException: /data/user/0/com.google.android.gms/files/model_bundle_metadata.pb: open failed: ENOENT (No such file or directory) [CONTEXT service_id=173 ]
+24219:12-31 14:16:01.433  1287  3917 W SemanticLocation: java.io.FileNotFoundException: /data/user/0/com.google.android.gms/files/model_bundle_metadata.pb: open failed: ENOENT (No such file or directory)
+24244:12-31 14:16:01.433  1287  3917 W SemanticLocation: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+24256:12-31 14:16:01.462  1287  2293 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+24279:12-31 14:16:01.529  1647  4255 W PeoplePU: java.lang.IllegalArgumentException: Unknown component: ComponentInfo{com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ContactsSyncAdapterService}
+24280:12-31 14:16:01.529  1647  4255 W PeoplePU: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3246)
+24281:12-31 14:16:01.529  1647  4255 W PeoplePU: 	at android.os.Parcel.createException(Parcel.java:3226)
+24282:12-31 14:16:01.529  1647  4255 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3209)
+24283:12-31 14:16:01.529  1647  4255 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3151)
+24297:12-31 14:16:01.529  1647  4255 W PeoplePU: Caused by: android.os.RemoteException: Remote stack trace:
+24305:12-31 14:16:01.534  1287  2567 W NetworkScheduler: java.lang.IllegalArgumentException: Only the following extra parameter types are supported: Integer, Long, Double, String, Boolean, and nested Bundles with the same restrictions.
+24321:12-31 14:16:01.535  1647  4255 W PeoplePU: java.lang.IllegalArgumentException: Unknown component: ComponentInfo{com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ContactsSyncAdapterService}
+24322:12-31 14:16:01.535  1647  4255 W PeoplePU: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3246)
+24323:12-31 14:16:01.535  1647  4255 W PeoplePU: 	at android.os.Parcel.createException(Parcel.java:3226)
+24324:12-31 14:16:01.535  1647  4255 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3209)
+24325:12-31 14:16:01.535  1647  4255 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3151)
+24340:12-31 14:16:01.536  1647  4255 W PeoplePU: java.lang.IllegalArgumentException: Unknown component: ComponentInfo{com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ProxyGalProvider}
+24341:12-31 14:16:01.536  1647  4255 W PeoplePU: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3246)
+24342:12-31 14:16:01.536  1647  4255 W PeoplePU: 	at android.os.Parcel.createException(Parcel.java:3226)
+24343:12-31 14:16:01.536  1647  4255 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3209)
+24344:12-31 14:16:01.536  1647  4255 W PeoplePU: 	at android.os.Parcel.readException(Parcel.java:3151)
+24420:12-31 14:16:01.662  1287  3917 W SemanticLocation: [MDD] ModelBundleMetadata: File not found: java.io.FileNotFoundException: /data/user/0/com.google.android.gms/files/model_bundle_metadata.pb: open failed: ENOENT (No such file or directory) [CONTEXT service_id=173 ]
+24421:12-31 14:16:01.662  1287  3917 W SemanticLocation: java.io.FileNotFoundException: /data/user/0/com.google.android.gms/files/model_bundle_metadata.pb: open failed: ENOENT (No such file or directory)
+24437:12-31 14:16:01.662  1287  3917 W SemanticLocation: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+26299:12-31 14:16:03.857  1560  1734 W io.grpc.a.d: java.lang.NoSuchMethodException: com.google.i.a.l.getScopes []
+26578:12-31 14:16:04.324  1287  1914 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+26870:12-31 14:16:04.980  1560  2554 E MDD     : FileGroupManager: Expecting DownloadException's in AggregateException
+26871:12-31 14:16:04.980  1560  2554 E MDD     : FileGroupManager: Expecting DownloadException's in AggregateException
+26916:12-31 14:16:05.043  1560  2554 E MDD     : FileGroupManager: Expecting DownloadException's in AggregateException
+26918:12-31 14:16:05.045  1560  2554 E MDD     : FileGroupManager: Expecting DownloadException's in AggregateException
+26929:12-31 14:16:05.070  1560  2554 E MDD     : FileGroupManager: Expecting DownloadException's in AggregateException
+26931:12-31 14:16:05.071  1560  2554 E MDD     : FileGroupManager: Expecting DownloadException's in AggregateException
+27078:12-31 14:16:05.327  1164  3688 D SettingsSliceProvider: java.lang.IllegalStateException: Invalid Slices key from path: wifi_calling
+28947:12-31 14:16:08.080  1287  2327 W NetworkScheduler: java.lang.IllegalArgumentException: Only the following extra parameter types are supported: Integer, Long, Double, String, Boolean, and nested Bundles with the same restrictions.
+29600:12-31 14:16:08.752  1287  2439 W NetworkScheduler: java.lang.IllegalArgumentException: Only the following extra parameter types are supported: Integer, Long, Double, String, Boolean, and nested Bundles with the same restrictions.
+30483:12-31 14:16:10.309  1287  1855 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+30511:12-31 14:16:13.316  1287  1829 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+30534:12-31 14:16:16.894  4456  4456 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+30535:12-31 14:16:16.899  4456  4456 I AndroidRuntime: Using default boot image
+30536:12-31 14:16:16.899  4456  4456 I AndroidRuntime: Leaving lock profiling enabled
+30550:12-31 14:16:17.098  4456  4456 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+30662:12-31 14:16:18.620  4456  4456 D AndroidRuntime: Shutting down VM
+31063:12-31 14:16:22.573  1287  1855 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+31173:12-31 14:16:26.259  4532  4532 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+31174:12-31 14:16:26.265  4532  4532 I AndroidRuntime: Using default boot image
+31175:12-31 14:16:26.265  4532  4532 I AndroidRuntime: Leaving lock profiling enabled
+31189:12-31 14:16:26.473  4532  4532 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+31286:12-31 14:16:27.699  4532  4532 D AndroidRuntime: Shutting down VM
+31296:12-31 14:16:28.734  4549  4549 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+31297:12-31 14:16:28.738  4549  4549 I AndroidRuntime: Using default boot image
+31298:12-31 14:16:28.738  4549  4549 I AndroidRuntime: Leaving lock profiling enabled
+31313:12-31 14:16:28.878  4549  4549 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+31394:12-31 14:16:29.967  4549  4549 D AndroidRuntime: Shutting down VM
+31475:12-31 14:16:37.488  1287  1855 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+31555:12-31 14:16:40.571  1287  1855 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+31563:12-31 14:16:41.177  1287  4613 W TapAndPay: java.lang.NullPointerException: NfcAdapter is null
+31740:12-31 14:16:43.524  1287  1855 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+31748:12-31 14:16:46.514  1287  1855 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+31766:12-31 14:16:52.526  1287  2233 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+31776:12-31 14:16:55.529  1287  1829 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+31786:12-31 14:16:58.532  1287  2165 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+31875:12-31 14:17:00.681  1287  1954 W GLSUser : [AppCertManager] Exception while requesting key: 
+31876:12-31 14:17:00.681  1287  1954 W GLSUser : java.util.concurrent.ExecutionException: bpcw: Parse Proto Exception with response code 400
+31891:12-31 14:17:00.681  1287  1954 W GLSUser : Caused by: bpcw: Parse Proto Exception with response code 400
+31911:12-31 14:17:00.726  4730  4730 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+31912:12-31 14:17:00.733  4730  4730 I AndroidRuntime: Using default boot image
+31913:12-31 14:17:00.733  4730  4730 I AndroidRuntime: Leaving lock profiling enabled
+31927:12-31 14:17:00.909  4730  4730 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+32008:12-31 14:17:01.552  1287  1855 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+32032:12-31 14:17:02.145  4730  4730 D AndroidRuntime: Shutting down VM
+32051:12-31 14:17:03.100  4758  4758 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+32052:12-31 14:17:03.104  4758  4758 I AndroidRuntime: Using default boot image
+32053:12-31 14:17:03.104  4758  4758 I AndroidRuntime: Leaving lock profiling enabled
+32067:12-31 14:17:03.187  4758  4758 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+32137:12-31 14:17:04.297  4758  4758 D AndroidRuntime: Shutting down VM
+32168:12-31 14:17:04.561  1287  1829 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+32198:12-31 14:17:09.823  4784  4784 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+32199:12-31 14:17:09.828  4784  4784 I AndroidRuntime: Using default boot image
+32200:12-31 14:17:09.828  4784  4784 I AndroidRuntime: Leaving lock profiling enabled
+32214:12-31 14:17:09.993  4784  4784 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+32288:12-31 14:17:11.258  4784  4784 D AndroidRuntime: Shutting down VM
+32319:12-31 14:17:12.243  4801  4801 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+32320:12-31 14:17:12.247  4801  4801 I AndroidRuntime: Using default boot image
+32321:12-31 14:17:12.247  4801  4801 I AndroidRuntime: Leaving lock profiling enabled
+32339:12-31 14:17:12.361  4801  4801 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+32433:12-31 14:17:13.425  4801  4801 D AndroidRuntime: Shutting down VM
+32440:12-31 14:17:16.412  4823  4823 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+32441:12-31 14:17:16.415  4823  4823 I AndroidRuntime: Using default boot image
+32442:12-31 14:17:16.415  4823  4823 I AndroidRuntime: Leaving lock profiling enabled
+32456:12-31 14:17:16.502  4823  4823 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+32543:12-31 14:17:17.613  4823  4823 D AndroidRuntime: Shutting down VM
+32582:12-31 14:17:19.646  1287  2165 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+32869:12-31 14:17:22.607  1287  2165 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+32936:12-31 14:17:25.613  1287  2165 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+33007:12-31 14:17:34.628  1287  2165 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+33022:12-31 14:17:37.632  1287  1829 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+33030:12-31 14:17:39.188  4961  4961 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+33031:12-31 14:17:39.194  4961  4961 I AndroidRuntime: Using default boot image
+33032:12-31 14:17:39.194  4961  4961 I AndroidRuntime: Leaving lock profiling enabled
+33046:12-31 14:17:39.357  4961  4961 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+33151:12-31 14:17:40.752  4961  4961 D AndroidRuntime: Shutting down VM
+33154:12-31 14:17:41.879  4982  4982 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+33155:12-31 14:17:41.884  4982  4982 I AndroidRuntime: Using default boot image
+33156:12-31 14:17:41.884  4982  4982 I AndroidRuntime: Leaving lock profiling enabled
+33170:12-31 14:17:41.974  4982  4982 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+33261:12-31 14:17:43.071  4982  4982 D AndroidRuntime: Shutting down VM
+33286:12-31 14:17:48.060  5003  5003 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+33287:12-31 14:17:48.063  5003  5003 I AndroidRuntime: Using default boot image
+33288:12-31 14:17:48.064  5003  5003 I AndroidRuntime: Leaving lock profiling enabled
+33302:12-31 14:17:48.156  5003  5003 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+33391:12-31 14:17:49.213  5003  5003 D AndroidRuntime: Shutting down VM
+33410:12-31 14:17:52.205  5026  5026 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+33411:12-31 14:17:52.210  5026  5026 I AndroidRuntime: Using default boot image
+33412:12-31 14:17:52.210  5026  5026 I AndroidRuntime: Leaving lock profiling enabled
+33426:12-31 14:17:52.296  5026  5026 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+33508:12-31 14:17:53.349  5026  5026 D AndroidRuntime: Shutting down VM
+33679:12-31 14:17:55.707  1287  1829 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+33720:12-31 14:18:01.689  1287  2196 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+33732:12-31 14:18:13.595  1287  4931 W TapAndPay: java.lang.NullPointerException: NfcAdapter is null
+33756:12-31 14:18:15.066  5149  5149 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+33757:12-31 14:18:15.071  5149  5149 I AndroidRuntime: Using default boot image
+33758:12-31 14:18:15.071  5149  5149 I AndroidRuntime: Leaving lock profiling enabled
+33772:12-31 14:18:15.228  5149  5149 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+33875:12-31 14:18:16.547  5149  5149 D AndroidRuntime: Shutting down VM

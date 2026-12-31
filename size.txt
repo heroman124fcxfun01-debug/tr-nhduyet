@@ -1,0 +1,1 @@
+-rw-r--r-- 1 runner runner 112174902 Dec 31 14:21 build/app/outputs/flutter-apk/app-arm64-v8a-release.apk

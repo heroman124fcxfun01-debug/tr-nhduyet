@@ -1,0 +1,4 @@
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb devices
+List of devices attached
+emulator-5554	device
+
