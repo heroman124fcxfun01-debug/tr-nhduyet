@@ -1385,12 +1385,15 @@ class ShelfPoster extends StatelessWidget {
                   Positioned(
                     top: 5,
                     right: 5,
-                    child: GlassBox(
-                      blur: 0,
-                      width: dense ? 10 : 13,
-                      height: dense ? 10 : 13,
+                    // Không dùng GlassBox: viền đôi của nó che mất hình sao ở cỡ nhỏ.
+                    child: Container(
+                      width: dense ? 11 : 13,
+                      height: dense ? 11 : 13,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                          color: Color(0x99000000), shape: BoxShape.circle),
                       child: PhosphorIcon(PhosphorIconsDuotone.star,
-                          size: dense ? 7 : 9, color: Lux.thread, duotoneSecondaryOpacity: 1),
+                          size: dense ? 9 : 10, color: Lux.thread, duotoneSecondaryOpacity: 1),
                     ),
                   ),
                 // Lưới: bìa web ghi số tập đang xem (bìa macro không cần).
