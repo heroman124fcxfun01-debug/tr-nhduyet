@@ -1383,14 +1383,14 @@ class ShelfPoster extends StatelessWidget {
                   ),
                 if (item.favorite)
                   Positioned(
-                    top: 6,
-                    right: 6,
+                    top: 5,
+                    right: 5,
                     child: GlassBox(
                       blur: 0,
-                      width: dense ? 20 : 26,
-                      height: dense ? 20 : 26,
+                      width: dense ? 10 : 13,
+                      height: dense ? 10 : 13,
                       child: PhosphorIcon(PhosphorIconsDuotone.star,
-                          size: dense ? 13 : 17, color: Lux.thread, duotoneSecondaryOpacity: 1),
+                          size: dense ? 7 : 9, color: Lux.thread, duotoneSecondaryOpacity: 1),
                     ),
                   ),
                 // Lưới: bìa web ghi số tập đang xem (bìa macro không cần).
@@ -1405,13 +1405,38 @@ class ShelfPoster extends StatelessWidget {
                           style: TextStyle(fontSize: dense ? 8.5 : 10.5, fontWeight: FontWeight.w800)),
                     ),
                   ),
-                // Lưới: vệt sáng tiến độ nằm sát đáy bìa.
+                // Lưới: vệt sáng tiến độ nằm sát đáy bìa, số tập (25/52) ngay bên cạnh.
+                // Bìa web đã có nhãn tập riêng ở trên nên không ghi lại.
                 if (!big)
                   Positioned(
-                    left: dense ? 6 : 10,
-                    right: dense ? 6 : 10,
-                    bottom: dense ? 3 : 5,
-                    child: GlowProgress(item.epProgress, height: dense ? 3 : 4),
+                    left: dense ? 5 : 8,
+                    right: dense ? 4 : 6,
+                    bottom: dense ? 3 : 4,
+                    child: Row(
+                      children: [
+                        Expanded(child: GlowProgress(item.epProgress, height: dense ? 3 : 4)),
+                        if (!item.isWeb && ep.isNotEmpty) ...[
+                          SizedBox(width: dense ? 3 : 5),
+                          // Nền tối nhỏ sau số để bìa sáng màu vẫn đọc được.
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: const Color(0x99000000),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(horizontal: dense ? 3 : 4, vertical: 1),
+                              child: Text(ep,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                      fontSize: dense ? 8 : 9,
+                                      height: 1.2,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white)),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
               ],
             ),
@@ -1426,7 +1451,7 @@ class ShelfPoster extends StatelessWidget {
                   const SizedBox(width: 8),
                   Text(ep,
                       style: const TextStyle(
-                          fontSize: 11, fontWeight: FontWeight.w800)),
+                          fontSize: 9.5, fontWeight: FontWeight.w800)),
                 ],
               ],
             ),
