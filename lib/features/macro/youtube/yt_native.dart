@@ -17,10 +17,12 @@ import '../../../core/widgets/pane_look.dart';
 import 'yt_account.dart';
 import 'yt_channel_api.dart';
 import 'yt_comments.dart';
+import 'yt_filter_sheet.dart';
 import 'yt_library.dart';
 import 'yt_library_page.dart';
 import 'yt_login_page.dart';
 import 'yt_native_player.dart';
+import 'yt_search_filter.dart';
 import 'yt_shorts.dart';
 import 'yt_subs.dart';
 import 'yt_tools.dart';
@@ -483,6 +485,20 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
     });
   }
 
+  Future<void> _pickFilter() async {
+    final next = await showYtFilterSheet(context, yt.filter);
+    if (next == null || !mounted) return;
+    // Đang gõ dở thì tìm luôn chữ trong ô.
+    final typed = _q.text.trim();
+    if (typed.isNotEmpty && typed != yt.query) {
+      yt.filter = next;
+      _search();
+    } else {
+      _focus.unfocus();
+      yt.setFilter(next);
+    }
+  }
+
   void _search([String? text]) {
     if (text != null) _q.text = text;
     _debounce?.cancel();
@@ -541,6 +557,12 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
         child: Row(
           children: [
             Expanded(child: _searchField()),
+            const SizedBox(width: 8),
+            Tooltip(
+              message: 'Bộ lọc tìm kiếm',
+              child: LuxRoundButton(PhosphorIconsDuotone.funnel,
+                  size: 33, black: yt.filter.active, onTap: _pickFilter),
+            ),
             const SizedBox(width: 8),
             Tooltip(
               message: 'Giao diện YouTube',
@@ -636,6 +658,22 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
             .take(10)
             .toList();
     final head = <Widget>[
+      if (searching && yt.filter.active)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: LuxButton(
+              label: yt.filter.summary,
+              trailing: PhosphorIcon(PhosphorIconsDuotone.x, size: 14, color: _text),
+              height: 30,
+              fontSize: 12,
+              onTap: () => yt.setFilter(const YtSearchFilter()),
+            ),
+          ),
+        ),
+      if (searching)
+        for (final e in yt.found) _foundRow(context, e),
       if (!searching && yt.account == false) _signInCard(),
       if (!searching && yt.account != null) _feedChips(),
       if (resume.isNotEmpty) _resume(resume),
@@ -710,6 +748,47 @@ class _NativeYtScreenState extends State<NativeYtScreen> {
       },
     );
   }
+
+  /// Một danh sách phát hoặc một kênh trong kết quả lọc.
+  Widget _foundRow(BuildContext context, YtChEntry e) => Padding(
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => e.channel
+              ? openYtChannel(context, id: e.id, name: e.title, avatar: e.thumb)
+              : Navigator.of(context, rootNavigator: true)
+                  .push(lumiaRoute<void>((_) => YtPlaylistPage(playlistId: e.id, title: e.title))),
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(16)),
+            child: Row(children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(e.channel ? 99 : 10),
+                child: SizedBox(
+                  width: e.channel ? 62 : 110,
+                  height: 62,
+                  child: Image.network(e.thumb,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => ColoredBox(color: _look.field)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(e.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: _text)),
+                  Text([e.uploader, e.count, e.meta].where((s) => s.isNotEmpty).join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.5, color: _dim)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      );
 
   Widget _signInCard() => Padding(
         padding: const EdgeInsets.fromLTRB(10, 2, 10, 14),

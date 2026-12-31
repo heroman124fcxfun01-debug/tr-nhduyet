@@ -17,6 +17,9 @@ import '../../../core/widgets/glass.dart';
 import '../../../core/widgets/lux_widgets.dart';
 import '../../../core/widgets/pane_look.dart';
 import '../../../core/widgets/rise_in.dart';
+import '../../macro/youtube/yt_channel_api.dart';
+import '../../macro/youtube/yt_filter_sheet.dart';
+import '../../macro/youtube/yt_search_filter.dart';
 import 'osu_style.dart';
 import 'ytm_now_playing.dart';
 import 'ytm_client.dart';
@@ -229,6 +232,10 @@ class _YtmSearchViewState extends State<YtmSearchView> {
 
   String _query = '';
   int _filter = 0;
+
+  /// Lọc theo ngày, độ dài...: YouTube Music không có nên lấy kết quả từ YouTube.
+  YtSearchFilter _sift = const YtSearchFilter();
+  final YtChannelApi _siftApi = YtChannelApi();
   YtmSearch? _all;
   YtmPage<YtmItem>? _one;
   bool _busy = false;
@@ -311,7 +318,14 @@ class _YtmSearchViewState extends State<YtmSearchView> {
     _recent = recent;
     unawaited(SharedPreferences.getInstance().then((p) => p.setStringList('ytm_recent', recent)));
     try {
-      if (f == 0) {
+      if (_sift.active) {
+        final r = await _siftSearch(q: q);
+        if (!mounted || seq != _seq) return;
+        setState(() {
+          _one = r;
+          if (r.items.isEmpty) _error = 'Không thấy kết quả.';
+        });
+      } else if (f == 0) {
         final r = await YtmStore.i.client.searchAll(q);
         if (!mounted || seq != _seq) return;
         setState(() {
@@ -340,7 +354,7 @@ class _YtmSearchViewState extends State<YtmSearchView> {
     final seq = _seq;
     setState(() => _more = true);
     try {
-      final r = await YtmStore.i.client.searchMore<YtmItem>(next);
+      final r = _sift.active ? await _siftSearch(next: next) : await YtmStore.i.client.searchMore<YtmItem>(next);
       if (!mounted || seq != _seq) return;
       final seen = {for (final x in page.items) x.id};
       setState(() => _one = YtmPage([...page.items, ...r.items.where((x) => !seen.contains(x.id))], r.next));
@@ -351,8 +365,46 @@ class _YtmSearchViewState extends State<YtmSearchView> {
     }
   }
 
+  /// Tìm trên YouTube với bộ lọc đang chọn, đổi ra bài / danh sách phát của trình nghe nhạc.
+  Future<YtmPage<YtmItem>> _siftSearch({String? q, YtmNext? next}) async {
+    final lists = _sift.type == YtSearchFilter.playlist;
+    final page = next != null
+        ? await _siftApi.searchMore(next.token)
+        : await _siftApi.search(q!, _sift.copyWith(type: lists ? _sift.type : YtSearchFilter.videos).params);
+    final token = page.next;
+    return YtmPage<YtmItem>([
+      for (final e in page.items)
+        if (lists && e.playlist)
+          PlaylistItem(
+              playlistId: e.id,
+              title: e.title,
+              thumbnail: e.thumb,
+              subtitle: [e.uploader, e.count].where((s) => s.isNotEmpty).join(' · '))
+        else if (!lists && !e.playlist && !e.channel)
+          SongItem(
+              videoId: e.id,
+              title: e.title,
+              thumbnail: e.thumb,
+              artists: [if (e.uploader.isNotEmpty) YtmRef(e.uploader)],
+              duration: e.duration > 0 ? Duration(seconds: e.duration) : null)
+    ], token == null ? null : YtmNext(token));
+  }
+
+  Future<void> _pickSift() async {
+    final next = await showYtFilterSheet(context, _sift, music: true);
+    if (next == null || !mounted) return;
+    setState(() => _sift = next);
+    final text = _q.text.trim().isNotEmpty ? _q.text : _query;
+    if (text.isNotEmpty) await _search(text);
+  }
+
   void _setFilter(int f) {
-    if (f == _filter) return;
+    // Bấm một loại của YouTube Music thì bỏ bộ lọc.
+    if (_sift.active) {
+      setState(() => _sift = const YtSearchFilter());
+    } else if (f == _filter) {
+      return;
+    }
     if (_query.isEmpty) {
       setState(() => _filter = f);
     } else {
@@ -370,6 +422,8 @@ class _YtmSearchViewState extends State<YtmSearchView> {
         YtmTopBar(
           onBack: widget.onBack,
           onMenu: widget.onMenu ?? () {},
+          onFilter: _pickSift,
+          filtering: _sift.active,
           field: Row(children: [
             PhosphorIcon(PhosphorIconsDuotone.magnifyingGlass, size: 17, color: cs.onSurface.withValues(alpha: 0.6)),
             const SizedBox(width: 8),
@@ -414,10 +468,29 @@ class _YtmSearchViewState extends State<YtmSearchView> {
             itemCount: _filters.length,
             separatorBuilder: (_, __) => const SizedBox(width: 7),
             itemBuilder: (_, i) =>
-                LuxButton(label: _filters[i], height: 30, black: i == _filter, onTap: () => _setFilter(i)),
+                LuxButton(
+                label: _filters[i], height: 30, black: !_sift.active && i == _filter, onTap: () => _setFilter(i)),
           ),
         ),
         const SizedBox(height: 4),
+        if (_sift.active)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 2, 14, 4),
+            child: Row(children: [
+              Flexible(
+                child: LuxButton(
+                  label: _sift.summary,
+                  trailing: PhosphorIcon(PhosphorIconsDuotone.x, size: 14, color: cs.onSurface),
+                  height: 28,
+                  fontSize: 11.5,
+                  onTap: () => _setFilter(_filter),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text('Lọc từ YouTube',
+                  style: TextStyle(fontSize: 11, color: cs.onSurface.withValues(alpha: 0.6))),
+            ]),
+          ),
         Expanded(child: showHints ? _hints(cs) : _results()),
       ]),
     );
@@ -472,7 +545,7 @@ class _YtmSearchViewState extends State<YtmSearchView> {
     if (_busy) return const Align(alignment: Alignment.topCenter, child: YtmSkeleton());
     if (_error.isNotEmpty) return YtmError(_error, onRetry: () => _search(_query));
     final all = _all;
-    if (_filter == 0) {
+    if (_filter == 0 && !_sift.active) {
       if (all == null) return const SizedBox.shrink();
       return ListView(padding: bottom, keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
         if (all.songs.items.isNotEmpty) ...[

@@ -28,12 +28,20 @@ class YtChEntry {
     this.short = false,
     this.playlist = false,
     this.count = '',
+    this.channel = false,
+    this.avatar = '',
   });
 
   final String id;
   final String title;
   final String thumb;
   final String uploader;
+
+  /// Kết quả tìm là một kênh ([id] là mã kênh).
+  final bool channel;
+
+  /// Ảnh kênh đăng video (chỉ có trong kết quả tìm).
+  final String avatar;
 
   /// "86 N lượt xem · 1 ngày trước".
   final String meta;
@@ -197,6 +205,12 @@ class YtChannelApi {
 
   Future<YtChPage> more(String token) async => parsePage(await _send('browse', {'continuation': token}));
 
+  /// Tìm kiếm có bộ lọc ([params] là mã `sp` của YouTube).
+  Future<YtChPage> search(String query, String params) async =>
+      parseSearch(await _send('search', {'query': query, 'params': params}));
+
+  Future<YtChPage> searchMore(String token) async => parseSearch(await _send('search', {'continuation': token}));
+
   Future<YtPlaylistInfo> playlist(String playlistId) async =>
       parsePlaylist(await _send('browse', {'browseId': 'VL$playlistId'}));
 }
@@ -346,7 +360,8 @@ YtChEntry? _lockup(Map<dynamic, dynamic> v, String owner) {
     id: id,
     title: title,
     thumb: thumb,
-    uploader: owner,
+    // Kết quả tìm không cho sẵn tên chủ: lấy chữ đầu dưới tiêu đề.
+    uploader: owner.isNotEmpty || rows.isEmpty ? owner : rows.first.first,
     playlist: true,
     count: badges.isEmpty ? '' : badges.first,
   );
@@ -386,6 +401,9 @@ YtChEntry? _videoRenderer(Map<dynamic, dynamic> v, String owner) {
     title: title,
     thumb: _largest(_at(v, ['thumbnail', 'thumbnails']), max: 720),
     uploader: by.isEmpty ? owner : by,
+    avatar: _largest(
+        _at(v, ['channelThumbnailSupportedRenderers', 'channelThumbnailWithLinkRenderer', 'thumbnail', 'thumbnails']),
+        max: 200),
     meta: _join([views, _text(v['publishedTimeText'])]),
     duration: parseClock(length),
     live: live,
@@ -402,8 +420,22 @@ YtChEntry? _playlistRenderer(Map<dynamic, dynamic> v, String owner) {
       id: id, title: title, thumb: thumb, uploader: owner, playlist: true, count: _text(v['videoCountText']));
 }
 
-/// Gom mọi video / danh sách phát theo đúng thứ tự trong phản hồi.
-List<YtChEntry> _entries(Object? o, String owner) {
+YtChEntry? _channelRenderer(Map<dynamic, dynamic> v) {
+  final id = _str(v['channelId']);
+  final title = _text(v['title']);
+  if (id.isEmpty || title.isEmpty) return null;
+  var thumb = _largest(_at(v, ['thumbnail', 'thumbnails']), max: 200);
+  if (thumb.startsWith('//')) thumb = 'https:$thumb';
+  return YtChEntry(
+      id: id,
+      title: title,
+      thumb: thumb,
+      channel: true,
+      meta: _join([_text(v['subscriberCountText']), _text(v['videoCountText'])]));
+}
+
+/// Gom mọi video / danh sách phát theo đúng thứ tự trong phản hồi. [channels]: lấy cả kênh (tìm kiếm).
+List<YtChEntry> _entries(Object? o, String owner, {bool channels = false}) {
   final out = <YtChEntry>[];
   final seen = <String>{};
   void add(YtChEntry? e) {
@@ -427,6 +459,9 @@ List<YtChEntry> _entries(Object? o, String owner) {
               continue;
             case 'playlistRenderer' || 'gridPlaylistRenderer':
               add(_playlistRenderer(v, owner));
+              continue;
+            case 'channelRenderer' when channels:
+              add(_channelRenderer(v));
               continue;
           }
         }
@@ -591,6 +626,12 @@ YtChPage parsePage(Map<String, dynamic> j) {
     return picked ?? j['contents'];
   }();
   return YtChPage(_entries(scope, name), _next(scope));
+}
+
+/// Kết quả tìm kiếm (trang đầu nằm ở `contents`, trang sau ở `onResponseReceivedCommands`).
+YtChPage parseSearch(Map<String, dynamic> j) {
+  final scope = j['onResponseReceivedCommands'] ?? j['contents'];
+  return YtChPage(_entries(scope, '', channels: true), _next(scope));
 }
 
 /// Trang một danh sách phát.

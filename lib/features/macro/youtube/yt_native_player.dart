@@ -8,6 +8,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../core/native_player.dart';
 import 'yt_account.dart';
+import 'yt_channel_api.dart';
+import 'yt_search_filter.dart';
 
 /// Một video YouTube (kết quả tìm, lịch sử, gợi ý).
 class YtVideo {
@@ -335,12 +337,58 @@ class NativeYt extends ChangeNotifier {
     if (account != null && signed != account) YtAccount.i.changed();
   }
 
+  /// Bộ lọc tìm kiếm. Đang bật thì tìm qua InnerTube (NewPipe không lọc theo ngày, độ dài).
+  YtSearchFilter filter = const YtSearchFilter();
+
+  /// Danh sách phát / kênh tìm được khi lọc theo loại đó.
+  List<YtChEntry> found = [];
+  final YtChannelApi _searchApi = YtChannelApi();
+  String _filterNext = '';
+
+  void setFilter(YtSearchFilter next) {
+    filter = next;
+    if (query.isEmpty) {
+      notifyListeners();
+    } else {
+      unawaited(search(query));
+    }
+  }
+
+  void _takeFiltered(YtChPage page, {bool append = false}) {
+    final wantOthers = filter.type == YtSearchFilter.playlist || filter.type == YtSearchFilter.channel;
+    final videos = [
+      for (final e in page.items)
+        if (!wantOthers && !e.playlist && !e.channel)
+          YtVideo(
+              url: e.url,
+              title: e.title,
+              thumb: e.thumb,
+              uploader: e.uploader,
+              avatar: e.avatar,
+              date: e.meta,
+              duration: e.duration,
+              live: e.live)
+    ];
+    final others = [
+      for (final e in page.items)
+        if (filter.type == YtSearchFilter.playlist ? e.playlist : filter.type == YtSearchFilter.channel && e.channel) e
+    ];
+    final urls = {if (append) for (final v in results) v.url};
+    final ids = {if (append) for (final e in found) e.id};
+    results = [if (append) ...results, ...videos.where((v) => !urls.contains(v.url))];
+    found = [if (append) ...found, ...others.where((e) => !ids.contains(e.id))];
+    _filterNext = page.next ?? '';
+    hasMore = _filterNext.isNotEmpty;
+  }
+
   Future<void> search(String text) async {
     final q = text.trim();
     if (q.isEmpty) return;
     final seq = ++_searchSeq;
     query = q;
     results = [];
+    found = [];
+    _filterNext = '';
     busy = true;
     listError = '';
     view.value = 0;
@@ -351,10 +399,16 @@ class NativeYt extends ChangeNotifier {
     notifyListeners();
     unawaited(SharedPreferences.getInstance().then((p) => p.setStringList('ytn_recent', recent)));
     try {
-      final r = await _list('search', q).timeout(const Duration(seconds: 30));
-      if (seq != _searchSeq) return;
-      results = r;
-      if (r.isEmpty) listError = 'Không thấy kết quả.';
+      if (filter.active) {
+        final page = await _searchApi.search(q, filter.params);
+        if (seq != _searchSeq) return;
+        _takeFiltered(page);
+      } else {
+        final r = await _list('search', q).timeout(const Duration(seconds: 30));
+        if (seq != _searchSeq) return;
+        results = r;
+      }
+      if (results.isEmpty && found.isEmpty) listError = 'Không thấy kết quả.';
     } catch (e) {
       if (seq != _searchSeq) return;
       listError = _message(e);
@@ -373,10 +427,16 @@ class NativeYt extends ChangeNotifier {
     loadingMore = true;
     notifyListeners();
     try {
-      final r = await _list('more').timeout(const Duration(seconds: 30));
-      if (seq != _searchSeq) return;
-      final seen = {for (final v in results) v.url};
-      results = [...results, ...r.where((v) => !seen.contains(v.url))];
+      if (filter.active) {
+        final page = await _searchApi.searchMore(_filterNext);
+        if (seq != _searchSeq) return;
+        _takeFiltered(page, append: true);
+      } else {
+        final r = await _list('more').timeout(const Duration(seconds: 30));
+        if (seq != _searchSeq) return;
+        final seen = {for (final v in results) v.url};
+        results = [...results, ...r.where((v) => !seen.contains(v.url))];
+      }
     } catch (_) {
       hasMore = false;
     } finally {
@@ -415,6 +475,8 @@ class NativeYt extends ChangeNotifier {
     _searchSeq++;
     query = '';
     results = [];
+    found = [];
+    filter = const YtSearchFilter();
     busy = false;
     listError = '';
     view.value = 0;

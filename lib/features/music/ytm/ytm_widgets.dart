@@ -46,7 +46,9 @@ class YtmTopBar extends StatelessWidget {
       this.onDark,
       this.dark = false,
       this.onLocal,
-      this.inLocal = false});
+      this.inLocal = false,
+      this.onFilter,
+      this.filtering = false});
   final Widget field;
   final VoidCallback onMenu;
   final VoidCallback? onBack;
@@ -61,6 +63,10 @@ class YtmTopBar extends StatelessWidget {
   final bool dark;
   final VoidCallback? onLocal;
   final bool inLocal;
+
+  /// Nút bộ lọc tìm kiếm, ngay cạnh ô tìm ([filtering]: đang lọc).
+  final VoidCallback? onFilter;
+  final bool filtering;
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +86,10 @@ class YtmTopBar extends StatelessWidget {
             child: field,
           ),
         ),
+        if (onFilter != null) ...[
+          const SizedBox(width: 7),
+          OsuRound(PhosphorIconsDuotone.funnel, label: 'Bộ lọc tìm kiếm', size: kTopButton, lit: filtering, onTap: onFilter),
+        ],
         if (onDark != null) ...[
           const SizedBox(width: 7),
           OsuRound(PhosphorIconsDuotone.moon, label: 'Sáng / tối', size: kTopButton, lit: dark, onTap: onDark),
