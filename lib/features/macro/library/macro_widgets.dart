@@ -1339,7 +1339,6 @@ class ShelfPoster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final r = big ? 10.0 : (dense ? 5.0 : 7.0);
     final ep = item.isWeb
         ? item.info
@@ -1349,11 +1348,11 @@ class ShelfPoster extends StatelessWidget {
     final titleSize = big ? 13.5 : (dense ? 10.0 : 11.5);
     return ListenableBuilder(
       listenable: AppSettings.instance,
-      builder: (context, _) => _body(context, cs, r, ep, titleSize),
+      builder: (context, _) => _body(context, r, ep, titleSize),
     );
   }
 
-  Widget _body(BuildContext context, ColorScheme cs, double r, String ep,
+  Widget _body(BuildContext context, double r, String ep,
       double titleSize) {
     final style =
         item.coverStyle >= 0 ? item.coverStyle : AppSettings.instance.coverStyle;
@@ -1476,15 +1475,6 @@ class ShelfPoster extends StatelessWidget {
                           fontWeight: FontWeight.w800,
                           height: 1.2)),
                 ),
-                if (big && item.watching)
-                  Text(
-                      item.isWeb
-                          ? (item.info.isEmpty ? 'Đang xem' : 'Đang xem ${item.info.toLowerCase()}')
-                          : 'Đang xem tập ${item.episodeIndex + 1}',
-                      style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: cs.onSurfaceVariant)),
               ],
             ),
           ),
